@@ -185,6 +185,21 @@ function pax(b) {
   return out;
 }
 
+/** Las rutas de la copia más nueva de cada proyecto (según la base, que llega primero en el .tar). */
+function proyectosNuevos(b) {
+  try {
+    const db = leerSqlite(b), t = db.tablas.proyectos;
+    if (!t) return new Set();
+    const cols = columnas(t.sql).map((c) => c.nombre), mejor = new Map();
+    for (const [, v] of db.filas(t.raiz)) {
+      const o = Object.fromEntries(cols.map((c, i) => [c, v[i] ?? null]));
+      const k = o.usuario_id + "|" + (o.clave || o.nombre);
+      if (!mejor.has(k) || (o.creado || 0) > (mejor.get(k).creado || 0)) mejor.set(k, o);
+    }
+    return new Set([...mejor.values()].map((o) => (o.ruta ? `proyectos/${o.ruta}` : `proyectos/${o.usuario_id}/${o.id}.zip`)));
+  } catch (e) { return null; }
+}
+
 const CARPETAS = ["nube/", "fotos/", "mensajitos-media/", "detallitos/", "proyectos/", "publicaciones/"];
 const SIN_TRAER = new Set(["actividad"]);   // (el registro de actividad no hace falta)
 
@@ -254,7 +269,7 @@ async function mudar(B, h, url, usuario, contrasena, apagar, decir) {
     B.sql.exec("DELETE FROM trabajos");
 
     const L = new Lector(r.body);
-    let base = null, config = null, llave = null, secretos = null, nArch = 0, bytes = 0, largo = null, ultimoAviso = 0;
+    let proyectosQueVan = null, base = null, config = null, llave = null, secretos = null, nArch = 0, bytes = 0, largo = null, ultimoAviso = 0;
     for (;;) {
       const cab = await L.leer(512);
       if (cab.length < 512 || cab.every((x) => x === 0)) break;
@@ -274,11 +289,12 @@ async function mudar(B, h, url, usuario, contrasena, apagar, decir) {
       if (tipo !== "0" && tipo !== "\0" && tipo !== "7") { await L.pasar(tam, () => {}); await L.leer(relleno); continue; }
       if (nombre === "librito.db" || nombre === "config.json" || nombre === "llave.bin" || nombre === "secretos.bin") {
         const b = await L.leer(tam);
-        if (nombre === "librito.db") base = b;
+        if (nombre === "librito.db") { base = b; proyectosQueVan = proyectosNuevos(b); }
         else if (nombre === "config.json") { try { config = JSON.parse(new TextDecoder().decode(b)); } catch (e) { config = null; } }
         else if (nombre === "llave.bin") llave = b;
         else secretos = b;
-      } else if (rutaSegura(nombre) && CARPETAS.some((c) => nombre.startsWith(c)) && !nombre.startsWith("nube/tmp")) {
+      } else if (rutaSegura(nombre) && CARPETAS.some((c) => nombre.startsWith(c)) && !nombre.startsWith("nube/tmp") &&
+        !(nombre.startsWith("proyectos/") && proyectosQueVan && !proyectosQueVan.has(nombre))) {
         const e = B.fs.escritor(nombre);
         await L.pasar(tam, (t) => e.escribir(t));
         e.cerrar();
@@ -308,6 +324,10 @@ async function mudar(B, h, url, usuario, contrasena, apagar, decir) {
         n++;
       }
       cuenta[t] = n;
+      // De las copias completas de cada proyecto (.zip) sólo llega la más nueva: así no se llena el espacio gratis.
+      if (t === "proyectos") for (const p of B.q("SELECT id, usuario_id, ruta FROM proyectos")) {
+        if (!B.fs.existe(p.ruta ? `proyectos/${p.ruta}` : `proyectos/${p.usuario_id}/${p.id}.zip`)) { B.x("DELETE FROM proyectos WHERE id=?", p.id); cuenta[t]--; }
+      }
     }
 
     // Los ajustes que sí aplican aquí (lo del teléfono, el túnel y GitHub, no).

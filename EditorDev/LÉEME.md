@@ -1478,7 +1478,7 @@ están el librito, el editor (`/EditorDev/`), la casita y el servidor (`/api/…
 - **La mudanza**: abre `https://marissamiamor.yonathanpartida8.workers.dev/panel/`, escribe la dirección de tu servidor de Termux (`librito estado`) y la
   contraseña de la cuenta del dueño, y toca «Traer todo». Se pide lo mismo que pedía un teléfono nuevo al «traer el
   servidor» (cuentas, **sesiones abiertas**, chats, casita, nube, fotos, detallitos y **la llave de las notificaciones**),
-  se acomoda aquí y el de Termux se da por relevado y se apaga solo. Nadie tiene que volver a entrar ni a prender
+  se acomoda aquí (de las copias completas de cada proyecto sólo llega la más nueva, para no llenar el espacio gratis) y el de Termux se da por relevado y se apaga solo. Nadie tiene que volver a entrar ni a prender
   los avisos. Mientras no llegan los datos, el servidor nuevo contesta «se está mudando» (así nadie pierde su sesión
   ni crea una cuenta que luego se borraría). Si no hay nada que traer, en la misma página está «Empezar de cero».
 - **Sin llaves en el código**: la contraseña del dueño sólo viaja para pedirle los datos a Termux; las contraseñas que
