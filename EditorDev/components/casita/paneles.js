@@ -51,7 +51,7 @@ export function vestidor(j) {
       sec("Accesorio", chips(ACCESORIOS, r.accesorio, (k) => poner({ accesorio: k }))),
       sec("Piel", colores(PIELES, r.piel, (c) => poner({ piel: c }))),
       // (Fase 65) La estatura de los dos monitos (se guarda para los dos).
-      sec("Estatura", ...[["Tú", j.yoUsuario], [j.pareja, j.parejaUsuario]].map(([n, u]) => el("div.ca-estatura", {}, [el("small", { text: n }), chips(ESTATURAS, String(j.estaturaDe(u)), (k) => j.ponerEstatura(u, +k))]))),
+      sec("Estatura", ...[["Tú", j.yoUsuario], ...(j.solo ? [] : [[j.pareja, j.parejaUsuario]])].map(([n, u]) => el("div.ca-estatura", {}, [el("small", { text: n }), chips(ESTATURAS, String(j.estaturaDe(u)), (k) => j.ponerEstatura(u, +k))]))),
     ]),
   ]), "vestidor");
 }
@@ -86,7 +86,7 @@ export function piano(j, o) {
   BLANCAS.forEach((m, i) => { if (i < BLANCAS.length - 1 && [0, 1, 3, 4, 5].includes(i % 7)) negras.push(tecla(m + 1, true, i)); });
   const teclado = el("div.ca-teclado", { style: { "--n": BLANCAS.length } }, [...BLANCAS.map((m, i) => tecla(m, false, i)), ...negras]);
   const caja = el("div.ca-piano", {}, [teclado]);
-  hoja(j, "Piano", el("div.ca-piano-marco", {}, [el("p.ca-nota", { text: `Desliza para ver más teclas. ${j.pareja} te oye si está cerquita.` }), caja]), "piano-hoja");
+  hoja(j, "Piano", el("div.ca-piano-marco", {}, [el("p.ca-nota", { text: j.solo ? "Desliza para ver más teclas." : `Desliza para ver más teclas. ${j.pareja} te oye si está cerquita.` }), caja]), "piano-hoja");
   // Empieza en el Do de en medio.
   requestAnimationFrame(() => { const b = teclado.children[7]; if (b) caja.scrollLeft = b.offsetLeft - 12; });
 }
@@ -132,7 +132,7 @@ export function clima(j) {
   hoja(j, "El clima y la hora", el("div.ca-deco", {}, [
     sec("Clima", ops([["sol", "Soleado", "sol"], ["lluvia", "Lluvia", "lluvia"], ["tormenta", "Tormenta", "rayo"], ["extra", "Tormentota", "extra"]], j.climaActual(), (k) => j.ponerClima(k))),
     sec("Hora", ops([["dia", "Día", "sol"], ["tarde", "Tarde", "tarde"], ["noche", "Noche", "noche"], ["real", "La de verdad", "reloj"]], j.casa?.cuartos?.jardin?.hora || "real", (k) => j.ponerHora(k))),
-    el("p.ca-nota", { text: `${j.pareja} ve el mismo clima y la misma hora.` }),
+    j.solo ? null : el("p.ca-nota", { text: `${j.pareja} ve el mismo clima y la misma hora.` }),
   ]), "clima");
 }
 

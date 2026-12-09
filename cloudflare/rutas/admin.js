@@ -40,7 +40,7 @@ export default [
   ruta("GET", "/api/admin/aparato", "admin", (h) => {
     const B = h.B;
     return h.responder(200, { modelo: "Cloudflare (Durable Object)", ritmo: "normal", peticiones: B.peticiones,
-      en_linea: B.n("SELECT COUNT(DISTINCT usuario_id) n FROM sesiones WHERE ultimo>?", ahora() - 600), otro: {}, relevado: {}, id_servidor: B.aj("id_servidor"), mudando: !!B.mudanza });
+      en_linea: B.n("SELECT COUNT(DISTINCT usuario_id) n FROM sesiones WHERE ultimo>?", ahora() - 600), otro: {}, relevado: {}, id_servidor: B.aj("id_servidor"), mudando: false });
   }),
 
   ruta("GET", "/api/admin/resumen", "admin", (h) => {
@@ -158,12 +158,10 @@ export default [
     actividad: h.B.q("SELECT * FROM actividad ORDER BY id DESC LIMIT 300").map((a) => ({ t: iso(a.t), usuario: a.usuario, accion: a.accion, detalle: a.detalle, ip: a.ip })),
   })),
 
-  // Pasar el servidor a otro teléfono: aquí ya no aplica (para traer lo de Termux: POST /api/dueno/traer).
+  // Pasar el servidor a otro teléfono: aquí ya no aplica.
   ruta("POST", "/api/dueno/traspaso", "todos", () => { throw new Falla("Este servidor vive en Cloudflare: no se pasa a un teléfono.", 409); }),
   ruta("POST", "/api/dueno/espejo", "todos", () => { throw new Falla("Este servidor vive en Cloudflare: no necesita espejos.", 409); }),
   ruta("POST", "/api/dueno/espejo/copia", "todos", () => { throw new Falla("Este servidor vive en Cloudflare: no necesita espejos.", 409); }),
   ruta("POST", "/api/dueno/relevo", "todos", () => { throw new Falla(NO_APLICA, 409); }),
   ruta("POST", "/api/dueno/cancelar", "todos", () => { throw new Falla(NO_APLICA, 409); }),
-  ruta("GET", "/api/dueno/traer", "todos", (h) => h.responder(200, { instalado: h.B.instalado(), usuarios: h.B.n("SELECT COUNT(*) n FROM usuarios"),
-    mudando: !!h.B.mudanza, ultima: h.B.aj("mudanza") || null })),
 ];

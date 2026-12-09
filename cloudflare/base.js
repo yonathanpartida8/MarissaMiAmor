@@ -15,7 +15,6 @@ import chat from "./rutas/chat.js";
 import juntos from "./rutas/juntos.js";
 import casita from "./rutas/casita.js";
 import admin from "./rutas/admin.js";
-import { servirMudanza, RUTAS_RECIBIR } from "./importar.js";
 
 export const ESQUEMA = `
 CREATE TABLE IF NOT EXISTS usuarios(id INTEGER PRIMARY KEY, usuario TEXT UNIQUE NOT NULL, hash TEXT NOT NULL,
@@ -96,11 +95,6 @@ CREATE TABLE IF NOT EXISTS ajustes(clave TEXT PRIMARY KEY, valor TEXT);
 CREATE TABLE IF NOT EXISTS trabajos(id TEXT PRIMARY KEY, usuario_id INTEGER, datos TEXT, t REAL);
 `;
 
-/** Las tablas que se traen de Termux (en este orden). */
-export const TABLAS = ["usuarios", "sesiones", "publicaciones", "proyectos", "invitaciones", "actividad", "detallitos", "archivos", "archivos_de",
-  "libritos", "copias", "ajustes_de", "mensajes", "trazos", "lienzos", "dibujos", "push", "coleccion", "mesecitos", "cositas", "cositas_ajustes",
-  "ubicaciones", "lugares", "lugares_estado", "lugares_eventos", "casitas", "monitos", "casita_msgs", "toques", "mes_cosas"];
-
 export const AJUSTES_BASE = {
   nombre: "M.YNTHN",
   registro: "abierto",          // abierto · codigo (con invitación) · cerrado
@@ -117,11 +111,8 @@ export const AJUSTES_BASE = {
   generacion: 0,
 };
 
-const RUTAS = [...cuentas, ...nube, ...detallitos, ...chat, ...juntos, ...casita, ...admin, ...RUTAS_RECIBIR]
+const RUTAS = [...cuentas, ...nube, ...detallitos, ...chat, ...juntos, ...casita, ...admin]
   .map(([metodo, patron, quien, f]) => [metodo, new RegExp("^" + patron + "$"), quien, f]);
-
-/** Lo que contesta aunque el servidor todavía no tenga sus datos. */
-const LIBRES = new Set(["/api/info", "/api/salud", "/api/instalar", "/api/dueno/traer"]);
 
 const CSP_PUB = "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms allow-modals allow-downloads allow-pointer-lock allow-presentation allow-orientation-lock";
 
@@ -264,7 +255,6 @@ export class Base extends DurableObject {
     this.casaVoz = new Map();
     this.peticiones = 0;
     this.arranqueId = tokenHex(8);
-    this.mudanza = null;
     ctx.blockConcurrencyWhile(async () => this.iniciar());
   }
 
@@ -436,15 +426,6 @@ export class Base extends DurableObject {
       if (h.req.method === "OPTIONS") return this.preflight(h, o);
       if (o && !h.origenOk(o)) return h.error(403, "Este origen no puede usar el servidor (agrégalo en el panel → Ajustes → Orígenes).");
       this.peticiones++;
-      if (this.mudanza && h.metodo !== "GET" && !camino.startsWith("/api/dueno/")) {
-        return h.error(503, "El servidor está trayendo los datos de Termux: en unos minutitos vuelve (no se pierde nada).");
-      }
-      if (camino === "/api/dueno/traer" && h.metodo === "POST") return servirMudanza(this, h);
-      // Mientras no lleguen los datos de Termux (o el dueño empiece de cero en /panel/), el servidor espera:
-      // así nadie pierde su sesión (llega con la mudanza) ni crea una cuenta que luego se borraría.
-      if (!this.instalado() && !LIBRES.has(camino) && !camino.startsWith("/api/dueno/recibir")) {
-        return h.error(503, "M.YNTHN se está mudando a Cloudflare: en un ratito vuelve con todas tus cosas (no se pierde nada).");
-      }
       for (const [metodo, patron, quien, f] of RUTAS) {
         const m = patron.exec(camino);
         if (m && metodo === h.metodo) {

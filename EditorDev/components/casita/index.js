@@ -158,6 +158,9 @@ export class Casita {
     this.yo = this._monito("yo", ropaDe(d.yo?.genero), "Tú", global("sala", izq ? 130 : 520));
     this.suyo = this._monito("pareja", ropaDe(d.pareja?.genero), PF.nombreDe(d.pareja) || this.pareja, global("sala", izq ? 520 : 130));
     this.mundo.append(this.yo.n, this.suyo.n);
+    // (Fase 85) Sin pareja vinculada también se juega: la casita es tuya y el monito de tu amorcito no sale.
+    this.solo = !d.pareja;
+    if (this.solo) this.suyo.n.hidden = true;
     this.escena = el("div.ca-escena", {}, [this.vistaN]);
     this.raiz = el("div.ca", { dataset: { sinOnda: "" } }, [this.escena]);
     try { this.raiz.style.setProperty("--cono-px", conoLuzPx().url); } catch (e) { /* nada */ }
@@ -270,7 +273,7 @@ export class Casita {
   ayudaNecesidad(k) {
     const QUE = { sueno: ["cama", "hamaca", "camastro"], ducha: ["regadera", "tina"], bano: ["inodoro"], hambre: ["refri", "frutero", "galletas", "hielera"], sed: ["lavabo", "refri", "hielera", "cafetera"], diversion: ["columpio", "trampolin", "arcade", "consola"] };
     const nom = NECESIDADES.find((x) => x[0] === k);
-    if (k === "diversion" && this.suyo && !this.traes.activo && this.estadoN?.classList.contains("aqui")) { aviso(`¡Jueguen a las traes! (o toca a ${this.pareja})`, 2600); this._menuSuyo(); return; }
+    if (k === "diversion" && this.suyo && !this.solo && !this.traes.activo && this.estadoN?.classList.contains("aqui")) { aviso(`¡Jueguen a las traes! (o toca a ${this.pareja})`, 2600); this._menuSuyo(); return; }
     let mejor = null, dist = Infinity;
     for (const r of this.objs.values()) {
       if (!(QUE[k] || []).includes(r.d.k)) continue;   // (exacto: la «regadera» del baño no es la del jardín)
@@ -321,7 +324,7 @@ export class Casita {
       ["mapa", "El mapita de la casa", () => this.mapaCasa()],
       this.vista3d?.puede() ? ["girar", "Darle la vuelta al cuarto (3D)", () => this.vista3d.abrir()] : null,
       [{ sol: "sol", lluvia: "lluvia", tormenta: "rayo", extra: "extra" }[cl] || "sol", "El clima y la hora", () => P.clima(this)],
-      puedeVoz() ? ["mic", this.vozB.classList.contains("en-vivo") || this.vozB.classList.contains("llamando") ? "Colgar la voz" : "Hablar en vivo", () => this.voz.alternar()] : null,
+      puedeVoz() && !this.solo ? ["mic", this.vozB.classList.contains("en-vivo") || this.vozB.classList.contains("llamando") ? "Colgar la voz" : "Hablar en vivo", () => this.voz.alternar()] : null,
       ["sonido", "Sonido y ajustes", () => P.ajustes(this)],
       [completa ? "salirCompleta" : "completa", completa ? "Salir de pantalla completa" : "Pantalla completa", () => this._completa()],
       ["salir", "Salir del juego", () => this._volver()],
@@ -430,6 +433,7 @@ export class Casita {
     ]);
     this.badgeN = el("b.ca-badge", { hidden: "", "aria-label": "Sin leer" });
     this.mensajesB.append(this.badgeN);
+    if (this.solo) { this.mensajesB.hidden = true; this.raiz.classList.add("solo"); }
     this.plegarB = el("button.ca-cuarto-b.plegar", { type: "button", "aria-label": "Esconder los cuartos", title: "Esconder los cuartos", html: ICO.plegar, onClick: () => this._plegar() });
     this.cuartosB = el("div.ca-hud-cuartos", { role: "tablist", "aria-label": "Cuartos" }, CUARTOS.map((c) => el("button.ca-cuarto-b", { type: "button", role: "tab", "aria-label": c.n, title: c.n, dataset: { k: c.k }, html: ICO[c.k] || ICO.corazon, onClick: () => { this.irCuarto(c.k); this.sonar("whoosh", { volumen: 0.5 }); } })));
     this.cuartosB.prepend(this.plegarB);
@@ -1007,6 +1011,7 @@ export class Casita {
   /** Lo que dice el HUD de tu amorcito (Fase 63: en qué cuarto anda, si no está contigo). */
   _estado() {
     if (!this.estadoN) return;
+    if (this.solo) { this.estadoN.textContent = "Tu casita"; return; }
     const c = enCuarto(this.suyo?.gx || 0).c;
     this.estadoN.textContent = !this._parejaAqui ? `${this.pareja} no está ahorita` : c === this.vistaCuarto ? `${this.pareja} está aquí` : `${this.pareja} está en ${this.nombreCuarto(c)}`;
   }
@@ -1914,7 +1919,7 @@ export class Casita {
     const { c, x } = enCuarto(r.gx + G.dx);
     this.sync.yo({ c, x: Math.round(x), y: Math.round(r.o.y + G.dy), mira: G.mira || this.yo.mira, accion: l.pose, mueble: `${o.id}:${j}` });
     const ok = await this._irLugar(this.yo, r, j);
-    if (ok && l.pose === "columpio") setTimeout(() => this.vivo && this.sigueEn(o) && this._globo(this.yo, `Pídele a ${this.pareja} que te empuje`, 4600), 400);
+    if (ok && l.pose === "columpio" && !this.solo) setTimeout(() => this.vivo && this.sigueEn(o) && this._globo(this.yo, `Pídele a ${this.pareja} que te empuje`, 4600), 400);
     if (ok) { vibrar(8); this.sonar({ dormido: "dormir", banando: "burbujas", columpio: "whoosh" }[l.pose] || "sentar"); if (l.pose === "banando") this.particulas("burbuja", { gx: this.yo.gx, y: this.yo.y - 60 }, 0, 0, 5); }
     return ok;
   }
@@ -2463,7 +2468,7 @@ export class Casita {
   _menuYo() {
     const m = this.yo, ops = GESTOS.map(([k, t]) => [k, t, () => this.gesto(m, k)]);
     ops.unshift(["decir", "Decir algo", () => this.mensajes.barra(true)]);   // (lo más fácil: tocarte y escribir; lo del momento va antes)
-    if (m.accion === "columpio") ops.unshift(["empujar", "Pedir que me empuje", () => { this._globo(m, `${this.pareja}, ¡empújame!`, 3800); this._mandarYo({ dice: "¡Empújame!" }); }]);
+    if (m.accion === "columpio" && !this.solo) ops.unshift(["empujar", "Pedir que me empuje", () => { this._globo(m, `${this.pareja}, ¡empújame!`, 3800); this._mandarYo({ dice: "¡Empújame!" }); }]);
     const c = COSAS_MANO[m.lleva];
     if (c?.comible) ops.unshift(["comer", `Comer ${c.n.toLowerCase()}`, () => this.comer()]);
     if (m.lleva) ops.push(["soltar", "Soltar", () => this.soltar()]);

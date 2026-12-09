@@ -1,9 +1,8 @@
 # M.YNTHN — el servidor de My Love Pages (Termux)
 
-> **Desde la Fase 84, M.YNTHN vive en Cloudflare** (ver `cloudflare/LÉEME.md`): siempre prendido, sin teléfono ni
-> túnel. Para pasar todo lo de aquí allá: abre `https://marissamiamor.yonathanpartida8.workers.dev/panel/` con este
-> servidor prendido y toca «Traer todo». **Más fácil todavía**, en Termux: `librito mudar` (o la línea de
-> `servidor/mudar.py`): manda todo sin túnel y apaga Termux para siempre. Lo de abajo queda como referencia.
+> **Desde la Fase 84, M.YNTHN vive en Cloudflare** (`cloudflare/`, https://marissamiamor.yonathanpartida8.workers.dev):
+> siempre prendido, sin teléfono ni túnel. Este servidor de Termux ya no se usa: desde la Fase 85, si se intenta
+> prender, ve que hay uno más nuevo y no se prende. Lo de abajo queda sólo como referencia.
 
 **M.YNTHN** es el servidor **público** del editor de libritos: vive en tu
 teléfono viejo con Termux y atiende a **todas** las personas que usan el

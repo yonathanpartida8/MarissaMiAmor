@@ -1475,23 +1475,24 @@ están el librito, el editor (`/EditorDev/`), la casita y el servidor (`/api/…
 - **Todo se guarda en un Durable Object con SQLite** (las mismas tablas de `servidor.py`, con índices extra para
   que cada consulta lea poquito y quepa en el plan gratuito). Las fotos, stickers, audios y archivos de la nube van
   dentro de la misma base, en pedazos de 2 MB.
-- **La mudanza**: abre `https://marissamiamor.yonathanpartida8.workers.dev/panel/`, escribe la dirección de tu servidor de Termux (`librito estado`) y la
-  contraseña de la cuenta del dueño, y toca «Traer todo». Se pide lo mismo que pedía un teléfono nuevo al «traer el
-  servidor» (cuentas, **sesiones abiertas**, chats, casita, nube, fotos, detallitos y **la llave de las notificaciones**),
-  se acomoda aquí (de las copias completas de cada proyecto sólo llega la más nueva, para no llenar el espacio gratis) y el de Termux se da por relevado y se apaga solo. Nadie tiene que volver a entrar ni a prender
-  los avisos. Mientras no llegan los datos, el servidor nuevo contesta «se está mudando» (así nadie pierde su sesión
-  ni crea una cuenta que luego se borraría). Si no hay nada que traer, en la misma página está «Empezar de cero».
-- **La mudanza desde el teléfono** (lo más fácil, sin túnel ni panel): en Termux se pega UNA línea
-  (`curl -fsSL https://raw.githubusercontent.com/yonathanpartida8/MarissaMiAmor/claude/interactive-love-book-redesign-5p93fv/servidor/mudar.py -o ~/mudar.py && python ~/mudar.py`,
-  o `librito mudar`). Lee `~/librito-datos` directo (no hace falta que el servidor ni el túnel estén prendidos), pide la
-  contraseña del dueño (se comprueba con la base, no se guarda), manda la base y luego cada archivo a pedazos de 16 MB
-  (si se corta el internet, sigue), apaga el servidor de Termux, lo deja relevado (`librito iniciar` ya no lo prende) y
-  quita el arranque automático. Los datos del teléfono no se borran: quedan como respaldo.
-- **Sin llaves en el código**: la contraseña del dueño sólo viaja para pedirle los datos a Termux; las contraseñas que
-  llegan con scrypt se rehacen con PBKDF2 al primer acierto; la llave VAPID vive en la base del Durable Object.
+- **Sin llaves en el código**: las contraseñas se guardan con PBKDF2 y la llave VAPID vive en la base del Durable Object.
 - `servidor.json` lo contesta el Worker (con su propia dirección) y el de GitHub apunta a Cloudflare: el librito, el
   editor y la app de Android lo encuentran solos.
 - `servidor/` (Termux) se queda en el repositorio por si algún día hace falta, pero ya no se usa.
+
+### Fase 85: empezar de cero en Cloudflare, Termux apagado para siempre y la casita sin pareja
+
+- **Sin mudanza**: las cuentas de Termux eran de prueba, así que M.YNTHN en Cloudflare empieza vacío y funciona desde
+  ya (se quitó el modo «se está mudando», la página para traer datos, `cloudflare/importar.js` y `servidor/mudar.py`).
+  El primer administrador es la cuenta del dueño: se crea en el editor («Mi cuenta» → Crear cuenta, usuario
+  `yonathanpg`) o en `/panel/`.
+- **Termux no vuelve**: `servidor.json` (en GitHub) apunta a Cloudflare con el mismo id del servidor de Termux y una
+  generación más nueva. Si el teléfono intenta prenderlo (`librito iniciar` o al encender con Termux:Boot), ve que ya hay
+  uno más nuevo, no se prende y se queda marcado como relevado.
+- **La casita se juega sin pareja**: si todavía no tienes pareja vinculada, la casita es tuya (el servidor la guarda
+  como `a = b = tú`): tu monito camina, se sienta, cocina, recolecta, decora y gira en 3D. No sale el monito de tu
+  amorcito ni los mensajitos ni la voz en vivo (eso necesita a los dos), y los textos dejan de hablar de tu pareja.
+  Cuando se vinculan, su casita de los dos empieza con la que ya habías decorado.
 
 ## Cómo está hecho
 

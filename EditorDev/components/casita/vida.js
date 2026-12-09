@@ -30,7 +30,7 @@ export class Vida {
   }
   _tic() {
     const j = this.j, m = j.suyo, yo = j.yo;
-    if (!j.vivo || document.hidden || !m || !yo || j.editando || j._parejaAqui === undefined) return;
+    if (!j.vivo || document.hidden || !m || !yo || j.solo || j.editando || j._parejaAqui === undefined) return;
     this._caritas(m, yo);
     if (j._parejaAqui) { this._parar(); return; }
     if (!this.activo) { this.activo = true; m.n.classList.add("vida"); this.hasta = performance.now() + 2000; }

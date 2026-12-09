@@ -23,7 +23,6 @@
 #    librito espejo         este teléfono copia el servidor y toma su lugar si se apaga (varios teléfonos)
 #    librito recuperar      vuelve a ser el servidor aquí (si se había pasado a otro)
 #    librito aparato        batería, temperatura, RAM y espacio del teléfono
-#    librito mudar          pasa TODO a Cloudflare y apaga Termux para siempre (Fase 84)
 #
 #    (Más bonito, con menú: «start my».)
 # ─────────────────────────────────────────────────────────────────────────
@@ -322,6 +321,5 @@ case "$orden" in
   arranque) arranque ;;
   respaldar) respaldar ;;
   actualizar) actualizar ;;
-  mudar|mudanza) necesita_python; "$PY" "$APP/mudar.py" "$@" ;;
-  *) sed -n '3,28p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) sed -n '3,27p' "$0" | sed 's/^# \{0,1\}//' ;;
 esac

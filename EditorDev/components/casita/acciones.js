@@ -77,7 +77,7 @@ export const ACCIONES = {
     j.mientras(o, "abierto", 1500); j.sonar("buzon");
     const nueva = j.mensajes.cartaNueva();
     if (nueva) { setTimeout(() => j.sonar("campanita"), 260); setTimeout(() => { if (!j.vivo) return; j.mensajes.carta(nueva); j.dar("carta", o); }, 600); return; }
-    j.decir(azar([`${j.pareja} te ama muchísimo`, "Hoy es un buen día para un abrazo", "Eres mi lugar favorito", "Te toca darle un besito", "Juntos todo es más bonito", "Alguien piensa en ti ahorita mismo", "Eres lo mejor que me pasó"]), false);
+    j.decir(azar([j.solo ? "Hoy va a ser un gran día" : `${j.pareja} te ama muchísimo`, "Hoy es un buen día para un abrazo", "Eres mi lugar favorito", "Te toca darle un besito", "Juntos todo es más bonito", "Alguien piensa en ti ahorita mismo", "Eres lo mejor que me pasó"]), false);
     setTimeout(() => j.dar("carta", o), 700);
   },
   async vestir(j, o) {

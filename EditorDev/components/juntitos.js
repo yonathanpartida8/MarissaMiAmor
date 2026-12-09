@@ -1370,7 +1370,7 @@ export class Juntitos {
 
   /* ════ Nuestra casita (Fase 52): se carga hasta que la abres, como Dibujar juntos ════ */
   _casita() {
-    if (!PF.datos().pareja) { this.vista.replaceChildren(el("div.jt-vacio", {}, [el("b", { text: "Para jugar en su casita" }), el("p", { text: "Primero vincúlate con tu amorcito (en el menú principal)." })])); return; }
+    // (Fase 85) Se juega aunque no tengas pareja vinculada: la casita es tuya hasta que se vinculen.
     const vista = this.vista, vez = (this._vezDj = {});
     // (Fase 53: la casita es modular, en components/casita/; su barrita «Volver atrás» regresa a Cositas.)
     import("./casita/index.js").then(({ Casita }) => {

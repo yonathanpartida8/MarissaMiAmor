@@ -144,7 +144,7 @@ export class Necesidades {
       const peor = NECESIDADES.map(([k]) => k).sort((a, b) => this.v[a] - this.v[b])[0];
       if (this.v[peor] < 22) {
         this.ultDice = ahora;
-        j._globo(m, DICE[peor].replace("las traes", `las traes con ${j.pareja}`), 4200);
+        j._globo(m, j.solo && peor === "diversion" ? "Me aburro… ¿al columpio o al trampolín?" : DICE[peor].replace("las traes", `las traes con ${j.pareja}`), 4200);
         if (peor === "sueno") { j.gesto(m, "estira"); j.sonar("bostezo", { volumen: 0.6 }); }
       }
     }

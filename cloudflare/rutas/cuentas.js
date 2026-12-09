@@ -19,7 +19,7 @@ export async function crearUsuario(B, usuario, contrasena, rol, estado) {
     usuario, await hashear(contrasena), rol, estado, ahora(), codigoLibre(B));
 }
 
-/** ¿Es su contraseña? Las que vienen de Termux (scrypt) se rehacen al primer acierto. */
+/** ¿Es su contraseña? (si se guardó con otras vueltas, se rehace al primer acierto) */
 export async function comprobar(B, u, contrasena) {
   if (!HASH_FALSO) HASH_FALSO = await hashear("x" + Math.random());
   const [ok, rehacer] = await verificar(String(contrasena ?? "").slice(0, 200), u ? u.hash : HASH_FALSO);
@@ -55,16 +55,16 @@ export default [
   ruta("GET", "/api/salud", "todos", (h) => {
     const B = h.B;
     return h.responder(200, { ok: true, id: B.arranqueId, servidor: B.aj("id_servidor"), version: VERSION, nombre: B.aj("nombre"),
-      relevado: false, mudando: !!B.mudanza, generacion: Number(B.aj("generacion") || 0), cloudflare: true });
+      relevado: false, mudando: false, generacion: Number(B.aj("generacion") || 0), cloudflare: true });
   }),
 
-  // En Cloudflare no hay consola donde leer un código: el primer administrador es el dueño (o lo que traigas de Termux).
+  // En Cloudflare no hay consola donde leer un código: el primer administrador es la cuenta del dueño.
   ruta("POST", "/api/instalar", "todos", async (h) => {
     const B = h.B;
     if (B.instalado()) throw new Falla("El servidor ya tiene administrador: entra con su usuario y contraseña.", 409);
     const d = await h.cuerpoJson();
     const usuario = nombreDueno(d.usuario);
-    if (usuario !== DUENO) throw new Falla(`En Cloudflare, el primer administrador es la cuenta del dueño (${DUENO}). O trae todo desde Termux: /panel/traer.html`, 403);
+    if (usuario !== DUENO) throw new Falla(`En Cloudflare, el primer administrador es la cuenta del dueño (${DUENO}).`, 403);
     validarContrasena(d.contrasena);
     if (B.uno("SELECT id FROM usuarios WHERE usuario=?", usuario)) throw new Falla("Esa cuenta ya existe.", 409);
     await crearUsuario(B, usuario, d.contrasena, "admin", "activo");
@@ -260,6 +260,11 @@ export default [
     const t = ahora();
     B.x("UPDATE usuarios SET pareja_id=?, pareja_desde=? WHERE id=?", otro.id, t, yo.id);
     B.x("UPDATE usuarios SET pareja_id=?, pareja_desde=? WHERE id=?", yo.id, t, otro.id);
+    const a = Math.min(yo.id, otro.id), b = Math.max(yo.id, otro.id);
+    if (!B.uno("SELECT 1 FROM casitas WHERE a=? AND b=?", a, b)) {
+      const suya = B.uno("SELECT datos FROM casitas WHERE a=? AND b=?", yo.id, yo.id) || B.uno("SELECT datos FROM casitas WHERE a=? AND b=?", otro.id, otro.id);
+      if (suya) B.x("INSERT INTO casitas(a, b, datos, t) VALUES(?,?,?,?)", a, b, suya.datos, ahora());
+    }
     const novios = yo.novios || otro.novios;
     if (novios) B.x("UPDATE usuarios SET novios=? WHERE id IN (?,?)", novios, yo.id, otro.id);
     B.acierto("amor:" + s.usuario_id);

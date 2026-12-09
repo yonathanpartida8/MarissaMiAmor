@@ -6,7 +6,7 @@ Se despliega solo: Cloudflare Workers Builds corre `npx wrangler deploy` con `wr
 ```
 navegador / app ──► https://marissamiamor.yonathanpartida8.workers.dev
                      ├─ páginas (index.html, EditorDev/, assets/…)  → archivos del repositorio, directo
-                     ├─ /panel/                                     → servidor/panel (administrar, traer de Termux)
+                     ├─ /panel/                                     → servidor/panel (administrar)
                      └─ /api/… · /m/… · /d/… · /p/… · /servidor.json → worker.js → Durable Object «librito» (base.js)
 ```
 
@@ -17,8 +17,7 @@ navegador / app ──► https://marissamiamor.yonathanpartida8.workers.dev
 | `rutas/*.js` | Las rutas de `servidor.py`, una por una (cuentas, nube, detallitos, chat, juntos, casita, admin). |
 | `fs.js` | Los archivos (fotos, audios, nube, detallitos, publicaciones) dentro de la base, en pedazos de 2 MB. |
 | `zip.js` | Leer los .zip del editor sin cargarlos enteros y agregarles archivos. |
-| `cripto.js` | Contraseñas (PBKDF2; scrypt para las que llegan de Termux), la caja de secretos de Termux y Web Push (VAPID). |
-| `importar.js` | La mudanza: pide `/api/dueno/traspaso` a Termux (un .tar con su SQLite y archivos) y lo acomoda aquí. |
+| `cripto.js` | Contraseñas (PBKDF2) y Web Push (VAPID). |
 
 **Probar en tu compu**: `npx wrangler dev` en la raíz del repositorio (abre `http://127.0.0.1:8787`).
 

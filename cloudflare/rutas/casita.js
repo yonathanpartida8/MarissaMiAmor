@@ -1,6 +1,16 @@
 /** Nuestra casita: la casa de los dos, cada monito, sus mensajitos, el buzón y la voz en vivo (señales). */
 import { Falla, ahora, num, redondear, jsonDe } from "../util.js";
-import { ruta, par } from "./comun.js";
+import { ruta } from "./comun.js";
+
+/**
+ * [a, b, otro]: la casita de la pareja (a < b), o la tuya solita (a = b = tú, otro = null) si todavía no tienes
+ * pareja vinculada (Fase 85: el juego se juega igual; al vincularse, su casita empieza con la tuya).
+ */
+function par(B, s) {
+  const yo = s.usuario_id, u = B.uno("SELECT pareja_id FROM usuarios WHERE id=?", yo);
+  const otro = u && u.pareja_id && B.uno("SELECT id FROM usuarios WHERE id=? AND estado='activo'", u.pareja_id) ? u.pareja_id : null;
+  return otro ? [Math.min(yo, otro), Math.max(yo, otro), otro] : [yo, yo, null];
+}
 
 const ACCION_OK = /^[a-z]{0,16}$/, ID_OK = /^[A-Za-z0-9_-]{1,16}$/;
 const CASA_OBJETOS_MAX = 300;
@@ -99,18 +109,19 @@ export default [
     while ((B.casaV.get(k) || 0) === v && Date.now() < fin) await B.esperar("casa:" + k, fin - Date.now());
     const vv = B.casaV.get(k) || 0;
     const casa = B.uno("SELECT datos FROM casitas WHERE a=? AND b=?", a, b);
-    const yo = B.uno("SELECT datos FROM monitos WHERE usuario_id=?", uid), pa = B.uno("SELECT datos FROM monitos WHERE usuario_id=?", otro);
+    const yo = B.uno("SELECT datos FROM monitos WHERE usuario_id=?", uid), pa = otro ? B.uno("SELECT datos FROM monitos WHERE usuario_id=?", otro) : null;
     const msgs = B.q("SELECT id, de, tipo, texto, leido, t FROM casita_msgs WHERE a=? AND b=? ORDER BY id DESC LIMIT 60", a, b);
     const voz = (B.casaVoz.get(uid) || []).filter((x) => ahora() - x.t < 60);
     B.casaVoz.delete(uid);
     return h.responder(200, { v: vv, voz, casa: casa ? jsonDe(casa.datos) : null, yo: yo ? jsonDe(yo.datos) : null, pareja: pa ? jsonDe(pa.datos) : null,
-      pareja_aqui: ahora() - (B.mirandoCasa.get(otro) || 0) < 40,
+      pareja_aqui: !!otro && ahora() - (B.mirandoCasa.get(otro) || 0) < 40, solo: !otro,
       msgs: msgs.reverse().map((m) => ({ id: m.id, mio: m.de === uid, tipo: m.tipo || "msg", texto: m.texto || "", leido: !!m.leido, t: m.t })) });
   }),
 
   // La voz en vivo (WebRTC): aquí sólo pasan las señales para que los dos teléfonos se conecten directo.
   ruta("POST", "/api/casita/voz", "sesion", async (h, s) => {
     const B = h.B, [a, b, otro] = par(B, s), d = await h.cuerpoJson();
+    if (!otro) throw new Falla("Para hablar en vivo, primero vincúlate con tu amorcito.", 409);
     const tipo = String(d.tipo || "");
     if (!VOZ_TIPOS.includes(tipo)) throw new Falla("Señal no válida.", 400);
     const datos = jsonChico(d.datos !== undefined && d.datos !== null ? d.datos : "", 16000, "La señal");
@@ -150,7 +161,7 @@ export default [
     B.x("DELETE FROM casita_msgs WHERE a=? AND b=? AND id <= (SELECT id FROM casita_msgs WHERE a=? AND b=? ORDER BY id DESC LIMIT 1 OFFSET 500)", a, b, a, b);
     B.mirandoCasa.set(uid, ahora());
     B.casaCambio(a, b);
-    if (tipo === "carta" || ahora() - (B.mirandoCasa.get(otro) || 0) > 40) {
+    if (otro && (tipo === "carta" || ahora() - (B.mirandoCasa.get(otro) || 0) > 40)) {
       B.avisar(otro, { t: tipo === "carta" ? `${B.nombreCorto(uid)} te dejó una cartita en su casita` : `${B.nombreCorto(uid)} en su casita`,
         b: tipo === "carta" ? "Ábrela en el buzón de Nuestra casita." : texto.slice(0, 120), tag: "casita", u: "#casita" });
     }
@@ -159,6 +170,7 @@ export default [
 
   ruta("POST", "/api/casita/leer", "sesion", async (h, s) => {
     const B = h.B, [a, b, otro] = par(B, s), d = (await h.cuerpoJson()) || {};
+    if (!otro) return h.responder(200, { ok: true });
     if (d.id) B.x("UPDATE casita_msgs SET leido=1 WHERE a=? AND b=? AND de=? AND id=?", a, b, otro, Math.trunc(num(d.id, 1, 1e15, "El mensaje")));
     else B.x("UPDATE casita_msgs SET leido=1 WHERE a=? AND b=? AND de=? AND tipo='msg' AND id<=?", a, b, otro, Math.trunc(num(d.hasta || 0, 0, 1e15, "El mensaje")));
     B.casaCambio(a, b);

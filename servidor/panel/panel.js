@@ -100,7 +100,7 @@
   async function arrancar() {
     try { INFO = await api("info"); } catch (e) { RAIZ.replaceChildren(h("div.entrada", {}, h("div.tarjeta-entrada", {}, h("h1", { text: "No hay servidor" }), h("p", { text: e.message })))); return; }
     document.title = INFO.nombre || "M.YNTHN";
-    if (!INFO.instalado) return INFO.cloudflare ? pantallaTraer() : pantallaInstalar();
+    if (!INFO.instalado) return INFO.cloudflare ? pantallaDueno() : pantallaInstalar();
     try { YO = (await api("yo")).usuario; } catch (e) { YO = null; }
     if (!YO) return pantallaEntrar();
     pintarApp();
@@ -134,84 +134,21 @@
     (local ? usuario : codigo).focus();
   }
 
-  /* ── Cloudflare (Fase 84): traer TODO desde el servidor de Termux (cuentas, chats, casita, nube…) ── */
-  function formTraer(alTerminar) {
-    const url = h("input", { type: "url", inputmode: "url", autocapitalize: "none", spellcheck: "false", placeholder: "https://…trycloudflare.com", value: "https://studying-salmon-counter-discussed.trycloudflare.com" });
-    const usuario = h("input", { autocomplete: "username", autocapitalize: "none", value: "yonathanpg" });
-    const clave = h("input", { type: "password", autocomplete: "current-password" });
-    const lista = h("ul.pasos-traer"), msg = h("p.mensaje");
-    const ir = btn("Traer todo", async () => {
-      ir.disabled = true; msg.className = "mensaje"; msg.textContent = ""; lista.replaceChildren();
-      const paso = (t) => { const li = h("li", { text: t }); lista.append(li); return li; };
-      try {
-        const r = await fetch("/api/dueno/traer", { method: "POST", credentials: "same-origin", cache: "no-store",
-          headers: { "Content-Type": "application/json", "X-Librito": "panel" }, body: JSON.stringify({ url: url.value.trim(), usuario: usuario.value.trim(), contrasena: clave.value }) });
-        if (!r.ok) { let d = {}; try { d = await r.json(); } catch (e) { /* nada */ } throw new Error(d.error || `El servidor contestó ${r.status}`); }
-        const lector = r.body.getReader(), td = new TextDecoder();
-        let resto = "", fin = null;
-        for (;;) {
-          const { done, value } = await lector.read();
-          if (done) break;
-          resto += td.decode(value, { stream: true });
-          let i;
-          while ((i = resto.indexOf("\n")) >= 0) {
-            const linea = resto.slice(0, i); resto = resto.slice(i + 1);
-            if (!linea.trim()) continue;
-            const d = JSON.parse(linea);
-            if (d.paso) paso(d.paso);
-            if (d.error) throw new Error(d.error);
-            if (d.listo) fin = d;
-          }
-        }
-        if (!fin) throw new Error("Se cortó la conexión antes de terminar. Vuelve a intentarlo (no se pierde nada en Termux).");
-        clave.value = "";
-        msg.className = "mensaje bien";
-        msg.textContent = `¡Listo! Llegaron ${fin.usuarios} cuentas, ${fin.mensajes} mensajitos y ${fin.archivos} archivos (${fin.mb} MB).` +
-          (fin.avisos ? " Las notificaciones siguen igual." : "") + (fin.apagado ? " El servidor de Termux ya se apagó: desde ahora todo vive aquí." : "");
-        aviso("Todo llegó a Cloudflare", "ok");
-        alTerminar?.(fin);
-      } catch (e) { msg.textContent = e.message; }
-      ir.disabled = false;
-    }, "primario ancho", "mudar");
-    const form = h("form.traer", { onSubmit: (e) => { e.preventDefault(); ir.click(); } },
-      campo("Dirección del servidor de Termux", url, "En Termux escribe «librito estado» y copia la dirección https. El servidor tiene que estar prendido."),
-      campo("Cuenta del dueño", usuario), campo("Contraseña del dueño", clave, "Se usa sólo para pedirle los datos a Termux; no se guarda."),
-      ir, lista, msg);
-    return form;
-  }
-
-  // Lo más fácil: el teléfono manda todo solo (sin túnel ni panel) y apaga Termux para siempre.
-  const ORDEN_MUDAR = "curl -fsSL https://raw.githubusercontent.com/yonathanpartida8/MarissaMiAmor/claude/interactive-love-book-redesign-5p93fv/servidor/mudar.py -o ~/mudar.py && python ~/mudar.py";
-  const cajaOrden = () => h("div.orden-mudar", {},
-    h("p", { text: "Lo más fácil: abre Termux, pega esto y escribe la contraseña del dueño. Manda todo para acá y apaga Termux para siempre:" }),
-    h("div.url", {}, h("span", { text: ORDEN_MUDAR })),
-    btn("Copiar el comando", () => copiar(ORDEN_MUDAR), "chico", "copiar"));
-
-  function pantallaTraer() {
+  /* ── Cloudflare (Fase 85): un servidor nuevo, desde cero; el primer administrador es la cuenta del dueño ── */
+  function pantallaDueno() {
     const c1 = h("input", { type: "password", autocomplete: "new-password" }), c2 = h("input", { type: "password", autocomplete: "new-password" });
     const msg = h("p.mensaje");
-    const nuevo = btn("Empezar de cero", async () => {
+    const ir = btn("Crear la cuenta del dueño", async () => {
       if (c1.value !== c2.value) { msg.textContent = "Las contraseñas no coinciden."; return; }
-      try { const r = await api("instalar", { method: "POST", body: { usuario: "yonathanpg", contrasena: c1.value, cliente: "panel" } }); YO = r.usuario; INFO.instalado = true; pintarApp(); }
-      catch (e) { msg.textContent = e.message; }
-    }, "ancho");
-    RAIZ.replaceChildren(h("div.entrada", {}, h("div.tarjeta-entrada", {},
-      marcaEntrada("M.YNTHN en Cloudflare", "Trae todo lo que tenías en Termux: cuentas, mensajitos, la casita, la nube y las fotos."),
-      cajaOrden(),
-      h("details", {}, h("summary", { text: "O traerlo desde aquí (con el servidor de Termux prendido y su dirección)" }), formTraer(() => setTimeout(arrancar, 2500))),
-      h("details", {}, h("summary", { text: "¿Sin servidor en Termux? Empezar de cero" }),
-        campo("Contraseña nueva para «yonathanpg»", c1, "Mínimo 8 caracteres."), campo("Repítela", c2), nuevo, msg))));
-  }
-
-  async function traer(c) {
-    c.append(cabeza("Traer de Termux", "Copia aquí todo lo del servidor de Termux. Lo que hay ahora en Cloudflare se reemplaza por lo de Termux."));
-    let estado = null;
-    try { estado = await api("dueno/traer"); } catch (e) { /* nada */ }
-    const u = estado && estado.ultima;
-    c.append(h("div.rejilla", {},
-      u ? caja("La última vez", "ok", h("p", { text: `${new Date(u.en).toLocaleString()}: ${u.usuarios} cuentas, ${u.mensajes} mensajitos, ${u.archivos} archivos (${u.mb} MB).` }), h("small", { text: `Desde ${u.de}` })) : null,
-      caja("Desde el teléfono", "mudar", cajaOrden()),
-      caja("O desde aquí", "mudar", formTraer(() => {}))));
+      ir.disabled = true; msg.textContent = "";
+      try { const r = await api("instalar", { method: "POST", body: { usuario: "yonathanpg", contrasena: c1.value, cliente: "panel" } }); YO = r.usuario; INFO.instalado = true; aviso("¡Listo! Ya eres el administrador.", "ok"); pintarApp(); }
+      catch (e) { msg.textContent = e.message; ir.disabled = false; }
+    }, "primario ancho");
+    RAIZ.replaceChildren(h("div.entrada", {}, h("form.tarjeta-entrada", { onSubmit: (e) => { e.preventDefault(); ir.click(); } },
+      marcaEntrada("M.YNTHN en Cloudflare", "Un servidor nuevo y siempre prendido. Crea la cuenta del dueño (yonathanpg) para administrarlo."),
+      campo("Contraseña", c1, "Mínimo 8 caracteres. Mejor una frase larga."), campo("Repítela", c2), ir, msg,
+      h("small", { text: "También puedes crearla desde el editor: «Mi cuenta» → Crear cuenta con el usuario yonathanpg." }))));
+    c1.focus();
   }
 
   function pantallaEntrar(modo = "entrar") {
@@ -256,7 +193,7 @@
 
   function pintarApp() {
     const esAdmin = YO.rol === "admin";
-    if (INFO.cloudflare) { const i = VISTAS.findIndex((v) => v[0] === "github"); if (i >= 0) VISTAS.splice(i, 1, ["traer", "Traer de Termux", "mudar", true]); }
+    if (INFO.cloudflare) { const i = VISTAS.findIndex((v) => v[0] === "github"); if (i >= 0) VISTAS.splice(i, 1); }
     const lado = h("nav.lado", { "aria-label": "Secciones" },
       h("div.marca", {}, h("i"), h("div", {}, h("b", { text: "My Love Pages" }), h("small", { text: `${INFO.nombre || "M.YNTHN"} · ${YO.usuario}${esAdmin ? " · admin" : ""}` }))),
       VISTAS.filter((v) => !v[3] || esAdmin).map(([id, t, icono]) => {
@@ -279,7 +216,7 @@
     for (const b of document.querySelectorAll(".nav")) b.classList.toggle("on", b.dataset.v === id);
     const cont = h("section.vista");
     principal.replaceChildren(cont);
-    ({ inicio, publicaciones, proyectos, usuarios, github, ajustes, actividad, cuenta, traer })[id](cont);
+    ({ inicio, publicaciones, proyectos, usuarios, github, ajustes, actividad, cuenta })[id](cont);
     scrollTo(0, 0);
   }
   const cabeza = (titulo, texto, ...extra) => h("div.cabeza", {}, h("div", {}, h("h1", { text: titulo }), texto ? h("p", { text: texto }) : null), extra.length ? h("div.fila", {}, ...extra) : null);
@@ -367,8 +304,7 @@
         caja("Publicaciones", "pub", h("div.cifra", { text: r.publicaciones }), btn("Verlas", () => ir("publicaciones"), "chico")),
         caja("Proyectos guardados", "proy", h("div.cifra", { text: r.proyectos }), btn("Verlos", () => ir("proyectos"), "chico")),
         caja("Detallitos", "pub", h("div.cifra", {}, String(r.detallitos), h("small", { text: `· ${r.parejas} ${r.parejas === 1 ? "pareja vinculada" : "parejas vinculadas"}` }))),
-        caja("Cuentas", "usuarios", h("div.cifra", {}, String(r.cuentas.usuarios)), btn("Ver cuentas", () => ir("usuarios"), "chico")),
-        caja("Traer de Termux", "mudar", h("p", { text: "Copia aquí todo lo del servidor de Termux." }), btn("Abrir", () => ir("traer"), "chico")));
+        caja("Cuentas", "usuarios", h("div.cifra", {}, String(r.cuentas.usuarios)), btn("Ver cuentas", () => ir("usuarios"), "chico")));
       return;
     }
     zona.replaceChildren(
@@ -571,17 +507,17 @@
       try {
         await api("admin/ajustes", { method: "PUT", body: { nombre: nombre.value, tunel: tunel.value, url_publica: urlFija.value.trim(), anunciar: anunciar.checked, permitir_local: local.checked, origenes: origenes.value.split(/\s+/).filter(Boolean), max_subida_mb: +maxMb.value, cuota_mb: +cuota.value, max_usuarios: +maxUs.value, max_publicaciones: +maxPub.value, copias_por_proyecto: +copias.value } });
         INFO = await api("info"); aviso("Guardado", "ok");
-        if (tunel.value !== a.tunel) { await api("admin/tunel/reiniciar", { method: "POST", body: {} }); aviso(tunel.value === "cloudflare" ? "Abriendo el túnel…" : "Túnel cerrado"); }
+        if (!INFO.cloudflare && tunel.value !== a.tunel) { await api("admin/tunel/reiniciar", { method: "POST", body: {} }); aviso(tunel.value === "cloudflare" ? "Abriendo el túnel…" : "Túnel cerrado"); }
       } catch (e) { aviso(e.message, "mal"); }
     }, "primario", "ok");
     c.append(h("div.rejilla", {},
-      caja("General", "ajustes", campo("Nombre del servidor", nombre), campo("Tamaño máximo de una subida (MB)", maxMb, "Un librito con vídeos pesa más. El teléfono tiene que tener ese espacio libre.")),
+      caja("General", "ajustes", campo("Nombre del servidor", nombre), campo("Tamaño máximo de una subida (MB)", maxMb, INFO.cloudflare ? "Cloudflare acepta hasta 95 MB por subida en el plan gratuito." : "Un librito con vídeos pesa más. El teléfono tiene que tener ese espacio libre.")),
       caja("Para todos los usuarios", "usuarios",
         campo("Espacio por usuario (MB)", cuota, "Su nube (libritos con sus fotos, música y videos, y sus copias) + detallitos enviados. Tú (administrador) no tienes tope."),
         campo("Copias que se guardan de cada proyecto", copias, "Cada vez que alguien guarda a mano se hace una copia; se quedan las más nuevas."),
         campo("Páginas publicadas por usuario", maxPub),
         campo("Cuentas como máximo", maxUs)),
-      caja("Dirección en internet", "enlace", campo("Túnel", tunel, "Instala cloudflared en Termux: pkg install cloudflared"), campo("Dirección fija (si tienes una)", urlFija, "Si usas un túnel con nombre o tu dominio. Gana sobre la del túnel rápido."),
+      INFO.cloudflare ? null : caja("Dirección en internet", "enlace", campo("Túnel", tunel, "Instala cloudflared en Termux: pkg install cloudflared"), campo("Dirección fija (si tienes una)", urlFija, "Si usas un túnel con nombre o tu dominio. Gana sobre la del túnel rápido."),
         interruptor(anunciar, "Anunciar la dirección", "Escribe servidor.json en tu GitHub Pages para que el editor encuentre el servidor solo, aunque la dirección del túnel cambie.")),
       caja("Quién puede hablarle a la API", "llave",
         h("p", { text: `Tu GitHub Pages ya está permitido. ${INFO.sitio ? "(" + INFO.sitio + ")" : ""}` }),
