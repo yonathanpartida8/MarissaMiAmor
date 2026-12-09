@@ -1450,6 +1450,17 @@ arriba a la izquierda, sombra abajo a la derecha, vetas y adornos; lo que hace c
 | **Probado** | Sentarse en la silla, el puff y el excusado: termina sentado de bulto y se ve bien. Las 258 cosas del catálogo se leen como imagen. Prueba de la Fase 80 en celular parado y acostado: 0 fallas, 0 errores. Fotos del estudio, la cocina y el baño, normal y en 3D. |
 | **No probado en teléfonos de verdad** | Todo en Chromium con toques simulados. No hay cambios en el servidor: no hace falta `librito actualizar`. |
 
+### Fase 83: jugar en el 3D (cámara de cerca que te sigue, sin alejarse) y la luz del sol por las ventanas
+
+| | |
+| --- | --- |
+| **Jugar en el 3D** | El 3D ya no es sólo para ver: tocas el piso y tu monito camina hasta ahí (con un circulito que late donde va); tocas un mueble y lo usa igual que en la vista de siempre (se sienta en el sofá, abre el refri, prende la lámpara…); tocas a tu monito o a tu amorcito y sale su menú donde tocaste; tocas una puerta y la cruza, y el 3D se va con él al otro cuarto. Los paneles de los muebles salen encima del 3D. Si sale a un cuarto de afuera, regresa a la vista de siempre. |
+| **La cámara** | De cerca, como la casita de siempre, siguiendo a tu monito suavecito. **No se aleja**: desde ahí sólo se acerca (dos dedos, la ruedita o las teclas + y −). Arrastrar con un dedo mueve la vista para mirar por el cuarto (deja de seguirlo); el botón de en medio, abajo, te vuelve a ver. Girar: los botones de los lados, dos dedos como perilla, las flechas del teclado o, con el mouse, el botón derecho (o Mayúsculas). Al soltar, el giro se acomoda en su ángulo exacto. |
+| **Cómo sabe qué tocaste** | Cada cosa que se pinta guarda dónde quedó (con su transformación); el toque busca la de más enfrente y revisa que haya pintado ahí (no su cuadro vacío). Si no hay nada, el toque se lleva al piso del cuarto (al revés de la proyección) y se camina a lo libre más cercano (`irAlPiso` en index.js). |
+| **Más bonito** | De día, por las ventanas de la pared de atrás entra la luz del sol y cae en el piso (más larga y naranja en la tarde; si cierras la cortina, no entra). Arriba de las paredes, una moldura con su filo y su sombrita. |
+| **Probado** | Prueba nueva (`jugar en el 3D`) en compu, celular parado y acostado: tocar el piso lo hace caminar, tocar a tu monito abre su menú, tocar el sofá lo sienta, arrastrar mueve la vista y el botón lo vuelve a centrar, no se puede alejar (sí acercar), y tocar una puerta lo lleva al otro cuarto con el 3D abierto. Prueba de la Fase 80 en compu y celular: 0 fallas. 0 errores. |
+| **No probado en teléfonos de verdad** | Todo en Chromium con toques simulados. No hay cambios en el servidor: no hace falta `librito actualizar`. |
+
 ## Cómo está hecho
 
 ```

@@ -2447,6 +2447,19 @@ export class Casita {
     if (d.lugares) { this.usarLugar(o); return; }
     rebote(r.n); this.sonar("pop", { volumen: 0.6 });
   }
+  /** (Fase 83) Caminar a un punto del piso (desde el 3D): a lo libre más cercano, con la flechita y avisándole a tu amorcito. */
+  irAlPiso(gx, y) {
+    const c = this.vistaCuarto, x0 = inicioDe(c);
+    this.cerrarMenu();
+    const [ax, ay] = this.nav.libre(c, lim(gx, x0 + 20, x0 + cuarto(c).w - 20), lim(y, FONDO, frenteDe(c)));
+    this.yo._trote = this.yo._embiste = false;
+    this._flecha(ax, ay);
+    if (["barrer", "trapear", "aspirar"].includes(this.herramienta())) this._caminar(this.yo, ax, ay, () => this._limpiar());
+    else this._caminar(this.yo, ax, ay);
+    this.yo.orden++;
+    this._mandarYo({ accion: "", mueble: "" });
+    return [ax, ay];
+  }
   _menuYo() {
     const m = this.yo, ops = GESTOS.map(([k, t]) => [k, t, () => this.gesto(m, k)]);
     ops.unshift(["decir", "Decir algo", () => this.mensajes.barra(true)]);   // (lo más fácil: tocarte y escribir; lo del momento va antes)
