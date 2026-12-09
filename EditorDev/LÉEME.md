@@ -1461,6 +1461,32 @@ arriba a la izquierda, sombra abajo a la derecha, vetas y adornos; lo que hace c
 | **Probado** | Prueba nueva (`jugar en el 3D`) en compu, celular parado y acostado: tocar el piso lo hace caminar, tocar a tu monito abre su menú, tocar el sofá lo sienta, arrastrar mueve la vista y el botón lo vuelve a centrar, no se puede alejar (sí acercar), y tocar una puerta lo lleva al otro cuarto con el 3D abierto. Prueba de la Fase 80 en compu y celular: 0 fallas. 0 errores. |
 | **No probado en teléfonos de verdad** | Todo en Chromium con toques simulados. No hay cambios en el servidor: no hace falta `librito actualizar`. |
 
+### Fase 84: M.YNTHN se muda a Cloudflare (adiós Termux)
+
+El servidor ya no vive en un teléfono: ahora es un **Worker de Cloudflare** (el proyecto «marissamiamor» que
+se despliega solo desde esta rama con `npx wrangler deploy`). En una sola dirección `https://marissamiamor.<tu-subdominio>.workers.dev`
+están el librito, el editor (`/EditorDev/`), la casita y el servidor (`/api/…`), siempre prendido y gratis.
+
+- **`cloudflare/`**: `servidor.py` pasado a JavaScript, ruta por ruta (las 140): cuentas, sesiones, perfil y foto,
+  vincular, latido, chat en tiempo real (stickers, voz, dibujos encima), Dibujar Juntos, detallitos (.zip),
+  mesecitos, cositas, mensajitos rápidos, ubicación y lugares, **la casita** (con su espera de 25 s y la voz en vivo),
+  la nube (subidas por partes que se pueden seguir), proyectos, publicaciones (se sirven en `/p/<enlace>/`, ya sin
+  GitHub) y el panel. Responde **igual** que el de Termux (lo comprobé con la misma prueba contra los dos).
+- **Todo se guarda en un Durable Object con SQLite** (las mismas tablas de `servidor.py`, con índices extra para
+  que cada consulta lea poquito y quepa en el plan gratuito). Las fotos, stickers, audios y archivos de la nube van
+  dentro de la misma base, en pedazos de 2 MB.
+- **La mudanza**: abre `…workers.dev/panel/`, escribe la dirección de tu servidor de Termux (`librito estado`) y la
+  contraseña de la cuenta del dueño, y toca «Traer todo». Se pide lo mismo que pedía un teléfono nuevo al «traer el
+  servidor» (cuentas, **sesiones abiertas**, chats, casita, nube, fotos, detallitos y **la llave de las notificaciones**),
+  se acomoda aquí y el de Termux se da por relevado y se apaga solo. Nadie tiene que volver a entrar ni a prender
+  los avisos. Mientras no llegan los datos, el servidor nuevo contesta «se está mudando» (así nadie pierde su sesión
+  ni crea una cuenta que luego se borraría). Si no hay nada que traer, en la misma página está «Empezar de cero».
+- **Sin llaves en el código**: la contraseña del dueño sólo viaja para pedirle los datos a Termux; las contraseñas que
+  llegan con scrypt se rehacen con PBKDF2 al primer acierto; la llave VAPID vive en la base del Durable Object.
+- `servidor.json` lo contesta el Worker (con su propia dirección) y el de GitHub apunta a Cloudflare: el librito, el
+  editor y la app de Android lo encuentran solos.
+- `servidor/` (Termux) se queda en el repositorio por si algún día hace falta, pero ya no se usa.
+
 ## Cómo está hecho
 
 ```

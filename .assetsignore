@@ -1,0 +1,22 @@
+# Lo que NO se publica como página en Cloudflare (el código del servidor, la app de Android, herramientas…).
+.git
+.github
+.claude
+.wrangler
+.gitignore
+.nojekyll
+.assetsignore
+.giphy-clave
+node_modules
+wrangler.jsonc
+cloudflare
+android
+herramientas
+librito-datos
+servidor/*.py
+servidor/*.sh
+servidor/*.md
+servidor/datos
+**/__pycache__
+**/*.py
+**/__dbg.html

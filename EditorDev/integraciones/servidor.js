@@ -1,6 +1,6 @@
 /**
- * M.YNTHN — el servidor del librito (servidor/ en el repositorio, corriendo en
- * un teléfono con Termux). Es el mismo para TODOS: cada quien entra sólo con su
+ * M.YNTHN — el servidor del librito (cloudflare/ en el repositorio, en Cloudflare;
+ * antes servidor/ en un teléfono con Termux). Es el mismo para TODOS: cada quien entra sólo con su
  * usuario y su contraseña, y desde ahí publica, guarda copias de sus proyectos
  * y se manda Detallitos con su amorcito.
  *
@@ -114,7 +114,7 @@ export async function asegurarUrl(forzar = false) {
   return buscando;
 }
 
-const DORMIDO = `${NOMBRE} no contesta ahora mismo (el teléfono del servidor puede estar apagado o sin internet). Tus cosas siguen guardadas en este aparato; inténtalo en un ratito.`;
+const DORMIDO = `${NOMBRE} no contesta ahora mismo (puede que este aparato o el servidor estén sin internet). Tus cosas siguen guardadas en este aparato; inténtalo en un ratito.`;
 
 /**
  * Lo mismo pedido dos veces a la vez (dos pantallas que preguntan lo mismo) viaja UNA sola vez:

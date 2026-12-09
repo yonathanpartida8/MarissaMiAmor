@@ -1,0 +1,25 @@
+// M.YNTHN en Cloudflare (Fase 84): el librito, el editor y el servidor en una sola dirección.
+//   · Lo que es página (el librito, EditorDev, la casita…) se sirve tal cual desde este repositorio.
+//   · /api/…, /m/…, /d/…, /p/… y /servidor.json los atiende el Worker (cloudflare/worker.js), que guarda
+//     TODO (cuentas, chats, casita, nube, fotos) en un Durable Object con SQLite: plan gratuito, sin nada
+//     que instalar y sin llaves en el código.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "marissamiamor",
+  "main": "cloudflare/worker.js",
+  "compatibility_date": "2025-11-01",
+  "assets": {
+    "directory": "./",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/servidor.json", "/m/*", "/d/*", "/p/*", "/panel", "/panel/*"]
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "BASE", "class_name": "Base" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Base"] }],
+  "vars": {
+    "REPO": "yonathanpartida8/MarissaMiAmor",
+    "RAMA": "claude/interactive-love-book-redesign-5p93fv"
+  },
+  "observability": { "enabled": true }
+}

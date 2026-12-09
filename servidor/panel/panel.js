@@ -100,7 +100,7 @@
   async function arrancar() {
     try { INFO = await api("info"); } catch (e) { RAIZ.replaceChildren(h("div.entrada", {}, h("div.tarjeta-entrada", {}, h("h1", { text: "No hay servidor" }), h("p", { text: e.message })))); return; }
     document.title = INFO.nombre || "M.YNTHN";
-    if (!INFO.instalado) return pantallaInstalar();
+    if (!INFO.instalado) return INFO.cloudflare ? pantallaTraer() : pantallaInstalar();
     try { YO = (await api("yo")).usuario; } catch (e) { YO = null; }
     if (!YO) return pantallaEntrar();
     pintarApp();
@@ -132,6 +132,77 @@
       campo("Contraseña", c1, "Mínimo 8 caracteres. Mejor una frase larga."),
       campo("Repítela", c2), ir, msg)));
     (local ? usuario : codigo).focus();
+  }
+
+  /* ── Cloudflare (Fase 84): traer TODO desde el servidor de Termux (cuentas, chats, casita, nube…) ── */
+  function formTraer(alTerminar) {
+    const url = h("input", { type: "url", inputmode: "url", autocapitalize: "none", spellcheck: "false", placeholder: "https://…trycloudflare.com", value: "https://studying-salmon-counter-discussed.trycloudflare.com" });
+    const usuario = h("input", { autocomplete: "username", autocapitalize: "none", value: "yonathanpg" });
+    const clave = h("input", { type: "password", autocomplete: "current-password" });
+    const lista = h("ul.pasos-traer"), msg = h("p.mensaje");
+    const ir = btn("Traer todo", async () => {
+      ir.disabled = true; msg.className = "mensaje"; msg.textContent = ""; lista.replaceChildren();
+      const paso = (t) => { const li = h("li", { text: t }); lista.append(li); return li; };
+      try {
+        const r = await fetch("/api/dueno/traer", { method: "POST", credentials: "same-origin", cache: "no-store",
+          headers: { "Content-Type": "application/json", "X-Librito": "panel" }, body: JSON.stringify({ url: url.value.trim(), usuario: usuario.value.trim(), contrasena: clave.value }) });
+        if (!r.ok) { let d = {}; try { d = await r.json(); } catch (e) { /* nada */ } throw new Error(d.error || `El servidor contestó ${r.status}`); }
+        const lector = r.body.getReader(), td = new TextDecoder();
+        let resto = "", fin = null;
+        for (;;) {
+          const { done, value } = await lector.read();
+          if (done) break;
+          resto += td.decode(value, { stream: true });
+          let i;
+          while ((i = resto.indexOf("\n")) >= 0) {
+            const linea = resto.slice(0, i); resto = resto.slice(i + 1);
+            if (!linea.trim()) continue;
+            const d = JSON.parse(linea);
+            if (d.paso) paso(d.paso);
+            if (d.error) throw new Error(d.error);
+            if (d.listo) fin = d;
+          }
+        }
+        if (!fin) throw new Error("Se cortó la conexión antes de terminar. Vuelve a intentarlo (no se pierde nada en Termux).");
+        clave.value = "";
+        msg.className = "mensaje bien";
+        msg.textContent = `¡Listo! Llegaron ${fin.usuarios} cuentas, ${fin.mensajes} mensajitos y ${fin.archivos} archivos (${fin.mb} MB).` +
+          (fin.avisos ? " Las notificaciones siguen igual." : "") + (fin.apagado ? " El servidor de Termux ya se apagó: desde ahora todo vive aquí." : "");
+        aviso("Todo llegó a Cloudflare", "ok");
+        alTerminar?.(fin);
+      } catch (e) { msg.textContent = e.message; }
+      ir.disabled = false;
+    }, "primario ancho", "mudar");
+    const form = h("form.traer", { onSubmit: (e) => { e.preventDefault(); ir.click(); } },
+      campo("Dirección del servidor de Termux", url, "En Termux escribe «librito estado» y copia la dirección https. El servidor tiene que estar prendido."),
+      campo("Cuenta del dueño", usuario), campo("Contraseña del dueño", clave, "Se usa sólo para pedirle los datos a Termux; no se guarda."),
+      ir, lista, msg);
+    return form;
+  }
+
+  function pantallaTraer() {
+    const c1 = h("input", { type: "password", autocomplete: "new-password" }), c2 = h("input", { type: "password", autocomplete: "new-password" });
+    const msg = h("p.mensaje");
+    const nuevo = btn("Empezar de cero", async () => {
+      if (c1.value !== c2.value) { msg.textContent = "Las contraseñas no coinciden."; return; }
+      try { const r = await api("instalar", { method: "POST", body: { usuario: "yonathanpg", contrasena: c1.value, cliente: "panel" } }); YO = r.usuario; INFO.instalado = true; pintarApp(); }
+      catch (e) { msg.textContent = e.message; }
+    }, "ancho");
+    RAIZ.replaceChildren(h("div.entrada", {}, h("div.tarjeta-entrada", {},
+      marcaEntrada("M.YNTHN en Cloudflare", "Trae todo lo que tenías en Termux: cuentas, mensajitos, la casita, la nube y las fotos."),
+      formTraer(() => setTimeout(arrancar, 2500)),
+      h("details", {}, h("summary", { text: "¿Sin servidor en Termux? Empezar de cero" }),
+        campo("Contraseña nueva para «yonathanpg»", c1, "Mínimo 8 caracteres."), campo("Repítela", c2), nuevo, msg))));
+  }
+
+  async function traer(c) {
+    c.append(cabeza("Traer de Termux", "Copia aquí todo lo del servidor de Termux. Lo que hay ahora en Cloudflare se reemplaza por lo de Termux."));
+    let estado = null;
+    try { estado = await api("dueno/traer"); } catch (e) { /* nada */ }
+    const u = estado && estado.ultima;
+    c.append(h("div.rejilla", {},
+      u ? caja("La última vez", "ok", h("p", { text: `${new Date(u.en).toLocaleString()}: ${u.usuarios} cuentas, ${u.mensajes} mensajitos, ${u.archivos} archivos (${u.mb} MB).` }), h("small", { text: `Desde ${u.de}` })) : null,
+      caja("Traer todo otra vez", "mudar", formTraer(() => {}))));
   }
 
   function pantallaEntrar(modo = "entrar") {
@@ -176,6 +247,7 @@
 
   function pintarApp() {
     const esAdmin = YO.rol === "admin";
+    if (INFO.cloudflare) { const i = VISTAS.findIndex((v) => v[0] === "github"); if (i >= 0) VISTAS.splice(i, 1, ["traer", "Traer de Termux", "mudar", true]); }
     const lado = h("nav.lado", { "aria-label": "Secciones" },
       h("div.marca", {}, h("i"), h("div", {}, h("b", { text: "My Love Pages" }), h("small", { text: `${INFO.nombre || "M.YNTHN"} · ${YO.usuario}${esAdmin ? " · admin" : ""}` }))),
       VISTAS.filter((v) => !v[3] || esAdmin).map(([id, t, icono]) => {
@@ -198,7 +270,7 @@
     for (const b of document.querySelectorAll(".nav")) b.classList.toggle("on", b.dataset.v === id);
     const cont = h("section.vista");
     principal.replaceChildren(cont);
-    ({ inicio, publicaciones, proyectos, usuarios, github, ajustes, actividad, cuenta })[id](cont);
+    ({ inicio, publicaciones, proyectos, usuarios, github, ajustes, actividad, cuenta, traer })[id](cont);
     scrollTo(0, 0);
   }
   const cabeza = (titulo, texto, ...extra) => h("div.cabeza", {}, h("div", {}, h("h1", { text: titulo }), texto ? h("p", { text: texto }) : null), extra.length ? h("div.fila", {}, ...extra) : null);
@@ -275,6 +347,21 @@
     const d = r.disco, total = d.total || 1;
     const seg = (cls, v) => { const i = h("i." + cls); i.style.width = Math.max(v > 0 ? 0.6 : 0, (v / total) * 100) + "%"; return i; };
     const otros = Math.max(0, d.telefono_usado - d.publicaciones - d.proyectos - (d.detallitos || 0) - d.base);
+    if (r.cloudflare) {
+      zona.replaceChildren(
+        h("div.caja.destacada.ancha", {}, h("h2", { html: ico("enlace") + "<span>Tu servidor en Cloudflare</span>" }),
+          h("p", { text: "Siempre prendido, sin teléfono ni túnel. El librito y el editor lo encuentran solos en esta misma dirección." }),
+          h("div.url", {}, h("span", { text: url })),
+          h("div.fila", {}, btn("Copiar", () => copiar(url), "chico", "copiar"), h("a.btn.chico.primario", { href: url + "/EditorDev/", target: "_blank", rel: "noopener", text: "Abrir el editor" }))),
+        caja("Almacenamiento", "disco", h("div.cifra", {}, peso(d.base), h("small", { text: `de ${peso(d.total)} gratis` })),
+          h("small", { text: `Nube ${peso(d.nube)} · Detallitos ${peso(d.detallitos)} · Publicaciones ${peso(d.publicaciones)} · Proyectos ${peso(d.proyectos)}` })),
+        caja("Publicaciones", "pub", h("div.cifra", { text: r.publicaciones }), btn("Verlas", () => ir("publicaciones"), "chico")),
+        caja("Proyectos guardados", "proy", h("div.cifra", { text: r.proyectos }), btn("Verlos", () => ir("proyectos"), "chico")),
+        caja("Detallitos", "pub", h("div.cifra", {}, String(r.detallitos), h("small", { text: `· ${r.parejas} ${r.parejas === 1 ? "pareja vinculada" : "parejas vinculadas"}` }))),
+        caja("Cuentas", "usuarios", h("div.cifra", {}, String(r.cuentas.usuarios)), btn("Ver cuentas", () => ir("usuarios"), "chico")),
+        caja("Traer de Termux", "mudar", h("p", { text: "Copia aquí todo lo del servidor de Termux." }), btn("Abrir", () => ir("traer"), "chico")));
+      return;
+    }
     zona.replaceChildren(
       r.otro && r.otro.url ? h("div.caja.alerta.ancha", {}, h("h2", { html: ico("mudar") + "<span>Otro teléfono es el servidor</span>" }),
         h("p", { text: `${r.otro.url} contesta con los datos de siempre, así que este no le quita la dirección (para que nadie se quede sin sus cuentas).` }),

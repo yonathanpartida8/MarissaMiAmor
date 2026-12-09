@@ -7,3 +7,7 @@ noche-estrellada/__dbg.html
 librito-datos/
 servidor/datos/
 servidor/**/__pycache__/
+
+# Cloudflare (wrangler dev): estado local de pruebas.
+.wrangler/
+node_modules/

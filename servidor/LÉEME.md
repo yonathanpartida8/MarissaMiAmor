@@ -1,5 +1,9 @@
 # M.YNTHN — el servidor de My Love Pages (Termux)
 
+> **Desde la Fase 84, M.YNTHN vive en Cloudflare** (ver `cloudflare/LÉEME.md`): siempre prendido, sin teléfono ni
+> túnel. Para pasar todo lo de aquí allá: abre `https://marissamiamor.<tu-subdominio>.workers.dev/panel/` con este
+> servidor prendido y toca «Traer todo». Lo de abajo queda como referencia del servidor de Termux.
+
 **M.YNTHN** es el servidor **público** del editor de libritos: vive en tu
 teléfono viejo con Termux y atiende a **todas** las personas que usan el
 editor, estén donde estén. Cada quien sólo crea su **usuario y contraseña**

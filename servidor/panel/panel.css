@@ -214,3 +214,12 @@ body { background:
 .anillo b { font-size: clamp(18px, 4.6vw, 24px); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
 .anillo small { font-size: 11px; margin-top: 3px; }
 @media (prefers-reduced-motion: reduce) { .caja, .anillo, .lado .marca i { animation: none; } }
+
+/* Fase 84: traer todo desde Termux (Cloudflare) */
+.traer { display: grid; gap: 12px; }
+.pasos-traer { margin: 0; padding-left: 20px; display: grid; gap: 4px; color: var(--suave, #8a7a85); font-size: 14px; }
+.pasos-traer:empty { display: none; }
+.pasos-traer li:last-child { color: inherit; font-weight: 600; }
+.tarjeta-entrada details { margin-top: 18px; }
+.tarjeta-entrada details summary { cursor: pointer; color: var(--suave, #8a7a85); margin-bottom: 10px; }
+.tarjeta-entrada details[open] { display: grid; gap: 12px; }
