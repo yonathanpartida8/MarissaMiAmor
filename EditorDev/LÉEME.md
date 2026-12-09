@@ -1481,6 +1481,12 @@ están el librito, el editor (`/EditorDev/`), la casita y el servidor (`/api/…
   se acomoda aquí (de las copias completas de cada proyecto sólo llega la más nueva, para no llenar el espacio gratis) y el de Termux se da por relevado y se apaga solo. Nadie tiene que volver a entrar ni a prender
   los avisos. Mientras no llegan los datos, el servidor nuevo contesta «se está mudando» (así nadie pierde su sesión
   ni crea una cuenta que luego se borraría). Si no hay nada que traer, en la misma página está «Empezar de cero».
+- **La mudanza desde el teléfono** (lo más fácil, sin túnel ni panel): en Termux se pega UNA línea
+  (`curl -fsSL https://raw.githubusercontent.com/yonathanpartida8/MarissaMiAmor/claude/interactive-love-book-redesign-5p93fv/servidor/mudar.py -o ~/mudar.py && python ~/mudar.py`,
+  o `librito mudar`). Lee `~/librito-datos` directo (no hace falta que el servidor ni el túnel estén prendidos), pide la
+  contraseña del dueño (se comprueba con la base, no se guarda), manda la base y luego cada archivo a pedazos de 16 MB
+  (si se corta el internet, sigue), apaga el servidor de Termux, lo deja relevado (`librito iniciar` ya no lo prende) y
+  quita el arranque automático. Los datos del teléfono no se borran: quedan como respaldo.
 - **Sin llaves en el código**: la contraseña del dueño sólo viaja para pedirle los datos a Termux; las contraseñas que
   llegan con scrypt se rehacen con PBKDF2 al primer acierto; la llave VAPID vive en la base del Durable Object.
 - `servidor.json` lo contesta el Worker (con su propia dirección) y el de GitHub apunta a Cloudflare: el librito, el

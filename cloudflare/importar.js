@@ -4,7 +4,7 @@
  * que pedía un teléfono nuevo al «traer el servidor» (/api/dueno/traspaso, con la contraseña del dueño), que
  * es un .tar con su base SQLite y sus archivos. Al terminar, el de Termux se da por relevado y se apaga solo.
  */
-import { Falla, DUENO, ahora, iso, nombreDueno, rutaSegura } from "./util.js";
+import { Falla, DUENO, ahora, iso, nombreDueno, rutaSegura, deb64, sha256, tokenUrl } from "./util.js";
 import { abrirCaja, jwkDeEscalar, verificar, hashear } from "./cripto.js";
 import { TABLAS } from "./base.js";
 import { codigoLibre } from "./rutas/cuentas.js";
@@ -203,6 +203,69 @@ function proyectosNuevos(b) {
 const CARPETAS = ["nube/", "fotos/", "mensajitos-media/", "detallitos/", "proyectos/", "publicaciones/"];
 const SIN_TRAER = new Set(["actividad"]);   // (el registro de actividad no hace falta)
 
+/** Borra lo de aquí (se quedan la llave y los ajustes de este servidor) para recibir lo de Termux. */
+export function vaciar(B) {
+  for (const t of TABLAS) B.sql.exec(`DELETE FROM ${t}`);
+  B._instalado = false;
+  B.sql.exec("DELETE FROM fs_partes");
+  B.sql.exec("DELETE FROM fs");
+  B.sql.exec("DELETE FROM trabajos");
+}
+
+/** Pone las tablas de la base de Termux, sus ajustes, la llave de los avisos y deja al dueño como administrador. */
+export async function acomodarBase(B, { base, config, llave, secretos, usuario, contrasena }) {
+  const db = leerSqlite(base), cuenta = {};
+  for (const t of TABLAS) {
+    const src = db.tablas[t];
+    if (!src || SIN_TRAER.has(t)) continue;
+    const cols = columnas(src.sql), destino = new Set(B.sql.exec(`SELECT * FROM ${t} LIMIT 0`).columnNames);
+    const usar = cols.map((c, i) => [c, i]).filter(([c]) => destino.has(c.nombre));
+    const ins = `INSERT OR REPLACE INTO ${t}(${usar.map(([c]) => c.nombre).join(",")}) VALUES(${usar.map(() => "?").join(",")})`;
+    let n = 0;
+    for (const [rowid, vals] of db.filas(src.raiz)) {
+      const fila = usar.map(([c, i]) => (c.rowid ? rowid : i < vals.length ? vals[i] : c.defecto));
+      const o = Object.fromEntries(usar.map(([c], k) => [c.nombre, fila[k]]));
+      if (t === "sesiones" && !(o.expira > ahora())) continue;
+      if ((t === "trazos" || t === "dibujos") && o.borrado) continue;
+      B.sql.exec(ins, ...fila);
+      n++;
+    }
+    cuenta[t] = n;
+  }
+  // Los ajustes que sí aplican aquí (lo del teléfono, el túnel y GitHub, no).
+  if (config && typeof config === "object") {
+    const aj = {};
+    for (const k of ["nombre", "registro", "origenes", "permitir_local", "max_usuarios", "cuota_mb", "max_publicaciones", "copias_por_proyecto"]) if (k in config) aj[k] = config[k];
+    B.ajPoner(aj);
+  }
+  // La llave de las notificaciones: así los aparatos siguen recibiendo avisos sin volver a prenderlos.
+  let avisos = false;
+  const caja = await abrirCaja(llave, secretos);
+  if (caja && /^[0-9a-f]{1,64}$/.test(caja.vapid || "")) { B.ajPoner({ vapid_jwk: jwkDeEscalar(caja.vapid) }); avisos = true; }
+  // La contraseña del dueño queda rehecha aquí (entrar será más rápido) y su cuenta, de administrador.
+  const du = B.uno("SELECT * FROM usuarios WHERE usuario=?", usuario);
+  if (du) {
+    const [ok] = await verificar(contrasena, du.hash);
+    if (ok) B.x("UPDATE usuarios SET hash=?, rol='admin', estado='activo' WHERE id=?", await hashear(contrasena), du.id);
+  }
+  for (const u of B.q("SELECT id FROM usuarios WHERE codigo_amor IS NULL")) B.x("UPDATE usuarios SET codigo_amor=? WHERE id=?", codigoLibre(B), u.id);
+  B._instalado = false;
+  return { cuenta, avisos };
+}
+
+/** Cuando ya llegaron los archivos: lo publicado queda en /p/, las copias de proyectos sin archivo se quitan. */
+export function cerrarMudanza(B, h, cuenta = {}) {
+  for (const p of B.q("SELECT id, usuario_id, ruta FROM proyectos")) {
+    if (!B.fs.existe(p.ruta ? `proyectos/${p.ruta}` : `proyectos/${p.usuario_id}/${p.id}.zip`)) { B.x("DELETE FROM proyectos WHERE id=?", p.id); if (cuenta.proyectos) cuenta.proyectos--; }
+  }
+  for (const p of B.q("SELECT slug FROM publicaciones WHERE estado<>'publicada'")) {
+    if (B.fs.existe(`publicaciones/${p.slug}/index.html`)) B.x("UPDATE publicaciones SET estado='publicada', enlace=?, error='' WHERE slug=?", `${B.urlPublica() || h.miOrigen()}/p/${p.slug}/`, p.slug);
+  }
+  B.casaV.clear();
+  B.chatCambio();
+  B.dibujoCambio();
+}
+
 /** POST /api/dueno/traer { url, contrasena } → avance en líneas JSON mientras se trae todo. */
 export async function servirMudanza(B, h) {
   if (B.mudanza) throw new Falla("Ya se está trayendo todo de Termux: espera a que termine.", 409);
@@ -262,11 +325,7 @@ async function mudar(B, h, url, usuario, contrasena, apagar, decir) {
   try {
     // Lo de aquí se borra (se queda la llave de este servidor y sus ajustes) y se pone lo de Termux.
     await decir({ paso: "Preparando este servidor…" });
-    for (const t of TABLAS) B.sql.exec(`DELETE FROM ${t}`);
-    B._instalado = false;
-    B.sql.exec("DELETE FROM fs_partes");
-    B.sql.exec("DELETE FROM fs");
-    B.sql.exec("DELETE FROM trabajos");
+    vaciar(B);
 
     const L = new Lector(r.body);
     let proyectosQueVan = null, base = null, config = null, llave = null, secretos = null, nArch = 0, bytes = 0, largo = null, ultimoAviso = 0;
@@ -307,53 +366,8 @@ async function mudar(B, h, url, usuario, contrasena, apagar, decir) {
     if (!base) throw new Falla("La copia de Termux no trajo su base de datos.", 502);
 
     await decir({ paso: `Acomodando las cuentas, chats y la casita (${(base.length / 1048576).toFixed(1)} MB)…` });
-    const db = leerSqlite(base), cuenta = {};
-    for (const t of TABLAS) {
-      const src = db.tablas[t];
-      if (!src || SIN_TRAER.has(t)) continue;
-      const cols = columnas(src.sql), destino = new Set(B.sql.exec(`SELECT * FROM ${t} LIMIT 0`).columnNames);
-      const usar = cols.map((c, i) => [c, i]).filter(([c]) => destino.has(c.nombre));
-      const ins = `INSERT OR REPLACE INTO ${t}(${usar.map(([c]) => c.nombre).join(",")}) VALUES(${usar.map(() => "?").join(",")})`;
-      let n = 0;
-      for (const [rowid, vals] of db.filas(src.raiz)) {
-        const fila = usar.map(([c, i]) => (c.rowid ? rowid : i < vals.length ? vals[i] : c.defecto));
-        const o = Object.fromEntries(usar.map(([c], k) => [c.nombre, fila[k]]));
-        if (t === "sesiones" && !(o.expira > ahora())) continue;
-        if ((t === "trazos" || t === "dibujos") && o.borrado) continue;
-        B.sql.exec(ins, ...fila);
-        n++;
-      }
-      cuenta[t] = n;
-      // De las copias completas de cada proyecto (.zip) sólo llega la más nueva: así no se llena el espacio gratis.
-      if (t === "proyectos") for (const p of B.q("SELECT id, usuario_id, ruta FROM proyectos")) {
-        if (!B.fs.existe(p.ruta ? `proyectos/${p.ruta}` : `proyectos/${p.usuario_id}/${p.id}.zip`)) { B.x("DELETE FROM proyectos WHERE id=?", p.id); cuenta[t]--; }
-      }
-    }
-
-    // Los ajustes que sí aplican aquí (lo del teléfono, el túnel y GitHub, no).
-    if (config && typeof config === "object") {
-      const aj = {};
-      for (const k of ["nombre", "registro", "origenes", "permitir_local", "max_usuarios", "cuota_mb", "max_publicaciones", "copias_por_proyecto"]) if (k in config) aj[k] = config[k];
-      B.ajPoner(aj);
-    }
-    // La llave de las notificaciones: así los aparatos siguen recibiendo avisos sin volver a prenderlos.
-    let avisos = false;
-    const caja = await abrirCaja(llave, secretos);
-    if (caja && /^[0-9a-f]{1,64}$/.test(caja.vapid || "")) { B.ajPoner({ vapid_jwk: jwkDeEscalar(caja.vapid) }); avisos = true; }
-    // La contraseña del dueño queda rehecha aquí (entrar será más rápido).
-    const du = B.uno("SELECT * FROM usuarios WHERE usuario=?", usuario);
-    if (du) {
-      const [ok] = await verificar(contrasena, du.hash);
-      if (ok) B.x("UPDATE usuarios SET hash=?, rol='admin', estado='activo' WHERE id=?", await hashear(contrasena), du.id);
-    }
-    // Lo que en Termux quedó «guardado aquí» (sin GitHub) aquí ya está publicado en /p/<enlace>/.
-    for (const p of B.q("SELECT slug FROM publicaciones WHERE estado<>'publicada'")) {
-      if (B.fs.existe(`publicaciones/${p.slug}/index.html`)) B.x("UPDATE publicaciones SET estado='publicada', enlace=?, error='' WHERE slug=?", `${B.urlPublica() || h.miOrigen()}/p/${p.slug}/`, p.slug);
-    }
-    for (const u of B.q("SELECT id FROM usuarios WHERE codigo_amor IS NULL")) B.x("UPDATE usuarios SET codigo_amor=? WHERE id=?", codigoLibre(B), u.id);
-    B.casaV.clear();
-    B.chatCambio();
-    B.dibujoCambio();
+    const { cuenta, avisos } = await acomodarBase(B, { base, config, llave, secretos, usuario, contrasena });
+    cerrarMudanza(B, h, cuenta);
 
     let apagado = false;
     if (apagar && relevo) {
@@ -372,3 +386,110 @@ async function mudar(B, h, url, usuario, contrasena, apagar, decir) {
     throw e;
   }
 }
+
+// ── La mudanza «empujada» desde el teléfono (servidor/mudar.py): sin túnel y sin abrir nada ──
+//   1. POST /api/dueno/recibir            un .tar chiquito con la base, config.json, llave.bin y secretos.bin
+//                                          (con la contraseña del dueño, que se comprueba con la base que llega)
+//   2. PUT  /api/dueno/recibir/archivo     cada archivo, a pedazos (?ruta=…&desde=…&tam=…)
+//   3. POST /api/dueno/recibir/fin         listo: lo publicado queda en /p/ y el resumen se guarda
+function tarChico(b) {
+  const out = {};
+  let o = 0, largo = null;
+  while (o + 512 <= b.length) {
+    const cab = b.subarray(o, o + 512);
+    if (cab.every((x) => x === 0)) break;
+    let nombre = texto0(cab.subarray(0, 100));
+    const tam = octal(cab.subarray(124, 136)), tipo = String.fromCharCode(cab[156] || 48);
+    const datos = b.subarray(o + 512, o + 512 + tam);
+    o += 512 + tam + ((512 - (tam % 512)) % 512);
+    if (tipo === "x") { largo = pax(datos).path || null; continue; }
+    if (largo) { nombre = largo; largo = null; }
+    if (tipo === "0" || tipo === "\0") out[nombre.replace(/^\.\//, "")] = datos;
+  }
+  return out;
+}
+
+function hashDe(base, usuario) {
+  const db = leerSqlite(base), t = db.tablas.usuarios;
+  if (!t) return null;
+  const cols = columnas(t.sql).map((c) => c.nombre), iu = cols.indexOf("usuario"), ih = cols.indexOf("hash");
+  for (const [, v] of db.filas(t.raiz)) if (v[iu] === usuario) return v[ih];
+  return null;
+}
+
+async function permisoMudanza(h) {
+  const m = h.B.aj("mudanza_recibir"), t = h.headers.get("X-Mudanza") || "";
+  if (!m || !t || !(m.expira > ahora()) || (await sha256(t)) !== m.hash) throw new Falla("Ese permiso para la mudanza ya no sirve: vuelve a correr la mudanza en el teléfono.", 403);
+  return m;
+}
+
+const rutaOk = (r) => rutaSegura(r) && CARPETAS.some((c) => r.startsWith(c)) && !r.startsWith("nube/tmp");
+
+export const RUTAS_RECIBIR = [
+  ["POST", "/api/dueno/recibir", "todos", async (h) => {
+    const B = h.B, ip = h.ip();
+    if (B.frenado("mudar:" + ip)) throw new Falla("Demasiados intentos. Espera unos minutos.", 429);
+    if (B.mudanza) throw new Falla("Ya hay una mudanza en camino: espera a que termine.", 409);
+    const usuario = nombreDueno(h.headers.get("X-Mudanza-Usuario") || DUENO);
+    let contrasena = "";
+    try { contrasena = new TextDecoder().decode(deb64(h.headers.get("X-Mudanza-Clave") || "")); } catch (e) { contrasena = ""; }
+    if (!contrasena) throw new Falla("Falta la contraseña de la cuenta del dueño.");
+    const e = tarChico(await h.cuerpoBytes(95 * 1024 * 1024, "La base de Termux pesa demasiado para un solo envío."));
+    const base = e["librito.db"];
+    if (!base) throw new Falla("No llegó la base de Termux (librito.db).");
+    // ¿Es de verdad el dueño? Se comprueba con la base que llega… y, si aquí ya hay cuentas, también con la de aquí.
+    const [ok] = await verificar(contrasena, hashDe(base, usuario) || "");
+    let okAqui = true;
+    if (ok && B.instalado()) {
+      const aqui = B.uno("SELECT hash FROM usuarios WHERE usuario=?", usuario);
+      [okAqui] = aqui ? await verificar(contrasena, aqui.hash) : [false];
+    }
+    if (!ok || !okAqui) {
+      B.fallo("mudar:" + ip, 5);
+      throw new Falla(ok ? "Este servidor ya tiene cuentas: la contraseña tiene que ser la del dueño de aquí." : "Esa no es la contraseña de la cuenta del dueño.", 403);
+    }
+    B.acierto("mudar:" + ip);
+    B.mudanza = { inicio: ahora() };
+    try {
+      vaciar(B);
+      let config = null;
+      try { config = e["config.json"] ? JSON.parse(new TextDecoder().decode(e["config.json"])) : null; } catch (x) { config = null; }
+      const { cuenta, avisos } = await acomodarBase(B, { base, config, llave: e["llave.bin"], secretos: e["secretos.bin"], usuario, contrasena });
+      const token = tokenUrl(24);
+      B.ajPoner({ mudanza_recibir: { hash: await sha256(token), expira: ahora() + 12 * 3600, cuenta, avisos, archivos: 0, bytes: 0 } });
+      B.actividad(usuario, "mudanza", "llegó la base de Termux", ip);
+      return h.responder(200, { token, filas: cuenta, avisos });
+    } finally { B.mudanza = null; }
+  }],
+
+  ["PUT", "/api/dueno/recibir/archivo", "todos", async (h) => {
+    const B = h.B, m = await permisoMudanza(h), q = h.params, ruta = String(q.ruta || "");
+    if (!rutaOk(ruta)) throw new Falla("Esa ruta no se acepta.", 400);
+    const desde = parseInt(q.desde || "0", 10), tam = parseInt(q.tam || "0", 10);
+    if (!(desde >= 0) || !(tam >= 0) || desde > tam) throw new Falla("desde/tam no son válidos.", 400);
+    let tengo;
+    if (tam === 0) tengo = B.fs.escribir(ruta, new Uint8Array(0));
+    else {
+      const datos = await h.cuerpoBytes(32 * 1024 * 1024, "Esa parte es demasiado grande.");
+      if (desde === 0) tengo = B.fs.escribir(ruta, datos);
+      else {
+        const ya = B.fs.tam(ruta);
+        if (ya !== desde) return h.responder(409, { error: "Esa parte no sigue a la anterior.", tengo: Math.max(0, ya) });
+        tengo = B.fs.anexar(ruta, datos);
+      }
+      if (tengo > tam) { B.fs.borrar(ruta); throw new Falla("Llegó más de lo que dijiste que pesaba."); }
+    }
+    if (tengo === tam) B.ajPoner({ mudanza_recibir: { ...m, archivos: (m.archivos || 0) + 1, bytes: (m.bytes || 0) + tam } });
+    return h.responder(200, { tengo });
+  }],
+
+  ["POST", "/api/dueno/recibir/fin", "todos", async (h) => {
+    const B = h.B, m = await permisoMudanza(h), cuenta = { ...(m.cuenta || {}) };
+    cerrarMudanza(B, h, cuenta);
+    const resumen = { de: "Termux (desde el teléfono)", en: iso(), usuarios: cuenta.usuarios || 0, mensajes: cuenta.mensajes || 0,
+      archivos: m.archivos || 0, mb: +((m.bytes || 0) / 1048576).toFixed(1), avisos: !!m.avisos, apagado: true, filas: cuenta };
+    B.ajPoner({ mudanza: resumen, mudanza_recibir: null });
+    B.actividad(DUENO, "mudanza", `${resumen.usuarios} cuentas, ${resumen.archivos} archivos`, h.ip());
+    return h.responder(200, resumen);
+  }],
+];

@@ -2,7 +2,8 @@
 
 > **Desde la Fase 84, M.YNTHN vive en Cloudflare** (ver `cloudflare/LÉEME.md`): siempre prendido, sin teléfono ni
 > túnel. Para pasar todo lo de aquí allá: abre `https://marissamiamor.yonathanpartida8.workers.dev/panel/` con este
-> servidor prendido y toca «Traer todo». Lo de abajo queda como referencia del servidor de Termux.
+> servidor prendido y toca «Traer todo». **Más fácil todavía**, en Termux: `librito mudar` (o la línea de
+> `servidor/mudar.py`): manda todo sin túnel y apaga Termux para siempre. Lo de abajo queda como referencia.
 
 **M.YNTHN** es el servidor **público** del editor de libritos: vive en tu
 teléfono viejo con Termux y atiende a **todas** las personas que usan el

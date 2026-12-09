@@ -223,3 +223,5 @@ body { background:
 .tarjeta-entrada details { margin-top: 18px; }
 .tarjeta-entrada details summary { cursor: pointer; color: var(--suave, #8a7a85); margin-bottom: 10px; }
 .tarjeta-entrada details[open] { display: grid; gap: 12px; }
+.orden-mudar { display: grid; gap: 10px; }
+.orden-mudar .url span { word-break: break-all; font-size: 12px; }

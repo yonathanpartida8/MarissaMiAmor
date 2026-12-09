@@ -15,7 +15,7 @@ import chat from "./rutas/chat.js";
 import juntos from "./rutas/juntos.js";
 import casita from "./rutas/casita.js";
 import admin from "./rutas/admin.js";
-import { servirMudanza } from "./importar.js";
+import { servirMudanza, RUTAS_RECIBIR } from "./importar.js";
 
 export const ESQUEMA = `
 CREATE TABLE IF NOT EXISTS usuarios(id INTEGER PRIMARY KEY, usuario TEXT UNIQUE NOT NULL, hash TEXT NOT NULL,
@@ -117,7 +117,7 @@ export const AJUSTES_BASE = {
   generacion: 0,
 };
 
-const RUTAS = [...cuentas, ...nube, ...detallitos, ...chat, ...juntos, ...casita, ...admin]
+const RUTAS = [...cuentas, ...nube, ...detallitos, ...chat, ...juntos, ...casita, ...admin, ...RUTAS_RECIBIR]
   .map(([metodo, patron, quien, f]) => [metodo, new RegExp("^" + patron + "$"), quien, f]);
 
 /** Lo que contesta aunque el servidor todavía no tenga sus datos. */
@@ -442,7 +442,7 @@ export class Base extends DurableObject {
       if (camino === "/api/dueno/traer" && h.metodo === "POST") return servirMudanza(this, h);
       // Mientras no lleguen los datos de Termux (o el dueño empiece de cero en /panel/), el servidor espera:
       // así nadie pierde su sesión (llega con la mudanza) ni crea una cuenta que luego se borraría.
-      if (!this.instalado() && !LIBRES.has(camino)) {
+      if (!this.instalado() && !LIBRES.has(camino) && !camino.startsWith("/api/dueno/recibir")) {
         return h.error(503, "M.YNTHN se está mudando a Cloudflare: en un ratito vuelve con todas tus cosas (no se pierde nada).");
       }
       for (const [metodo, patron, quien, f] of RUTAS) {

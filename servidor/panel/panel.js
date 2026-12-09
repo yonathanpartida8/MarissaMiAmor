@@ -180,6 +180,13 @@
     return form;
   }
 
+  // Lo más fácil: el teléfono manda todo solo (sin túnel ni panel) y apaga Termux para siempre.
+  const ORDEN_MUDAR = "curl -fsSL https://raw.githubusercontent.com/yonathanpartida8/MarissaMiAmor/claude/interactive-love-book-redesign-5p93fv/servidor/mudar.py -o ~/mudar.py && python ~/mudar.py";
+  const cajaOrden = () => h("div.orden-mudar", {},
+    h("p", { text: "Lo más fácil: abre Termux, pega esto y escribe la contraseña del dueño. Manda todo para acá y apaga Termux para siempre:" }),
+    h("div.url", {}, h("span", { text: ORDEN_MUDAR })),
+    btn("Copiar el comando", () => copiar(ORDEN_MUDAR), "chico", "copiar"));
+
   function pantallaTraer() {
     const c1 = h("input", { type: "password", autocomplete: "new-password" }), c2 = h("input", { type: "password", autocomplete: "new-password" });
     const msg = h("p.mensaje");
@@ -190,7 +197,8 @@
     }, "ancho");
     RAIZ.replaceChildren(h("div.entrada", {}, h("div.tarjeta-entrada", {},
       marcaEntrada("M.YNTHN en Cloudflare", "Trae todo lo que tenías en Termux: cuentas, mensajitos, la casita, la nube y las fotos."),
-      formTraer(() => setTimeout(arrancar, 2500)),
+      cajaOrden(),
+      h("details", {}, h("summary", { text: "O traerlo desde aquí (con el servidor de Termux prendido y su dirección)" }), formTraer(() => setTimeout(arrancar, 2500))),
       h("details", {}, h("summary", { text: "¿Sin servidor en Termux? Empezar de cero" }),
         campo("Contraseña nueva para «yonathanpg»", c1, "Mínimo 8 caracteres."), campo("Repítela", c2), nuevo, msg))));
   }
@@ -202,7 +210,8 @@
     const u = estado && estado.ultima;
     c.append(h("div.rejilla", {},
       u ? caja("La última vez", "ok", h("p", { text: `${new Date(u.en).toLocaleString()}: ${u.usuarios} cuentas, ${u.mensajes} mensajitos, ${u.archivos} archivos (${u.mb} MB).` }), h("small", { text: `Desde ${u.de}` })) : null,
-      caja("Traer todo otra vez", "mudar", formTraer(() => {}))));
+      caja("Desde el teléfono", "mudar", cajaOrden()),
+      caja("O desde aquí", "mudar", formTraer(() => {}))));
   }
 
   function pantallaEntrar(modo = "entrar") {
