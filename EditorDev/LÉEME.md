@@ -1494,6 +1494,23 @@ están el librito, el editor (`/EditorDev/`), la casita y el servidor (`/api/…
   amorcito ni los mensajitos ni la voz en vivo (eso necesita a los dos), y los textos dejan de hablar de tu pareja.
   Cuando se vinculan, su casita de los dos empieza con la que ya habías decorado.
 
+### Fase 86: la casita flota en el espacio sobre su pedazo de tierra con fósiles (3D y vista normal)
+
+- **En 3D**, la casita está sobre un pedazo de terreno: alrededor de la base asoma el pasto y sus costados son un corte
+  de la tierra en pixel art (`texTierra3d` en `texturas.js`): pasto, tierra, barro, arena y roca con grietas, raíces,
+  piedritas y, enterrados, **esqueletos de dinosaurio enteros** (uno de cuello largo y un T-rex, dibujados con su
+  columna, costillas, patas y cráneo), cráneos sueltos, amonitas, un pez fósil, huesitos, un cofre con monedas, una
+  botella con su carta, el gnomo, gusanitos y cristales rosas y azules. Cada costado de cada cuarto sale siempre igual
+  y distinto a los demás. Lo hondo se pierde en lo negro, así que nunca se ve dónde termina.
+- **Arriba y a los lados, el espacio** (`espacio3d.js`): fondo negro con estrellas en pixel que titilan (en tres capas
+  que se mueven distinto al girar, para que se sienta hondo), nebulosas suavecitas que respiran, motitas de luz que
+  suben y, de vez en cuando, una estrella fugaz. Es un lienzo aparte que siempre cubre toda la pantalla: acerques,
+  gires o muevas la cámara, no hay bordes ni recortes. Con «movimiento reducido» se queda quieto; en gráficos bajos,
+  menos estrellas, sin motitas y a menos cuadros.
+- **En la vista normal** también: detrás de la casita está el mismo espacio (a los lados en la compu o el teléfono
+  acostado, arriba del techo y al alejar con dos dedos) y debajo del cuarto sigue la tierra con sus fósiles, que se
+  acerca y se aleja junto con la casita y se pierde en lo negro.
+
 ## Cómo está hecho
 
 ```

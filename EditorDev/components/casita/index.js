@@ -59,8 +59,9 @@ import { LluviaFisica, charcoEn } from "./lluvia.js";
 import { Necesidades, NECESIDADES } from "./necesidades.js";
 import { LasTraes, VEL_TRAES } from "./traes.js";
 import { VozEnVivo, puedeVoz } from "./voz.js";
+import { Espacio3d } from "./espacio3d.js";
 import { CieloVivo } from "./cielo.js";
-import { texPared, texPiso, texLambrin, texLluvia, texCharcos, pintarFrente, texAuto, texSol, texLuna, texRayos, pintarCaja, claveTapiz, clavePiso, claveLambrin, sombraPx, conoLuzPx, texSubsuelo } from "./texturas.js";
+import { texPared, texPiso, texLambrin, texLluvia, texCharcos, pintarFrente, texAuto, texSol, texLuna, texRayos, pintarCaja, claveTapiz, clavePiso, claveLambrin, sombraPx, conoLuzPx, texSubsuelo, texTierra3d } from "./texturas.js";
 import { Luces } from "./luces.js";
 import { Puertas, hondoPuerta } from "./puertas.js";
 import { Navegacion } from "./ruta.js";
@@ -162,6 +163,12 @@ export class Casita {
     this.solo = !d.pareja;
     if (this.solo) this.suyo.n.hidden = true;
     this.escena = el("div.ca-escena", {}, [this.vistaN]);
+    // (Fase 86) Detrás de la casita, el espacio (negro con estrellas) y, debajo del cuarto, la tierra con fósiles:
+    // así a los lados, arriba y al alejar con los dedos nunca se ve un recorte.
+    this.espacio = new Espacio3d();
+    this.espacio.cv.classList.add("ca-espacio");
+    this.escena.prepend(this.espacio.cv);
+    this._tEspacio = setInterval(() => this._pintarEspacio(), nivel(this.gfx) < 1 ? 100 : 50);
     this.raiz = el("div.ca", { dataset: { sinOnda: "" } }, [this.escena]);
     try { this.raiz.style.setProperty("--cono-px", conoLuzPx().url); } catch (e) { /* nada */ }
     // Estilo pixel (se puede quitar en Ajustes): un filtro que cuadricula cada cosa y a los monitos
@@ -225,7 +232,7 @@ export class Casita {
     document.documentElement.classList.remove("ca-abierta");   // (Fase 79: lo de atrás vuelve a pintarse)
     this.suciedad?.limpiarTodo();
     this.viento?.apagar();
-    clearInterval(this._tReco); this.recolectar?.limpiar(); this.vida?.apagar(); this.fisica?.apagar(); this.cocina?.limpiar();
+    clearInterval(this._tReco); clearInterval(this._tEspacio); this.recolectar?.limpiar(); this.vida?.apagar(); this.fisica?.apagar(); this.cocina?.limpiar();
     this.vivo = false;
     this.vista3d?.destruir();   // (Fase 80)
     this.sync?.parar();
@@ -733,6 +740,22 @@ export class Casita {
     this._ubicarSel();
     this._profundidad();
     this._geo = null;
+  }
+  /** (Fase 86) El espacio de atrás y la tierra de abajo (siguen al cuarto, también mientras lo acercas o alejas). */
+  _pintarEspacio() {
+    const E = this.espacio;
+    if (!E || !this.vivo || document.hidden || this.raiz?.classList.contains("vista3d-quieta") || !this.escena?.isConnected) return;
+    const R = this.escena.getBoundingClientRect(), L = this.lienzo.getBoundingClientRect();
+    if (!R.width || !R.height) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1) * (nivel(this.gfx) < 1 ? 0.75 : 1);
+    E.medir(R.width, R.height, dpr, nivel(this.gfx) < 1);
+    const c = this.vistaCuarto || "sala", cu = cuarto(c);
+    let tierra = null;
+    if (!cu.mapa && L.width > 0) {
+      const tt = texTierra3d(c + ":2d", cu.w);
+      tierra = { x: L.left - R.left, y: L.bottom - R.top, w: L.width, s: L.width / cu.w, cv: tt.cv };
+    }
+    E.pintar(performance.now(), 0, 0, tierra);
   }
   /** (Fase 76) Dónde están la vista, el lienzo y la capa de luces (se mide al cambiar de tamaño, no en cada cuadro). */
   _medirGeo() {

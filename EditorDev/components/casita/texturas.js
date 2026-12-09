@@ -698,6 +698,181 @@ export function texSubsuelo(k, wm) {
   });
 }
 
+/* ═══ (Fase 86) LA TIERRA DEBAJO DE LA CASITA EN 3D: la casita flota en el espacio sobre su pedazo de terreno, y sus
+ *  costados son un corte de la tierra: el pasto, capas de tierra, barro, arena y roca, raíces, piedras y, enterrados,
+ *  esqueletos de dinosaurio completos, cráneos, amonitas, un pez fósil, un cofre con monedas, una botella con su carta,
+ *  el gnomo, gusanitos y cristales que brillan en la roca. Un cuadrito = 4 del mundo. Cada costado sale siempre igual
+ *  (su semilla es su nombre); lo hondo se pierde en lo negro del espacio (eso lo pinta la vista 3D). ═══ */
+export const TIERRA3D_PX = 170;
+const AMONITA = [".ooooo.", "obbsbbo", "obsoobo", "obsbsbo", "obbsobo", ".obbbo.", "..ooo.."];
+const PEZ = ["...oo....", "o.obbo.o.", "obsbsbobo", "obbbbbobo", "o.obbo.o.", "...oo...."];
+const COFRE = ["..ccccc..", ".cCCCCCc.", "cCyCCCyCc", "ccccgcccc", "cCCCgCCCc", "cCCCCCCCc", "ccccccccc"];
+const BOTELLA = [".oo.", ".gg.", ".gg.", "gggg", "gppg", "gphg", "gppg", "gggg"];
+const PAL_TIERRA = { ...PAL_SUB, c: [110, 66, 38], C: [168, 108, 58], y: [255, 214, 92], g: [120, 190, 160], p: [255, 240, 222], h: [232, 82, 120] };
+
+function esqueleto(pon, marca, x0, y0, tipo, mira, R) {
+  // Un dinosaurio entero dibujado con su columna (una curva), vértebras, costillas, patas y cráneo.
+  const px = new Map();
+  const punto = (x, y, k) => { x = Math.round(x); y = Math.round(y); const key = x + "," + y; if (k === "s" || !px.has(key)) px.set(key, k); };
+  const curva = (pts, n, cada) => {
+    // pts: [[x,y],…] (Catmull-Rom); devuelve los puntos de la columna.
+    const out = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+      for (let t = 0; t < 1; t += 1 / n) {
+        const t2 = t * t, t3 = t2 * t;
+        const f = (a, b, c, d) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+        out.push([f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1])]);
+      }
+    }
+    out.push(pts[pts.length - 1]);
+    return out;
+  };
+  let col, craneo, patas, cuerpo;
+  if (tipo === "cuello") {   // cuello largo
+    col = curva([[0, 9], [8, 7], [16, 4], [24, 3], [31, 4], [36, 0], [40, -6], [44, -10]], 10);
+    cuerpo = [16, 31]; patas = [[19, 9], [29, 9]];
+    craneo = [44, -10, 3, 2];
+  } else {                   // el T-rex
+    col = curva([[0, 2], [7, 3], [14, 5], [20, 5], [25, 3], [28, 1]], 10);
+    cuerpo = [13, 24]; patas = [[16, 11]];
+    craneo = [31, 0, 5, 3];
+  }
+  col.forEach(([x, y], i) => { punto(x, y, "b"); if (i % 6 === 0) punto(x, y - 1, "s"); });
+  // Costillas (cuelgan del lomo, curvitas).
+  for (let x = cuerpo[0]; x <= cuerpo[1]; x += 2) {
+    const base = col.reduce((m, p) => (Math.abs(p[0] - x) < Math.abs(m[0] - x) ? p : m));
+    const largo = 4 + Math.round(3 * Math.sin(((x - cuerpo[0]) / (cuerpo[1] - cuerpo[0])) * Math.PI));
+    for (let t = 1; t <= largo; t++) punto(base[0] + (t > largo - 2 ? 1 : 0), base[1] + t, t === largo ? "s" : "b");
+  }
+  // Patas: muslo, espinilla y pata.
+  for (const [x, alto] of patas) {
+    const base = col.reduce((m, p) => (Math.abs(p[0] - x) < Math.abs(m[0] - x) ? p : m));
+    for (let t = 1; t <= alto; t++) punto(base[0] + (t < alto / 2 ? t * 0.3 : alto * 0.15 - (t - alto / 2) * 0.25), base[1] + t, "b");
+    const pie = base[1] + alto;
+    for (let t = -1; t <= 2; t++) punto(base[0] + alto * 0.1 + t, pie, "s");
+  }
+  if (tipo !== "cuello") {   // bracitos del T-rex
+    const b = col[Math.floor(col.length * 0.78)];
+    punto(b[0] + 1, b[1] + 2, "b"); punto(b[0] + 2, b[1] + 3, "b"); punto(b[0] + 3, b[1] + 3, "s");
+  }
+  // El cráneo: un óvalo de hueso con su ojo, la mandíbula y (el T-rex) sus dientes.
+  const [cx, cy, rx, ry] = craneo;
+  for (let y = -ry; y <= ry; y++) for (let x = -rx; x <= rx; x++) if ((x / (rx + 0.4)) ** 2 + (y / (ry + 0.4)) ** 2 <= 1) punto(cx + x, cy + y, y > 0 ? "s" : "b");
+  punto(cx - Math.ceil(rx / 2), cy - 1, "d");
+  if (tipo !== "cuello") for (let x = -rx + 1; x <= rx; x += 2) punto(cx + x, cy + ry + 1, "t");
+  // Al dibujarlo: contorno de tierra oscura y luego el hueso.
+  const lado = mira < 0;
+  const W = Math.max(...[...px.keys()].map((k) => +k.split(",")[0]));
+  const real = (k) => { const [x, y] = k.split(",").map(Number); return [x0 + (lado ? W - x : x), y0 + y]; };
+  return { px, real, pinta: (capaDe) => {
+    for (const k of px.keys()) { const [x, y] = real(k); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) pon(x + dx, y + dy, osc(capaDe(x + dx, y + dy), 0.6)); }
+    for (const [k, ch] of px) { const [x, y] = real(k); pon(x, y, PAL_SUB[ch] || PAL_SUB.b); marca(x, y); }
+  } };
+}
+
+const cacheCv = new Map();
+/** El pasto de arriba del terreno (un cuadrito de 16, se repite). */
+export function texPasto3d() {
+  if (cacheCv.has("pasto3d")) return cacheCv.get("pasto3d");
+  const L = lienzo(16, 16);
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    const v = hsh(x, y, 91), b = BAY[(y % 4) * 4 + (x % 4)] / 16;
+    L.pon(x, y, v < 0.12 ? [134, 210, 110] : v < 0.2 ? [84, 156, 76] : v + b * 0.3 < 0.62 ? [110, 188, 94] : [98, 176, 86]);
+  }
+  for (const [x, y, k] of [[3, 4, [255, 196, 214]], [11, 12, [255, 244, 170]], [12, 3, [255, 255, 255]]]) L.pon(x, y, k);
+  const r = { cv: L.listo(), tw: 16, th: 16 };
+  cacheCv.set("pasto3d", r);
+  return r;
+}
+/** El corte de tierra de un costado de la casita en 3D (sólo el lienzo, para usarlo de patrón). */
+export function texTierra3d(k, wm) {
+  const w = Math.max(40, Math.ceil(wm / 4)), h = TIERRA3D_PX, clave = `t3|${k}|${w}`;
+  if (cacheCv.has(clave)) return cacheCv.get(clave);
+  const L = lienzo(w, h), { pon, caja } = L;
+  let sem = [...k].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 11);
+  const R = () => (sem = (Math.imul(sem, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const f1 = R() * 6, f2 = R() * 6, f3 = R() * 6;
+  const capa = (x, y) => {
+    const a = 22 + Math.sin(x * 0.08 + f1) * 2.5, b = 56 + Math.sin(x * 0.05 + f2) * 4, c = 64 + Math.sin(x * 0.07 + f3) * 2;
+    const d = 104 + Math.sin(x * 0.045 + f1) * 5 + Math.sin(x * 0.13 + f2) * 1.5;
+    return y < a ? [110, 76, 50] : y < b ? [94, 64, 46] : y < c ? [150, 104, 64] : y < d ? [78, 58, 54] : y < 140 ? [66, 58, 70] : [54, 48, 62];
+  };
+  const ocupado = new Uint8Array(w * h), marca = (x, y) => { x = Math.round(x); y = Math.round(y); if (x >= 0 && y >= 0 && x < w && y < h) ocupado[y * w + x] = 1; };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const c = capa(x, y), b = BAY[(y % 4) * 4 + (x % 4)] / 16, r = hsh(x, y, sem & 1023);
+    let k2 = c;
+    const c2 = capa(x, y + 2);
+    if (c2 !== c && b > 0.5) k2 = c2;
+    if (r < 0.04) k2 = cla(k2, 0.14); else if (r < 0.08) k2 = osc(k2, 0.8);
+    if (y >= 104 && hsh(x >> 2, y >> 1, 7) < 0.05) k2 = osc(k2, 0.7);   // grietas de la roca
+    pon(x, y, k2);
+  }
+  // El pasto de arriba (con su orilla clarita) y la tierra húmeda de abajo de él.
+  for (let x = 0; x < w; x++) {
+    const v = hsh(x, 0, 3);
+    caja(x, 0, 1, 2, v < 0.5 ? [116, 196, 98] : [98, 178, 86]);
+    pon(x, 2, v < 0.3 ? [98, 178, 86] : [72, 140, 70]);
+    pon(x, 3, [74, 54, 40]);
+    if (v > 0.8) pon(x, 4, [74, 54, 40]);
+  }
+  // Raíces que bajan del pasto.
+  for (let i = 0; i < Math.max(4, w / 22); i++) {
+    let x = 2 + R() * (w - 4), y = 4;
+    const largo = 8 + R() * 22;
+    for (let t = 0; t < largo; t++) { pon(x, y, [160, 120, 84]); if (R() < 0.25) pon(x + (R() < 0.5 ? -1 : 1), y, [128, 94, 66]); x += R() < 0.33 ? -1 : R() < 0.5 ? 1 : 0; y += 1; }
+  }
+  // Piedritas sueltas (más en la capa de arena).
+  for (let i = 0; i < w * 0.45; i++) { const x = Math.floor(R() * w), y = 6 + Math.floor(R() * (h - 10)); pon(x, y, [150, 142, 150]); pon(x + 1, y, [118, 112, 122]); pon(x, y - 1, [184, 178, 188]); }
+  const libre = (x0, y0, ww, hh) => { for (let y = y0 - 1; y < y0 + hh + 1; y++) for (let x = x0 - 1; x < x0 + ww + 1; x++) if (x < 0 || y < 5 || x >= w || y >= h || ocupado[y * w + x]) return false; return true; };
+  const poner = (ww, hh, y0, y1, f, intentos = 40) => { for (let i = 0; i < intentos; i++) { const x = Math.floor(R() * (w - ww - 2)) + 1, y = Math.floor(y0 + R() * (y1 - y0)); if (libre(x, y, ww, hh)) { f(x, y); return true; } } return false; };
+  const dibuja = (spr, x0, y0, pal = PAL_TIERRA) => {
+    spr.forEach((fila, j) => [...fila].forEach((ch, i) => { if (ch === ".") return; const k3 = pal[ch]; if (!k3) return; pon(x0 + i, y0 + j, k3); marca(x0 + i, y0 + j); }));
+    spr.forEach((fila, j) => [...fila].forEach((ch, i) => {
+      if (ch === ".") return;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const xx = x0 + i + dx, yy = y0 + j + dy, f = spr[j + dy]?.[i + dx]; if ((f == null || f === ".") && !ocupado[yy * w + xx]) pon(xx, yy, osc(capa(xx, yy), 0.62)); }
+    }));
+  };
+  const espejo = (spr) => spr.map((f) => [...f].reverse().join(""));
+  // Los dinosaurios enteros (uno de cuello largo y un T-rex; en lo ancho caben más).
+  const dinos = Math.max(1, Math.round(w / 170));
+  for (let n = 0; n < dinos; n++) {
+    for (const tipo of ["cuello", "rex"]) {
+      const ww = tipo === "cuello" ? 52 : 40, hh = tipo === "cuello" ? 32 : 24;
+      poner(ww, hh, tipo === "cuello" ? 34 : 70, tipo === "cuello" ? 66 : 96, (x, y) => {
+        const e = esqueleto(pon, marca, x + 2, y + (tipo === "cuello" ? 12 : 6), tipo, R() < 0.5 ? 1 : -1, R);
+        e.pinta(capa);
+      });
+    }
+  }
+  // Cráneos sueltos, amonitas, un pez fósil, huesitos.
+  poner(24, 13, 14, 50, (x, y) => dibuja(R() < 0.5 ? CRANEO : espejo(CRANEO), x, y));
+  if (w > 120) poner(24, 13, 80, 130, (x, y) => dibuja(R() < 0.5 ? CRANEO : espejo(CRANEO), x, y));
+  for (let n = 0; n < 2 + Math.floor(w / 90); n++) poner(7, 7, 56, 140, (x, y) => dibuja(R() < 0.5 ? AMONITA : espejo(AMONITA), x, y));
+  for (let n = 0; n < 1 + Math.floor(w / 160); n++) poner(9, 6, 60, 120, (x, y) => dibuja(R() < 0.5 ? PEZ : espejo(PEZ), x, y));
+  for (let n = 0; n < 3 + Math.floor(w / 70); n++) poner(7, 3, 10, h - 20, (x, y) => dibuja(HUESO, x, y));
+  // El cofre con monedas regadas, la botella con su carta y el gnomo enterrado.
+  // (No en todos los costados: así cada uno tiene sus sorpresas y no se repiten lado a lado.)
+  const toca = [R(), R(), R()];
+  if (toca[0] < 0.6) poner(14, 9, 66, 100, (x, y) => {
+    dibuja(COFRE, x + 2, y + 1);
+    for (const [dx, dy] of [[0, 7], [1, 8], [12, 7], [13, 8], [11, 8]]) { pon(x + dx, y + dy, [255, 214, 92]); marca(x + dx, y + dy); }
+  });
+  if (toca[1] < 0.6) poner(4, 8, 24, 56, (x, y) => dibuja(BOTELLA, x, y));
+  if (toca[2] < 0.45) poner(11, 17, 6, 20, (x, y) => dibuja(GNOMO, x, y, { ...PAL_TIERRA, b: PAL_SUB.b2 }));
+  // Gusanitos cerca del pasto.
+  for (let n = 0; n < 3 + Math.floor(w / 80); n++) poner(4, 2, 6, 34, (x, y) => { pon(x, y, [236, 140, 160]); pon(x + 1, y + 1, [236, 140, 160]); pon(x + 2, y + 1, [220, 120, 146]); pon(x + 3, y, [236, 140, 160]); pon(x + 3, y - 1, [60, 40, 44]); });
+  // Cristales en la roca (rosas y azules: brillan contra lo negro).
+  for (let n = 0; n < 3 + Math.floor(w / 60); n++) poner(5, 5, 108, h - 12, (x, y) => {
+    const C = R() < 0.5 ? [[255, 160, 210], [210, 90, 160], [255, 226, 242]] : [[150, 210, 255], [80, 140, 220], [226, 244, 255]];
+    for (const [dx, dy, t] of [[2, 0, 2], [1, 1, 0], [2, 1, 2], [3, 1, 1], [0, 2, 0], [1, 2, 0], [2, 2, 1], [3, 2, 1], [4, 2, 1], [1, 3, 1], [2, 3, 1], [3, 3, 1]]) { pon(x + dx, y + dy, C[t]); marca(x + dx, y + dy); }
+  });
+  const r = { cv: L.listo(), tw: w, th: h };
+  cacheCv.set(clave, r);
+  if (cacheCv.size > 24) cacheCv.delete(cacheCv.keys().next().value);
+  return r;
+}
+
 /* ═══ (Fase 72) LA PUERTA EN PIXEL: su marco (con moldura y un corazoncito) y su hoja del color del cuarto (tableros,
  *  ventanita de corazón y perilla de latón). Un cuadrito = 4 del mundo; la hoja sigue abriéndose en 3D. ═══ */
 export function texPuerta(color = "#f2b1c6") {

@@ -1312,8 +1312,10 @@ body.ca-escribiendo .jt-nav { display: none; }
 /* ═══════════ Fase 63: cuartos independientes, puertas de verdad, monito de espaldas y con los pies en el piso ═══════════ */
 /* Un cuarto a la vez: el lienzo mide lo que el cuarto (centrado si sobra pantalla), como una casita de muñecas en su mesa. */
 .ca-lienzo { margin: 0 auto; }
-.ca-vista { background: radial-gradient(120% 100% at 50% 30%, #fbeff4, #ecd8e3); }
-.ca.es-noche .ca-vista { background: radial-gradient(120% 100% at 50% 30%, #33283f, #1d1626); }
+/* (Fase 86) Detrás de la casita: el espacio (un lienzo con estrellas) y, debajo del cuarto, la tierra con fósiles. */
+.ca-vista { background: transparent; z-index: 1; }
+.ca-escena { background: #05040b; }
+.ca-espacio { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; z-index: 0; }
 /* Las puertas de atrás: marco con su moldura, el hueco con su grosor de pared, la hoja con tableros que gira de verdad. */
 .ca-puerta { position: absolute; z-index: 9; pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; outline: none; }
 .ca-puerta.lejos { display: none; }
@@ -2179,10 +2181,10 @@ html.ca-abierta .jt-capa, html.ca-abierta .jt-capa > .jt-secpanel { background: 
 @media (max-height: 460px) { .ca-girar3d { bottom: 64px; right: 64px; } }
 
 .ca-3d { position: absolute; inset: 0; z-index: 30; overflow: hidden; outline: none; opacity: 0; transition: opacity .26s ease, background .6s; touch-action: none; -webkit-user-select: none; user-select: none;
-  background: radial-gradient(130% 90% at 50% 38%, #fff6f9 0%, #fbe5ee 48%, #efd2df 100%); }
+  background: #05040b; }
 .ca-3d.ver { opacity: 1; }
-.ca-3d.noche { background: radial-gradient(130% 90% at 50% 38%, #3b2f5c 0%, #2a2145 50%, #1b1530 100%); }
-:root[data-tema="oscuro"] .ca .ca-3d:not(.noche) { background: radial-gradient(130% 90% at 50% 38%, #3a2a39 0%, #2b2030 55%, #1f1822 100%); }
+/* (Fase 86) Atrás, el espacio: negro con sus estrellas (un lienzo que siempre cubre toda la pantalla). */
+.ca-3d-fondo { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 .ca-3d-lienzo { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
 .ca-3d-lienzo:active { cursor: grabbing; }
 .ca-3d-arriba { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 0; pointer-events: none; }

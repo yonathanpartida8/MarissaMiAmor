@@ -24,12 +24,15 @@ import { H, PISO, FONDO_3D, FRENTE_3D, cuarto, inicioDe, enCuarto } from "./cuar
 import { vistaGirada, vistaFrenteYa, hondura, ELEV_GIRO as E } from "./girar.js";
 import { modelo, pintar, POSES, CEL } from "./monito3d.js";
 import { colorDe } from "./catalogo/index.js";
-import { texParedR, texPisoR, texLambrin, texPuerta } from "./texturas.js";
+import { texParedR, texPisoR, texLambrin, texPuerta, texTierra3d, texPasto3d, TIERRA3D_PX } from "./texturas.js";
+import { Espacio3d } from "./espacio3d.js";
 import { hondoPuerta } from "./puertas.js";
 import { ICO } from "./iconos.js";
 import { nivel } from "./graficos.js";
 
 const HW = 498, T = 18, BASE = 30, CORTE = 44, PASO = 22.5, DW = 92, DH = 184, LAMB = 155, SP = 6;
+// (Fase 86) El pedazo de tierra debajo de la casita: lo que sobresale alrededor de la base (con pasto) y su hondo.
+const TT = T + 18, TIERRA = TIERRA3D_PX * 4;
 const lim = (v, a, b) => Math.max(a, Math.min(b, v));
 const norm = (g) => ((g % 360) + 360) % 360;
 const rad = (g) => (g * Math.PI) / 180;
@@ -142,10 +145,11 @@ export class Vista3D {
   _armar() {
     const b = (cls, t, al) => el("button.ca-3d-b." + cls, { type: "button", "aria-label": t, title: t, onClick: al }, [el("i", { html: ICO.girar })]);
     this.cv = el("canvas.ca-3d-lienzo", { "aria-hidden": "true" });
+    this.espacio = new Espacio3d();
     this.tituloN = el("b", { text: "" });
     this.cargaN = el("small.ca-3d-ayuda", { role: "status", "aria-live": "polite", text: "Toca para caminar · arrastra para mirar" });
     this.n = el("div.ca-3d", { role: "dialog", "aria-label": "El cuarto en 3D", tabindex: "-1" }, [
-      this.cv,
+      this.espacio.cv, this.cv,
       el("div.ca-3d-arriba", {}, [
         el("div.ca-3d-t", {}, [this.tituloN, this.cargaN]),
         el("button.ca-3d-listo", { type: "button", onClick: () => this.cerrar() }, [el("span", { text: "Listo" })]),
@@ -181,6 +185,7 @@ export class Vista3D {
     this.dpr = dpr;
     const W = Math.max(1, Math.round(this.vw * dpr)), Hc = Math.max(1, Math.round(this.vh * dpr));
     if (this.cv.width !== W || this.cv.height !== Hc) { this.cv.width = W; this.cv.height = Hc; }
+    this.espacio?.medir(this.vw, this.vh, dpr, nivel(this.j.gfx) < 1);
     const ar = this.n.querySelector(".ca-3d-arriba"), ab = this.n.querySelector(".ca-3d-abajo");
     this.arriba = ar ? Math.max(40, ar.getBoundingClientRect().bottom - r.top) : 60;
     this.abajo = ab ? Math.max(40, r.bottom - ab.getBoundingClientRect().top) : 70;
@@ -402,6 +407,7 @@ export class Vista3D {
       this.libre = false; this._marca = null; this.foco = this._dondeYo() || [cuarto(this.c).w / 2, DZ * 0.55];
     }
     const mueve = this._avanzar(ahora, dt);
+    if (this.espacio && ahora - (this._tEsp || 0) > (this.espacio.bajo ? 66 : 33)) { this._tEsp = ahora; this.espacio.pintar(ahora, this.th, this.foco?.[0] || 0); }
     const cada = this._caminan ? 33 : 120;
     if (mueve || this.sucio || ahora - (this._ultimo || 0) > cada) {
       this.sucio = false; this._ultimo = ahora;
@@ -483,8 +489,25 @@ export class Vista3D {
     this.n.classList.toggle("noche", !!noche);
     this._faltan = 0; this._caminan = false;
 
+    // ── (Fase 86) El pedazo de tierra: sus costados son un corte con fósiles; lo hondo se pierde en lo negro ──
+    {
+      const xa = -TT, xb = w + TT, za = -TT, zb = DZ + TT, h1 = -BASE;
+      for (const [A, Bp, nx, nz, eje] of [[[xa, za], [xb, za], 0, -1, "f"], [[xb, zb], [xa, zb], 0, 1, "a"], [[xa, zb], [xa, za], -1, 0, "i"], [[xb, za], [xb, zb], 1, 0, "d"]]) {
+        if (!ve(nx, nz)) continue;
+        const L = cara(A, Bp, h1), tt = texTierra3d(c + ":" + eje, L);
+        ctx.fillStyle = this._pat("t3" + c + eje + tt.tw, tt.cv, 4); ctx.fillRect(0, 0, L, TIERRA);
+        if (luzDe(nx, nz) >= 0) { ctx.fillStyle = "rgba(24,12,34,.24)"; ctx.fillRect(0, 0, L, TIERRA); }
+        const g = ctx.createLinearGradient(0, 0, 0, TIERRA);
+        g.addColorStop(0, "rgba(5,4,11,0)"); g.addColorStop(0.5, "rgba(5,4,11,0)"); g.addColorStop(0.8, "rgba(5,4,11,.62)"); g.addColorStop(1, "rgba(5,4,11,1)");
+        ctx.fillStyle = g; ctx.fillRect(-1, 0, L + 2, TIERRA + 2);
+        ctx.fillStyle = "rgba(255,255,255,.18)"; ctx.fillRect(0, 0, L, 2);
+      }
+      const ps = texPasto3d();
+      poli([[xa, za], [xb, za], [xb, zb], [xa, zb]], h1, this._pat("pasto3d", ps.cv, 4));
+    }
+
     // ── La sombra de la casita y su base ──
-    plano(-BASE - 2);
+    plano(-BASE + 0.5);
     { const g = ctx.createRadialGradient(cx, cz, Rd * 0.2, cx, cz, Rd * 1.18); g.addColorStop(0, "rgba(100,44,84,.26)"); g.addColorStop(1, "rgba(100,44,84,0)"); ctx.fillStyle = g; ctx.fillRect(cx - Rd * 1.2, cz - Rd * 1.2, Rd * 2.4, Rd * 2.4); }
     const caja = (xa, xb, za, zb, h0, h1, col, colO, tapa) => {
       for (const [A, Bp, nx, nz] of [[[xa, za], [xb, za], 0, -1], [[xb, zb], [xa, zb], 0, 1], [[xa, zb], [xa, za], -1, 0], [[xb, za], [xb, zb], 1, 0]]) {
