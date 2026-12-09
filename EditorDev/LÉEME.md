@@ -1464,7 +1464,7 @@ arriba a la izquierda, sombra abajo a la derecha, vetas y adornos; lo que hace c
 ### Fase 84: M.YNTHN se muda a Cloudflare (adiós Termux)
 
 El servidor ya no vive en un teléfono: ahora es un **Worker de Cloudflare** (el proyecto «marissamiamor» que
-se despliega solo desde esta rama con `npx wrangler deploy`). En una sola dirección `https://marissamiamor.<tu-subdominio>.workers.dev`
+se despliega solo desde esta rama con `npx wrangler deploy`). En una sola dirección `https://marissamiamor.yonathanpartida8.workers.dev`
 están el librito, el editor (`/EditorDev/`), la casita y el servidor (`/api/…`), siempre prendido y gratis.
 
 - **`cloudflare/`**: `servidor.py` pasado a JavaScript, ruta por ruta (las 140): cuentas, sesiones, perfil y foto,
@@ -1475,7 +1475,7 @@ están el librito, el editor (`/EditorDev/`), la casita y el servidor (`/api/…
 - **Todo se guarda en un Durable Object con SQLite** (las mismas tablas de `servidor.py`, con índices extra para
   que cada consulta lea poquito y quepa en el plan gratuito). Las fotos, stickers, audios y archivos de la nube van
   dentro de la misma base, en pedazos de 2 MB.
-- **La mudanza**: abre `…workers.dev/panel/`, escribe la dirección de tu servidor de Termux (`librito estado`) y la
+- **La mudanza**: abre `https://marissamiamor.yonathanpartida8.workers.dev/panel/`, escribe la dirección de tu servidor de Termux (`librito estado`) y la
   contraseña de la cuenta del dueño, y toca «Traer todo». Se pide lo mismo que pedía un teléfono nuevo al «traer el
   servidor» (cuentas, **sesiones abiertas**, chats, casita, nube, fotos, detallitos y **la llave de las notificaciones**),
   se acomoda aquí y el de Termux se da por relevado y se apaga solo. Nadie tiene que volver a entrar ni a prender

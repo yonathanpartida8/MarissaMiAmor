@@ -4,7 +4,7 @@ El servidor del librito como **Worker de Cloudflare** + **un Durable Object con 
 Se despliega solo: Cloudflare Workers Builds corre `npx wrangler deploy` con `wrangler.jsonc` (en la raíz).
 
 ```
-navegador / app ──► https://marissamiamor.<subdominio>.workers.dev
+navegador / app ──► https://marissamiamor.yonathanpartida8.workers.dev
                      ├─ páginas (index.html, EditorDev/, assets/…)  → archivos del repositorio, directo
                      ├─ /panel/                                     → servidor/panel (administrar, traer de Termux)
                      └─ /api/… · /m/… · /d/… · /p/… · /servidor.json → worker.js → Durable Object «librito» (base.js)
