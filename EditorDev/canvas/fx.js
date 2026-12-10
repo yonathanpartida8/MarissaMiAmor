@@ -251,21 +251,42 @@ export class FxEditor {
   // imán lo pegó a una guía): sale de detrás del objeto, se afila hacia la cola y se seca sola.
   _tono() { return PASTEL[Math.floor((this._h || 0) / 2) % PASTEL.length]; }
 
-  _lienzo() {
-    const vista = this.app.lienzo.vistaEl;
+  /**
+   * Fase 89: el lienzo de la pintura vive DENTRO de la hoja, justo debajo de lo que arrastras
+   * (mismo piso que el elemento y antes que él): la estela sale de detrás del objeto con su forma
+   * de verdad —un sticker transparente deja ver la pintura por sus huecos— y nunca se recorta en
+   * un rectángulo blanco. Lo que está encima del objeto en la hoja queda encima de la pintura.
+   * Dibuja en medidas de la hoja (con la nitidez del zoom) y la hoja misma la recorta en su borde.
+   */
+  _lienzo(ids) {
+    const L = this.app.lienzo, pag = L.pag;
+    if (!pag?.capa) return null;
     let c = this._cv;
-    if (!c || !c.isConnected) {
+    if (!c) {
       c = this._cv = document.createElement("canvas");
       c.className = "ed-fx-estela";
       c.setAttribute("aria-hidden", "true");
-      // Encima de la hoja pero debajo del marco y las manijas.
-      vista.insertBefore(c, this.app.lienzo.sobre || this.capa);
       this._g = c.getContext("2d");
       this._granoP = null;
     }
-    const dpr = Math.min(2, devicePixelRatio || 1), w = vista.clientWidth, h = vista.clientHeight;
-    if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
-    this._dpr = dpr;
+    // Su lugar: debajo del más bajito de los que se mueven.
+    if (ids) {
+      const nodos = ids.map((id) => pag.nodos.get(id)).filter(Boolean);
+      let abajo = null, z = Infinity;
+      for (const n of nodos) { const k = parseInt(n.style.zIndex, 10) || 0; if (k < z) { z = k; abajo = n; } }
+      if (abajo) {
+        c.style.zIndex = String(z);
+        if (c.nextSibling !== abajo || c.parentNode !== pag.capa) pag.capa.insertBefore(c, abajo);
+      } else if (c.parentNode !== pag.capa) { c.style.zIndex = "0"; pag.capa.prepend(c); }
+    }
+    if (!c.isConnected) return null;
+    const W = pag.ancho, H = pag.alto;
+    // Nitidez: la del zoom y la pantalla, con un tope para no gastar memoria.
+    let k = Math.min(2, devicePixelRatio || 1) * (L.v.z || 1);
+    k = Math.max(0.5, Math.min(k, 2400 / W, 4200 / H, Math.sqrt(7e6 / (W * H))));
+    if (c.width !== Math.round(W * k) || c.height !== Math.round(H * k)) { c.width = Math.round(W * k); c.height = Math.round(H * k); }
+    if (c.style.width !== W + "px") { c.style.width = W + "px"; c.style.height = H + "px"; }
+    this._k = k;
     return c;
   }
 
@@ -279,26 +300,31 @@ export class FxEditor {
     return (this._granoP = this._g.createPattern(s, "repeat"));
   }
 
-  /** Llamado en cada movimiento al arrastrar, con la caja en pantalla (ya movida y pegada). */
-  estela(b) {
+  /**
+   * Llamado en cada movimiento al arrastrar: `b` es la caja en pantalla, `pb` la caja en la hoja
+   * (ya movida y pegada) e `ids`, lo que se mueve.
+   */
+  estela(b, pb, ids) {
     const k = this.nivel;
-    if (!k) return;
-    const ahora = performance.now(), x = b.x + b.w / 2, y = b.y + b.h / 2;
-    this._obj = b;
+    if (!k || !pb) return;
+    const z = this.app.lienzo.v.z || 1;
+    const ahora = performance.now(), x = pb.x + pb.w / 2, y = pb.y + pb.h / 2;
     let ci = this._viva;
     const u = ci?.pts[ci.pts.length - 1];
     if (!ci || !u || ahora - u.t > 260) {
       // Un trazo nuevo, con su par de tonos (cambian de un arrastre al otro) y su ancho según el objeto.
       this._h = ((this._h || 0) + 2) % (PINTURA.length * 2);
       const i = Math.floor(this._h / 2) % PINTURA.length;
-      ci = this._viva = { pts: [{ x, y, t: ahora, v: 0 }], a: PINTURA[i], b: PINTURA[(i + 2) % PINTURA.length], W: Math.max(10, Math.min(64, Math.min(b.w, b.h) * 0.55)) * (k < 1 ? 0.8 : 1), gotas: [] };
+      ci = this._viva = { pts: [{ x, y, t: ahora, v: 0 }], a: PINTURA[i], b: PINTURA[(i + 2) % PINTURA.length], W: Math.max(14, Math.min(90, Math.min(pb.w, pb.h) * 0.62)) * (k < 1 ? 0.8 : 1), gotas: [] };
       this.st.push(ci);
       this._viaje = 0;
+      this._lienzo(ids);
       return;
     }
     const d = Math.hypot(x - u.x, y - u.y);
-    if (d < 0.75) return;
-    const vel = d / Math.max(8, ahora - u.t);
+    if (d * z < 0.75) return;
+    // La velocidad, en puntos de pantalla por milisegundo (igual a cualquier zoom).
+    const vel = (d * z) / Math.max(8, ahora - u.t);
     ci.pts.push({ x, y, t: ahora, v: u.v * 0.6 + vel * 0.4 });
     if (ci.pts.length > 160) ci.pts.splice(0, ci.pts.length - 160);
     // Unas pocas gotitas que salpican a los lados cuando va rápido.
@@ -306,9 +332,9 @@ export class FxEditor {
       const lado = Math.random() < 0.5 ? -1 : 1, nx = -(y - u.y) / d, ny = (x - u.x) / d, a = ci.W * azar(0.6, 0.95);
       ci.gotas.push({ x: u.x + nx * lado * a, y: u.y + ny * lado * a, r: ci.W * azar(0.05, 0.1), t: ahora });
     }
-    this._lienzo();
+    if (!this._lienzo(this._cv?.isConnected ? null : ids)) return;
     // El roce del pincel: de vez en cuando y más fuerte cuanto más rápido (nunca metralleta).
-    this._viaje = (this._viaje || 0) + d;
+    this._viaje = (this._viaje || 0) + d * z;
     if (this._viaje > 230 && ahora - (this._tRoce || 0) > 280) {
       this._viaje = 0; this._tRoce = ahora;
       this.app.sonidos?.sonar("pincel", { vol: Math.max(0.35, Math.min(1, 0.3 + vel * 0.45)), tono: Math.max(0.9, Math.min(1.18, 0.92 + vel * 0.08)) });
@@ -405,29 +431,18 @@ export class FxEditor {
 
   _pintar = () => {
     const c = this._cv, g = this._g;
-    if (!c || !g) { this._raf = 0; return; }
-    const ahora = performance.now(), vida = this.nivel < 1 ? 650 : 1050, dpr = this._dpr || 1;
+    if (!c || !g || !c.isConnected) { this._raf = 0; this.st.length = 0; return; }
+    const ahora = performance.now(), vida = this.nivel < 1 ? 650 : 1050, k = this._k || 1;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, c.width, c.height);
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.setTransform(k, 0, 0, k, 0, 0);
     // Se quedan las cintas que todavía tienen algo fresco (la de ahorita, siempre).
     this.st = this.st.filter((ci) => ci === this._viva || ahora - ci.pts[ci.pts.length - 1].t < vida);
     for (const ci of this.st) this._trazo(g, ci, ahora, vida);
-    // Lo que está encima de la pintura (el objeto) queda limpio.
-    const o = this._obj;
-    if (o && this.st.length) {
-      g.globalCompositeOperation = "destination-out";
-      g.globalAlpha = 1;
-      g.fillStyle = "#000"; // sólido: borra todo lo que quede debajo del objeto
-      const m = Math.min(o.w, o.h) * 0.04, r = Math.min(12, o.w / 4, o.h / 4);
-      g.beginPath();
-      if (g.roundRect) g.roundRect(o.x + m, o.y + m, o.w - 2 * m, o.h - 2 * m, r); else g.rect(o.x + m, o.y + m, o.w - 2 * m, o.h - 2 * m);
-      g.fill();
-      g.globalCompositeOperation = "source-over";
-    }
+    // (Ya no se borra nada: el objeto está ENCIMA de la pintura, en la hoja misma.)
     const frescas = this.st.some((ci) => ahora - ci.pts[ci.pts.length - 1].t < vida);
     if (frescas) this._raf = requestAnimationFrame(this._pintar);
-    else { this.st.length = 0; this._raf = 0; this._obj = null; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); }
+    else { this.st.length = 0; this._raf = 0; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); c.remove(); }
   };
 
   // ─────────────────────────────── El globito del zoom ───────────────────────────────

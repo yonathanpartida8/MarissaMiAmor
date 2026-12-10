@@ -35,6 +35,12 @@
  */
 import { extras } from "../recursos/extras.js";
 import { rutaAUrl } from "../assets/biblioteca.js";
+import { guardarArchivo, leerArchivo, borrarArchivo } from "../storage/db.js";
+
+// Fase 89: los sonidos que cambias desde la lista (sólo en este aparato): nombre → archivo guardado.
+const PROPIOS = "editordev:sonidos-propios";
+const claveProp = (n) => "sonido-propio:" + n;
+const urlDe = (r) => (/^(blob:|data:)/.test(r) ? r : rutaAUrl(r));
 
 const PREF = "editordev:sonidos";
 /** Cada momento del editor → su carpeta. (Una carpeta suelta con el nombre del momento, como antes, también vale.) */
@@ -175,14 +181,73 @@ export class SonidosEditor {
     this.ultimo = {};
     this.cuando = {};
     this.voces = 0;
+    this.propios = {};
     this.listo = extras().then((ex) => { this.lista = ex.sonidos || {}; }).catch(() => {});
+    this._cargarPropios();
+  }
+
+  /* ── Fase 89: cambiar un sonido desde la lista (por su nombre), sólo en este aparato ── */
+  _nombresPropios() { try { return JSON.parse(localStorage.getItem(PROPIOS) || "[]"); } catch (e) { return []; } }
+  async _cargarPropios() {
+    for (const n of this._nombresPropios()) {
+      try { const b = await leerArchivo(claveProp(n)); if (b) this.propios[n] = URL.createObjectURL(b); } catch (e) { /* nada */ }
+    }
+  }
+  /** ¿Ese archivo (por su nombre) está cambiado en este aparato? */
+  esPropio(nombre) { return !!this.propios[nombre]; }
+  /** Cambia el sonido `nombre` por el archivo `f` (se revisa que sea audio de verdad y no muy largo). */
+  async ponerPropio(nombre, f) {
+    if (!f || !/^audio\//.test(f.type || "") && !/\.(mp3|m4a|ogg|wav|aac)$/i.test(f.name || "")) throw new Error("Ese archivo no es un sonido (mp3, m4a, ogg, wav o aac)");
+    if (f.size > 4 * 1024 * 1024) throw new Error("Es muy pesado: elige uno de menos de 4 MB");
+    const ac = this.audio?.ac;
+    if (ac) {
+      const datos = await f.arrayBuffer();
+      const buf = await new Promise((ok, mal) => { const p = ac.decodeAudioData(datos, ok, mal); if (p?.then) p.then(ok, mal); }).catch(() => null);
+      if (!buf) throw new Error("No se pudo leer ese sonido");
+      if (buf.duration > 8) throw new Error("Es muy largo: elige uno de 8 segundos o menos");
+    }
+    await guardarArchivo("sonidos", claveProp(nombre), f);
+    if (this.propios[nombre]) { this.buffers.delete(this.propios[nombre]); URL.revokeObjectURL(this.propios[nombre]); }
+    this.propios[nombre] = URL.createObjectURL(f);
+    const l = new Set(this._nombresPropios()); l.add(nombre);
+    try { localStorage.setItem(PROPIOS, JSON.stringify([...l])); } catch (e) { /* nada */ }
+  }
+  /** Vuelve al sonido de siempre. */
+  async quitarPropio(nombre) {
+    await borrarArchivo(claveProp(nombre)).catch(() => {});
+    if (this.propios[nombre]) { this.buffers.delete(this.propios[nombre]); URL.revokeObjectURL(this.propios[nombre]); }
+    delete this.propios[nombre];
+    const l = this._nombresPropios().filter((x) => x !== nombre);
+    try { localStorage.setItem(PROPIOS, JSON.stringify(l)); } catch (e) { /* nada */ }
+  }
+  /** Escuchar un sonido por su nombre (aunque estén apagados: es para probarlo). */
+  async escucharNombre(nombre) {
+    const ac = this.audio?.ac;
+    if (!ac) return false;
+    this.audio._despertar?.();
+    if (ac.state !== "running") { try { await ac.resume(); } catch (e) { /* nada */ } }
+    const r = this.propios[nombre] || (this.lista[nombre] || [])[0];
+    if (!r) return false;
+    const b = await this._buffer(urlDe(r));
+    if (!b) return false;
+    const src = ac.createBufferSource(), g = ac.createGain();
+    src.buffer = b;
+    g.gain.value = Math.max(0.35, Math.min(1, this.pref.vol));
+    src.connect(g).connect(this._bus());
+    src.onended = () => { try { g.disconnect(); } catch (e) { /* nada */ } };
+    src.start();
+    return true;
   }
 
   get hay() { return Object.keys(this.lista).length > 0; }
   /** ¿Ese momento tiene archivo (tuyo o de fábrica) en assets/sonidos-editor/? */
   tiene(momento) { return !!this._de(momento)?.length; }
   /** Los archivos de un momento: su carpeta de CARPETA o, como antes, la carpeta con su nombre. */
-  _de(momento) { return this.lista[ARCHIVO[momento]] || this.lista[CARPETA[momento]] || this.lista[momento]; }
+  _de(momento) {
+    const n = ARCHIVO[momento] || momento;
+    if (this.propios[n]) return [this.propios[n]];
+    return this.lista[ARCHIVO[momento]] || this.lista[CARPETA[momento]] || this.lista[momento];
+  }
   get momentos() { return Object.keys(this.lista); }
 
   ponerPref(c) {
@@ -375,7 +440,7 @@ export class SonidosEditor {
     let i = Math.floor(Math.random() * l.length);
     if (l.length > 1 && i === this.ultimo[momento]) i = (i + 1 + Math.floor(Math.random() * (l.length - 1))) % l.length;
     this.ultimo[momento] = i;
-    const b = await this._buffer(rutaAUrl(l[i]));
+    const b = await this._buffer(urlDe(l[i]));
     if (!b || this.voces >= Math.max(1, this.pref.max | 0)) return;
     const src = ac.createBufferSource();
     src.buffer = b;

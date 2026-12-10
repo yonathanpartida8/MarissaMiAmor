@@ -21,14 +21,20 @@ pon tu archivo con ese nombre y listo: no hay que tocar nada del editor.
   lo que se repite seguido (elegir, pegar con el imán, colocar, duplicar,
   ordenar capas, fotogramas) **sube por la escala** como una escalerita.
 
-Los de aquí los genera `node herramientas/sonidos-editor.mjs`, **con estilo de
-interfaz profesional** (como los de un sistema operativo o una app de trabajo):
-las interacciones son toques táctiles cortitos de un material suave (polímero,
-madera mate o metal suave), lo que se abre o se desliza es aire limpio, y sólo
-los avisos llevan tono, de piano eléctrico suave y en re mayor. Cortos,
-bajitos y cada uno con su propia figura (no hay dos iguales). Si cambias uno a mano, no vuelvas a correr esa herramienta o lo
-sobrescribe (puedes pasarle sólo los nombres que quieras rehacer:
+Los de aquí los genera `node herramientas/sonidos-editor.mjs`, **como una orquestita de juguete
+(Fase 89)**: cada interacción tiene **su propio instrumento y su figura**, para reconocerla con los
+ojos cerrados: gotita (tocar un botón), marimba (elegir), kalimba (herramientas), pop de pegatina
+(poner algo), dos burbujas (duplicar), papel arrugado (borrar), arpa (agrupar), bloquecitos de
+madera (capas), candado (bloquear), varita mágica (efectos), «boing» (animaciones), cajita de
+música (guardar), campanitas (listo), páginas que se pasan, se rompen o se barajan, viento,
+trinquete, globito, cristal… (la lista completa, con su instrumento, está en
+`EditorDev/audio/sonidos-nombres.js`). Si cambias uno a mano, no vuelvas a correr esa herramienta
+o lo sobrescribe (puedes pasarle sólo los nombres que quieras rehacer:
 `node herramientas/sonidos-editor.mjs tocar-boton`).
+
+**Desde el editor, sin tocar archivos:** Herramientas → Sonidos del editor → **«Escuchar y cambiar
+cada sonido»**: todos los sonidos con su nombre, agrupados, con un botón para escucharlo,
+«Cambiar» (pones un sonido tuyo, sólo en ese aparato) y «De siempre» (vuelve al de fábrica).
 
 Después de añadir o cambiar archivos, el catálogo se rehace solo al subir
 (o con `node herramientas/contenido.mjs`). Con el servidor de casa suenan al

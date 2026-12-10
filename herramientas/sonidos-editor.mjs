@@ -11,6 +11,8 @@
 // Cada uno sale en TRES versiones (nombre.wav, nombre-2.wav, nombre-3.wav) que el editor turna sin
 // repetir la última: las de fábrica, a otro tono; las reacciones, con su propia figura.
 // (Los que suben por la escala al repetirse —elegir, imán, colocar…— van en una sola versión.)
+// Fase 89: la mayoría ya NO son toquecitos parecidos: cada interacción tiene su instrumento (gotita,
+// marimba, kalimba, campanita, cajita de música, cuerda, arpa, resorte, cristal, papel, viento…).
 // WAV mono 16 bits a 24 000 Hz.
 import { writeFileSync, mkdirSync } from "node:fs";
 const SR = 24000, DIR = new URL("../assets/sonidos-editor/", import.meta.url).pathname;
@@ -125,101 +127,194 @@ const SALA = { reverb: 0.14, tam: 1.2 };
 const SALA_GRANDE = { reverb: 0.22, tam: 1.6 };
 const P = "polimero", W = "madera", MET = "metal";
 
+/* ── Fase 89: una orquestita de juguete ─────────────────────────────────────────
+   Antes casi todo era el mismo «toquecito» de ~1000 Hz y se confundían. Ahora cada
+   interacción tiene SU instrumento y SU figura: gotita, burbuja, marimba, kalimba,
+   campanita, cajita de música, cuerda, arpa, resorte, cristal, papel, viento, cremallera,
+   tambor suave… Así se reconoce cada cosa con los ojos cerrados. */
+
+/** Partes que suenan juntas y se apagan solas: [proporción, volumen, cuánto más rápido se apaga]. */
+function modos(m, ini, f, vol, parciales, { caida = 8, ataque = 0.002, dur = 1.2 } = {}) {
+  const i0 = Math.round(ini * SR), n = Math.min(m.length - i0, Math.round(dur * SR));
+  for (const [p, a, k] of parciales) {
+    const ff = f * T * p;
+    if (ff > SR * 0.42 || n <= 0) continue;
+    let fase = azar() * 6.28;
+    for (let i = 0; i < n; i++) {
+      const t = i / SR;
+      fase += (2 * Math.PI * ff) / SR;
+      m[i0 + i] += Math.sin(fase) * a * Math.min(1, t / ataque) * Math.exp(-t * caida * k) * cola(i, n) * vol;
+    }
+  }
+}
+const marimba = (m, ini, f, vol, op = {}) => modos(m, ini, f, vol, [[1, 1, 1], [3.93, 0.32, 3.2], [9.4, 0.08, 6]], { caida: 9, ...op });
+const kalimba = (m, ini, f, vol, op = {}) => modos(m, ini, f, vol, [[1, 1, 1], [5.4, 0.28, 4.5], [8.9, 0.06, 7]], { caida: 5, ataque: 0.003, ...op });
+const glock = (m, ini, f, vol, op = {}) => modos(m, ini, f, vol, [[1, 1, 1], [2.76, 0.3, 1.6], [5.4, 0.12, 2.6]], { caida: 4, ...op });
+const campana = (m, ini, f, vol, op = {}) => modos(m, ini, f, vol, [[0.5, 0.35, 0.6], [1, 1, 1], [1.19, 0.45, 1.3], [1.71, 0.3, 1.7], [2, 0.22, 2], [2.74, 0.16, 2.4], [3.76, 0.08, 3]], { caida: 2.6, dur: 1.8, ...op });
+const cristal = (m, ini, f, vol, op = {}) => modos(m, ini, f, vol, [[1, 1, 1], [2.32, 0.4, 1.8], [4.25, 0.15, 3]], { caida: 14, dur: 0.4, ...op });
+const bloque = (m, ini, f, vol, op = {}) => modos(m, ini, f, vol, [[1, 1, 1], [1.5, 0.45, 1.4], [2.5, 0.2, 2]], { caida: 26, dur: 0.25, ...op }); // bloque de madera hueco
+const cajita = (m, ini, f, vol, op = {}) => fm(m, ini, f, vol, { ratio: 3.5, indice: 1.1, caidaIndice: 9, caida: 4.2, dur: 0.9, ...op }); // cajita de música
+
+/** Una gotita / burbuja: un tono que sube rápido (gota) o despacito (burbuja). `baja` la hace al revés. */
+function gota(m, ini, f, vol, { dur = 0.07, sube = 2.4, baja = false } = {}) {
+  const i0 = Math.round(ini * SR), n = Math.min(m.length - i0, Math.round(dur * SR));
+  let fase = 0;
+  for (let i = 0; i < n; i++) {
+    const x = i / n, k = baja ? Math.pow(sube, 1 - x) / sube : Math.pow(sube, x);
+    fase += (2 * Math.PI * f * T * k) / SR;
+    m[i0 + i] += Math.sin(fase) * Math.min(1, i / 30) * Math.pow(1 - x, 1.6) * vol;
+  }
+}
+/** Una cuerda pulsada (Karplus-Strong): guitarrita o arpa. */
+function cuerda(m, ini, f, vol, { dur = 0.9, brillo = 0.5, apagar = 0.996 } = {}) {
+  const i0 = Math.round(ini * SR), n = Math.min(m.length - i0, Math.round(dur * SR));
+  const L = Math.max(2, Math.round(SR / (f * T)));
+  const buf = new Float32Array(L);
+  for (let i = 0; i < L; i++) buf[i] = (azar() * 2 - 1) * (1 - brillo * 0.5);
+  let k = 0, prev = 0;
+  for (let i = 0; i < n; i++) {
+    const v = buf[k], sig = buf[(k + 1) % L];
+    buf[k] = apagar * (brillo * v + (1 - brillo) * 0.5 * (v + sig));
+    const y = v * 0.7 + prev * 0.3; prev = v;
+    m[i0 + i] += y * cola(i, n) * vol;
+    k = (k + 1) % L;
+  }
+}
+/** Un resorte («boing»): tono que tiembla y baja. */
+function resorte(m, ini, f, vol, { dur = 0.4, temblor = 16, cuanto = 0.35 } = {}) {
+  const i0 = Math.round(ini * SR), n = Math.min(m.length - i0, Math.round(dur * SR));
+  let fase = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / SR, x = i / n;
+    const ff = f * T * (1 - 0.35 * x) * (1 + cuanto * Math.sin(2 * Math.PI * temblor * t) * Math.exp(-t * 7));
+    fase += (2 * Math.PI * ff) / SR;
+    m[i0 + i] += (Math.sin(fase) + 0.25 * Math.sin(2 * fase)) * Math.min(1, t / 0.004) * Math.exp(-t * 6) * cola(i, n) * vol;
+  }
+}
+/** Un silbidito o un «pío»: un tono puro que se desliza, con vibrato. */
+function silbo(m, ini, f0, f1, vol, { dur = 0.2, vib = 0.012, ataque = 0.02 } = {}) {
+  const i0 = Math.round(ini * SR), n = Math.min(m.length - i0, Math.round(dur * SR));
+  let fase = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / SR, x = i / n;
+    fase += (2 * Math.PI * f0 * T * Math.pow(f1 / f0, x) * (1 + vib * Math.sin(2 * Math.PI * 6 * t))) / SR;
+    m[i0 + i] += Math.sin(fase) * Math.min(1, t / ataque) * Math.pow(1 - x, 0.8) * vol;
+  }
+}
+/** Papel: muchos crujiditos (arrugar, pasar una hoja, barajar). */
+function papel(m, ini, dur, vol, { n = 10, f0 = 2400, f1 = 5200, cola: c = 1 } = {}) {
+  for (let i = 0; i < n; i++) {
+    const t = ini + (i / n) * dur + azar() * (dur / n);
+    aire(m, t, 0.006 + azar() * 0.012, vol * (0.5 + azar() * 0.5) * (1 - (c ? i / n * 0.5 : 0)), { f0: f0 + azar() * (f1 - f0), f1: f0 + azar() * (f1 - f0), q: 1.4, forma: (x) => (1 - x) ** 2 });
+  }
+}
+/** Una cremallera / trinquete: clics cada vez más rápidos y agudos. */
+function trinquete(m, ini, dur, vol, { n = 8, f0 = 1800, f1 = 3600 } = {}) {
+  for (let i = 0; i < n; i++) { const x = i / (n - 1); clic(m, ini + dur * Math.pow(x, 0.8), vol * (0.7 + 0.3 * x), f0 * Math.pow(f1 / f0, x)); }
+}
+/** Un corcho / pop: un golpe de aire con un tono que cae. */
+function pop(m, ini, vol, f = 520) {
+  aire(m, ini, 0.012, vol * 1.4, { f0: 1800, f1: 900, q: 0.9, forma: (x) => (1 - x) ** 3 });
+  gota(m, ini, f, vol, { dur: 0.06, sube: 2.2, baja: true });
+}
+/** Brillitos: notas de cristal al azar, arriba. */
+function brillitos(m, ini, dur, vol, notas, n = 6) {
+  for (let i = 0; i < n; i++) cristal(m, ini + (i / n) * dur + azar() * 0.02, notas[Math.floor(azar() * notas.length)] * 2, vol * (1 - i / (n * 1.6)), { caida: 9 });
+}
+/** Arpa: una escalerita de cuerdas. */
+const arpa = (m, ini, notas, paso, vol, op = {}) => notas.forEach((f, i) => cuerda(m, ini + i * paso, f, vol * (1 - i * 0.06), { dur: 0.9, brillo: 0.55, ...op }));
+
 // nombre → [duración, (m, v) => …, pico, final]. El pico es el volumen relativo: lo frecuente, más bajito.
 const SON = {
   // — Tocar y elegir (lo que más suena: cortito y bajito) —
-  "tocar-boton": [0.1, (m) => toque(m, 0, 1150, 0.6, { caida: 60 }), 0.26],
-  "seleccionar-elemento": [0.12, (m) => toque(m, 0, 980, 0.6, { material: W, caida: 50 }), 0.28],
-  "seleccionar-varios": [0.14, (m) => { toque(m, 0, 980, 0.55, { material: W, caida: 55 }); toque(m, 0.035, 1240, 0.45, { material: W, caida: 60 }); }, 0.28],
-  deseleccionar: [0.1, (m) => toque(m, 0, 820, 0.5, { caida: 65, contacto: 0.15 }), 0.22],
-  "elegir-herramienta": [0.12, (m) => { toque(m, 0, 1320, 0.5, { material: W, caida: 55 }); asiento(m, 0, 0.2, 200, 120, 0.04); }, 0.28],
-  "menu-mantener": [0.32, (m) => { soplo(m, 0, 0.26, 0.25, 400, 1200, 0.8); fm(m, 0.04, N.A4, 0.25, { dur: 0.26, ataque: 0.06, caida: 7, indice: 0.6 }); }, 0.26],
-  deslizador: [0.05, (m) => toque(m, 0, 2100, 0.5, { caida: 110, contacto: 0.2 }), 0.14],
-  "arrastrar-pintura": [0.3, (m) => soplo(m, 0, 0.28, 0.6, 600, 1500, 0.9), 0.16],
-  "pincel-roce": [0.18, (m) => soplo(m, 0, 0.16, 0.6, 1800, 2400, 2), 0.13],
-  "soltar-objeto": [0.14, (m) => { asiento(m, 0, 0.6, 160, 90, 0.07); toque(m, 0.004, 700, 0.35, { material: W, caida: 55, contacto: 0.15 }); }, 0.32],
-  "iman-pegar": [0.1, (m) => { clic(m, 0, 0.5); toque(m, 0.002, 1700, 0.45, { material: MET, caida: 70, contacto: 0 }); }, 0.24],
-  "mover-hoja": [0.28, (m) => soplo(m, 0, 0.26, 0.6, 300, 700, 0.8), 0.15],
-  "girar-objeto": [0.22, (m) => { for (let i = 0; i < 4; i++) toque(m, i * 0.045, 1500 + i * 40, 0.35 - i * 0.05, { material: P, caida: 120, contacto: 0.35 }); }, 0.2],
-  "cambiar-tamano": [0.2, (m) => { soplo(m, 0, 0.12, 0.35, 500, 900, 1.2); toque(m, 0.1, 900, 0.4, { caida: 60 }); }, 0.24],
-  "zoom-acercar": [0.3, (m) => { soplo(m, 0, 0.2, 0.4, 700, 1800, 1); fm(m, 0.14, N.A5, 0.14, { dur: 0.16, caida: 18, indice: 0.5 }); }, 0.24],
-  "zoom-alejar": [0.3, (m) => { soplo(m, 0, 0.2, 0.4, 1800, 700, 1); fm(m, 0.14, N.D5, 0.14, { dur: 0.16, caida: 18, indice: 0.5 }); }, 0.24],
-  "zoom-paso": [0.06, (m) => toque(m, 0, 1600, 0.5, { material: MET, caida: 100, contacto: 0.1 }), 0.14],
-  "colocar-objeto": [0.14, (m) => { asiento(m, 0, 0.5, 200, 110, 0.06); toque(m, 0.005, 1050, 0.4, { caida: 55 }); }, 0.3],
-  duplicar: [0.16, (m) => { toque(m, 0, 1100, 0.5, { caida: 60 }); toque(m, 0.06, 1100, 0.28, { caida: 70 }); }, 0.26],
-  "borrar-objeto": [0.24, (m) => { soplo(m, 0, 0.18, 0.45, 1600, 400, 1); asiento(m, 0.1, 0.3, 140, 80, 0.07); }, 0.28],
-  agrupar: [0.14, (m) => { toque(m, 0, 1300, 0.45, { material: W, caida: 60 }); toque(m, 0.04, 1000, 0.5, { material: W, caida: 55 }); }, 0.26],
-  desagrupar: [0.14, (m) => { toque(m, 0, 1000, 0.5, { material: W, caida: 55 }); toque(m, 0.04, 1300, 0.45, { material: W, caida: 60 }); }, 0.26],
-  "ordenar-capas": [0.1, (m) => { toque(m, 0, 1400, 0.45, { material: W, caida: 70 }); toque(m, 0.03, 1200, 0.35, { material: W, caida: 70 }); }, 0.22],
-  bloquear: [0.16, (m) => { clic(m, 0, 0.5, 2600); toque(m, 0.03, 1300, 0.45, { material: MET, caida: 55, contacto: 0 }); asiento(m, 0.03, 0.25, 180, 110, 0.05); }, 0.28],
-  desbloquear: [0.16, (m) => { toque(m, 0, 1500, 0.4, { material: MET, caida: 55, contacto: 0 }); clic(m, 0.035, 0.45, 3000); }, 0.26],
-  ocultar: [0.18, (m) => soplo(m, 0, 0.16, 0.45, 1400, 500, 1.1), 0.18],
-  mostrar: [0.18, (m) => soplo(m, 0, 0.16, 0.45, 500, 1400, 1.1), 0.18],
-  "dibujar-trazo": [0.12, (m) => soplo(m, 0, 0.1, 0.5, 3000, 3300, 2.5), 0.1],
-  borrador: [0.22, (m) => { soplo(m, 0, 0.1, 0.5, 1800, 1500, 1.2); soplo(m, 0.1, 0.1, 0.45, 1700, 1400, 1.2); }, 0.14],
-  "elegir-color": [0.2, (m) => { toque(m, 0, 1250, 0.45, { caida: 60 }); fm(m, 0.01, N.Fs5, 0.12, { dur: 0.16, caida: 16, indice: 0.6 }); }, 0.26],
-  "aplicar-efecto": [0.5, (m) => { soplo(m, 0, 0.22, 0.3, 600, 1600, 1); fm(m, 0.12, N.D5, 0.2, { dur: 0.36, caida: 8 }); fm(m, 0.12, N.A5, 0.12, { dur: 0.32, caida: 9 }); }, 0.28, SALA],
-  "aplicar-animacion": [0.18, (m) => { [1000, 1150, 1300].forEach((f, i) => toque(m, i * 0.04, f, 0.4, { material: W, caida: 70 })); }, 0.24],
-  fotograma: [0.06, (m) => toque(m, 0, 1800, 0.45, { material: MET, caida: 110, contacto: 0.15 }), 0.18],
-  "escribir-texto": [0.05, (m) => { clic(m, 0, 0.4, 4200); toque(m, 0.001, 2400, 0.25, { caida: 140, contacto: 0 }); }, 0.12],
-  deshacer: [0.14, (m) => { toque(m, 0, 1000, 0.45, { caida: 60 }); soplo(m, 0, 0.1, 0.18, 1400, 700, 1.2); }, 0.22],
-  rehacer: [0.14, (m) => { toque(m, 0, 1000, 0.45, { caida: 60 }); soplo(m, 0, 0.1, 0.18, 700, 1400, 1.2); }, 0.22],
-  // — Guardar y avisos (los únicos con tono) —
-  guardar: [0.5, (m) => { fm(m, 0, N.D5, 0.3, { dur: 0.14, caida: 18 }); fm(m, 0.09, N.A5, 0.26, { dur: 0.32, caida: 9 }); }, 0.3, SALA],
-  "listo-exito": [0.8, (m) => { fm(m, 0, N.A4, 0.22, { dur: 0.16, caida: 14 }); fm(m, 0, N.D5, 0.22, { dur: 0.16, caida: 14 }); fm(m, 0.12, N.Fs5, 0.26, { dur: 0.5, caida: 5 }); }, 0.32, SALA],
-  "aviso-error": [0.4, (m) => { fm(m, 0, N.Fs4, 0.3, { dur: 0.12, caida: 18, indice: 0.9 }); fm(m, 0.11, N.D4, 0.3, { dur: 0.22, caida: 11, indice: 0.9 }); asiento(m, 0.11, 0.2, 130, 80, 0.06); }, 0.3],
+  "tocar-boton": [0.09, (m) => gota(m, 0, 880, 0.7, { dur: 0.06, sube: 2.2 }), 0.24], // una gotita «plip»
+  "seleccionar-elemento": [0.4, (m) => marimba(m, 0, N.D5, 0.7), 0.3], // marimba (sube por la escala)
+  "seleccionar-varios": [0.45, (m) => { marimba(m, 0, N.D5, 0.5); marimba(m, 0.03, N.A5, 0.45); }, 0.3],
+  deseleccionar: [0.1, (m) => gota(m, 0, 620, 0.6, { dur: 0.07, sube: 1.8, baja: true }), 0.2], // «blup» que baja
+  "elegir-herramienta": [0.5, (m) => kalimba(m, 0, N.A4, 0.7), 0.28], // kalimba
+  "menu-mantener": [0.36, (m) => silbo(m, 0, 500, 1100, 0.5, { dur: 0.32, ataque: 0.12 }), 0.24], // silbidito que se infla
+  deslizador: [0.06, (m) => cristal(m, 0, 2600, 0.5, { caida: 60, dur: 0.05 }), 0.12], // «tic» de cristal
+  "arrastrar-pintura": [0.34, (m) => { gota(m, 0, 340, 0.4, { dur: 0.1, sube: 1.5 }); soplo(m, 0.04, 0.28, 0.5, 450, 1100, 0.8); }, 0.16], // pincel que se moja y empieza
+  "pincel-roce": [0.2, (m) => soplo(m, 0, 0.18, 0.5, 800, 1300, 1.6), 0.11], // cerdas mojadas (fsh suave)
+  "soltar-objeto": [0.2, (m) => { asiento(m, 0, 0.7, 150, 70, 0.09); bloque(m, 0.004, 420, 0.25); }, 0.32], // «toc» grave que se asienta
+  "iman-pegar": [0.3, (m) => { clic(m, 0, 0.6, 4200); glock(m, 0.002, N.B5 * 2, 0.4, { caida: 9, dur: 0.3 }); }, 0.22], // «tink» metálico
+  "mover-hoja": [0.3, (m) => soplo(m, 0, 0.28, 0.6, 180, 420, 0.7), 0.14], // viento grave
+  "girar-objeto": [0.24, (m) => trinquete(m, 0, 0.2, 0.5, { n: 7, f0: 1600, f1: 2600 }), 0.2], // trinquete
+  "cambiar-tamano": [0.28, (m) => { gota(m, 0, 260, 0.5, { dur: 0.24, sube: 2.2 }); soplo(m, 0, 0.2, 0.12, 400, 900, 1.4); }, 0.2], // globito que se infla
+  "zoom-acercar": [0.3, (m) => { silbo(m, 0, 400, 1400, 0.35, { dur: 0.18, ataque: 0.01, vib: 0 }); glock(m, 0.15, N.A5, 0.25, { dur: 0.15 }); }, 0.22],
+  "zoom-alejar": [0.3, (m) => { silbo(m, 0, 1400, 400, 0.35, { dur: 0.18, ataque: 0.01, vib: 0 }); glock(m, 0.15, N.D5, 0.25, { dur: 0.15 }); }, 0.22],
+  "zoom-paso": [0.05, (m) => clic(m, 0, 0.6, 3000), 0.12],
+  "colocar-objeto": [0.24, (m) => { pop(m, 0, 0.6, 600); gota(m, 0.05, 900, 0.35, { dur: 0.09, sube: 1.6 }); }, 0.3], // «pop» de pegatina (sube por la escala)
+  duplicar: [0.3, (m) => { gota(m, 0, 700, 0.5, { dur: 0.1, sube: 1.7 }); gota(m, 0.09, 1050, 0.45, { dur: 0.1, sube: 1.7 }); }, 0.26], // dos burbujas
+  "borrar-objeto": [0.36, (m) => { papel(m, 0, 0.2, 0.45, { n: 12, f0: 1600, f1: 4200 }); soplo(m, 0.12, 0.2, 0.3, 1400, 300, 1); }, 0.26], // papel que se arruga y se va
+  agrupar: [0.6, (m) => arpa(m, 0, [N.D4, N.A4, N.D5], 0.05, 0.5), 0.28], // arpa que sube
+  desagrupar: [0.6, (m) => arpa(m, 0, [N.D5, N.A4, N.D4], 0.05, 0.5), 0.28], // arpa que baja
+  "ordenar-capas": [0.2, (m) => { bloque(m, 0, 900, 0.5); bloque(m, 0.07, 1200, 0.45); }, 0.22], // bloquecitos de madera
+  bloquear: [0.3, (m) => { clic(m, 0, 0.6, 2400); modos(m, 0.03, 320, 0.45, [[1, 1, 1], [2.6, 0.4, 1.5]], { caida: 16, dur: 0.25 }); }, 0.28], // candado que cierra (clanc)
+  desbloquear: [0.3, (m) => { clic(m, 0, 0.5, 3400); glock(m, 0.04, N.Fs5 * 2, 0.35, { dur: 0.25 }); }, 0.26], // candado que abre (tin)
+  ocultar: [0.3, (m) => { silbo(m, 0, 1500, 500, 0.3, { dur: 0.26, ataque: 0.01, vib: 0 }); soplo(m, 0, 0.24, 0.2, 2000, 600, 1.2); }, 0.18], // se esfuma
+  mostrar: [0.4, (m) => { soplo(m, 0, 0.18, 0.2, 600, 2000, 1.2); brillitos(m, 0.1, 0.2, 0.3, [N.D5, N.Fs5, N.A5], 3); }, 0.2], // aparece con brillitos
+  "dibujar-trazo": [0.2, (m) => { aire(m, 0, 0.14, 0.5, { f0: 2600, f1: 3400, q: 2.2, am: 26 }); clic(m, 0.15, 0.3, 5200); }, 0.1], // lápiz que raya y levanta
+  borrador: [0.26, (m) => { silbo(m, 0, 1150, 1350, 0.35, { dur: 0.08, vib: 0.06, ataque: 0.005 }); silbo(m, 0.12, 1250, 1050, 0.3, { dur: 0.09, vib: 0.06, ataque: 0.005 }); }, 0.14], // goma que rechina (ñic-ñic)
+  "elegir-color": [0.4, (m) => { gota(m, 0, 420, 0.5, { dur: 0.12, sube: 1.5 }); glock(m, 0.05, N.Fs5, 0.25, { dur: 0.3 }); }, 0.26], // gota de pintura
+  "aplicar-efecto": [0.7, (m) => { soplo(m, 0, 0.2, 0.2, 800, 2400, 1); brillitos(m, 0.05, 0.45, 0.4, [N.D5, N.E5, N.Fs5, N.A5, N.B5], 7); }, 0.26, SALA], // varita mágica
+  "aplicar-animacion": [0.45, (m) => resorte(m, 0, 330, 0.6, { dur: 0.42 }), 0.26], // «boing»
+  fotograma: [0.12, (m) => { clic(m, 0, 0.6, 2200); clic(m, 0.05, 0.45, 1600); aire(m, 0.005, 0.05, 0.12, { f0: 1500, f1: 900 }); }, 0.18], // obturador
+  "escribir-texto": [0.1, (m) => { clic(m, 0, 0.6, 3600); asiento(m, 0.002, 0.3, 240, 160, 0.04); }, 0.14], // máquina de escribir
+  deshacer: [0.24, (m) => silbo(m, 0, 900, 420, 0.5, { dur: 0.2, ataque: 0.008, vib: 0 }), 0.22], // cinta que rebobina
+  rehacer: [0.24, (m) => silbo(m, 0, 420, 900, 0.5, { dur: 0.2, ataque: 0.008, vib: 0 }), 0.22],
+  // — Guardar y avisos —
+  guardar: [0.7, (m) => { cajita(m, 0, N.A5, 0.3, { dur: 0.3 }); cajita(m, 0.11, N.D6, 0.3, { dur: 0.5 }); }, 0.28, SALA], // cajita de música
+  "listo-exito": [1, (m) => [N.D5, N.Fs5, N.A5, N.D6].forEach((f, i) => campana(m, i * 0.08, f, 0.25, { dur: 0.9 })), 0.32, SALA], // campanitas que suben
+  "aviso-error": [0.4, (m) => { bloque(m, 0, 220, 0.6, { caida: 14 }); bloque(m, 0.13, 208, 0.6, { caida: 12 }); }, 0.3], // «bonk bonk» grave y suave
   // — Menús —
-  "abrir-menu": [0.22, (m) => { soplo(m, 0, 0.16, 0.4, 400, 1400, 1); toque(m, 0.13, 900, 0.3, { caida: 60, contacto: 0.15 }); }, 0.22],
-  "cerrar-menu": [0.2, (m) => { soplo(m, 0, 0.15, 0.4, 1400, 400, 1); toque(m, 0.11, 700, 0.28, { caida: 65, contacto: 0.15 }); }, 0.2],
-  // El cajón de recursos: un panel que se desliza limpio y asienta con un toque de madera.
-  "abrir-recursos": [0.4, (m) => { soplo(m, 0, 0.22, 0.45, 350, 1200, 0.9); toque(m, 0.19, 760, 0.4, { material: W, caida: 45, contacto: 0.2 }); fm(m, 0.2, N.D5, 0.08, { dur: 0.18, caida: 12, indice: 0.4 }); }, 0.26, SALA],
-  "cerrar-recursos": [0.32, (m) => { soplo(m, 0, 0.2, 0.45, 1200, 350, 0.9); toque(m, 0.17, 620, 0.38, { material: W, caida: 50, contacto: 0.2 }); }, 0.24],
-  "bajar-hoja": [0.2, (m) => soplo(m, 0, 0.18, 0.5, 1200, 450, 0.9), 0.16],
-  "subir-hoja": [0.2, (m) => soplo(m, 0, 0.18, 0.5, 450, 1200, 0.9), 0.16],
-  atras: [0.14, (m) => { toque(m, 0, 880, 0.45, { caida: 60 }); soplo(m, 0.01, 0.1, 0.16, 1200, 600, 1.2); }, 0.22],
-  "interruptor-encender": [0.1, (m) => { clic(m, 0, 0.45, 3400); toque(m, 0.012, 1300, 0.4, { caida: 70, contacto: 0 }); }, 0.24],
-  "interruptor-apagar": [0.1, (m) => { clic(m, 0, 0.45, 2800); toque(m, 0.012, 900, 0.38, { caida: 70, contacto: 0 }); }, 0.22],
-  "probar-pagina": [0.6, (m) => { soplo(m, 0, 0.34, 0.35, 300, 1500, 0.9); fm(m, 0.26, N.D5, 0.18, { dur: 0.32, caida: 7 }); fm(m, 0.26, N.A5, 0.1, { dur: 0.3, caida: 8 }); }, 0.28, SALA],
+  "abrir-menu": [0.36, (m) => { papel(m, 0, 0.12, 0.25, { n: 5, f0: 1800, f1: 3000 }); kalimba(m, 0.1, N.D5, 0.4, { dur: 0.25 }); }, 0.22],
+  "cerrar-menu": [0.32, (m) => { papel(m, 0, 0.1, 0.25, { n: 4, f0: 1500, f1: 2600 }); kalimba(m, 0.08, N.A4, 0.4, { dur: 0.22 }); }, 0.2],
+  // El cajón de recursos: un cajón de madera que se abre y un acorde de marimba.
+  "abrir-recursos": [0.6, (m) => { aire(m, 0, 0.18, 0.4, { f0: 300, f1: 500, q: 1.5, am: 30 }); marimba(m, 0.16, N.D4, 0.35); marimba(m, 0.16, N.Fs4, 0.3); marimba(m, 0.16, N.A4, 0.3); }, 0.26, SALA],
+  "cerrar-recursos": [0.32, (m) => { aire(m, 0, 0.14, 0.4, { f0: 500, f1: 300, q: 1.5, am: 30 }); asiento(m, 0.13, 0.5, 130, 70, 0.08); }, 0.24],
+  "bajar-hoja": [0.3, (m) => { soplo(m, 0, 0.2, 0.4, 900, 350, 0.9); cuerda(m, 0.14, N.D4, 0.3, { dur: 0.25 }); }, 0.16],
+  "subir-hoja": [0.3, (m) => { soplo(m, 0, 0.2, 0.4, 350, 900, 0.9); cuerda(m, 0.14, N.A4, 0.3, { dur: 0.25 }); }, 0.16],
+  atras: [0.3, (m) => { kalimba(m, 0, N.A4, 0.45, { dur: 0.15 }); kalimba(m, 0.07, N.E4, 0.45, { dur: 0.22 }); }, 0.22], // dos notas que bajan
+  "interruptor-encender": [0.12, (m) => { clic(m, 0, 0.5, 3400); silbo(m, 0.008, 900, 1600, 0.3, { dur: 0.06, ataque: 0.004, vib: 0 }); }, 0.22],
+  "interruptor-apagar": [0.12, (m) => { clic(m, 0, 0.5, 2600); silbo(m, 0.008, 1300, 700, 0.3, { dur: 0.06, ataque: 0.004, vib: 0 }); }, 0.2],
+  "probar-pagina": [0.9, (m) => { soplo(m, 0, 0.3, 0.3, 250, 1200, 0.9); [N.D5, N.A5, N.D6].forEach((f, i) => cajita(m, 0.22 + i * 0.09, f, 0.18, { dur: 0.5 })); }, 0.28, SALA], // telón que se abre
   // — Páginas —
-  "pagina-nueva": [0.3, (m) => { soplo(m, 0, 0.2, 0.45, 1200, 2600, 0.8); toque(m, 0.18, 900, 0.3, { caida: 60, contacto: 0.15 }); }, 0.22],
-  "pagina-duplicar": [0.34, (m) => { soplo(m, 0, 0.13, 0.4, 1300, 2500, 0.8); soplo(m, 0.13, 0.13, 0.35, 1400, 2700, 0.8); toque(m, 0.26, 1000, 0.28, { caida: 60, contacto: 0.15 }); }, 0.22],
-  "pagina-cambiar": [0.22, (m) => soplo(m, 0, 0.2, 0.55, 1000, 2300, 0.8), 0.18],
-  "pagina-borrar": [0.3, (m) => { soplo(m, 0, 0.22, 0.45, 2200, 500, 0.9); asiento(m, 0.18, 0.28, 150, 85, 0.07); }, 0.24],
-  "pagina-reordenar": [0.2, (m) => { soplo(m, 0, 0.14, 0.4, 700, 1300, 1); toque(m, 0.12, 1150, 0.35, { material: W, caida: 60 }); }, 0.22],
+  "pagina-nueva": [0.4, (m) => { papel(m, 0, 0.16, 0.4, { n: 9, f0: 1800, f1: 4200 }); cristal(m, 0.15, 2350, 0.25); }, 0.22], // hoja nueva con su brillito
+  "pagina-duplicar": [0.45, (m) => { papel(m, 0, 0.12, 0.4, { n: 7 }); papel(m, 0.15, 0.12, 0.4, { n: 7 }); }, 0.22], // dos hojas
+  "pagina-cambiar": [0.24, (m) => { papel(m, 0, 0.12, 0.35, { n: 6, f0: 1400, f1: 3000 }); soplo(m, 0.02, 0.18, 0.25, 600, 1500, 0.9); }, 0.18], // pasar la hoja
+  "pagina-borrar": [0.4, (m) => { aire(m, 0, 0.26, 0.6, { f0: 3000, f1: 900, q: 0.8, am: 70 }); asiento(m, 0.24, 0.25, 140, 80, 0.07); }, 0.24], // papel que se rompe
+  "pagina-reordenar": [0.36, (m) => { soplo(m, 0, 0.1, 0.3, 1200, 600, 1.2); bloque(m, 0.1, 1050, 0.4); soplo(m, 0.16, 0.1, 0.3, 600, 1200, 1.2); bloque(m, 0.26, 1400, 0.35); }, 0.2], // tarjetitas que se acomodan
   // — Música —
-  reproducir: [0.3, (m) => { toque(m, 0, 1000, 0.25, { caida: 70, contacto: 0.15 }); fm(m, 0.01, N.D5, 0.2, { dur: 0.24, caida: 10 }); }, 0.24],
-  pausar: [0.26, (m) => { toque(m, 0, 900, 0.25, { caida: 70, contacto: 0.15 }); fm(m, 0.01, N.A4, 0.2, { dur: 0.2, caida: 12 }); }, 0.22],
+  reproducir: [0.8, (m) => { silbo(m, 0, 220, 440, 0.25, { dur: 0.16, ataque: 0.01, vib: 0 }); campana(m, 0.12, N.D4, 0.3, { dur: 0.6 }); }, 0.24], // disco que arranca y «bong» tibio
+  pausar: [0.3, (m) => cuerda(m, 0, N.A3, 0.5, { dur: 0.25, apagar: 0.97 }), 0.22], // cuerda apagada
   // — Publicar —
-  publicar: [1, (m) => { soplo(m, 0, 0.36, 0.3, 400, 1800, 0.9); [N.D5, N.Fs5, N.A5].forEach((f, i) => fm(m, 0.28 + i * 0.06, f, 0.16, { dur: 0.6, caida: 4.5 })); }, 0.32, SALA_GRANDE],
+  publicar: [1.3, (m) => { soplo(m, 0, 0.36, 0.25, 400, 1800, 0.9); [N.D5, N.Fs5, N.A5, N.D6].forEach((f, i) => campana(m, 0.25 + i * 0.07, f, 0.18)); brillitos(m, 0.5, 0.5, 0.2, [N.D5, N.A5], 5); }, 0.32, SALA_GRANDE],
   // — Fase 20 y 22: menús, la pareja, Detallitos y el gatito —
-  brillo: [0.5, (m) => { fm(m, 0, N.A4, 0.22, { dur: 0.14, caida: 16 }); fm(m, 0.08, N.D5, 0.24, { dur: 0.36, caida: 7 }); }, 0.28, SALA],
-  "girar-tarjeta": [0.3, (m) => { soplo(m, 0, 0.22, 0.4, 600, 1800, 1); toque(m, 0.2, 1400, 0.25, { material: MET, caida: 70, contacto: 0 }); }, 0.22],
-  "abrir-sobre": [0.34, (m) => { soplo(m, 0, 0.14, 0.45, 900, 2600, 0.9); toque(m, 0.13, 820, 0.35, { caida: 55, contacto: 0.2 }); }, 0.24],
+  brillo: [0.6, (m) => brillitos(m, 0, 0.3, 0.5, [N.Fs5, N.A5, N.B5], 4), 0.24, SALA], // destellos
+  "girar-tarjeta": [0.4, (m) => { soplo(m, 0, 0.14, 0.35, 900, 2200, 1.1); bloque(m, 0.13, 760, 0.45); cristal(m, 0.16, 2350, 0.2); }, 0.22], // se voltea y cae «tac» con brillito
+  "abrir-sobre": [0.6, (m) => { aire(m, 0, 0.12, 0.45, { f0: 2600, f1: 1200, q: 0.9, am: 60 }); kalimba(m, 0.14, N.D5, 0.3, { dur: 0.3 }); kalimba(m, 0.2, N.A5, 0.3, { dur: 0.4 }); }, 0.24], // se rasga y «ta-da»
   latido: [0.45, (m) => { asiento(m, 0, 0.9, 110, 55, 0.13); asiento(m, 0.19, 0.7, 100, 50, 0.15); }, 0.42, { reverb: 0.04 }],
-  "vincular-pareja": [1.4, (m) => { fm(m, 0, N.D4, 0.18, { dur: 1.2, caida: 2.4, ataque: 0.02 }); fm(m, 0.05, N.A4, 0.16, { dur: 1.1, caida: 2.6, ataque: 0.02 }); fm(m, 0.1, N.Fs5, 0.14, { dur: 1, caida: 3, ataque: 0.02 }); }, 0.36, SALA_GRANDE],
-  desvincular: [0.8, (m) => { fm(m, 0, N.A4, 0.2, { dur: 0.22, caida: 10 }); fm(m, 0.14, N.Fs4, 0.2, { dur: 0.24, caida: 9 }); fm(m, 0.28, N.D4, 0.2, { dur: 0.4, caida: 5 }); }, 0.3, SALA],
-  "tecla-codigo": [0.06, (m) => { clic(m, 0, 0.35, 3800); toque(m, 0.001, 1500, 0.35, { caida: 90, contacto: 0 }); }, 0.18],
-  "coleccion-abrir": [0.7, (m) => { soplo(m, 0, 0.26, 0.35, 400, 1500, 0.9); fm(m, 0.2, N.D5, 0.16, { dur: 0.44, caida: 5 }); fm(m, 0.26, N.A5, 0.1, { dur: 0.4, caida: 6 }); }, 0.28, SALA],
-  "detallito-abrir": [0.5, (m) => { soplo(m, 0, 0.16, 0.4, 800, 2200, 0.9); fm(m, 0.14, N.Fs5, 0.16, { dur: 0.34, caida: 7 }); }, 0.26, SALA],
-  // Fase 30 · los mensajitos: mandarlo (un airecito que sale y dos notas que suben), que te llegue
-  // uno (dos notas tibias de marimba, como un «toc toc») y pegar un sticker (se despega y se aprieta).
-  // Fase 34: mandar suena más suave y bonito (un airecito que sube y dos notas que quedan cantando).
-  "mensaje-enviar": [0.9, (m) => { soplo(m, 0, 0.3, 0.26, 500, 3200, 0.8); fm(m, 0.12, N.D5, 0.13, { dur: 0.5, caida: 5, ataque: 0.01 }); fm(m, 0.21, N.A5, 0.11, { dur: 0.6, caida: 4.2, ataque: 0.01 }); fm(m, 0.21, N.D5 / 2, 0.05, { dur: 0.5, caida: 3, ataque: 0.04 }); }, 0.24, SALA],
-  "mensaje-llega": [0.62, (m) => { toque(m, 0, N.Fs5, 0.3, { material: W, caida: 22, contacto: 0.15 }); fm(m, 0.005, N.Fs5, 0.1, { dur: 0.3, caida: 9 }); toque(m, 0.13, N.D5, 0.34, { material: W, caida: 16, contacto: 0.15 }); fm(m, 0.135, N.A5, 0.07, { dur: 0.42, caida: 6 }); }, 0.3, SALA],
-  // Fase 32 · el teclado del chat: teclas suavecitas de plástico (letra, espacio y borrar), cortitas.
-  "teclado-letra": [0.07, (m) => { clic(m, 0, 0.32, 4300); toque(m, 0.001, 1180, 0.3, { material: P, caida: 110, contacto: 0.3 }); }, 0.15],
-  "teclado-espacio": [0.1, (m) => { clic(m, 0, 0.28, 2600); toque(m, 0.002, 640, 0.36, { material: P, caida: 70, contacto: 0.35 }); }, 0.16],
-  "teclado-borrar": [0.08, (m) => { clic(m, 0, 0.26, 3500); toque(m, 0.001, 880, 0.3, { material: P, caida: 95, contacto: 0.3 }); }, 0.15],
-  // — Más de Mensajitos: grabar y escuchar audios, el menú de un mensajito, editar, borrar, hacer stickers y favoritos —
-  "audio-grabar": [0.35, (m) => { fm(m, 0, N.A4, 0.16, { dur: 0.1, caida: 22 }); fm(m, 0.07, N.E5, 0.18, { dur: 0.24, caida: 10 }); }, 0.24, SALA],
-  "audio-listo": [0.4, (m) => { fm(m, 0, N.E5, 0.16, { dur: 0.1, caida: 22 }); fm(m, 0.08, N.A4, 0.17, { dur: 0.28, caida: 9 }); }, 0.24, SALA],
-  "audio-play": [0.12, (m) => { clic(m, 0, 0.22, 3200); toque(m, 0.001, 1320, 0.26, { material: P, caida: 80, contacto: 0.2 }); }, 0.16],
-  "mensaje-menu": [0.3, (m) => { asiento(m, 0, 0.38, 220, 120, 0.05); fm(m, 0.03, N.Fs5, 0.12, { dur: 0.2, caida: 14 }); }, 0.22, SALA],
-  "mensaje-editar": [0.4, (m) => { aire(m, 0, 0.16, 0.4, { f0: 2600, f1: 3600, q: 1.6, forma: (x) => Math.sin(Math.PI * x) }); fm(m, 0.14, N.B4, 0.12, { dur: 0.22, caida: 11 }); }, 0.2, SALA],
-  "mensaje-borrar": [0.5, (m) => { soplo(m, 0, 0.26, 0.36, 2200, 400, 1); toque(m, 0.2, 520, 0.3, { caida: 40, contacto: 0.25 }); }, 0.24],
-  "sticker-crear": [0.9, (m) => { [N.D5, N.Fs5, N.A5].forEach((f, i) => toque(m, i * 0.09, f, 0.26, { material: W, caida: 14, contacto: 0.12 })); fm(m, 0.2, N.D5, 0.07, { dur: 0.6, caida: 4 }); }, 0.28, SALA],
-  "favorito": [0.4, (m) => { fm(m, 0, N.Fs5, 0.14, { dur: 0.1, caida: 22 }); fm(m, 0.07, N.B5, 0.15, { dur: 0.3, caida: 9 }); }, 0.24, SALA],
-  "sticker-pegar": [0.32, (m) => { aire(m, 0, 0.09, 0.55, { f0: 3200, f1: 1400, q: 1.2, forma: (x) => (1 - x) ** 1.5 }); asiento(m, 0.08, 0.5, 170, 90, 0.07); toque(m, 0.085, 980, 0.28, { caida: 60, contacto: 0.3 }); }, 0.26],
+  "vincular-pareja": [1.8, (m) => { arpa(m, 0, [N.D4, N.Fs4, N.A4, N.D5, N.Fs5, N.A5, N.D6], 0.06, 0.3, { dur: 1.2 }); campana(m, 0.45, N.D5, 0.2); fm(m, 0, N.D4, 0.1, { dur: 1.4, caida: 2, ataque: 0.05 }); }, 0.36, SALA_GRANDE], // arpa larga y campana
+  desvincular: [1, (m) => [N.A4, N.Fs4, N.D4].forEach((f, i) => campana(m, i * 0.16, f, 0.22, { dur: 0.7 })), 0.3, SALA],
+  "tecla-codigo": [0.08, (m) => { aire(m, 0, 0.005, 0.3, { f0: 3000, f1: 2000 }); modos(m, 0, 1320, 0.35, [[1, 1, 1], [3, 0.3, 1], [5, 0.15, 1]], { caida: 40, dur: 0.06 }); }, 0.16], // pitido retro
+  "coleccion-abrir": [1, (m) => [N.A5, N.Fs5, N.D6, N.A5].forEach((f, i) => cajita(m, i * 0.13, f, 0.2, { dur: 0.5 })), 0.28, SALA], // melodía de cajita
+  "detallito-abrir": [0.8, (m) => { arpa(m, 0, [N.D4, N.Fs4, N.A4, N.D5, N.Fs5], 0.035, 0.35, { dur: 0.6 }); brillitos(m, 0.18, 0.2, 0.15, [N.D5, N.A5], 2); }, 0.26, SALA],
+  // Fase 30-34 · los mensajitos (cada uno con su instrumento).
+  "mensaje-enviar": [0.6, (m) => { soplo(m, 0, 0.22, 0.25, 500, 3000, 0.8); silbo(m, 0.08, 900, 2000, 0.25, { dur: 0.16, vib: 0 }); }, 0.24, SALA], // «fiuu» que sale volando
+  "mensaje-llega": [0.9, (m) => { glock(m, 0, N.Fs5, 0.4, { dur: 0.5 }); glock(m, 0.15, N.D5, 0.4, { dur: 0.7 }); }, 0.3, SALA], // «din-don»
+  "teclado-letra": [0.06, (m) => { clic(m, 0, 0.32, 4600); toque(m, 0.001, 1400, 0.25, { material: P, caida: 130, contacto: 0.3 }); }, 0.14],
+  "teclado-espacio": [0.1, (m) => { clic(m, 0, 0.25, 2000); asiento(m, 0.002, 0.4, 200, 140, 0.05); }, 0.16], // tecla grande, más grave
+  "teclado-borrar": [0.1, (m) => { clic(m, 0, 0.28, 3500); clic(m, 0.04, 0.22, 3000); }, 0.15], // doble tic
+  "audio-grabar": [0.4, (m) => { kalimba(m, 0, N.A4, 0.35, { dur: 0.12 }); kalimba(m, 0.08, N.E5, 0.4, { dur: 0.3 }); }, 0.24, SALA],
+  "audio-listo": [0.4, (m) => { kalimba(m, 0, N.E5, 0.35, { dur: 0.12 }); kalimba(m, 0.08, N.A4, 0.4, { dur: 0.3 }); }, 0.24, SALA],
+  "audio-play": [0.3, (m) => cuerda(m, 0, N.D5, 0.45, { dur: 0.28 }), 0.16],
+  "mensaje-menu": [0.2, (m) => gota(m, 0, 300, 0.6, { dur: 0.14, sube: 1.6 }), 0.22], // burbuja grande
+  "mensaje-editar": [0.3, (m) => { papel(m, 0, 0.12, 0.4, { n: 5, f0: 4000, f1: 6500 }); glock(m, 0.12, N.B5, 0.15, { dur: 0.2 }); }, 0.2],
+  "mensaje-borrar": [0.4, (m) => { aire(m, 0, 0.16, 0.5, { f0: 260, f1: 160, q: 0.8, forma: (x) => (1 - x) ** 1.4 }); gota(m, 0.03, 500, 0.35, { dur: 0.16, sube: 2.4, baja: true }); }, 0.24], // «puf»: una nubecita
+  "sticker-crear": [0.9, (m) => { arpa(m, 0, [N.D5, N.Fs5, N.A5], 0.07, 0.35); brillitos(m, 0.22, 0.35, 0.2, [N.D5, N.A5], 3); }, 0.28, SALA],
+  favorito: [0.5, (m) => { cristal(m, 0, N.Fs5 * 2, 0.4, { caida: 6 }); cristal(m, 0.07, N.B5 * 2, 0.4, { caida: 5 }); }, 0.24, SALA], // estrellita de cristal
+  "sticker-pegar": [0.32, (m) => { aire(m, 0, 0.09, 0.55, { f0: 3200, f1: 1400, q: 1.2, forma: (x) => (1 - x) ** 1.5 }); pop(m, 0.08, 0.4, 420); }, 0.26], // se despega y se pega
   // El gatito del menú, si lo tocas: ronronea bajito.
   "gatito-ronroneo": [1.6, (m) => {
     const am = 22 + azar() * 6, f = (x) => Math.sin(Math.PI * x) ** 1.4;

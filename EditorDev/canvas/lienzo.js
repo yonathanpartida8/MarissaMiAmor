@@ -1247,7 +1247,8 @@ export class Lienzo {
         for (const o of orig) E.setEl(o.id, { x: Math.round(o.x + dx), y: Math.round(o.y + dy) }, "Mover");
         // La estela de pintura sigue a lo que se arrastra (en pantalla, ya movido).
         const pe = this.aPantalla(caja0.x + dx, caja0.y + dy);
-        this.app.fx?.estela?.({ x: pe.x, y: pe.y, w: caja0.w * z, h: caja0.h * z });
+        // (Fase 89: también la caja en la hoja y quiénes se mueven: la pintura va DEBAJO de ellos.)
+        this.app.fx?.estela?.({ x: pe.x, y: pe.y, w: caja0.w * z, h: caja0.h * z }, { x: caja0.x + dx, y: caja0.y + dy, w: caja0.w, h: caja0.h }, orig.map((o) => o.id));
       },
       soltar: (u) => {
         this.lineas = { x: [], y: [] };

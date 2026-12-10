@@ -19,7 +19,9 @@
  *   Tema          colores y letras del librito
  *   Herramientas  tamaño de hoja (o Automática), lienzo, capas, guardar…
  */
-import { el, seccion, fila, boton, control, Vinculos, aviso, confirmar, formatoBytes, debounce } from "./ui.js";
+import { el, seccion, fila, boton, control, Vinculos, aviso, confirmar, formatoBytes, debounce, modal } from "./ui.js";
+import { GRUPOS_SONIDOS } from "../audio/sonidos-nombres.js";
+import { elegirArchivos } from "../assets/biblioteca.js";
 import { leerRuta } from "../core/estado.js";
 import { FORMATOS, assetsUsados } from "../core/modelo.js";
 import { DIBUJOS, FORMAS } from "../assets/dibujos.js";
@@ -496,7 +498,7 @@ export class Paneles {
       fila("Encendidos", control(this.v, { tipo: "toggle", leer: () => SE.pref.on, escribir: (on) => SE.ponerPref({ on }) })),
       fila("Volumen", control(this.v, { tipo: "rango", min: 0, max: 1, paso: 0.05, leer: () => SE.pref.vol, escribir: (vol) => SE.ponerPref({ vol }) })),
       fila("A la vez, como mucho", control(this.v, { tipo: "segmento", opciones: [[1, "1"], [2, "2"], [3, "3"], [5, "5"]], leer: () => SE.pref.max, escribir: (max) => SE.ponerPref({ max }) })),
-      el("div.ed-botonera", {}, ["botones", "seleccionar", "colocar", "duplicar", "herramienta", "fotograma", "guardar", "exito"].map((m) => boton(m, () => SE.sonar(m), "chico"))),
+      boton(I("sonido", "Escuchar y cambiar cada sonido"), () => this._listaSonidos(), "primario ancho"),
       el("small.ed-ayuda", { text: SE.hay ? `Cada interacción tiene su archivo en assets/sonidos-editor/ (${SE.momentos.length}), con el nombre de lo que hace: seleccionar-elemento, soltar-objeto, zoom-acercar… Para cambiar uno, pon otro con el mismo nombre.` : "Deja sonidos en assets/sonidos-editor/ con el nombre de su interacción (seleccionar-elemento.wav, soltar-objeto.wav, zoom-acercar.wav…)." }),
     ], { abierta: false }));
     const giphy = el("div.ed-botonera");
@@ -537,6 +539,52 @@ export class Paneles {
     ], { abierta: false }));
   }
   _ajustes(c) { this._herramientas(c); }
+
+  /**
+   * Fase 89: TODOS los sonidos, cada uno con su nombre, agrupados: escucharlo, cambiarlo por un
+   * archivo tuyo (sólo en este aparato) o volver al de siempre. Para todos los aparatos: un
+   * archivo con ese nombre en assets/sonidos-editor/.
+   */
+  _listaSonidos() {
+    const SE = this.app.sonidos;
+    if (!SE) return;
+    const filas = [];
+    const fila_ = (nombre, cuando, que) => {
+      const est = el("small");
+      const volver = el("button.ed-btn.chico", { type: "button", html: I("deshacer", "De siempre"), title: "Volver al sonido de siempre" });
+      const pintar = () => { const p = SE.esPropio(nombre); est.textContent = p ? "el tuyo · " + nombre : que + " · " + nombre; volver.hidden = !p; f.classList.toggle("propio", p); };
+      const escuchar = el("button.ed-play", { type: "button", html: ico("play"), title: "Escuchar «" + cuando + "»", "aria-label": "Escuchar " + cuando });
+      escuchar.addEventListener("click", async () => { if (!(await SE.escucharNombre(nombre))) aviso("Ese sonido todavía no tiene archivo"); });
+      const cambiar = el("button.ed-btn.chico", { type: "button", html: I("cambiar", "Cambiar"), title: "Poner un sonido tuyo" });
+      cambiar.addEventListener("click", async () => {
+        const [a] = await elegirArchivos({ accept: "audio/*,.mp3,.m4a,.ogg,.wav,.aac", multiple: false });
+        if (!a) return;
+        try { await SE.ponerPropio(nombre, a); pintar(); SE.escucharNombre(nombre); aviso("Listo: «" + cuando + "» suena con el tuyo", 2000); }
+        catch (e) { aviso(e.message || "No se pudo usar ese sonido", 3200, "error"); }
+      });
+      volver.addEventListener("click", async () => { await SE.quitarPropio(nombre); pintar(); SE.escucharNombre(nombre); aviso("Volvió el de siempre", 1600); });
+      const f = el("div.ed-son-fila", { dataset: { n: (cuando + " " + nombre + " " + que).toLowerCase() } }, [escuchar, el("span", {}, [el("b", { text: cuando }), est]), cambiar, volver]);
+      pintar();
+      filas.push(f);
+      return f;
+    };
+    const buscar = el("input.ed-txt.ed-buscar", { type: "search", placeholder: "Buscar un sonido…", enterkeyhint: "search" });
+    const grupos = GRUPOS_SONIDOS.map(([g, l]) => el("section.ed-son-grupo", {}, [el("h4", { text: g }), ...l.map(([n, cuando, que]) => fila_(n, cuando, que))]));
+    buscar.addEventListener("input", () => {
+      const q = buscar.value.trim().toLowerCase();
+      for (const f of filas) f.hidden = !!q && !f.dataset.n.includes(q);
+      for (const g of grupos) g.hidden = ![...g.querySelectorAll(".ed-son-fila")].some((f) => !f.hidden);
+    });
+    modal({
+      titulo: "Cada sonido, con su nombre", ancho: 560, clase: "ed-modal-sonidos",
+      contenido: [
+        el("p.ed-ayuda", { text: "Toca el botón redondo para escucharlo. «Cambiar» pone un sonido tuyo (mp3, m4a, ogg o wav, de hasta 8 segundos) sólo en este aparato. Para cambiarlo en todos, pon un archivo con el mismo nombre en assets/sonidos-editor/." }),
+        buscar,
+        el("div.ed-son-lista", {}, grupos),
+      ],
+      acciones: [["Listo", "ok", "primario"]],
+    });
+  }
 }
 
 // Las secciones grandes viven cada una en su archivo (components/secciones/).

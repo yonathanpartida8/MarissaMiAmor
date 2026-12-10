@@ -1551,6 +1551,28 @@ están el librito, el editor (`/EditorDev/`), la casita y el servidor (`/api/…
 - **Interactivo**: seis fichas para añadir: Pregunta especial y Sorpresa escondida (los bloques de amor), Botón,
   Álbum, Carrusel y Botón de música; y «Cómo hacer una sorpresa» en tres pasos numerados.
 
+### Fase 89: la estela sale del objeto, interfaz más fina y sonidos que no se parecen
+
+- **La estela de pintura al arrastrar ya no deja un rectángulo blanco.** Antes, para no pintar encima del objeto,
+  borraba un rectángulo del tamaño de su caja (y con un sticker transparente se veía la hoja blanca recortada).
+  Ahora el lienzo de la pintura vive **dentro de la hoja, justo debajo de lo que arrastras**: la estela sale de
+  detrás del objeto con su forma de verdad (se ve por los huecos de un sticker), lo que está encima en la hoja
+  queda encima, y la pintura se queda en el papel (no se sale de la hoja). Más ancha y nítida a cualquier zoom.
+- **Interfaz más fina** (estilo de siempre, claro y oscuro): manijas blancas con borde de color y sombra suave,
+  botón de girar con degradado, halito alrededor de lo elegido; las barritas flotantes de la derecha, el menú de
+  lo elegido (copiar, cortar, borrar…) y la barra de abajo ahora son de vidrio suave con esquinas redondas, y lo
+  activo se pinta con degradado.
+- **Cada sonido es muy distinto** (`node herramientas/sonidos-editor.mjs`): antes casi todos eran el mismo
+  toquecito de ~1000 Hz. Ahora cada interacción tiene su instrumento: gotita, marimba, kalimba, pop de pegatina,
+  burbujas, papel, arpa, bloquecitos de madera, candado, varita mágica, «boing», cajita de música, campanitas,
+  hojas que se pasan o se rompen, viento, trinquete, globito, cristal… (comparados uno contra otro con su huella
+  de sonido para que no queden pares iguales).
+- **Cada sonido, con su nombre, para cambiarlo**: Herramientas → Sonidos del editor → «Escuchar y cambiar cada
+  sonido». Los 96 sonidos agrupados (Tocar y elegir, Mover, Organizar, Dibujar, Avisos, Menús, Páginas, Música,
+  Detallitos, Mensajitos, la abejita), cada uno con cuándo suena, su instrumento y su nombre de archivo; un
+  buscador, escucharlo, «Cambiar» (un sonido tuyo de hasta 8 segundos, sólo en ese aparato) y «De siempre».
+  Para todos los aparatos sigue valiendo poner un archivo con ese nombre en `assets/sonidos-editor/`.
+
 ## Cómo está hecho
 
 ```

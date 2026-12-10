@@ -10,7 +10,7 @@
    El contenedor de cada panel lleva data-panel="<sección>".
    ═══════════════════════════════════════════════════════════════════ */
 
-[data-panel] {
+body, [data-panel] {
   --rm-borde: color-mix(in srgb, var(--acento) 16%, var(--linea));
   --rm-borde-fuerte: color-mix(in srgb, var(--acento) 45%, var(--linea));
   --rm-sombra: 0 1px 2px rgba(120, 40, 80, .05), 0 6px 16px -8px rgba(160, 50, 100, .2);
@@ -21,12 +21,12 @@
   --rm-ui: Nunito, Jost, system-ui, sans-serif;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-tema="claro"]) [data-panel] {
+  :root:not([data-tema="claro"]) :is(body, [data-panel]) {
     --rm-sombra: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 18px -8px rgba(0, 0, 0, .55);
     --rm-sombra-alta: 0 2px 4px rgba(0, 0, 0, .3), 0 14px 26px -10px rgba(0, 0, 0, .7);
   }
 }
-:root[data-tema="oscuro"] [data-panel] {
+:root[data-tema="oscuro"] :is(body, [data-panel]) {
   --rm-sombra: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 18px -8px rgba(0, 0, 0, .55);
   --rm-sombra-alta: 0 2px 4px rgba(0, 0, 0, .3), 0 14px 26px -10px rgba(0, 0, 0, .7);
 }
@@ -222,3 +222,57 @@ ul.ed-pasos li::before { content: "♥"; font-size: 11px; }
 @media (prefers-reduced-motion: reduce) {
   .ed-vacio > i, :root:not([data-estilo]) [data-panel] .ed-subir::after, :root:not([data-estilo]) [data-panel] .ed-cancion.sonando > b { animation: none; }
 }
+
+/* ── 3 · Fase 89: la mesa de trabajo, más fina ─────────────────────── */
+/* La selección: contorno con un halito, manijas blancas con borde de color y sombra suave
+   (se leen igual sobre una hoja clara que en el modo oscuro), y el botón de girar con degradado. */
+:root:not([data-estilo]) .ed-caja { outline: 2px solid var(--acento); box-shadow: 0 0 0 4px color-mix(in srgb, var(--acento) 16%, transparent); border-radius: 2px; }
+:root:not([data-estilo]) .ed-caja.bloq { box-shadow: none; }
+:root:not([data-estilo]) .ed-manija { background: #fff; border: 2px solid var(--acento); box-shadow: 0 2px 6px rgba(60, 10, 40, .32), 0 0 0 3px color-mix(in srgb, #fff 35%, transparent); transition: transform .2s var(--resorte, ease); }
+:root:not([data-estilo]) .ed-manija.lado { background: #fff; }
+:root:not([data-estilo]) .ed-manija:active { transform: scale(1.25); }
+:root:not([data-estilo]) .ed-giro { border: 0; background: var(--rm-grad); color: #fff; box-shadow: 0 6px 14px -4px color-mix(in srgb, var(--acento) 75%, transparent), 0 0 0 3px #fff; }
+:root:not([data-estilo]) .ed-giro .ed-ico { stroke-width: 2.4; }
+
+/* Las barritas flotantes de la derecha: vidrio suave en vez de borde grueso */
+:root:not([data-estilo]) .ed-dock-grupo { gap: 3px; padding: 5px; border: 1px solid var(--rm-borde); border-radius: 22px; background: color-mix(in srgb, var(--superficie) 84%, transparent); -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3); box-shadow: 0 10px 28px -12px rgba(80, 20, 60, .45), 0 1px 0 rgba(255, 255, 255, .35) inset; }
+:root:not([data-estilo]) .ed-dock-b { border-radius: 16px; color: var(--texto); }
+:root:not([data-estilo]) .ed-dock-b.on, :root:not([data-estilo]) .ed-dock-b[aria-pressed="true"] { background: var(--rm-grad); color: #fff; box-shadow: 0 6px 12px -6px color-mix(in srgb, var(--acento) 80%, transparent); }
+@media (hover: hover) { :root:not([data-estilo]) .ed-dock-b:hover:not(.on) { background: var(--rm-rubor); color: var(--acento); } }
+
+/* La barra de abajo (lo que se hace con lo elegido) y la de arriba */
+:root:not([data-estilo]) .ed-contexto { background: color-mix(in srgb, var(--superficie) 90%, transparent); -webkit-backdrop-filter: blur(16px) saturate(1.3); backdrop-filter: blur(16px) saturate(1.3); border-bottom: 1px solid var(--rm-borde); }
+:root:not([data-estilo]) .ed-cb-grupo { gap: 4px; padding: 4px; border-radius: 18px; background: var(--rm-rubor); }
+:root:not([data-estilo]) .ed-cb { border-radius: 14px; font: 700 13px/1 var(--rm-ui); }
+:root:not([data-estilo]) .ed-cb.on { background: var(--rm-grad); color: #fff; box-shadow: 0 6px 12px -6px color-mix(in srgb, var(--acento) 80%, transparent); }
+@media (hover: hover) { :root:not([data-estilo]) .ed-cb:hover:not(.on) { background: var(--superficie); box-shadow: 0 2px 8px -3px rgba(80, 20, 60, .3); color: var(--acento); } }
+:root:not([data-estilo]) .ed-cb-muestra { border: 2px solid #fff; box-shadow: 0 0 0 1px var(--rm-borde-fuerte), 0 2px 6px rgba(60, 10, 40, .25); }
+:root:not([data-estilo]) .ed-barra { border-bottom: 1px solid var(--rm-borde); box-shadow: 0 6px 18px -14px rgba(80, 20, 60, .45); }
+:root:not([data-estilo]) .ed-barra .ed-btn { border-radius: 16px; border-color: var(--rm-borde); }
+:root:not([data-estilo]) .ed-barra .ed-btn.primario { border: 0; background: var(--rm-grad); color: #fff; box-shadow: 0 8px 16px -8px color-mix(in srgb, var(--acento) 85%, transparent); }
+@media (max-width: 860px) {
+  :root:not([data-estilo]) .ed-contexto { border-top: 1px solid var(--rm-borde); box-shadow: 0 -8px 24px -16px rgba(80, 20, 60, .5); }
+  :root:not([data-estilo]) .ed-cb { min-height: 46px; flex-direction: column; gap: 3px; padding: 4px 10px; font-size: 11.5px; }
+}
+
+/* El menú flotante de lo elegido (copiar, cortar, duplicar, más, borrar): píldora de vidrio */
+:root:not([data-estilo]) .ed-flotante { gap: 3px; padding: 5px; border: 1px solid var(--rm-borde); border-radius: 999px; background: color-mix(in srgb, var(--superficie) 88%, transparent); -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3); box-shadow: 0 12px 28px -12px rgba(80, 20, 60, .5); }
+:root:not([data-estilo]) .ed-flotante button { border-radius: 999px; }
+@media (hover: hover) { :root:not([data-estilo]) .ed-flotante button:hover { background: var(--rm-rubor); color: var(--acento); } }
+:root:not([data-estilo]) .ed-flotante .ed-flot-borrar { border-radius: 999px; background: linear-gradient(135deg, #ff6b8a, var(--peligro)) !important; box-shadow: 0 6px 12px -6px rgba(200, 50, 74, .8); }
+
+/* Fase 89: la lista de sonidos, cada uno con su nombre */
+.ed-son-lista { display: grid; gap: 14px; margin-top: 6px; }
+.ed-son-grupo { display: grid; gap: 6px; }
+.ed-son-grupo[hidden] { display: none; }
+.ed-son-grupo h4 { margin: 4px 2px 2px; font: 800 13px/1.2 var(--rm-ui); color: var(--acento); letter-spacing: .02em; text-transform: uppercase; }
+.ed-son-fila { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--rm-borde); border-radius: 16px; background: var(--superficie); }
+.ed-son-fila[hidden] { display: none; }
+.ed-son-fila.propio { border-color: var(--acento); background: var(--rm-rubor); }
+.ed-son-fila > .ed-play { flex: 0 0 36px; width: 36px; height: 36px; background: var(--rm-grad); color: #fff; }
+.ed-son-fila > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ed-son-fila b { font: 700 13.5px/1.25 var(--rm-ui); }
+.ed-son-fila small { font-size: 11.5px; color: var(--texto-suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ed-son-fila .ed-btn { flex: none; border-radius: 999px; }
+.ed-son-fila .ed-btn[hidden] { display: none; }
+@media (max-width: 520px) { .ed-son-fila .ed-btn span { display: none; } .ed-son-fila .ed-btn { width: 36px; padding: 0; justify-content: center; } }
