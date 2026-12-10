@@ -66,6 +66,7 @@ export const BIBLIOTECA = {
     const ponerFondo = (k) => { fondo = k; document.body.dataset.bibFondo = k; try { localStorage.setItem("editordev:bibFondo", k); } catch (e) { /* nada */ } for (const b of selFondo.children) b.classList.toggle("on", b.dataset.k === k); };
     const selFondo = el("div.ed-seg.ed-bib-fondo", { role: "radiogroup", "aria-label": "Fondo de las vistas previas" }, FONDOS.map(([k, t]) => el("button", { type: "button", text: t, dataset: { k }, onClick: () => ponerFondo(k) })));
     ponerFondo(fondo);
+    this._intro?.(c, "brillos", "Cositas animadas listas para tu librito: toca una para verla en grande y probarla.");
     c.append(chips, el("div.ed-bib-barra", {}, [buscar, selFondo]), rej);
     // Las vistas previas vivas: sólo mientras se ven, y de una en una (abrir
     // la sección con diez HTML a la vez trababa el teléfono un momento).

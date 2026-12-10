@@ -1528,6 +1528,29 @@ están el librito, el editor (`/EditorDev/`), la casita y el servidor (`/api/…
 - Cada bloque se pone en el lugar libre más cerca del centro de lo que estás viendo, como un grupo, y se deshace de
   un solo toque.
 
+### Fase 88: remasterización de los paneles del editor
+
+- **Diseño nuevo, moderno y lindo** (`styles/remaster.css`) en Recursos, Elementos, Texto, Pasar página, Músicas,
+  Imágenes, Videos, Al tocar e Interactivo (y de paso en todos los paneles del riel): tarjetas suaves con sombra
+  rosada, iconos dentro de burbujitas de color, botones redonditos con degradado, títulos de sección con su rombito
+  de color y una flechita en círculo, chips y buscador en forma de píldora, y las tarjetas entran una tras otra.
+  Funciona en modo claro y oscuro; con «movimiento reducido» no se mueve nada. Los estilos Retromylove y Baddie
+  conservan su look (el remaster es del estilo de siempre; las piezas nuevas toman sus colores).
+- **Cada panel abre con una frasecita linda** y su dibujito («Dile lo que sientes con la letra más bonita»…).
+- **Cuando algo está vacío** ya no sale un renglón gris: un corazoncito que late con una frase (sin fotos, sin
+  videos, sin canciones).
+- **Texto**: las muestras enseñan exactamente lo que se pone (Mi amor, Te amo, Mi amor:, mi persona favorita…) y hay
+  tres estilos nuevos: Romántico (Great Vibes), Cartita (Dancing Script) y Dulce (Pacifico). Las **letras ahora se
+  tocan**: si hay textos elegidos les cambia la letra; si no, pone un «Texto lindo aquí» con esa letra.
+- **Elementos**: «Dibujar a mano» es una tarjeta que dice si estás dibujando; el color y el grosor están en la
+  barrita del lápiz (que recuerda tu color). Marquitos, tarjetitas y stickers dibujados con su propia sección.
+- **Imágenes**: tarjeta grande para subir fotos y cuatro fichas (Marco vacío, Polaroid, Álbum, Carrusel) con lo que
+  hace cada una; «Tus fotos» con cuántas hay.
+- **Videos**: tarjeta para añadir, lista con botón «Poner» y tres consejos.
+- **Músicas**: la canción de la página como un disquito que gira cuando hay canción.
+- **Interactivo**: seis fichas para añadir: Pregunta especial y Sorpresa escondida (los bloques de amor), Botón,
+  Álbum, Carrusel y Botón de música; y «Cómo hacer una sorpresa» en tres pasos numerados.
+
 ## Cómo está hecho
 
 ```

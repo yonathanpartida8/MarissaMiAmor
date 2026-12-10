@@ -73,6 +73,8 @@ export class Paneles {
   abrir(nombre, cont) {
     this.actual = nombre;
     this.cont = cont;
+    // (Fase 88: el contenedor sabe qué panel muestra, para su diseño.)
+    if (cont) cont.dataset.panel = nombre;
     this.rehacer();
   }
 
@@ -102,6 +104,23 @@ export class Paneles {
   }
 
   /* ── Piezas comunes ─────────────────────────────────────────────── */
+  /** Fase 88: una frasecita linda arriba del panel, con su dibujito. */
+  _intro(c, dibujo, texto) {
+    const d = DIBUJOS.find((x) => x.id === dibujo) || DIBUJOS[0];
+    c.append(el("div.ed-intro.ed-no-arrastra", {}, [el("i", { html: d.svg, "aria-hidden": "true" }), el("p", { text: texto })]));
+  }
+
+  /** Fase 88: cuando todavía no hay nada, un corazoncito y una frase en vez de un renglón gris. */
+  _vacio(dibujo, titulo, texto) {
+    const d = DIBUJOS.find((x) => x.id === dibujo) || DIBUJOS[0];
+    return el("div.ed-vacio", {}, [el("i", { html: d.svg, "aria-hidden": "true" }), el("b", { text: titulo }), texto ? el("small", { text: texto }) : null].filter(Boolean));
+  }
+
+  /** Fase 88: una tarjeta con su icono, su nombre y qué hace (para «Añadir»). */
+  _ficha(icono, nombre, desc, al, extra = "") {
+    return el("button.ed-ficha" + extra, { type: "button", title: nombre, onClick: al }, [el("b", { html: icono }), el("span", {}, [el("strong", { text: nombre }), desc ? el("small", { text: desc }) : null].filter(Boolean))]);
+  }
+
   _pieza(icono, nombre, al, titulo) {
     return el("button.ed-pieza", { type: "button", title: titulo || nombre, onClick: al }, [el("b", { html: icono }), el("span", { text: nombre })]);
   }
@@ -127,37 +146,45 @@ export class Paneles {
   _elementos(c) {
     const A = this.app.acciones;
     const pz = (...a) => this._pieza(...a);
-    const lapiz = { color: this.P.ajustes.tema.acento, grosor: 5 };
-    const btnLapiz = boton(I("lapiz", "Dibujar a mano"), () => {
-      const on = this.app.lienzo.herramienta !== "lapiz";
-      if (this.app.herramientas) { Object.assign(this.app.herramientas.lapiz, lapiz); this.app.herramientas.usar(on ? "lapiz" : null); }
-      else this.app.lienzo.lapiz(on ? lapiz : null);
-      btnLapiz.classList.toggle("on", on);
-      opLapiz.hidden = !on;
-      if (on) { aviso("Dibuja con el dedo o el ratón sobre la hoja"); this.app.alDibujar?.(); }
-    });
-    const opLapiz = el("div.ed-rejilla2", { hidden: "" }, [
-      fila("Color", control(this.v, { tipo: "color", leer: () => lapiz.color, escribir: (x) => { lapiz.color = x; } })),
-      fila("Grosor", control(this.v, { tipo: "rango", min: 1, max: 30, leer: () => lapiz.grosor, escribir: (x) => { lapiz.grosor = x; } })),
+    const ac = this.P.ajustes.tema.acento;
+    this._intro(c, "flor", "Corazones, flores, marquitos y tarjetitas para decorar con amor.");
+    // «Dibujar a mano»: una tarjeta que se prende y se apaga; el color y el grosor
+    // salen en la barrita del lápiz (la misma de siempre, que recuerda tu color).
+    const lapiz = el("button.ed-ficha.ed-ficha-lapiz.ed-no-arrastra", { type: "button", "aria-pressed": "false" }, [
+      el("b", { html: ico("lapiz") }),
+      el("span", {}, [el("strong", { text: "Dibujar a mano" }), el("small", { text: "Con el dedo o el ratón, sobre la hoja" })]),
+      el("i.ed-ficha-estado", { text: "Usar" }),
     ]);
+    const pintarLapiz = (on) => { lapiz.classList.toggle("on", on); lapiz.setAttribute("aria-pressed", String(on)); lapiz.querySelector(".ed-ficha-estado").textContent = on ? "Dibujando" : "Usar"; };
+    lapiz.addEventListener("click", () => {
+      const on = this.app.lienzo.herramienta !== "lapiz";
+      if (this.app.herramientas) this.app.herramientas.usar(on ? "lapiz" : null);
+      else this.app.lienzo.lapiz(on ? { color: ac, grosor: 5 } : null);
+      pintarLapiz(on);
+      if (on) { aviso("Dibuja con el dedo o el ratón sobre la hoja; el color y el grosor están en la barrita del lápiz"); this.app.alDibujar?.(); }
+    });
+    pintarLapiz(this.app.lienzo?.herramienta === "lapiz");
     const adornos = el("div.ed-rejilla-assets.adornos");
     c.append(seccion("Dibujos y adornos", [
-      el("div.ed-dibujos", {}, DIBUJOS.map((d) => el("button", { type: "button", title: d.n, html: d.svg, style: { color: this.P.ajustes.tema.acento }, onClick: () => A.dibujo(d.id) }))),
-      adornos, btnLapiz, opLapiz,
+      el("div.ed-dibujos", {}, DIBUJOS.map((d) => el("button", { type: "button", title: d.n, "aria-label": d.n, html: d.svg, style: { color: ac }, onClick: () => A.dibujo(d.id) }))),
+      el("small.ed-ayuda", { text: "Toman el color de tu librito; luego lo cambias como quieras." }),
     ]));
+    c.append(seccion("Stickers dibujados", [adornos]));
     catalogo().then((cat) => {
       for (const g of cat.categorias) for (const it of g.items) if (it.tipo === "imagen") adornos.append(el("button.ed-asset", { type: "button", title: `${it.nombre} · ${g.nombre}`, onClick: () => A.imagenCatalogo(it) }, [miniatura(rutaAUrl(it.ruta))]));
+      if (!adornos.children.length) adornos.replaceWith(this._vacio("brillos", "Pronto habrá stickers aquí", "Deja imágenes en assets/decoraciones/ y aparecen solas."));
     });
+    c.append(lapiz);
     const marcos = [["polaroid", "Polaroid"], ["cinta", "Con cinta"], ["washi", "Washi"], ["vintage", "Vintage"], ["sello", "Sello"], ["doble", "Doble"]];
-    c.append(seccion("Marcos", [
+    c.append(seccion("Marquitos para fotos", [
       el("div.ed-piezas", {}, [
         pz(ico("marco"), "Marco vacío", () => A.marcoFoto()),
         ...marcos.map(([m, n]) => pz(`<i class="ed-ico-marco m-${m}"></i>`, n, () => A.agregar("imagen", { nombre: "Marco " + n.toLowerCase(), imagen: { marco: m } }))),
       ]),
-      el("small.ed-ayuda", { text: "Los marcos de assets/frames/ están en Piezas." }),
+      el("small.ed-ayuda", { text: "Pon el marco y luego tócalo dos veces para elegir la foto. Hay más marcos en Recursos." }),
     ]));
-    c.append(seccion("Tarjetas", [el("div.ed-piezas", {}, [
-      pz(ico("nota"), "Nota adhesiva", () => A.tarjeta("nota")), pz(ico("tarjeta"), "Tarjeta", () => A.tarjeta("romantica")),
+    c.append(seccion("Tarjetitas", [el("div.ed-piezas", {}, [
+      pz(ico("nota"), "Notita", () => A.tarjeta("nota")), pz(ico("tarjeta"), "Tarjeta de amor", () => A.tarjeta("romantica")),
       pz(ico("boleto"), "Boleto", () => A.tarjeta("boleto")), pz(ico("polaroid"), "Polaroid con frase", () => A.tarjeta("polaroid")),
       pz(ico("sobre"), "Sobre", () => A.tarjeta("sobre")),
     ])]));
@@ -169,20 +196,36 @@ export class Paneles {
   /* ── Texto ──────────────────────────────────────────────────────── */
   _texto(c) {
     const A = this.app.acciones;
+    const E = this.E;
     const t = this.P.ajustes.tema;
-    const muestra = (estilo, html, css) => el("button.ed-texto-muestra", { type: "button", onClick: () => A.texto(estilo), style: css }, [el("span", { html })]);
-    c.append(boton(I("mas", "Añadir un cuadro de texto"), () => A.texto("parrafo"), "primario ancho"));
-    c.append(seccion("Estilos", [
-      muestra("titulo", "Añade un título", { fontFamily: RT.pilaFuente(t.fuenteTitulos), fontSize: "28px", fontWeight: 600 }),
-      muestra("subtitulo", "Añade un subtítulo", { fontFamily: RT.pilaFuente(t.fuente), fontSize: "20px", fontStyle: "italic" }),
-      muestra("parrafo", "Un poquito de texto", { fontFamily: RT.pilaFuente("Jost"), fontSize: "15px" }),
-      muestra("mano", "escrito a mano", { fontFamily: RT.pilaFuente("Caveat"), fontSize: "28px", color: t.acento }),
-      muestra("cita", "«una frase bonita»", { fontFamily: RT.pilaFuente("Cormorant Garamond"), fontSize: "22px", fontStyle: "italic" }),
-      muestra("etiqueta", "ETIQUETA", { fontFamily: RT.pilaFuente("Jost"), fontSize: "12px", letterSpacing: "3px", fontWeight: 500, color: t.acento }),
+    this._intro(c, "corazon-linea", "Dile lo que sientes con la letra más bonita.");
+    c.append(boton(I("mas", "Escribir algo lindo"), () => A.texto("parrafo"), "primario ancho"));
+    // Cada muestra enseña EXACTAMENTE lo que se pone en la hoja.
+    const muestra = (estilo, nombre, html, css) => el("button.ed-texto-muestra", { type: "button", title: "Poner «" + nombre + "»", onClick: () => A.texto(estilo) }, [el("small", { text: nombre }), el("span", { html, style: css })]);
+    const F = (f) => RT.pilaFuente(f);
+    c.append(seccion("Estilos lindos", [
+      muestra("titulo", "Título", "Mi amor", { fontFamily: F(t.fuenteTitulos || t.fuente), fontSize: "30px", fontWeight: 600 }),
+      muestra("romantico", "Romántico", "Te amo", { fontFamily: F("Great Vibes"), fontSize: "36px", color: t.acento }),
+      muestra("subtitulo", "Subtítulo", "para ti, con todo mi corazón", { fontFamily: F(t.fuente), fontSize: "19px", fontStyle: "italic" }),
+      muestra("parrafo", "Párrafo", "Escribe algo lindo aquí…", { fontFamily: F("Quicksand"), fontSize: "15px" }),
+      muestra("mano", "Escrito a mano", "te amo muchísimo", { fontFamily: F("Caveat"), fontSize: "27px", color: t.acento }),
+      muestra("cartita", "Cartita", "Mi amor:", { fontFamily: F("Dancing Script"), fontSize: "26px", fontWeight: 700 }),
+      muestra("cita", "Frase", "«Contigo hasta lo pequeño se siente enorme»", { fontFamily: F("Cormorant Garamond"), fontSize: "20px", fontStyle: "italic" }),
+      muestra("dulce", "Dulce", "mi persona favorita", { fontFamily: F("Pacifico"), fontSize: "21px", color: t.acento }),
+      muestra("etiqueta", "Etiqueta", "NUESTRA HISTORIA", { fontFamily: F("Jost"), fontSize: "12px", letterSpacing: "3px", fontWeight: 500, color: t.acento }),
     ]));
+    // Las letras se tocan: si hay textos elegidos les cambia la letra; si no, pone uno nuevo con ella.
+    const textosElegidos = () => E.seleccionados.filter((x) => x.tipo === "texto");
+    const pista = el("small.ed-ayuda");
+    this.v.add(() => { const n = textosElegidos().length; pista.textContent = n ? `Toca una letra y se la pones ${n > 1 ? `a tus ${n} textos` : "a tu texto"}.` : "Toca una letra para escribir con ella (o elige un texto de la hoja y se la cambias)."; });
+    const usarLetra = (f) => {
+      const ts = textosElegidos();
+      if (ts.length) { E.transaccion("Letra", () => { for (const x of ts) E.setEl(x.id, { "texto.fuente": f }, "Letra"); }); aviso("Letra: " + f, 1400); }
+      else A.texto("parrafo", { fuente: f, html: "Texto lindo aquí", tam: 26, alin: "center" });
+    };
     c.append(seccion("Letras", [
-      el("div.ed-muestras", {}, Object.keys(RT.FUENTES).map((f) => el("span", { text: f, style: { fontFamily: RT.pilaFuente(f) } }))),
-      el("small.ed-ayuda", { text: "Elige un texto en la hoja y cambia su letra desde la barra de herramientas (arriba en la computadora, abajo en el teléfono)." }),
+      pista,
+      el("div.ed-letras", {}, Object.keys(RT.FUENTES).map((f) => el("button", { type: "button", text: f, title: f, style: { fontFamily: F(f) }, onClick: () => usarLetra(f) }))),
     ], { abierta: false }));
     RT.cargarFuentes(Object.keys(RT.FUENTES));
   }
@@ -190,8 +233,14 @@ export class Paneles {
   /* ── Imágenes ───────────────────────────────────────────────────── */
   _imagenes(c) {
     const A = this.app.acciones;
-    c.append(el("button.ed-subir", { type: "button", onClick: () => A.foto() }, [el("b", { html: ico("subir") }), el("span", { text: "Subir fotos" }), el("small", { text: "se optimizan solas · el editor nunca pone fotos por su cuenta" })]));
-    c.append(el("div.ed-botonera", {}, [boton(I("marco", "Marco vacío"), () => A.marcoFoto(), "chico"), boton(I("album", "Álbum"), () => A.album(), "chico"), boton(I("carrusel", "Carrusel"), () => A.carrusel(), "chico")]));
+    this._intro(c, "corazones", "Sus fotos más bonitas, con marquitos y álbumes.");
+    c.append(el("button.ed-subir", { type: "button", onClick: () => A.foto() }, [el("b", { html: ico("subir") }), el("span", { text: "Subir fotos" }), el("small", { text: "Elige una o varias · se optimizan solas" })]));
+    c.append(el("div.ed-fichas.dos", {}, [
+      this._ficha(ico("marco"), "Marco vacío", "Para poner la foto después", () => A.marcoFoto()),
+      this._ficha(ico("polaroid"), "Polaroid", "Foto con su frase", () => A.tarjeta("polaroid")),
+      this._ficha(ico("album"), "Álbum", "Varias fotos juntas", () => A.album()),
+      this._ficha(ico("carrusel"), "Carrusel", "Se pasan deslizando", () => A.carrusel()),
+    ]));
     c.append(this._biblioteca());
   }
   _fotos(c) { this._imagenes(c); }
@@ -202,11 +251,14 @@ export class Paneles {
     const A = this.app.acciones;
     const usados = assetsUsados(P);
     const fotos = Object.values(P.assets).filter((a) => a.tipo === "imagen").sort((a, b) => b.creado - a.creado);
-    const rej = el("div.ed-rejilla-assets", {}, fotos.map((a) => el("button.ed-asset" + (usados.has(a.id) ? ".usado" : ""), { type: "button", title: `${a.nombre}${a.tam ? " · " + formatoBytes(a.tam) : ""}\nToca para ponerla en la página`, onClick: () => A._poner(A._elFoto(a.id)) }, [
+    const rej = el("div.ed-rejilla-assets.ed-fotos", {}, fotos.map((a) => el("button.ed-asset" + (usados.has(a.id) ? ".usado" : ""), { type: "button", title: `${a.nombre}${a.tam ? " · " + formatoBytes(a.tam) : ""}\nToca para ponerla en la página`, onClick: () => A._poner(A._elFoto(a.id)) }, [
       el("img", { src: this.app.bib.miniUrl(a.id) || "", loading: "lazy", decoding: "async", alt: "", draggable: "false" }),
       usados.has(a.id) ? null : el("i.ed-borrar-asset", { html: ico("cerrar"), title: "Quitar de la biblioteca", onClick: (e) => { e.stopPropagation(); this._quitarAsset(a); } }),
     ])));
-    return seccion("Tu biblioteca", [fotos.length ? rej : el("p.ed-vacio-txt", { text: "Aquí aparecerán las fotos que subas." })]);
+    return seccion("Tus fotos", [
+      fotos.length ? rej : this._vacio("corazones", "Aquí aparecerán tus fotos", "Las que subas se quedan guardadas en este librito."),
+      fotos.length ? el("small.ed-ayuda", { text: "Toca una para ponerla en la página. El puntito rosa = ya está en el librito." }) : null,
+    ].filter(Boolean), { extra: fotos.length ? el("i.ed-cuenta", { text: String(fotos.length) }) : null });
   }
 
   async _quitarAsset(a) {
@@ -221,17 +273,22 @@ export class Paneles {
     const A = this.app.acciones;
     const P = this.P;
     const usados = assetsUsados(P);
-    c.append(el("button.ed-subir", { type: "button", onClick: () => A.video() }, [el("b", { html: ico("video") }), el("span", { text: "Añadir un vídeo" }), el("small", { text: "sube uno tuyo o elige uno del librito" })]));
+    this._intro(c, "estrella", "Momentos que se mueven: sus risas, un viaje, un baile.");
+    c.append(el("button.ed-subir", { type: "button", onClick: () => A.video() }, [el("b", { html: ico("video") }), el("span", { text: "Añadir un video" }), el("small", { text: "Sube uno tuyo o elige uno del librito" })]));
     const vids = Object.values(P.assets).filter((a) => a.tipo === "video").sort((a, b) => b.creado - a.creado);
-    const lista = el("div.ed-rejilla-assets.lista", {}, vids.map((a) => el("div.ed-asset", {}, [
-      el("b", { html: ico("video") }), el("span", { text: a.nombre }),
-      el("small", { text: usados.has(a.id) ? "en uso" : a.tam ? formatoBytes(a.tam) : "" }),
-      el("button.ed-btn.chico", { type: "button", html: I("mas", "Poner"), onClick: () => A.videoDe(a.id) }),
-      usados.has(a.id) ? null : el("button.ed-quitar", { type: "button", html: ico("cerrar"), title: "Quitar", onClick: () => this._quitarAsset(a) }),
+    const lista = el("div.ed-rejilla-assets.lista.ed-videos", {}, vids.map((a) => el("div.ed-asset", {}, [
+      el("b", { html: ico("play") }), el("span", { text: a.nombre }),
+      el("small", { text: usados.has(a.id) ? "en el librito" : a.tam ? formatoBytes(a.tam) : "" }),
+      el("button.ed-btn.chico.primario", { type: "button", html: I("mas", "Poner"), onClick: () => A.videoDe(a.id) }),
+      usados.has(a.id) ? null : el("button.ed-quitar", { type: "button", html: ico("cerrar"), title: "Quitar", "aria-label": "Quitar " + a.nombre, onClick: () => this._quitarAsset(a) }),
     ])));
-    c.append(seccion("Tus vídeos", [vids.length ? lista : el("p.ed-vacio-txt", { text: "Todavía no hay vídeos en este librito." })]));
-    c.append(seccion("Cómo se reproducen", [
-      el("p.ed-ayuda", { text: "Elige el vídeo en la hoja para decidir si empieza solo, si se repite, si va sin sonido y si se ven sus controles. En LovEdit puedes decidir en qué momento aparece (y empieza)." }),
+    c.append(seccion("Tus videos", [vids.length ? lista : this._vacio("estrella", "Todavía no hay videos", "Los que subas se quedan aquí, listos para usarlos en cualquier página.")], { extra: vids.length ? el("i.ed-cuenta", { text: String(vids.length) }) : null }));
+    c.append(seccion("Cómo se ven", [
+      el("ul.ed-pasos", {}, [
+        el("li", { text: "Toca el video en la hoja para decidir si empieza solo, si se repite y si lleva sonido." }),
+        el("li", { text: "Ponle un marquito o esquinas redondas desde Estilo." }),
+        el("li", { text: "En LovEdit eliges en qué momento aparece y empieza." }),
+      ]),
     ], { abierta: false }));
   }
 
@@ -341,19 +398,30 @@ export class Paneles {
   /* ── Interactivo ────────────────────────────────────────────────── */
   _interactivo(c) {
     const A = this.app.acciones;
-    const pz = (...a) => this._pieza(...a);
-    c.append(seccion("Añadir", [el("div.ed-piezas", {}, [
-      pz(ico("boton"), "Botón", () => A.boton()), pz(ico("album"), "Álbum", () => A.album()), pz(ico("carrusel"), "Carrusel", () => A.carrusel()),
+    const fi = (...a) => this._ficha(...a);
+    const bloque = (tipo) => import("./secciones/bloques.js").then((m) => m.ponerBloque(this.app, tipo));
+    this._intro(c, "brillos", "Cositas que se tocan: botones, sorpresas y preguntas especiales.");
+    c.append(seccion("Añadir", [el("div.ed-fichas", {}, [
+      fi(ico("anillos"), "Pregunta especial", "«¿Quieres…?» con su «sí» escondido", () => bloque("pregunta")),
+      fi(ico("regalo"), "Sorpresa escondida", "Un botón que muestra un mensaje", () => bloque("sorpresa")),
+      fi(ico("boton"), "Botón", "Pasa la página, abre un enlace o muestra algo", () => A.boton()),
+      fi(ico("album"), "Álbum", "Fotos que se abren en grande", () => A.album()),
+      fi(ico("carrusel"), "Carrusel", "Fotos que se pasan deslizando", () => A.carrusel()),
+      fi(ico("musica"), "Botón de música", "Para pausar o poner la canción", () => A.botonMusica()),
     ])]));
     this._paraLoElegido(c, "Lo elegido", (sel) => {
       const ins = this.app.insp;
-      c.append(seccion(sel.length === 1 ? "«" + sel[0].nombre + "»" : `${sel.length} elementos`, [el("div.ed-piezas", {}, [
-        pz(ico("toque"), "Qué hace al tocarlo", () => ins.abrir("diseno", "Qué hace al tocarlo")),
-        pz(ico("efectos"), "Efectos al tocar", () => this.app.abrirSeccion("toques")),
-        pz(ico("tiempo"), "Cuándo aparece", () => this.app.tiempo.alternar(true)),
+      c.append(seccion(sel.length === 1 ? "«" + sel[0].nombre + "»" : `${sel.length} elementos`, [el("div.ed-fichas", {}, [
+        fi(ico("toque"), "Qué hace al tocarlo", "Pasar página, mostrar o esconder algo…", () => ins.abrir("diseno", "Qué hace al tocarlo")),
+        fi(ico("efectos"), "Efectos al tocar", "Corazones, brillos, besitos…", () => this.app.abrirSeccion("toques")),
+        fi(ico("tiempo"), "Cuándo aparece", "En LovEdit, con su animación", () => this.app.tiempo.alternar(true)),
       ])]));
     });
-    c.append(seccion("Sorpresas", [el("p.ed-ayuda", { text: "Pon un elemento con «Empieza escondido» y a otro (un botón, una foto…) dale «Qué hace al tocarlo → Mostrar…»: en el librito aparece con su animación de entrada cuando ella lo toque." })], { abierta: false }));
+    c.append(seccion("Cómo hacer una sorpresa", [el("ol.ed-pasos", {}, [
+      el("li", { text: "Pon lo que quieres esconder (un texto, una foto…) y en sus opciones activa «Empieza escondido»." }),
+      el("li", { text: "Elige un botón o una foto y en «Qué hace al tocarlo» escoge «Mostrar…» y lo escondido." }),
+      el("li", { text: "En el librito, cuando lo toque, aparece con su animación de entrada." }),
+    ])], { abierta: false }));
   }
 
   /* ── 3D (WebGL2) ────────────────────────────────────────────────── */

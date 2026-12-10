@@ -108,7 +108,7 @@ export class ModoPro {
     } else {
       // (Las secciones se pintan con los mismos paneles del editor, aquí en grande.)
       app.seccion = id;
-      if (id === "paginas") { app.paneles.actual = null; app.paginas.construir(c); } else app.paneles.abrir(id, c);
+      if (id === "paginas") { app.paneles.actual = null; delete c.dataset.panel; app.paginas.construir(c); } else app.paneles.abrir(id, c);
       c._sec = id;
       requestAnimationFrame(() => this.chips.querySelector(".on")?.scrollIntoView({ inline: "center", block: "nearest", behavior: reducido() ? "auto" : "smooth" }));
     }

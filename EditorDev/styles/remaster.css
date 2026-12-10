@@ -1,0 +1,224 @@
+/* ═══════════════════════════════════════════════════════════════════
+   REMASTER DE LOS PANELES (Fase 88)
+   Recursos, Elementos, Texto, Pasar página, Músicas, Imágenes, Videos,
+   Al tocar, Interactivo… y de paso todos los paneles del riel.
+
+   1. Piezas nuevas (sirven en todos los estilos del editor: usan sus colores)
+   2. El remaster del estilo de siempre: tarjetas suaves, burbujas de color,
+      botones redonditos con degradado y títulos modernos. Sólo en el estilo
+      por defecto (:root:not([data-estilo])) para no pisar Retromylove ni Baddie.
+   El contenedor de cada panel lleva data-panel="<sección>".
+   ═══════════════════════════════════════════════════════════════════ */
+
+[data-panel] {
+  --rm-borde: color-mix(in srgb, var(--acento) 16%, var(--linea));
+  --rm-borde-fuerte: color-mix(in srgb, var(--acento) 45%, var(--linea));
+  --rm-sombra: 0 1px 2px rgba(120, 40, 80, .05), 0 6px 16px -8px rgba(160, 50, 100, .2);
+  --rm-sombra-alta: 0 2px 4px rgba(120, 40, 80, .06), 0 14px 26px -12px rgba(200, 60, 120, .38);
+  --rm-grad: linear-gradient(135deg, var(--acento), color-mix(in srgb, var(--acento) 60%, #ffb08a));
+  --rm-burbuja: linear-gradient(145deg, color-mix(in srgb, var(--acento) 22%, var(--superficie)), color-mix(in srgb, var(--acento) 8%, var(--superficie)));
+  --rm-rubor: color-mix(in srgb, var(--acento) 9%, var(--superficie));
+  --rm-ui: Nunito, Jost, system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema="claro"]) [data-panel] {
+    --rm-sombra: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 18px -8px rgba(0, 0, 0, .55);
+    --rm-sombra-alta: 0 2px 4px rgba(0, 0, 0, .3), 0 14px 26px -10px rgba(0, 0, 0, .7);
+  }
+}
+:root[data-tema="oscuro"] [data-panel] {
+  --rm-sombra: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 18px -8px rgba(0, 0, 0, .55);
+  --rm-sombra-alta: 0 2px 4px rgba(0, 0, 0, .3), 0 14px 26px -10px rgba(0, 0, 0, .7);
+}
+
+/* ── 1 · Piezas nuevas ─────────────────────────────────────────────── */
+
+/* La frasecita de arriba del panel */
+.ed-intro { position: relative; display: flex; align-items: center; gap: 12px; margin: 10px 0 12px; padding: 12px 14px; border-radius: 18px; background: var(--rm-burbuja); color: var(--texto); overflow: hidden; }
+.ed-intro::after { content: ""; position: absolute; right: -18px; top: -22px; width: 76px; height: 76px; border-radius: 50%; background: color-mix(in srgb, var(--acento) 14%, transparent); pointer-events: none; }
+.ed-intro > i { flex: 0 0 38px; width: 38px; height: 38px; padding: 8px; border-radius: 50%; background: var(--superficie); color: var(--acento); box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--acento) 50%, transparent); }
+.ed-intro > i svg { display: block; width: 100%; height: 100%; }
+.ed-intro > p { position: relative; z-index: 1; margin: 0; font: 600 13px/1.35 var(--rm-ui); }
+
+/* Cuando todavía no hay nada */
+.ed-vacio { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 6px 0 10px; padding: 18px 14px; border: 1.5px dashed var(--rm-borde-fuerte); border-radius: 18px; background: var(--rm-rubor); text-align: center; }
+.ed-vacio > i { width: 44px; height: 44px; margin-bottom: 4px; color: var(--acento); animation: rm-late 2.4s ease-in-out infinite; }
+.ed-vacio > i svg { display: block; width: 100%; height: 100%; }
+.ed-vacio > b { font: 800 14px/1.25 var(--rm-ui); color: var(--texto); }
+.ed-vacio > small { max-width: 240px; font-size: 12px; line-height: 1.35; color: var(--texto-suave); }
+.ed-musicas > .ed-vacio { grid-column: 1 / -1; }
+
+/* Fichas: icono + nombre + qué hace */
+.ed-fichas { display: grid; grid-template-columns: 1fr; gap: 8px; margin: 2px 0 10px; }
+.ed-fichas.dos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ed-ficha { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 58px; padding: 9px 12px; border: 1px solid var(--rm-borde); border-radius: 18px; background: var(--superficie); color: var(--texto); text-align: left; box-shadow: var(--rm-sombra); transition: transform .3s var(--resorte, ease), box-shadow .2s, border-color .2s; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
+.ed-ficha > b { flex: 0 0 40px; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 14px; background: var(--rm-burbuja); color: var(--acento); }
+.ed-ficha > b .ed-ico { width: 21px; height: 21px; }
+.ed-ficha > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ed-ficha strong { font: 800 13.5px/1.2 var(--rm-ui); }
+.ed-ficha small { font-size: 11.5px; line-height: 1.25; color: var(--texto-suave); }
+.ed-fichas.dos .ed-ficha { flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px; }
+.ed-fichas.dos .ed-ficha > b { flex-basis: auto; }
+@media (hover: hover) { .ed-ficha:hover { transform: translateY(-2px); border-color: var(--rm-borde-fuerte); box-shadow: var(--rm-sombra-alta); } }
+.ed-ficha:active { transform: scale(.97); transition-duration: .08s; }
+.ed-ficha:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.ed-ficha-estado { flex: none; padding: 5px 11px; border-radius: 999px; background: var(--rm-rubor); color: var(--acento); font: 800 11.5px/1 var(--rm-ui); font-style: normal; }
+.ed-ficha-lapiz { margin: 2px 0 12px; }
+.ed-ficha-lapiz.on { border-color: var(--acento); background: var(--rm-rubor); }
+.ed-ficha-lapiz.on .ed-ficha-estado { background: var(--rm-grad); color: #fff; }
+
+/* Letras que se tocan */
+.ed-letras { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin: 6px 0 4px; }
+.ed-letras button { min-height: 46px; padding: 6px 10px; border: 1px solid var(--rm-borde); border-radius: 14px; background: var(--superficie); color: var(--texto); font-size: 18px; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: transform .25s var(--resorte, ease), border-color .2s, box-shadow .2s; }
+@media (hover: hover) { .ed-letras button:hover { border-color: var(--rm-borde-fuerte); box-shadow: var(--rm-sombra); } }
+.ed-letras button:active { transform: scale(.95); }
+
+/* Pasos numerados */
+.ed-pasos { margin: 4px 0 8px; padding: 0; list-style: none; counter-reset: rm-paso; display: grid; gap: 8px; }
+.ed-pasos li { position: relative; padding: 2px 0 2px 34px; font-size: 12.5px; line-height: 1.4; color: var(--texto); counter-increment: rm-paso; }
+.ed-pasos li::before { content: counter(rm-paso); position: absolute; left: 0; top: 0; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: var(--rm-grad); color: #fff; font: 800 12px/1 var(--rm-ui); }
+ul.ed-pasos li::before { content: "♥"; font-size: 11px; }
+
+/* Cuántos hay, junto al título */
+.ed-cuenta { margin-left: auto; margin-right: 8px; padding: 3px 8px; border-radius: 999px; background: var(--rm-rubor); color: var(--acento); font: 800 11px/1 var(--rm-ui); font-style: normal; }
+
+/* Las muestras de texto enseñan su nombre */
+.ed-texto-muestra > small { display: block; margin-bottom: 2px; font: 800 10.5px/1 var(--rm-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--texto-suave); }
+.ed-texto-muestra > span { display: block; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; }
+
+/* La canción de la página */
+.ed-cancion > span { display: flex; flex-direction: column; gap: 1px; }
+.ed-cancion > span strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.ed-cancion > span small { font-size: 11.5px; color: var(--texto-suave); white-space: normal; }
+
+@keyframes rm-late { 0%, 100% { transform: scale(1); } 12% { transform: scale(1.12); } 24% { transform: scale(1); } 36% { transform: scale(1.08); } }
+@keyframes rm-brillo { from { transform: translateX(-120%) skewX(-18deg); } to { transform: translateX(320%) skewX(-18deg); } }
+@keyframes rm-gira { to { transform: rotate(360deg); } }
+
+/* ── 2 · El remaster del estilo de siempre ─────────────────────────── */
+:root:not([data-estilo]) [data-panel] { background-image: linear-gradient(180deg, color-mix(in srgb, var(--acento) 5%, transparent), transparent 220px); }
+
+/* Títulos de sección: modernos, con su puntito de color */
+:root:not([data-estilo]) [data-panel] .ed-sec { border-bottom: 1px solid color-mix(in srgb, var(--acento) 10%, var(--linea)); }
+:root:not([data-estilo]) [data-panel] .ed-sec > summary { gap: 8px; justify-content: flex-start; padding: 14px 2px 10px; font: 800 15px/1.2 var(--rm-ui); letter-spacing: .005em; color: var(--texto); }
+:root:not([data-estilo]) [data-panel] .ed-sec > summary > span:first-child { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
+:root:not([data-estilo]) [data-panel] .ed-sec > summary > span:first-child::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 3px; background: var(--rm-grad); transform: rotate(45deg); }
+:root:not([data-estilo]) [data-panel] .ed-sec > summary::after { content: ""; flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--rm-rubor) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e0558e' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 6 6 6-6 6'/%3E%3C/svg%3E") center / 13px no-repeat; }
+:root:not([data-estilo]) [data-panel] .ed-sec .ed-sec > summary { font-size: 14px; }
+:root:not([data-estilo]) [data-panel] .ed-sec.secundaria > summary { color: var(--texto-suave); }
+
+/* Textos */
+:root:not([data-estilo]) [data-panel] :is(.ed-fila > .ed-et, .ed-botonera > .ed-et) { font: 700 12.5px/1.25 var(--rm-ui); color: var(--texto-suave); }
+:root:not([data-estilo]) [data-panel] .ed-ayuda { font-size: 12px; line-height: 1.4; }
+:root:not([data-estilo]) [data-panel] .ed-nota { border-radius: 16px; }
+
+/* Botones: redonditos; el principal con degradado y brillo suave */
+:root:not([data-estilo]) [data-panel] .ed-btn { border-radius: 999px; border: 1px solid var(--rm-borde); background: var(--superficie); font-family: var(--rm-ui); font-weight: 700; box-shadow: 0 1px 2px rgba(120, 40, 80, .06); }
+:root:not([data-estilo]) [data-panel] .ed-btn.chico { min-height: 34px; padding: 0 13px; font-size: 12.5px; }
+:root:not([data-estilo]) [data-panel] .ed-btn.ico { padding: 0; }
+:root:not([data-estilo]) [data-panel] .ed-btn.primario { border: 0; background: var(--rm-grad); color: #fff; box-shadow: 0 8px 18px -8px color-mix(in srgb, var(--acento) 80%, transparent); }
+:root:not([data-estilo]) [data-panel] .ed-btn.primario:active { transform: scale(.96); box-shadow: 0 4px 10px -6px color-mix(in srgb, var(--acento) 80%, transparent); }
+:root:not([data-estilo]) [data-panel] .ed-btn.ancho { min-height: 48px; font-size: 14.5px; margin: 2px 0 10px; }
+:root:not([data-estilo]) [data-panel] .ed-btn.on { background: var(--rm-rubor); border-color: var(--acento); color: var(--acento); }
+@media (hover: hover) { :root:not([data-estilo]) [data-panel] .ed-btn:not(.primario):hover { border-color: var(--rm-borde-fuerte); color: var(--acento); } }
+
+/* Tarjetas y piezas */
+:root:not([data-estilo]) [data-panel] .ed-pieza { gap: 7px; min-height: 92px; padding: 12px 6px 10px; border: 1px solid var(--rm-borde); border-radius: 18px; background: var(--superficie); font: 700 12px/1.2 var(--rm-ui); box-shadow: var(--rm-sombra); }
+:root:not([data-estilo]) [data-panel] .ed-pieza b { width: 42px; height: 42px; border-radius: 14px; background: var(--rm-burbuja); }
+:root:not([data-estilo]) [data-panel] .ed-pieza b .ed-ico { width: 22px; height: 22px; }
+:root:not([data-estilo]) [data-panel] .ed-piezas { gap: 8px; }
+:root:not([data-estilo]) [data-panel] .ed-piezas.chicas .ed-pieza { min-height: 76px; font-size: 11px; }
+:root:not([data-estilo]) [data-panel] .ed-piezas.chicas .ed-pieza b { width: 36px; height: 36px; border-radius: 12px; }
+@media (hover: hover) { :root:not([data-estilo]) [data-panel] .ed-pieza:hover { transform: translateY(-2px); border-color: var(--rm-borde-fuerte); box-shadow: var(--rm-sombra-alta); } }
+
+:root:not([data-estilo]) [data-panel] .ed-dibujos { gap: 7px; }
+:root:not([data-estilo]) [data-panel] .ed-dibujos button { padding: 10px; border: 1px solid var(--rm-borde); border-radius: 16px; background: var(--superficie); box-shadow: var(--rm-sombra); transition: transform .3s var(--resorte, ease), box-shadow .2s, background .2s; }
+@media (hover: hover) { :root:not([data-estilo]) [data-panel] .ed-dibujos button:hover { transform: translateY(-2px) rotate(-4deg); background: var(--rm-rubor); box-shadow: var(--rm-sombra-alta); } }
+
+:root:not([data-estilo]) [data-panel] .ed-texto-muestra { margin: 0 0 8px; padding: 12px 16px 13px; border: 1px solid var(--rm-borde); border-radius: 18px; background: var(--superficie); box-shadow: var(--rm-sombra); transition: transform .3s var(--resorte, ease), box-shadow .2s, border-color .2s; }
+@media (hover: hover) { :root:not([data-estilo]) [data-panel] .ed-texto-muestra:hover { transform: translateY(-2px); border-color: var(--rm-borde-fuerte); box-shadow: var(--rm-sombra-alta); } }
+
+/* Fotos, adornos y listas */
+:root:not([data-estilo]) [data-panel] .ed-rejilla-assets { gap: 8px; }
+:root:not([data-estilo]) [data-panel] .ed-asset { border: 1px solid var(--rm-borde); border-radius: 16px; background: var(--superficie); box-shadow: var(--rm-sombra); }
+:root:not([data-estilo]) [data-panel] .ed-rejilla-assets.lista .ed-asset { min-height: 56px; padding: 9px 10px 9px 9px; gap: 10px; }
+:root:not([data-estilo]) [data-panel] .ed-rejilla-assets.lista .ed-asset > b { display: grid; place-items: center; width: 38px; height: 38px; flex: 0 0 38px; border-radius: 12px; background: var(--rm-burbuja); }
+:root:not([data-estilo]) [data-panel] .ed-rejilla-assets.lista .ed-asset > span { font: 700 13px/1.25 var(--rm-ui); }
+:root:not([data-estilo]) [data-panel] .ed-asset.usado::before { width: 10px; height: 10px; background: var(--rm-grad); }
+:root:not([data-estilo]) [data-panel] .ed-rejilla-assets.ed-fotos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+:root:not([data-estilo]) [data-panel] .ed-rejilla-assets.ed-fotos .ed-asset img { transition: transform .4s ease; }
+@media (hover: hover) { :root:not([data-estilo]) [data-panel] .ed-rejilla-assets.ed-fotos .ed-asset:hover img { transform: scale(1.06); } }
+:root:not([data-estilo]) [data-panel] .ed-rejilla-assets.adornos { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+:root:not([data-estilo]) [data-panel] .ed-play { width: 36px; height: 36px; flex-basis: 36px; background: var(--rm-grad); color: #fff; box-shadow: 0 6px 14px -6px color-mix(in srgb, var(--acento) 80%, transparent); }
+:root:not([data-estilo]) [data-panel] .ed-play.on { background: var(--tinta); }
+:root:not([data-estilo]) [data-panel] .ed-musica > small { padding: 3px 8px; border-radius: 999px; background: var(--rm-rubor); color: var(--acento); font: 700 10.5px/1 var(--rm-ui); }
+
+/* Subir: una tarjeta con degradado y un brillito que pasa */
+:root:not([data-estilo]) [data-panel] .ed-subir { position: relative; overflow: hidden; gap: 2px 14px; padding: 16px 18px; margin-bottom: 12px; border: 0; border-radius: 22px; background: var(--rm-grad); color: #fff; box-shadow: 0 14px 26px -14px color-mix(in srgb, var(--acento) 90%, transparent); transition: transform .3s var(--resorte, ease), box-shadow .2s; }
+:root:not([data-estilo]) [data-panel] .ed-subir::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 36%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .28), transparent); animation: rm-brillo 3.6s ease-in-out infinite; pointer-events: none; }
+:root:not([data-estilo]) [data-panel] .ed-subir b { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 16px; background: rgba(255, 255, 255, .24); color: #fff; }
+:root:not([data-estilo]) [data-panel] .ed-subir b .ed-ico { width: 26px; height: 26px; }
+:root:not([data-estilo]) [data-panel] .ed-subir span { font: 800 16px/1.2 var(--rm-ui); }
+:root:not([data-estilo]) [data-panel] .ed-subir small { color: rgba(255, 255, 255, .86); font-size: 12px; }
+:root:not([data-estilo]) [data-panel] .ed-subir:active { transform: scale(.98); }
+@media (hover: hover) { :root:not([data-estilo]) [data-panel] .ed-subir:hover { transform: translateY(-2px); } }
+
+/* La canción que suena */
+:root:not([data-estilo]) [data-panel] .ed-cancion { gap: 12px; padding: 12px; border: 1px solid var(--rm-borde); border-radius: 20px; background: var(--superficie); box-shadow: var(--rm-sombra); }
+:root:not([data-estilo]) [data-panel] .ed-cancion > b { display: grid; place-items: center; width: 46px; height: 46px; flex: 0 0 46px; border-radius: 50%; color: #fff; }
+:root:not([data-estilo]) [data-panel] .ed-cancion > b .ed-ico { display: none; }
+:root:not([data-estilo]) [data-panel] .ed-cancion > b { background: radial-gradient(circle, var(--superficie) 0 4px, color-mix(in srgb, #000 22%, var(--acento)) 5px 7px, transparent 8px), repeating-radial-gradient(circle, transparent 0 3px, rgba(255, 255, 255, .12) 3px 4px), var(--rm-grad); }
+:root:not([data-estilo]) [data-panel] .ed-cancion.sonando > b { animation: rm-gira 5s linear infinite; }
+:root:not([data-estilo]) [data-panel] .ed-cancion > span strong { font: 800 14px/1.25 var(--rm-ui); }
+
+/* Pasar página */
+:root:not([data-estilo]) [data-panel] .ed-nav-estado { border-radius: 18px; border-width: 1px; }
+:root:not([data-estilo]) [data-panel] .ed-nav-estado > span { background: var(--rm-grad); }
+:root:not([data-estilo]) [data-panel] .ed-nav-estado p { font: 600 13px/1.35 var(--rm-ui); }
+:root:not([data-estilo]) [data-panel] .ed-deslizar { gap: 10px; }
+:root:not([data-estilo]) [data-panel] .ed-deslizar-t { padding: 10px; border: 1px solid var(--rm-borde); border-radius: 20px; background: var(--superficie); box-shadow: var(--rm-sombra); }
+:root:not([data-estilo]) [data-panel] .ed-deslizar-t.on { border-color: var(--acento); box-shadow: 0 0 0 3px color-mix(in srgb, var(--acento) 22%, transparent), var(--rm-sombra-alta); }
+:root:not([data-estilo]) [data-panel] .ed-deslizar-t > b { font: 800 13px/1.2 var(--rm-ui); }
+:root:not([data-estilo]) [data-panel] .ed-deslizar-par { padding: 14px 6px; border-radius: 14px; background: var(--rm-rubor); }
+
+/* Recursos */
+:root:not([data-estilo]) [data-panel] .ed-bib-chip { min-height: 36px; border: 1px solid var(--rm-borde); background: var(--superficie); font: 700 12.5px/1 var(--rm-ui); box-shadow: 0 1px 2px rgba(120, 40, 80, .06); }
+:root:not([data-estilo]) [data-panel] .ed-bib-chip.on { border-color: transparent; background: var(--rm-grad); color: #fff; }
+:root:not([data-estilo]) [data-panel] .ed-bib-chip.on small { background: rgba(255, 255, 255, .25); color: #fff; }
+:root:not([data-estilo]) [data-panel] .ed-buscar { min-height: 44px; border: 1px solid var(--rm-borde) !important; background: var(--superficie); box-shadow: inset 0 1px 2px rgba(120, 40, 80, .05); }
+:root:not([data-estilo]) [data-panel] .ed-seg { padding: 3px; border-radius: 999px; border-color: var(--rm-borde); background: var(--rm-rubor); }
+:root:not([data-estilo]) [data-panel] .ed-seg button { border-radius: 999px; font-family: var(--rm-ui); font-weight: 700; }
+:root:not([data-estilo]) [data-panel] .ed-seg button.on { background: var(--superficie); color: var(--acento); box-shadow: 0 2px 8px -2px rgba(160, 50, 100, .25); }
+:root:not([data-estilo]) [data-panel] .ed-bib-t { gap: 4px; padding: 7px 7px 10px; border: 1px solid var(--rm-borde); border-radius: 20px; background: var(--superficie); box-shadow: var(--rm-sombra); }
+:root:not([data-estilo]) [data-panel] .ed-bib-t b { font: 800 13.5px/1.2 var(--rm-ui); }
+:root:not([data-estilo]) [data-panel] .ed-bib-prev { border-radius: 14px; }
+:root:not([data-estilo]) [data-panel] .ed-bib-ver { border-radius: 14px; }
+:root:not([data-estilo]) [data-panel] .ed-bib-giphy { border-radius: 20px; border: 1.5px dashed var(--rm-borde-fuerte); background: var(--rm-rubor); }
+
+/* Al tocar */
+:root:not([data-estilo]) [data-panel] .ed-tq-cat { border: 1px solid var(--rm-borde); font-family: var(--rm-ui); font-weight: 700; box-shadow: 0 1px 2px rgba(120, 40, 80, .06); }
+:root:not([data-estilo]) [data-panel] .ed-tq-cat.on { border-color: transparent; background: var(--rm-grad); }
+:root:not([data-estilo]) [data-panel] .ed-tq-ahora { padding: 10px 12px; border: 1px solid var(--rm-borde); border-radius: 20px; background: var(--superficie); box-shadow: var(--rm-sombra); }
+:root:not([data-estilo]) [data-panel] .ed-tq-ahora b { font: 800 13.5px/1.25 var(--rm-ui); }
+:root:not([data-estilo]) [data-panel] .ed-tq-fichas { gap: 8px; }
+:root:not([data-estilo]) [data-panel] .ed-tq-ficha { padding: 8px 4px 7px; border: 1px solid var(--rm-borde); border-radius: 16px; box-shadow: var(--rm-sombra); font-family: var(--rm-ui); }
+:root:not([data-estilo]) [data-panel] .ed-tq-ficha small { font-weight: 700; }
+:root:not([data-estilo]) [data-panel] .ed-tq-ficha.on { border-color: var(--acento); background: var(--rm-rubor); box-shadow: 0 0 0 2px var(--acento) inset, var(--rm-sombra-alta); }
+:root:not([data-estilo]) [data-panel] .ed-tq-mini { border-radius: 10px; }
+:root:not([data-estilo]) [data-panel] .ed-tq-zonas { border-radius: 18px; border: 1.5px dashed var(--rm-borde-fuerte); background: var(--rm-rubor); }
+:root:not([data-estilo]) [data-panel] .ed-tq-zonas b { font: 800 13.5px/1.2 var(--rm-ui); }
+
+/* Al aparecer, las tarjetas entran una tras otra (suave) */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-estilo]) [data-panel] :is(.ed-fichas, .ed-piezas, .ed-dibujos, .ed-letras) > * { animation: rm-entra .42s var(--resorte, ease) both; }
+  :root:not([data-estilo]) [data-panel] :is(.ed-fichas, .ed-piezas, .ed-dibujos, .ed-letras) > :nth-child(2) { animation-delay: .03s; }
+  :root:not([data-estilo]) [data-panel] :is(.ed-fichas, .ed-piezas, .ed-dibujos, .ed-letras) > :nth-child(3) { animation-delay: .06s; }
+  :root:not([data-estilo]) [data-panel] :is(.ed-fichas, .ed-piezas, .ed-dibujos, .ed-letras) > :nth-child(4) { animation-delay: .09s; }
+  :root:not([data-estilo]) [data-panel] :is(.ed-fichas, .ed-piezas, .ed-dibujos, .ed-letras) > :nth-child(n+5) { animation-delay: .12s; }
+  :root:not([data-estilo]) [data-panel] .ed-intro > i { animation: rm-late 2.8s ease-in-out infinite; }
+}
+@keyframes rm-entra { from { opacity: 0; transform: translateY(8px) scale(.97); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ed-vacio > i, :root:not([data-estilo]) [data-panel] .ed-subir::after, :root:not([data-estilo]) [data-panel] .ed-cancion.sonando > b { animation: none; }
+}

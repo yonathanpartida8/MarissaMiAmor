@@ -186,6 +186,7 @@ export const TOQUES_SEC = {
   _toques(c) {
     const E = this.E, app = this.app, v = this.v;
     const sel = E.seleccionados;
+    this._intro?.(c, "corazones", "Magia cuando lo toque: corazones, brillos, besitos y más.");
     if (!sel.length) {
       c.append(el("p.ed-nota.suave.ed-guia-txt", { text: "Toca algo de la hoja para elegirlo: luego toca un efecto y lo verás en él antes de usarlo." }));
       c.append(seccionToquePagina(this));

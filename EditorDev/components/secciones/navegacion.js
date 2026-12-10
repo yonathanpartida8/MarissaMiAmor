@@ -99,6 +99,7 @@ export const NAVEGACION = {
     });
     const p = this._proy();
     const navs = (E.pagina?.els || []).filter((x) => x.accion && /^(anterior|siguiente)$/.test(x.accion.tipo));
+    this._intro?.(c, "flecha", "Cómo pasa de una hoja a otra: flechitas bonitas, deslizar y más.");
     c.append(el("div.ed-nav-estado" + (navs.length ? ".bien" : ""), {}, [
       el("span", { html: ico(navs.length ? "ok" : "aviso") }),
       el("p", { text: navs.length ? `Esta página tiene ${navs.length === 1 ? "1 botón" : navs.length + " botones"} para pasar o volver.` : "Esta página todavía no tiene botones propios para pasar y volver." }),

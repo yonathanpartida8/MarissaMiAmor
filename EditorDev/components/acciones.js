@@ -89,17 +89,24 @@ export class Acciones {
 
   agregar(tipo, datos = {}) { return this._poner(nuevoEl(tipo, this.P, datos)); }
 
-  texto(estilo = "titulo") {
+  /** Un texto ya lindo; `op` cambia lo que quieras de él (Fase 88: escribir con una letra). */
+  texto(estilo = "titulo", op = {}) {
     const t = this.tema;
     const P = {
       titulo: { nombre: "Título", w: 330, texto: { html: "Mi amor", fuente: t.fuenteTitulos || t.fuente, tam: 46, peso: 600, color: t.texto } },
       subtitulo: { nombre: "Subtítulo", w: 300, texto: { html: "para ti, con todo mi corazón", fuente: t.fuente, tam: 24, peso: 400, cursiva: true, color: t.texto } },
-      parrafo: { nombre: "Párrafo", w: 320, texto: { html: "Escribe aquí lo que sientes. Puedes poner varias líneas, cambiar la letra, el color y el tamaño.", fuente: "Jost", tam: 17, peso: 400, alin: "left", interlinea: 1.55, color: t.texto } },
+      parrafo: { nombre: "Párrafo", w: 320, texto: { html: "Escribe algo lindo aquí: lo que sientes, un recuerdo bonito o un secreto solo para los dos.", fuente: "Quicksand", tam: 17, peso: 500, alin: "center", interlinea: 1.55, color: t.texto } },
       mano: { nombre: "A mano", w: 300, texto: { html: "te amo muchísimo", fuente: "Caveat", tam: 34, peso: 500, color: t.acento } },
       cita: { nombre: "Frase", w: 320, texto: { html: "«Contigo hasta lo pequeño se siente enorme»", fuente: "Cormorant Garamond", tam: 28, peso: 500, cursiva: true, color: t.texto, interlinea: 1.25 } },
       etiqueta: { nombre: "Etiqueta", w: 180, texto: { html: "NUESTRA HISTORIA", fuente: "Jost", tam: 13, peso: 500, interletra: 3, color: t.acento } },
-    }[estilo];
-    return this.agregar("texto", { nombre: P.nombre, w: P.w, h: 60, texto: { ...P.texto } });
+      romantico: { nombre: "Romántico", w: 320, texto: { html: "Te amo", fuente: "Great Vibes", tam: 64, peso: 400, color: t.acento, interlinea: 1.1 } },
+      cartita: { nombre: "Cartita", w: 300, texto: { html: "Mi amor:", fuente: "Dancing Script", tam: 38, peso: 700, alin: "left", color: t.texto } },
+      dulce: { nombre: "Dulce", w: 300, texto: { html: "mi persona favorita", fuente: "Pacifico", tam: 28, peso: 400, color: t.acento } },
+    }[estilo] || null;
+    const base = P || { nombre: "Texto", w: 320, texto: { html: "Texto lindo aquí", fuente: t.fuente, tam: 24, peso: 400, color: t.texto } };
+    const { nombre, w, ...cambios } = op;
+    if (cambios.fuente) RT.cargarFuentes?.([cambios.fuente]);
+    return this.agregar("texto", { nombre: nombre || base.nombre, w: w || base.w, h: 60, texto: { ...base.texto, ...cambios } });
   }
 
   async foto() {

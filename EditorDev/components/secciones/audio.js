@@ -93,13 +93,13 @@ export const AUDIO = {
       if (propia) E.setPag({ musica: { modo: "global" } }, "Quitar música de la página");
       else E.setProy({ "ajustes.musica.asset": null }, "Quitar música");
     };
+    this._intro?.(c, "corazones", "Ponle canción a tu amor: suena mientras lee tu librito.");
     c.append(seccion("Música de la página", [
-      el("div.ed-cancion", {}, [el("b", { html: ico("audio") }), el("span", { text: nombre(actual) || "Sin música" }), actual ? this._botonEscuchar(() => app.bib.url(actual)) : null].filter(Boolean)),
+      el("div.ed-cancion" + (actual ? ".sonando" : ""), {}, [el("b", { html: ico("audio") }), el("span", {}, [el("strong", { text: nombre(actual) || "Todavía sin canción" }), el("small", { text: actual ? (propia ? "Suena en esta página" : "Suena en todo el librito") : "Elige una y suena al abrir la página" })]), actual ? this._botonEscuchar(() => app.bib.url(actual)) : null].filter(Boolean)),
       el("div.ed-botonera", {}, [
         boton(actual ? I("cambiar", "Cambiar canción") : I("mas", "Elegir canción"), elegirCancion, actual ? "chico" : "chico primario"),
         actual ? boton(I("borrar", "Quitar"), quitar, "chico") : null,
       ].filter(Boolean)),
-      actual ? el("small.ed-ayuda.ed-estado", { text: propia ? "Suena sólo en esta página." : "Suena en todo el librito." }) : null,
       actual ? fila("Volumen", propia
         ? this._pag()("musica.volumen", { tipo: "rango", min: 0, max: 1, paso: 0.05, def: 0.85 })
         : this._proy()("ajustes.musica.volumen", { tipo: "rango", min: 0, max: 1, paso: 0.05 })) : null,
@@ -118,8 +118,8 @@ export const AUDIO = {
       if (!lista.isConnected && this.actual !== "audio") return;
       const filas = subidas.map((a) => fila_(a.nombre, () => app.bib.url(a.id), () => usar(a.id), "subida"));
       const deSiempre = carpeta.map((m) => fila_(m.nombre, () => rutaAUrl(m.ruta), () => usar(app.bib.delLibrito(m.ruta, "audio", m.nombre, { tam: m.peso }).id), "de siempre"));
-      siempre.replaceChildren(...(deSiempre.length ? deSiempre : [el("p.ed-vacio-txt", { text: "Todavía no hay. Sube tus .mp3 a la carpeta EditorDev/musica/ de tu GitHub y salen aquí solas." })]));
-      lista.replaceChildren(...(filas.length ? filas : [el("p.ed-vacio-txt", { text: "Todavía no subes canciones aquí. Usa el botón de abajo (.mp3 o .wav)." })]));
+      siempre.replaceChildren(...(deSiempre.length ? deSiempre : [this._vacio?.("nube", "Todavía no hay canciones de siempre", "Las .mp3 que pongas en EditorDev/musica/ de tu GitHub salen aquí solas.") || el("p.ed-vacio-txt", { text: "Todavía no hay." })]));
+      lista.replaceChildren(...(filas.length ? filas : [this._vacio?.("corazon-linea", "Aún no subes canciones", "Sube su canción favorita con el botón de abajo (.mp3 o .wav).") || el("p.ed-vacio-txt", { text: "Todavía no subes canciones aquí." })]));
     };
     pintarLista();
     c.append(seccion("Canciones de siempre", [
