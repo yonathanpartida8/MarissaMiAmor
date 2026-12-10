@@ -1511,6 +1511,23 @@ están el librito, el editor (`/EditorDev/`), la casita y el servidor (`/api/…
   acostado, arriba del techo y al alejar con dos dedos) y debajo del cuarto sigue la tierra con sus fósiles, que se
   acerca y se aleja junto con la casita y se pierde en lo negro.
 
+### Fase 87: bloques de amor en el editor
+
+- **Adiós a los bloques formales** (precios, logotipos, preguntas frecuentes, llamada a la acción…). El panel
+  «Bloques» ahora trae **20 pedacitos de página de amor**, en cinco grupos: *Para empezar* (Portada de amor,
+  Dedicatoria, Cartita), *Nuestros recuerdos* (Foto polaroid, Tú y yo, Nuestra historia, Nuestras fotos, Nuestro
+  video, Nuestra canción), *Lo que siento* (Razones por las que te amo, Frase bonita, Días juntos, Nuestras promesas,
+  Cupones de amor), *Sorpresas* (Pregunta especial con su «¡Sabía que dirías que sí!» escondido, Sorpresa escondida
+  con candado) y *Para cerrar* (Firma, Separador de corazón, Antes / Sigue, Final bonito).
+- **Textos informales**: «Escribe algo lindo aquí», «Texto lindo aquí», «Mi amor:», «Tu nombre», «Vale por un abrazo
+  de oso»… para que se cambien tocando dos veces.
+- **Más bonitos**: letra manuscrita (Dancing Script) para los títulos y Quicksand para lo demás, tarjetitas rosas con
+  esquinas redondas, bordes punteados tipo cupón, sombra suave en la polaroid inclinada, corazoncitos, lazos, sobres,
+  anillo y brillos. Todo toma el color de acento del librito.
+- **Miniaturas nuevas** en el panel: cada bloque se dibuja en rosita con su adorno (corazón, sobre, lazo, polaroid…).
+- Cada bloque se pone en el lugar libre más cerca del centro de lo que estás viendo, como un grupo, y se deshace de
+  un solo toque.
+
 ## Cómo está hecho
 
 ```
