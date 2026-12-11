@@ -309,7 +309,7 @@ export class Vista3D {
       const cx = c.getContext("2d", { willReadFrequently: true });
       cx.clearRect(0, 0, 1, 1); cx.drawImage(im, u, v, 1, 1, 0, 0, 1, 1);
       return cx.getImageData(0, 0, 1, 1).data[3] > 30;
-    } catch (e) { return true; }
+    } catch (e) { this._tc = null; return true; }   // (Fase 90: si una imagen no deja leerse, el lienzo de prueba se hace nuevo)
   }
   /** Lo que se pinta y se puede tocar: guarda dónde quedó (con la transformación de ahorita). */
   _hit(tipo, ref, lx, ly, lw, lh, img = null) {
@@ -679,7 +679,8 @@ export class Vista3D {
       const o = r.o, d = r.d, e = o.e || {};
       if (o.c !== c || d.capa !== "pared" || e.tirado || d.techo || r.n?.hidden) continue;
       const C = colorDe(d, e), v = vistaFrenteYa(d, e, C);
-      let img = v ? (v.cv || imagen(v.url, () => (this.sucio = true))) : null, iw = v?.w, ih = v?.h, pad = 4;
+      // (Fase 90) Lo tuyo (imagen o código) ya es su foto entera: sin orilla y sin dibujar encima otra vez.
+      let img = v ? (v.cv || imagen(v.url, () => (this.sucio = true))) : null, iw = v?.w, ih = v?.h, pad = d.propio ? 0 : 4;
       if (!img) { img = imagen(svgUrl(d.arte(e, C), d.w, d.h), () => (this.sucio = true)); iw = d.w; ih = d.h; pad = 0; if (!img) continue; }
       const hb = (PISO - o.y) / FONDO_3D, vb = HW - hb, u = o.x;
       ctx.save();
@@ -693,7 +694,7 @@ export class Vista3D {
       if (pad) this._vivoPlano(ctx, r, -d.w / 2, 0);
       ctx.restore();
       // (Lo que va encima en la página: las fotos o iniciales de los dos en «Nuestras fotos».)
-      if (d.dom) this._fotos(ctx, r, -d.w / 2, 0);
+      if (d.dom && !d.codigo) this._fotos(ctx, r, -d.w / 2, 0);
       ctx.restore();
     }
     void ahora;

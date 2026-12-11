@@ -50,7 +50,8 @@ const NOMBRES = {
   "3d": "3D", modelos: "3D", models: "3D",
 };
 const ORDEN = ["elementos", "botones", "buttons", "marcos", "frames", "tarjetas", "cards", "hojas", "dibujos", "efectos-animados", "decoraciones", "players", "portraits", "effects", "animations", "decorations", "stickers", "ui"];
-const SOLO_EXTRAS = new Set(["sonidos-editor", "sonidos-mensajitos", "iconos", "fondos", "transiciones", "deslizar"]);
+// (Fase 90) Lo de la casita (sus objetos y sus sonidos) tampoco es del editor.
+const SOLO_EXTRAS = new Set(["sonidos-editor", "sonidos-mensajitos", "iconos", "fondos", "transiciones", "deslizar", "objetos-casita", "objetos-codigo", "sonidos-casita"]);
 // Fase 35: el editor es un proyecto aparte. Lo que también usa el librito de Marissa (assets/audio,
 // assets/img y «musica assets/») no entra al editor, y sus sonidos sueltos tampoco: en el editor sólo
 // suenan las canciones que tú subes. (Los archivos no se tocan: siguen siendo del librito.)

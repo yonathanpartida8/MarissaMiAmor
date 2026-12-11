@@ -221,7 +221,9 @@ export function cajonCatalogo(j) {
   const girable = (d) => d.capa === "piso" && !d.mascota && !d.noGira && d.k !== "cosita";
   const tarjeta = (d) => {
     const mini = miniPixel(d, [60, 50]);
-    const tags = [girable(d) ? el("em.t360", { text: "4 vistas" }) : null, d.portatil && d.noEstorba ? el("em.tencima", { text: "Encima" }) : null].filter(Boolean);
+    const tags = [girable(d) ? el("em.t360", { text: "4 vistas" }) : null, d.portatil && d.noEstorba ? el("em.tencima", { text: "Encima" }) : null,
+      // (Fase 90) Lo tuyo dice de qué es: vidrio, decoración o mueble (y si es tuyo de imagen, «Tuyo»).
+      d.codigo ? el("em.ttuyo", { text: { vidrio: "Vidrio", decoracion: "Decoración", mueble: "Mueble" }[d.codigo.material] || "Tuyo" }) : d.propio ? el("em.ttuyo", { text: "Tuyo" }) : null].filter(Boolean);
     const b = el("button.ca-cat-b", { type: "button", role: "listitem", "aria-label": `Poner ${d.n}`, dataset: { t: d.k }, style: { "--tinte": TINTE[d.cat] || "#ffe3ec" }, onClick: () => {
       if (b._arrastro) { b._arrastro = false; return; }
       j.agregar(d.k);
@@ -264,7 +266,8 @@ export function cajonCatalogo(j) {
   };
   const lista = () => {
     if (q) { const t = sinAcentos(q); return Object.values(CATALOGO).filter((d) => CATEGORIAS.some(([k]) => k === d.cat) && (sinAcentos(d.n).includes(t) || sinAcentos((CATEGORIAS.find(([k]) => k === d.cat) || [])[1]).includes(t))).slice(0, 80); }
-    return cat === "recientes" ? recientes() : deCategoria(cat);
+    // (Fase 90) Lo tuyo (tus imágenes y tus objetos de código) sale primero en su categoría.
+    return cat === "recientes" ? recientes() : deCategoria(cat).sort((x, y) => (y.propio ? 1 : 0) - (x.propio ? 1 : 0));
   };
   const pintar = () => {
     const l = lista();

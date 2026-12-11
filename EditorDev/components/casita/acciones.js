@@ -172,6 +172,19 @@ export const ACCIONES = {
     j.estado(o, c);
     j.sonar(c.anda ? "interruptor" : c.abierto ? "abrir" : "cerrar");
   },
+  // (Fase 90) Tus objetos de código: cada toque lo prende o lo apaga (su <html data-on>), con su brinquito, su
+  // sonido según el material y, si brilla, unos brillitos. El objeto también se entera del toque (data-toque).
+  codigo(j, o, n) {
+    const r = j.objs.get(o.id), d = o.def || r?.d;
+    if (!d?.codigo) return;
+    rebote(n);
+    const on = !!(o.e || r?.o.e)?.apagado;
+    j.estado(o, { apagado: !on });
+    j.codigo?.avisar(o.id, true);
+    const m = d.codigo.material;
+    j.sonar(m === "vidrio" ? "campanita" : m === "mueble" ? "tok" : "pop", { volumen: 0.7 });
+    if (on && d.codigo.brillo) j.particulas("brillo", o, 0, -Math.round(d.h * 0.6), 4);
+  },
   // (Fase 69) El organizador: al tocarlo se abren (o se cierran) sus puertitas; abierto, sale su hojita para sacar u ordenar.
   guarda(j, o) {
     const ab = !o.e?.abierto;

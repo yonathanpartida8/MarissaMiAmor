@@ -1,0 +1,15 @@
+Escritorios, libreros, sillas…
+
+Pon aquí objetos hechos con código: un archivo .html (una página HTML5 completa, con su CSS y su
+JavaScript: efectos, canvas, animaciones, brillos…) o un dibujo .svg. Salen solos en «Acomodar» de la casita,
+en esta categoría.
+
+El nombre lleva puntitos:   nombre.material.html   (o .svg)
+
+  material = vidrio       se rompe si se cae o si lo patean corriendo (deja vidrios que se barren)
+             decoracion   se patea y rueda; si es alta se vuelca; si cae de alto se rompe
+             mueble       pesado: no se patea ni se rompe; al caer retumba
+  extras   = .brilla      brilla (y de noche alumbra)        .pared   se cuelga en la pared
+  alto     = @150 en el nombre (por ejemplo  florero@150.vidrio.html)
+
+Ejemplos:   lampara-de-lava@150.vidrio.brilla.html     reloj.decoracion.svg     ropero.mueble.html

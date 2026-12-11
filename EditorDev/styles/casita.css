@@ -1692,7 +1692,7 @@ body.ca-escribiendo .jt-nav { display: none; }
 .ca-cajon.v69 .ca-cat-b small { max-width: 100%; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 10.5px; line-height: 1.12; }
 .ca-cat-tags { position: absolute; left: 7px; top: 7px; display: flex; gap: 3px; pointer-events: none; }
 .ca-cat-tags em { font: 900 8px/1 "Nunito", sans-serif; font-style: normal; padding: 3px 5px 2px; border-radius: 99px; background: rgba(255, 255, 255, .92); color: var(--ca-tinta); box-shadow: 0 1px 0 rgba(90, 50, 80, .12); letter-spacing: .02em; }
-.ca-cat-tags em.t360 { color: #6a4bc0; } .ca-cat-tags em.tencima { color: #2f7d5a; }
+.ca-cat-tags em.t360 { color: #6a4bc0; } .ca-cat-tags em.tencima { color: #2f7d5a; } .ca-cat-tags em.ttuyo { color: #c0396b; }
 .ca-cat-nuevo { position: absolute; right: -3px; top: -4px; padding: 3px 6px 2px; border-radius: 99px; background: var(--ca-acento); color: #fff; font: 900 8.5px/1 "Nunito", sans-serif; letter-spacing: .03em; transform: rotate(6deg); box-shadow: 0 2px 4px rgba(229, 103, 154, .35); pointer-events: none; }
 .ca-cat-vacio { margin: 6px 16px 8px; padding: 14px; border-radius: 16px; background: var(--cj-campo); color: var(--ca-suave); font: 700 13px/1.35 "Nunito", sans-serif; text-align: center; }
 .ca-cajon.v69 .ca-cajon-pista { flex: none; padding-top: 6px; }
@@ -2206,3 +2206,34 @@ html.ca-abierta .jt-capa, html.ca-abierta .jt-capa > .jt-secpanel { background: 
 @media (prefers-reduced-motion: reduce) { .ca-3d { transition: none; } .ca-3d-ayuda.cargando::after { animation: none; } }
 /* Mientras se ve el 3D, la casita de abajo no se pinta (no se ve y así el teléfono descansa). */
 .ca.vista3d-quieta .ca-vista { visibility: hidden; }
+
+/* ── Fase 90: tus objetos de código (assets/objetos-codigo) ─────────────────────────────────────────────
+   Lo vivo (el .html en su marco aislado) va encima de su foto y se mueve igual que el dibujo: volteado, recargado,
+   tumbado, chueco en la pared o dañado. Mientras lo vivo está prendido, su foto de abajo no se ve (no hay doble). */
+.ca-obj > .ca-codigo { position: absolute; inset: 0; pointer-events: none; transform-origin: 50% 100%; }
+.ca-codigo > iframe.ca-codigo-vivo { position: absolute; left: 0; top: 0; display: block; border: 0; background: transparent; pointer-events: none; }
+.ca-obj.codigo-vivo > .ca-obj-arte .cod-foto { opacity: 0; }
+.ca-obj.f > .ca-codigo { transform: scaleX(-1); }
+.ca-obj.recargada > .ca-codigo { rotate: var(--ang, 0deg); transform-origin: 50% 100%; transition: rotate .25s ease, translate .25s ease; }
+.ca-obj.recargada.en-suelo > .ca-codigo { translate: 0 -10px; }
+.ca-obj.recargada.tumbado > .ca-codigo { transform-origin: 100% 100%; translate: 0 0; }
+.ca-obj.recargada.tumbado.hacia-izq > .ca-codigo { transform-origin: 0% 100%; }
+.ca-obj.capa-pared > .ca-codigo { rotate: var(--chueco, 0deg); transform-origin: 50% 6%; transition: rotate .35s cubic-bezier(.3, 1.6, .5, 1); }
+.ca-obj[data-dano="2"] > .ca-codigo { rotate: -5deg; transform-origin: 30% 100%; filter: saturate(.7) brightness(.9); }
+/* Mientras sale su foto: un cartelito que respira. */
+.ca-obj.codigo .cod-espera { animation: caCodEspera 1.6s ease-in-out infinite; }
+@keyframes caCodEspera { 50% { opacity: .55; } }
+/* Brilla (con su color); de noche, más. Apagado (tocándolo), no. */
+.ca.fx2 .ca-obj.cod-brilla:not(.e-apagado) > :is(.ca-obj-arte, .ca-codigo) { filter: drop-shadow(0 0 3px var(--cod-brillo)) drop-shadow(0 0 10px color-mix(in srgb, var(--cod-brillo) 55%, transparent)); }
+.ca.fx2 .ca-mundo.noche .ca-obj.cod-brilla:not(.e-apagado) > :is(.ca-obj-arte, .ca-codigo) { filter: drop-shadow(0 0 4px var(--cod-brillo)) drop-shadow(0 0 16px var(--cod-brillo)) drop-shadow(0 0 30px color-mix(in srgb, var(--cod-brillo) 50%, transparent)); }
+/* El vidrio: un destellito de cristal que se prende de vez en cuando. */
+.ca-codigo > .cod-destello { position: absolute; right: 20%; top: 16%; width: 14px; height: 14px; pointer-events: none; opacity: 0; }
+.ca-codigo > .cod-destello::before, .ca-codigo > .cod-destello::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle, #fff 0 22%, rgba(255, 255, 255, .85) 30%, transparent 62%); clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); }
+.ca-codigo > .cod-destello::after { inset: 4px; left: -10px; top: 12px; transform: scale(.6); }
+.ca.fx1 .ca-codigo > .cod-destello { animation: caCodDestello 4.2s ease-in-out infinite; }
+.ca-obj.cod-vidrio:nth-child(odd) .cod-destello { animation-delay: -1.7s; }
+@keyframes caCodDestello { 0%, 72%, 100% { opacity: 0; transform: scale(.4) rotate(0deg); } 80% { opacity: 1; transform: scale(1) rotate(25deg); } 88% { opacity: 0; transform: scale(.5) rotate(45deg); } }
+/* Los pedacitos de lo que se rompe (Fase 90): vuelan y caen. */
+.ca-pedazo { pointer-events: none !important; }
+.ca-pedazo > .ca-codigo > iframe { display: none; }
+@media (prefers-reduced-motion: reduce) { .ca-codigo > .cod-destello, .ca-obj.codigo .cod-espera { animation: none !important; } }

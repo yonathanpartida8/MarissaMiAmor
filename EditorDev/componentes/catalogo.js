@@ -10,7 +10,7 @@
 import { rutaAUrl } from "../assets/biblioteca.js";
 
 let cat = null;
-const SOLO_EXTRAS = /^(sonidos-editor|iconos|fondos|transiciones|animaciones|efectos|deslizar|_.*)$/i;
+const SOLO_EXTRAS = /^(sonidos-editor|sonidos-mensajitos|sonidos-casita|objetos-casita|objetos-codigo|iconos|fondos|transiciones|animaciones|efectos|deslizar|_.*)$/i;
 const bonito = (s) => s.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").replace(/^\w/, (c) => c.toUpperCase());
 const sinTilde = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 

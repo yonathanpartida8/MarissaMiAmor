@@ -1,0 +1,38 @@
+{
+ "version": 1,
+ "objetos": [
+  {
+   "id": "pared/corazon-neon-html",
+   "carpeta": "pared",
+   "ruta": "assets/objetos-codigo/pared/corazon-neon.decoracion.brilla.html",
+   "tipo": "html",
+   "nombre": "Corazón de neón",
+   "material": "decoracion",
+   "ancho": 150,
+   "alto": 110,
+   "brillo": "#ff4fa3",
+   "capa": "pared"
+  },
+  {
+   "id": "recamara/ropero-de-estrellitas-svg",
+   "carpeta": "recamara",
+   "ruta": "assets/objetos-codigo/recamara/ropero-de-estrellitas@170.mueble.svg",
+   "tipo": "svg",
+   "nombre": "Ropero de estrellitas",
+   "material": "mueble",
+   "alto": 170,
+   "ancho": 120
+  },
+  {
+   "id": "sala/lampara-de-lava-html",
+   "carpeta": "sala",
+   "ruta": "assets/objetos-codigo/sala/lampara-de-lava.vidrio.brilla.html",
+   "tipo": "html",
+   "nombre": "Lámpara de lava",
+   "material": "vidrio",
+   "ancho": 70,
+   "alto": 150,
+   "brillo": "#ff8fc8"
+  }
+ ]
+}

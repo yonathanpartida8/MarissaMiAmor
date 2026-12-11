@@ -1,5 +1,6 @@
 # (Fase 76) Cuando subes imágenes tuyas a assets/objetos-casita/<categoría>/, esto rehace la lista (indice.json)
 # para que salgan como objetos en Nuestra casita. También se puede correr a mano: Actions → «Objetos de la casita».
+# (Fase 90) Y lo mismo con los objetos de código (.html y .svg) de assets/objetos-codigo/<lugar>/.
 name: Objetos de la casita
 
 on:
@@ -11,6 +12,10 @@ on:
       - "!assets/objetos-casita/indice.json"
       - "!assets/objetos-casita/LÉEME.md"
       - "!assets/objetos-casita/*/LÉEME.txt"
+      - "assets/objetos-codigo/**"
+      - "!assets/objetos-codigo/indice.json"
+      - "!assets/objetos-codigo/LÉEME.md"
+      - "!assets/objetos-codigo/*/LÉEME.txt"
 
 permissions:
   contents: write
@@ -28,12 +33,14 @@ jobs:
         with:
           node-version: 22
       - name: Rehacer la lista de objetos
-        run: node herramientas/objetos-casita.mjs
+        run: |
+          node herramientas/objetos-casita.mjs
+          node herramientas/objetos-codigo.mjs
       - name: Guardarla
         run: |
-          if [ -z "$(git status --porcelain assets/objetos-casita)" ]; then echo "Sin cambios"; exit 0; fi
+          if [ -z "$(git status --porcelain assets/objetos-casita assets/objetos-codigo)" ]; then echo "Sin cambios"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add assets/objetos-casita
+          git add assets/objetos-casita assets/objetos-codigo
           git commit -m "Objetos de la casita: lista actualizada"
           git push

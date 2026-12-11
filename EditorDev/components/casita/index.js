@@ -40,6 +40,7 @@ import { Fisica } from "./fisica.js";
 const VEL_PASO = 168, VEL_TROTE = 246, TROTE_DESDE = 640;
 import { guisoDe } from "./catalogo/cocina75.js";
 import { cargarPropios } from "./catalogo/propios.js";
+import { cargarCodigo, conectarCodigo } from "./catalogo/codigo.js";
 import { giroDe, vistaGirada, vistaFrente, vistaFrenteYa, vistasListas, lugarGirado, hondura, ELEV_GIRO, NOMBRE_VISTA, soloFrenteAtras, pausarVistas } from "./girar.js";
 import { modelo as modelo3d, pintar as pintar3d, lugarEn as lugar3d, POSES as POSES3D, CEL as CEL3D } from "./monito3d.js";
 import { CATALOGO, COSAS_MANO, RECETAS, colorDe } from "./catalogo/index.js";
@@ -182,6 +183,13 @@ export class Casita {
     this.graficos(this.gfx, false);
     this._compilar();
     cargarPropios().then((n) => { if (n > 0 && this.vivo && this.casa) this._pintarCasa(this.casa); }, () => {});
+    // (Fase 90) Tus objetos de código (assets/objetos-codigo): vivos, con su foto para el 3D y su física.
+    this.codigo = conectarCodigo({
+      estado: (id) => { const r = this.objs.get(id); return { on: !r?.o.e?.apagado, noche: this.esNoche() }; },
+      graficosBajos: () => nivel(this.gfx) < 1,
+      foto: (k) => { if (!this.vivo) return; for (const r of this.objs.values()) if (r.d.k === k) this._dibujarObj(r, r.o); if (this.vista3d) this.vista3d.sucio = true; },
+    });
+    cargarCodigo().then((n) => { if (n > 0 && this.vivo && this.casa) this._pintarCasa(this.casa); }, () => {});
     this._enlazar();
     this._medir();
     this._ro = new ResizeObserver(() => this._medir());
@@ -235,6 +243,7 @@ export class Casita {
     clearInterval(this._tReco); clearInterval(this._tEspacio); this.recolectar?.limpiar(); this.vida?.apagar(); this.fisica?.apagar(); this.cocina?.limpiar();
     this.vivo = false;
     this.vista3d?.destruir();   // (Fase 80)
+    this.codigo?.apagarTodo();   // (Fase 90)
     this.sync?.parar();
     this._ro?.disconnect();
     clearInterval(this._reloj); clearInterval(this._amb);
@@ -661,7 +670,7 @@ export class Casita {
       ["Afinando los sonidos", () => this.son.precargar()],
       ["Prendiendo las luces", () => this.capa?.prender()],
       // (Fase 76) Tus objetos (assets/objetos-casita): ya listos antes de abrir, para que no aparezcan de a poquito.
-      ["Trayendo tus objetos", async () => { const n = await Promise.race([cargarPropios(), new Promise((ok) => setTimeout(() => ok(-1), 5000))]); if (n > 0 && this.casa) this._pintarCasa(this.casa); }],
+      ["Trayendo tus objetos", async () => { const n = await Promise.race([Promise.all([cargarPropios(), cargarCodigo()]).then(([a, b]) => a + b), new Promise((ok) => setTimeout(() => ok(-1), 5000))]); if (n > 0 && this.casa) this._pintarCasa(this.casa); }],
       ["Abriendo la puerta", () => this._primera],
       // (Fase 75) Que todos los muebles ya tengan su imagen (con volumen) antes de enseñar la casa: así no aparecen de a
       // poquito ni cambian de dibujo. La segunda vez salen de la memoria del teléfono, al instante.
@@ -1135,6 +1144,8 @@ export class Casita {
     if (d.frente) { r.fr = el("div.ca-obj-frente." + d.k, { style: { width: d.w + "px", height: d.h + "px" } }); this.mundo.append(r.fr); }
     this._dibujarObj(r, o);
     if (d.dom) n.append(d.dom());
+    // (Fase 90) Lo de código: su material (vidrio, decoración, mueble) y su brillo se notan.
+    if (d.codigo) { n.classList.add("codigo", "cod-" + d.codigo.material); if (d.codigo.brillo) { n.classList.add("cod-brilla"); n.style.setProperty("--cod-brillo", d.codigo.brillo); } }
     // La luz del sol que entra por la ventana (con su polvito) y el brillo de las lámparas de noche.
     if (d.rayo) n.prepend(el("i.ca-rayo", {}, [el("i.ca-polvito")]));
     if (d.brilla) { r.glow = el("i.ca-brillo", { style: { width: d.brilla.r * 2 + "px", height: d.brilla.r * 2 + "px", "--c": d.brilla.c || "#ffd68c" } }); this.mundo.append(r.glow); }
@@ -1330,13 +1341,27 @@ export class Casita {
     // (Fase 64) Al pegar en el piso: si se dañó, tiembla, suena y suelta astillitas.
     if (golpe) setTimeout(() => { if (!this.vivo) return; r.n.classList.remove("crac"); void r.n.offsetWidth; r.n.classList.add("crac"); setTimeout(() => r.n.classList.remove("crac"), 420); this.particulas("migaja", { gx: r.gx, y: r.o.y - 8 }, 0, 0, 3 + golpe * 2); this.sonar(golpe >= 2 ? "poof" : "nop", { volumen: 0.8 }); vibrar(golpe * 12); if (golpe === 1) aviso("Se despostilló un poquito", 1800); else if (golpe === 2) aviso("Se rompió: se queda de adorno (lo puedes arreglar)", 2600); }, t * 0.62);
     if (luego) setTimeout(() => this.vivo && luego(), t * 0.66);
+    // (Fase 90) Cae según lo que es: lo pesado (un mueble) casi no rebota y retumba; lo blandito rebota más.
+    const d = r.d, pesado = !!d.pesado || (d.capa === "piso" && !d.portatil && !d.mascota && !blando(d) && d.w * d.h > 11000);
+    const rebota = pesado ? Math.min(7, alto * 0.05) : blando(d) ? Math.min(34, alto * 0.3) : Math.min(26, alto * 0.22);
     r.n.animate([
       { transform: `translateY(${-alto}px)`, easing: "cubic-bezier(.55,0,1,.45)" },
-      { transform: "translateY(0) scale(1.08,.9)", offset: 0.62, easing: "ease-out" },
-      { transform: `translateY(${-Math.min(26, alto * 0.22)}px)`, offset: 0.8, easing: "ease-in" },
+      { transform: `translateY(0) scale(${pesado ? "1.04,.95" : "1.08,.9"})`, offset: 0.62, easing: "ease-out" },
+      { transform: `translateY(${-rebota}px)`, offset: 0.8, easing: "ease-in" },
       { transform: "translateY(0)" },
     ], { duration: t });
-    setTimeout(() => { if (!this.vivo) return; this.particulas("polvo", { gx: r.gx, y: r.o.y }, 0, 0, 2); this.sonar("boing", { volumen: 0.45 }); }, t * 0.62);
+    setTimeout(() => {
+      if (!this.vivo) return;
+      if (pesado) {
+        this.particulas("polvo", { gx: r.gx, y: r.o.y }, 0, 0, 5);
+        this.sonar("pum", { volumen: Math.min(0.75, 0.35 + alto / 600) });
+        if (r.o.c === enCuarto(this.yo.gx).c) vibrar(16);
+        if (!reducido() && alto > 40) this.mundo.animate([{ translate: "0 0" }, { translate: "0 2px" }, { translate: "0 -1px" }, { translate: "0 0" }], { duration: 220, easing: "ease-out", composite: "add" });
+      } else {
+        this.particulas("polvo", { gx: r.gx, y: r.o.y }, 0, 0, 2);
+        this.sonar(blando(d) ? "boing" : d.fragil === "vidrio" ? "campanita" : "tok", { volumen: 0.45 });
+      }
+    }, t * 0.62);
   }
   _estadoClases(r) {
     const e = r.o.e || {}, n = r.n;
@@ -1347,6 +1372,7 @@ export class Casita {
       else n.dataset[k] = String(v);
     }
     const apagado = this.cfgCuarto(r.o.c).luz === false;
+    if (r.d.codigo) this.codigo?.avisar(r.o.id);   // (Fase 90: que tu objeto de código sepa cómo quedó)
     // (Fase 68) Lo colgado puede quedar chueco (después de un golpe en la pared).
     if (+e.chueco) n.style.setProperty("--chueco", +e.chueco + "deg"); else n.style.removeProperty("--chueco");
     if (r.d.luz) n.classList.toggle("apagada", apagado);
@@ -1519,8 +1545,10 @@ export class Casita {
   _tiempo() {
     const modo = this.casa?.cuartos?.jardin?.hora || "real", h = new Date().getHours();
     const noche = modo === "noche" || (modo === "real" && (h >= 20 || h < 7)), tarde = modo === "tarde" || (modo === "real" && h >= 18 && h < 20);
+    const eraNoche = this.mundo.classList.contains("noche");
     this.mundo.classList.toggle("noche", noche);
     this.mundo.classList.toggle("tarde", !noche && tarde);
+    if (eraNoche !== noche) this.codigo?.avisarTodos();   // (Fase 90: tus objetos de código saben que ya es de noche)
     for (const mm of [this.yo, this.suyo]) this._sombra(mm);
     this.raiz?.classList.toggle("es-noche", noche);
     for (const r of this.objs.values()) if (r.d.k === "reloj") this._ponerReloj(r.n);
@@ -3274,6 +3302,7 @@ export class Casita {
   cerrarPanelGuarda() { const h = this._hojaGuarda; this._hojaGuarda = null; if (h && this.panel === h) this.cerrarHoja(); }
   _hechoPedazos(r) {
     if (!this.objs.has(r.o.id)) return;
+    this.fisica?.pedazos(r);   // (Fase 90: se parte de verdad, en pedacitos de su propio dibujo)
     this.particulas("polvo", { gx: r.gx, y: r.o.y - 10 }, 0, 0, 8);
     this.particulas("chispa", { gx: r.gx, y: r.o.y - 20 }, 0, 0, 5);
     vibrar([20, 30, 20]);

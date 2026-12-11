@@ -1573,6 +1573,37 @@ están el librito, el editor (`/EditorDev/`), la casita y el servidor (`/api/…
   buscador, escucharlo, «Cambiar» (un sonido tuyo de hasta 8 segundos, sólo en ese aparato) y «De siempre».
   Para todos los aparatos sigue valiendo poner un archivo con ese nombre en `assets/sonidos-editor/`.
 
+### Fase 90: objetos de código en la casita (HTML5 y SVG) con física por material
+
+- **Carpeta nueva: `assets/objetos-codigo/<lugar>/`** (sala, cocina, recamara, bano, estudio, terraza, jardin, cositas,
+  adornos, plantas, pared, limpieza). Dejas UN archivo y sale solo en «Acomodar» de la casita, en esa categoría (y
+  primero, con su etiqueta). La lista (`indice.json`) la arma `node herramientas/objetos-codigo.mjs` y, sola, la acción
+  de GitHub «Objetos de la casita» cada vez que subes algo ahí.
+- **El nombre lleva puntitos: `nombre.material.html`** (o `.svg`). Material: `vidrio` (se rompe si se cae aunque sea
+  poquito o si lo patean corriendo; deja vidrios que se barren; tiene un destellito de cristal), `decoracion` (se patea
+  y rueda, si es alta se vuelca, si cae de alto se rompe), `mueble` (pesado: no se patea ni se rompe, retumba al caer;
+  si es muy alto y delgado, un golpe en la pared lo puede tumbar). Extras: `.brilla` (brilla y de noche alumbra),
+  `.pared` (se cuelga) y `@150` para su alto. Dentro del `.html`: `<title>`, `<meta name="tamaño" content="120x160">`,
+  `<meta name="casita-brillo" content="#ff8fbf">` y, para un mueble, `<meta name="casita-encima" content="24">`.
+- **Un `.html` corre VIVO dentro del objeto** (CSS, JavaScript, canvas, efectos, brillos), en un marco aislado
+  (sandbox sólo con scripts: no puede tocar la casita, tus datos ni la página), con fondo transparente, del tamaño del
+  objeto, y sólo mientras se ve (en «Máximo rendimiento» se queda en su foto). Se entera de lo que pasa:
+  `<html data-on="si|no" data-noche="si|no" data-toque>` y el evento `casita`. Tocarlo lo prende o lo apaga.
+- **Su foto** (para el cuarto en 3D, la miniatura de «Acomodar» y mientras carga) la saca el mismo objeto (copia lo
+  que dibujó, con sus canvas) y entra sólo como imagen. Un `.svg` es su propio dibujo (con sus animaciones).
+- **Se porta como todo lo demás**: se pone, se mueve, se voltea, se tira, se rompe, se levanta, se chuequea en la pared,
+  brilla y se ve en 3D. Tres ejemplos para copiar: `sala/lampara-de-lava.vidrio.brilla.html`,
+  `pared/corazon-neon.decoracion.brilla.html` y `recamara/ropero-de-estrellitas@170.mueble.svg`.
+- **Mejoras de calidad (para todas las cosas de la casita):**
+  - Lo que se rompe **se parte de verdad**: su mismo dibujo se corta en pedacitos que salen volando desde donde pegó,
+    caen con su peso, rebotan y se apagan (luego quedan los vidrios de siempre). También lo que cae de muy alto.
+  - **Cada cosa cae según lo que es**: lo pesado casi no rebota, retumba («pum»), levanta polvito y cimbra un poquito
+    el cuarto; lo de vidrio tintinea; lo blandito hace «boing»; lo demás, «toc» (antes todo hacía «boing»).
+  - Arreglado: el servidor guardaba sólo 24 letras del tipo de cada cosa, y una cosa tuya con nombre largo
+    desaparecía al sincronizar; ahora las claves son cortas y siempre iguales (y el servidor guarda hasta 40).
+  - Arreglado: en el 3D, lo tuyo colgado en la pared se dibujaba dos veces, corrido 4 pixeles; y si una imagen no se
+    dejaba leer, tocar las cosas en el 3D se volvía impreciso para siempre.
+
 ## Cómo está hecho
 
 ```

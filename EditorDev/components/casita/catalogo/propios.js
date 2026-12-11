@@ -11,6 +11,7 @@
  */
 import { CATALOGO } from "./index.js";
 import { armarObjetos, carpetaDe, CARPETAS, IMAGEN, medida } from "./propios-nombres.js";
+import { claveCorta } from "./codigo-nombres.js";
 import { rutaAUrl } from "../../../assets/biblioteca.js";
 import { listar } from "../../../componentes/catalogo.js";
 
@@ -121,7 +122,9 @@ async function registrar(o) {
   if (!fr) return false;
   const [w, h] = medida(o, fr.w, fr.h), mapa = (t) => Object.fromEntries(Object.entries(t || {}).filter(([, r]) => listo.has(r)).map(([l, r]) => [l, listo.get(r).url]));
   const anim = Object.fromEntries(Object.entries(o.funcionando || {}).map(([l, rs]) => [l, rs.filter((r) => listo.has(r)).map((r) => listo.get(r).url)]).filter(([, l]) => l.length));
-  const capa = o.capa || C.capa || "piso", lados = mapa(o.vistas), k = "prop_" + o.id.replace(/[^a-z0-9]+/gi, "_");
+  // (Fase 90) La clave cabe en lo que guarda el servidor (24 letras): si no, una corta y siempre igual.
+  const k0 = "prop_" + o.id.replace(/[^a-z0-9]+/gi, "_"), k = k0.length <= 24 ? k0 : claveCorta("prop", o.id);
+  const capa = o.capa || C.capa || "piso", lados = mapa(o.vistas);
   const d = {
     k, n: o.nombre, cat: C.cat, capa, w, h, propio: true, ya34: true, fotos: lados, pixelado: w / fr.w >= 2,
     fAbierto: Object.keys(mapa(o.abierto)).length ? mapa(o.abierto) : null, fAnim: Object.keys(anim).length ? anim : null, fps: o.fps || 8,

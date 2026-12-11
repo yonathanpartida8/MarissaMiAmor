@@ -49,7 +49,7 @@ function objLimpio(o) {
   if (!o || typeof o !== "object" || !ID_OK.test(String(o.id ?? ""))) throw new Falla("Ese objeto no es válido.", 400);
   const e = o.e && typeof o.e === "object" && !Array.isArray(o.e) ? o.e : {};
   if (JSON.stringify(e).length > 300) throw new Falla("El estado del objeto es demasiado grande.", 413);
-  return { id: String(o.id), t: String(o.t || "").slice(0, 24), c: String(o.c || "").slice(0, 16),
+  return { id: String(o.id), t: String(o.t || "").slice(0, 40), c: String(o.c || "").slice(0, 16),
     x: redondear(num(o.x, -200, 20000, "La posición"), 1), y: redondear(num(o.y, -400, 2000, "La posición"), 1), f: !!o.f, e };
 }
 

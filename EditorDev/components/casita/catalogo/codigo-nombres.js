@@ -1,0 +1,156 @@
+/**
+ * (Fase 90) TUS OBJETOS DE CÓDIGO: cómo se leen los archivos de `assets/objetos-codigo/`. Lo usan la herramienta que arma
+ * la lista (herramientas/objetos-codigo.mjs, en la compu o en GitHub) y el juego (codigo.js): así los dos entienden igual
+ * los nombres. Sólo texto: no toca la pantalla.
+ *
+ * Cada objeto es UN archivo en la carpeta de su lugar (sala, cocina, recamara, bano, estudio, terraza, jardin, cositas,
+ * adornos, plantas, pared, limpieza), y su nombre lleva puntitos:
+ *
+ *     nombre.material.html        (o .svg)
+ *
+ *   · nombre:    lo que quieras («lampara-de-lava», «florero_rosa»). Con @140 le dices su alto: «florero@140».
+ *   · material:  vidrio | decoracion | mueble   → decide su física:
+ *                  vidrio      se hace pedacitos si se cae (aunque sea poquito) o si tu monito lo patea corriendo; deja
+ *                              vidrios en el piso que se barren, y brilla como cristal.
+ *                  decoracion  se patea y rueda, si es alta se vuelca, y si cae de alto se rompe (como la talavera).
+ *                  mueble      pesado: no se patea ni se rompe; al caer retumba y levanta polvito. Si es muy alto y
+ *                              delgado, con un golpe en la pared se puede ir de lado.
+ *                Si no dices material: lo chiquito (cositas, adornos, plantas, pared) es decoración y lo demás, mueble.
+ *   · extras (más puntitos, opcionales):  .brilla  (brilla, y de noche alumbra)   .pared  (se cuelga en la pared)
+ *
+ *   Ejemplos:  sala/lampara-de-lava@150.vidrio.brilla.html   pared/corazon-neon.decoracion.brilla.html
+ *              cocina/alacena-magica.mueble.svg              bano/jabonera.vidrio.svg
+ *
+ * Dentro del .html (todo es opcional):  <title>Su nombre</title>   <meta name="tamaño" content="120x160">
+ *   <meta name="casita-brillo" content="#ff8fbf">   (el color con que brilla)
+ *   <meta name="casita-encima" content="24">        (un mueble: a cuántos pixeles de arriba está su tapa, para poner cosas)
+ */
+import { CARPETAS, carpetaDe, plano, bonito } from "./propios-nombres.js";
+
+export { CARPETAS, carpetaDe };
+/** Las extensiones que valen: una página HTML5 completa (con su CSS y su JS, efectos, canvas…) o un dibujo SVG. */
+export const CODIGO = /\.(html?|svg)$/i;
+export const MATERIALES = {
+  vidrio: ["vidrio", "vidrios", "cristal", "cristales", "glass", "fragil"],
+  decoracion: ["decoracion", "decoraciones", "deco", "adorno", "adornos", "decorativo", "decor"],
+  mueble: ["mueble", "muebles", "pesado", "furniture"],
+};
+const EXTRAS = { brilla: ["brilla", "brillo", "brillante", "luz", "glow", "neon"], pared: ["pared", "colgado", "cuelga", "colgar"] };
+const busca = (tabla, t) => Object.keys(tabla).find((k) => tabla[k].includes(t)) || null;
+/** Lo chiquito es decoración; lo demás, mueble. */
+export const materialDe = (carpeta) => (["cositas", "adornos", "plantas", "pared"].includes(carpeta) ? "decoracion" : "mueble");
+
+/** Lee el nombre de un archivo: «lampara@150.vidrio.brilla.html» → { nombre, alto, material, tipo, brilla, pared }. */
+export function leerCodigo(archivo) {
+  const tipo = /\.svg$/i.test(archivo) ? "svg" : "html";
+  // (El nombre se queda como lo escribiste, con sus acentos; lo de después de los puntitos se lee sin acentos.)
+  const partes = String(archivo).split("/").pop().replace(CODIGO, "").split(".").filter(Boolean);
+  let nombre = partes.shift() || "", alto = null, material = null;
+  const r = { brilla: false, pared: false };
+  nombre = nombre.replace(/@(\d{2,3})\b/, (_, n) => { alto = +n; return ""; });
+  for (const p of partes) {
+    const t = plano(p).replace(/@(\d{2,3})\b/, (_, n) => { alto = +n; return ""; }).trim();
+    const m = busca(MATERIALES, t), x = busca(EXTRAS, t);
+    if (m && !material) material = m;
+    else if (x) r[x] = true;
+  }
+  return { nombre: nombre.replace(/[_\-]+/g, " ").trim(), alto, material, tipo, ...r };
+}
+
+/** Lo que el archivo dice de sí mismo (su <title>, su tamaño, su brillo, su tapa). */
+export function metaCodigo(texto, tipo = "html") {
+  const t = String(texto || "").slice(0, 20000), r = {};
+  const meta = (n) => { const m = new RegExp(`<meta[^>]+name=["']${n}["'][^>]*content=["']([^"']{1,40})["']`, "i").exec(t) || new RegExp(`<meta[^>]+content=["']([^"']{1,40})["'][^>]*name=["']${n}["']`, "i").exec(t); return m ? m[1].trim() : null; };
+  if (tipo === "html") {
+    const ti = /<title>([^<]{1,60})<\/title>/i.exec(t);
+    if (ti && ti[1].trim() && !/^(document|documento|sin t[ií]tulo|untitled|index|prueba|test)$/i.test(ti[1].trim())) r.nombre = ti[1].trim().slice(0, 40);
+    const tam = meta("tama(?:ñ|n|&ntilde;)o") || meta("size") || meta("casita-tamano");
+    const m = tam && /(\d{2,4})\s*[x×*]\s*(\d{2,4})/.exec(tam);
+    if (m) { r.ancho = +m[1]; r.alto = +m[2]; }
+  } else {
+    // Un SVG: su ancho y alto (o la proporción de su viewBox).
+    const s = /<svg\b[^>]*>/i.exec(t)?.[0] || "";
+    const num = (a) => { const m = new RegExp(`\\b${a}=["']\\s*([\\d.]+)(px)?\\s*["']`, "i").exec(s); return m ? +m[1] : null; };
+    const vb = /viewBox=["']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)/i.exec(s);
+    const w = num("width") || (vb ? +vb[1] : null), h = num("height") || (vb ? +vb[2] : null);
+    if (w > 0 && h > 0) { r.proporcion = w / h; if (w <= 96 && h <= 96) r.pixel = [w, h]; }
+    const ti = /<title>([^<]{1,60})<\/title>/i.exec(t);
+    if (ti && ti[1].trim()) r.nombre = ti[1].trim().slice(0, 40);
+  }
+  const br = meta("casita-brillo") || meta("casita-brilla");
+  if (br && /^(#[0-9a-f]{3,8}|[a-z]{3,20}|rgba?\([\d\s.,%]+\))$/i.test(br)) r.brillo = br;
+  const en = meta("casita-encima");
+  if (en && +en >= 0 && +en < 400) r.encima = Math.round(+en);
+  return r;
+}
+
+const slug = (s) => plano(s).replace(/@\d+/, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "objeto";
+
+/**
+ * La clave de un objeto en la casa: corta (el servidor guarda hasta 24 letras) y siempre la misma para el mismo
+ * archivo: un pedacito de su nombre y una huellita de su id. «cod_lampara_de_l_k3x9a2».
+ */
+export function claveCorta(prefijo, id) {
+  let h = 2166136261;
+  for (const ch of String(id)) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619) >>> 0; }
+  const huella = h.toString(36).padStart(6, "0").slice(-6);
+  const nombre = plano(String(id).split("/").pop()).replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, Math.max(3, 24 - prefijo.length - 8)).replace(/_+$/, "");
+  return `${prefijo}_${nombre}_${huella}`.slice(0, 24);
+}
+
+/** El tamaño en el mundo (ancho, alto): lo que diga el archivo; si no, el alto de su categoría. Ni gigante ni diminuto. */
+export function medidaCodigo(o) {
+  const C = CARPETAS[o.carpeta] || { alto: 100 };
+  let w = o.ancho, h = o.alto;
+  if (o.pixel && !w && !h) { w = o.pixel[0] * 4; h = o.pixel[1] * 4; }
+  if (!h && !w) h = C.alto || 100;
+  if (h && !w) w = Math.round(h * (o.proporcion || 0.85));
+  if (w && !h) h = Math.round(w / (o.proporcion || 0.85));
+  const k = Math.min(1, 420 / w, 320 / h), k2 = Math.max(1, 16 / w, 16 / h), q = k < 1 ? k : k2;
+  return [Math.max(12, Math.round(w * q)), Math.max(12, Math.round(h * q))];
+}
+
+/**
+ * Arma la lista con los archivos encontrados: [{ carpeta: "sala", archivo: "lampara.vidrio.html", ruta: "assets/…",
+ * texto: "<!doctype…>" }]. Regresa [{ id, carpeta, ruta, tipo, nombre, material, ancho, alto, brillo, encima, capa }].
+ */
+export function armarCodigo(archivos) {
+  const lista = [], vistos = new Set();
+  for (const a of archivos) {
+    const c = carpetaDe(a.carpeta);
+    if (!c || !CODIGO.test(a.archivo) || /^_|^l[eé]eme/i.test(a.archivo)) continue;
+    const L = leerCodigo(a.archivo), M = metaCodigo(a.texto, L.tipo);
+    const id = `${c}/${slug(L.nombre || a.archivo)}-${L.tipo}`;
+    if (vistos.has(id)) continue;
+    vistos.add(id);
+    const o = { id, carpeta: c, ruta: a.ruta, tipo: L.tipo, nombre: M.nombre || bonito(L.nombre), material: L.material || materialDe(c) };
+    if (M.ancho) o.ancho = M.ancho;
+    if (L.alto || M.alto) o.alto = L.alto || M.alto;
+    if (M.proporcion) o.proporcion = +M.proporcion.toFixed(4);
+    if (M.pixel) o.pixel = M.pixel;
+    const [w, h] = medidaCodigo(o);
+    o.ancho = w; o.alto = h;
+    delete o.proporcion; delete o.pixel;
+    if (L.brilla || M.brillo) o.brillo = M.brillo || (o.material === "vidrio" ? "#bfe6ff" : "#ff9ec7");
+    if (M.encima != null) o.encima = M.encima;
+    if (L.pared || c === "pared") o.capa = "pared";
+    lista.push(o);
+  }
+  return lista.sort((a, b) => a.id.localeCompare(b.id));
+}
+
+/** Lo que dice la notita de cada carpeta (y el LÉEME). */
+export const LEEME_CODIGO = `Pon aquí objetos hechos con código: un archivo .html (una página HTML5 completa, con su CSS y su
+JavaScript: efectos, canvas, animaciones, brillos…) o un dibujo .svg. Salen solos en «Acomodar» de la casita,
+en esta categoría.
+
+El nombre lleva puntitos:   nombre.material.html   (o .svg)
+
+  material = vidrio       se rompe si se cae o si lo patean corriendo (deja vidrios que se barren)
+             decoracion   se patea y rueda; si es alta se vuelca; si cae de alto se rompe
+             mueble       pesado: no se patea ni se rompe; al caer retumba
+  extras   = .brilla      brilla (y de noche alumbra)        .pared   se cuelga en la pared
+  alto     = @150 en el nombre (por ejemplo  florero@150.vidrio.html)
+
+Ejemplos:   lampara-de-lava@150.vidrio.brilla.html     reloj.decoracion.svg     ropero.mueble.html
+`;

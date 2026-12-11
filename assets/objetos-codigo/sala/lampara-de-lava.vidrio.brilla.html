@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Lámpara de lava</title>
+<!-- Objeto de ejemplo (Fase 90): vidrio que brilla. Su tamaño en la casita: 70 de ancho por 150 de alto. -->
+<meta name="tamaño" content="70x150">
+<meta name="casita-brillo" content="#ff8fc8">
+<style>
+  body { display: grid; place-items: end center; }
+  .lampara { position: relative; width: 70px; height: 150px; }
+  .tapa { position: absolute; left: 21px; top: 2px; width: 28px; height: 15px; border-radius: 9px 9px 3px 3px; background: linear-gradient(90deg, #7d5aa3, #e2cdf5 42%, #a283c4 70%, #6d4c92); }
+  .vidrio { position: absolute; left: 11px; top: 15px; width: 48px; height: 95px; clip-path: polygon(30% 0, 70% 0, 100% 100%, 0 100%); background: linear-gradient(90deg, rgba(255, 150, 205, .78), rgba(255, 205, 232, .6) 38%, rgba(255, 140, 200, .82)); }
+  canvas { position: absolute; left: 11px; top: 15px; width: 48px; height: 95px; clip-path: polygon(30% 0, 70% 0, 100% 100%, 0 100%); }
+  .reflejo { position: absolute; left: 21px; top: 22px; width: 5px; height: 78px; border-radius: 4px; background: linear-gradient(rgba(255, 255, 255, .85), rgba(255, 255, 255, 0)); transform: skewX(-12deg); }
+  .base { position: absolute; left: 6px; bottom: 2px; width: 58px; height: 42px; clip-path: polygon(18% 0, 82% 0, 100% 100%, 0 100%); background: linear-gradient(90deg, #6d4c92, #d8bff0 40%, #9d7bc0 66%, #5d3f80); }
+  .base::after { content: ""; position: absolute; left: 12%; right: 12%; top: 6px; height: 2px; background: rgba(255, 255, 255, .45); }
+  .luz { position: absolute; left: 50%; bottom: 30px; width: 46px; height: 18px; margin-left: -23px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 230, 245, .95), rgba(255, 150, 210, 0)); }
+  html[data-on="no"] .vidrio { filter: saturate(.35) brightness(.72); }
+  html[data-on="no"] canvas { opacity: .45; filter: saturate(.4); }
+  html[data-on="no"] .luz { opacity: 0; }
+  html[data-noche="si"] .luz { transform: scale(1.3); }
+</style>
+</head>
+<body>
+<div class="lampara">
+  <div class="tapa"></div>
+  <div class="vidrio"></div>
+  <canvas width="96" height="190"></canvas>
+  <div class="reflejo"></div>
+  <div class="luz"></div>
+  <div class="base"></div>
+</div>
+<script>
+  // Las burbujas de lava: suben despacito, se juntan y bajan. Al tocarla, todas dan un brinquito.
+  const cv = document.querySelector("canvas"), cx = cv.getContext("2d"), W = cv.width, H = cv.height;
+  const lento = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0.25 : 1;
+  const bolas = Array.from({ length: 7 }, (_, i) => ({ x: W * (0.3 + Math.random() * 0.4), y: H * (0.2 + i * 0.11), r: 9 + Math.random() * 9, v: (Math.random() < 0.5 ? -1 : 1) * (0.15 + Math.random() * 0.25), f: Math.random() * 6 }));
+  let prendida = true, t = 0;
+  function dibujar() {
+    cx.clearRect(0, 0, W, H);
+    for (const b of bolas) {
+      const g = cx.createRadialGradient(b.x - b.r * 0.3, b.y - b.r * 0.3, b.r * 0.2, b.x, b.y, b.r);
+      g.addColorStop(0, "#fff0a8"); g.addColorStop(0.45, "#ff9a3d"); g.addColorStop(1, "rgba(255, 70, 120, 0)");
+      cx.fillStyle = g;
+      cx.beginPath(); cx.ellipse(b.x, b.y, b.r * (1 + 0.12 * Math.sin(t * 0.05 + b.f)), b.r * (1 - 0.1 * Math.sin(t * 0.05 + b.f)), 0, 0, Math.PI * 2); cx.fill();
+    }
+  }
+  function paso() {
+    if (prendida) {
+      t++;
+      for (const b of bolas) {
+        b.y += b.v * lento;
+        b.x += Math.sin(t * 0.02 + b.f) * 0.15 * lento;
+        if (b.y < H * 0.12) b.v = Math.abs(b.v);
+        if (b.y > H * 0.9) b.v = -Math.abs(b.v);
+      }
+    }
+    dibujar();
+    requestAnimationFrame(paso);
+  }
+  addEventListener("casita", (e) => {
+    prendida = e.detail.on;
+    if (e.detail.toque) for (const b of bolas) b.v = -Math.abs(b.v) - 0.6;
+  });
+  paso();
+</script>
+</body>
+</html>

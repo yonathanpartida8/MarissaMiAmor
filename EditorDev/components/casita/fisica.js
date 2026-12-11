@@ -39,6 +39,7 @@ export class Fisica {
     const j = this.j, d = r.d, c = r.o.c;
     if (!j.objs.has(r.o.id)) return;
     const yy = lim(y, FONDO + 6, frenteDe(c) - 6), xx = lim(gx, inicioDe(c) + 20, inicioDe(c) + cuarto(c).w - 20);
+    this.pedazos(r);   // (Fase 90: su propio dibujo se parte y sale volando antes de quedar en vidrios)
     j.sync.op({ o: "quita", id: r.o.id });
     j._pintarCasa(j.sync.casa());
     j.suciedad?.dejar(c, d.fragil || "vidrio", xx, yy);
@@ -54,6 +55,50 @@ export class Fisica {
       j.gesto(yo, "sorpresa", false);
       j._globo(yo, elige(["¡Ay, se rompió!", "¡Upsi! Hay que barrer los vidrios", "¡Cuidado, hay vidrios!"]), 2400);
     }
+  }
+
+  /**
+   * (Fase 90) Se parte: su MISMO dibujo se corta en pedacitos (como un vidrio que estalla desde donde pegó: abajo, en el
+   * piso), que salen volando, caen con su peso, rebotan una vez y se apagan. Luego quedan los vidrios de siempre.
+   */
+  pedazos(r) {
+    const n = r.n;
+    if (sinMov() || !n?.isConnected || !n.parentNode) return;
+    const W = r.d.w, H = r.d.h, N = Math.max(5, Math.min(9, Math.round((W + H) / 28)));
+    const cx = 50 + azar(-12, 12), cy = 70 + azar(-8, 10);
+    // Hasta dónde llega un rayo desde el golpe (en % de la caja) y las esquinas que caen entre dos rayos.
+    const borde = (a) => { const dx = Math.cos(a), dy = Math.sin(a), tx = dx > 1e-6 ? (100 - cx) / dx : dx < -1e-6 ? -cx / dx : Infinity, ty = dy > 1e-6 ? (100 - cy) / dy : dy < -1e-6 ? -cy / dy : Infinity, t = Math.min(tx, ty); return [cx + dx * t, cy + dy * t]; };
+    const esquinas = [[100, 100], [0, 100], [0, 0], [100, 0]].map(([x, y]) => ({ x, y, a: (Math.atan2(y - cy, x - cx) + Math.PI * 2) % (Math.PI * 2) }));
+    const angs = Array.from({ length: N }, (_, i) => ((i + azar(-0.3, 0.3)) / N) * Math.PI * 2).sort((a, b) => a - b);
+    const z = (parseInt(n.style.zIndex, 10) || 0) + 1;
+    for (let i = 0; i < N; i++) {
+      const a0 = angs[i], a1 = i + 1 < N ? angs[i + 1] : angs[0] + Math.PI * 2;
+      const pts = [[cx, cy], borde(a0)];
+      for (const e of esquinas) for (const aa of [e.a, e.a + Math.PI * 2]) if (aa > a0 && aa < a1) pts.push([e.x, e.y]);
+      pts.push(borde(a1));
+      const p = n.cloneNode(true);
+      p.querySelectorAll("iframe").forEach((f) => f.remove());
+      p.classList.remove("codigo-vivo", "sel", "toque", "aparece", "se-mueve");
+      p.classList.add("ca-pedazo");
+      p.removeAttribute("data-id"); p.removeAttribute("role"); p.removeAttribute("aria-label"); p.setAttribute("aria-hidden", "true");
+      p.style.zIndex = z;
+      p.style.clipPath = `polygon(${pts.map(([x, y]) => `${x.toFixed(1)}% ${y.toFixed(1)}%`).join(",")})`;
+      n.parentNode.insertBefore(p, n.nextSibling);
+      // Sale hacia su lado (y un poquito para arriba), cae al piso con su peso, rebota y se apaga.
+      const mid = (a0 + a1) / 2, vx = Math.cos(mid) * azar(26, 70) * (W > 120 ? 1.4 : 1), sube = -azar(26, 64) - Math.max(0, -Math.sin(mid)) * 30;
+      const px = pts.reduce((s2, q) => s2 + q[0], 0) / pts.length, py = pts.reduce((s2, q) => s2 + q[1], 0) / pts.length;
+      const yPiso = ((100 - py) / 100) * H * 0.9 + azar(-3, 6), giro = azar(-260, 260);
+      p.style.transformOrigin = `${px.toFixed(1)}% ${py.toFixed(1)}%`;
+      const g = (yPiso - sube * 0.55) / (0.55 * 0.55), K = [];
+      for (const u of [0, 0.12, 0.25, 0.4, 0.55, 0.66, 0.76, 0.86, 1]) {
+        const ut = Math.min(u, 0.55), yb = u <= 0.55 ? sube * ut + g * ut * ut : yPiso - (u < 0.76 ? Math.sin(((u - 0.55) / 0.21) * Math.PI) * Math.min(14, H * 0.08) : 0);
+        K.push({ translate: `${(vx * Math.min(u, 0.8) * 1.25).toFixed(1)}px ${yb.toFixed(1)}px`, rotate: `${(giro * Math.min(u, 0.8)).toFixed(0)}deg`, opacity: u < 0.74 ? 1 : Math.max(0, 1 - (u - 0.74) / 0.26), offset: u });
+      }
+      try { const an = p.animate(K, { duration: azar(820, 1050), easing: "linear", fill: "forwards" }); an.onfinish = () => p.remove(); } catch (e) { /* nada */ }
+      setTimeout(() => p.remove(), 1400);
+    }
+    // El golpe se ve: un destellito blanco donde pegó.
+    this.j.particulas("chispa", { gx: r.gx, y: r.o.y - 6 }, 0, 0, 3);
   }
 
   /** (Al caminar) Lo chiquito del piso por donde va a pasar tu monito: se patea cuando llega a él. */
