@@ -69,6 +69,7 @@ Si tu archivo trae un objeto global con sus botones —`hideUI`, `setSmooth`, `o
 
 | Lugar | Nombre | Material | Tamaño | Archivo |
 | --- | --- | --- | --- | --- |
+| bano | Lavadora Pixel 3D | mueble | 94×110 | `bano/Lavadora.Mueble.html` |
 | pared | Corazón de neón | decoracion · brilla · pared | 150×110 | `pared/corazon-neon.decoracion.brilla.html` |
 | recamara | Ropero de estrellitas | mueble | 120×170 | `recamara/ropero-de-estrellitas@170.mueble.svg` |
 | sala | Lámpara de lava | vidrio · brilla | 70×150 | `sala/lampara-de-lava.vidrio.brilla.html` |

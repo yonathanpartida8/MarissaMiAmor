@@ -2,6 +2,16 @@
  "version": 1,
  "objetos": [
   {
+   "id": "bano/lavadora-html",
+   "carpeta": "bano",
+   "ruta": "assets/objetos-codigo/bano/Lavadora.Mueble.html",
+   "tipo": "html",
+   "nombre": "Lavadora Pixel 3D",
+   "material": "mueble",
+   "ancho": 94,
+   "alto": 110
+  },
+  {
    "id": "pared/corazon-neon-html",
    "carpeta": "pared",
    "ruta": "assets/objetos-codigo/pared/corazon-neon.decoracion.brilla.html",
