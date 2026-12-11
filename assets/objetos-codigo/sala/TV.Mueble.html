@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Televisor 3D · Objeto para juego</title>
+<style>
+  :root{
+    --w: 340px;   /* ancho      */
+    --h: 250px;   /* alto       */
+    --d: 150px;   /* profundidad*/
+  }
+
+  *{ box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body{
+    height: 100%;
+    margin: 0;
+    background: transparent;              /* fondo transparente */
+    overflow: hidden;
+    font-family: ui-sans-serif, system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+    color: #e8eef6;
+  }
+
+  body{
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+  }
+
+  /* ============ ESCENARIO 3D ============ */
+  .stage{
+    flex: 1;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    perspective: 1500px;
+    perspective-origin: 50% 42%;
+    padding-bottom: 30px;
+  }
+
+  .tv-wrap{
+    position: relative;
+    width: var(--w);
+    height: var(--h);
+    transform-style: preserve-3d;
+    will-change: transform;
+  }
+
+  .shadow{
+    position: absolute;
+    left: 50%;
+    bottom: -58px;
+    width: 125%;
+    height: 52px;
+    transform: translateX(-50%);
+    background: radial-gradient(ellipse at center, rgba(0,0,0,.45), rgba(0,0,0,.18) 45%, transparent 72%);
+    filter: blur(10px);
+    pointer-events: none;
+  }
+
+  /* ============ CUERPO ============ */
+  .tv{
+    position: absolute;
+    inset: 0;
+    transform-style: preserve-3d;
+    transform: rotateX(6deg) rotateY(0deg) rotateZ(0deg) scale(1);
+    transition: transform .65s cubic-bezier(.34, 1.15, .4, 1);
+    will-change: transform;
+  }
+
+  /* giro largo del botón 360 */
+  .tv.spin{
+    transition-duration: 1.35s;
+    transition-timing-function: cubic-bezier(.62, .04, .28, 1);
+  }
+
+  /* modo instantáneo (para juegos / IA) */
+  .tv.snap{ transition: none !important; }
+
+  .face{
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    backface-visibility: hidden;
+    border: 1px solid rgba(0,0,0,.65);
+    background: linear-gradient(160deg, #3b4149, #20242a 55%, #12151a);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.10),
+                inset 0 -12px 24px rgba(0,0,0,.55);
+  }
+
+  .front{
+    width: var(--w); height: var(--h);
+    margin-left: calc(var(--w) / -2);
+    margin-top:  calc(var(--h) / -2);
+    transform: translateZ(calc(var(--d) / 2));
+    border-radius: 16px;
+    background: linear-gradient(160deg, #454b54, #23272d 45%, #14171b);
+  }
+
+  .back{
+    width: var(--w); height: var(--h);
+    margin-left: calc(var(--w) / -2);
+    margin-top:  calc(var(--h) / -2);
+    transform: rotateY(180deg) translateZ(calc(var(--d) / 2));
+    border-radius: 16px;
+    background: linear-gradient(160deg, #2b3037, #171a1f 60%, #0d0f12);
+    overflow: hidden;
+  }
+
+  .back::before{
+    content: "";
+    position: absolute;
+    inset: 16px;
+    border-radius: 10px;
+    background: repeating-linear-gradient(180deg,
+      rgba(0,0,0,.55) 0 3px,
+      rgba(255,255,255,.035) 3px 9px);
+    opacity: .85;
+  }
+
+  .right{
+    width: var(--d); height: var(--h);
+    margin-left: calc(var(--d) / -2);
+    margin-top:  calc(var(--h) / -2);
+    transform: rotateY(90deg) translateZ(calc(var(--w) / 2));
+    border-radius: 8px;
+    background: linear-gradient(180deg, #3a4048, #1b1f24 55%, #101317);
+    overflow: hidden;
+  }
+
+  .right::before{                /* ruedecilla lateral */
+    content: "";
+    position: absolute;
+    left: 50%; top: 26%;
+    width: 42px; height: 42px;
+    margin-left: -21px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #767d85, #2f343a 62%, #14171b);
+    box-shadow: inset 0 1px 1px rgba(255,255,255,.3),
+                0 2px 5px rgba(0,0,0,.7);
+  }
+  .right::after{
+    content: "";
+    position: absolute;
+    left: 50%; top: 68%;
+    width: 26px; height: 10px;
+    margin-left: -13px;
+    border-radius: 3px;
+    background: #0c0f12;
+    box-shadow: inset 0 0 4px rgba(0,0,0,.9),
+                0 -14px 0 -3px #0c0f12,
+                0 14px 0 -3px #0c0f12;
+  }
+
+  .left{
+    width: var(--d); height: var(--h);
+    margin-left: calc(var(--d) / -2);
+    margin-top:  calc(var(--h) / -2);
+    transform: rotateY(-90deg) translateZ(calc(var(--w) / 2));
+    border-radius: 8px;
+    background: linear-gradient(180deg, #363c44, #191d22 55%, #0f1216);
+  }
+
+  /* ---------- TAPA SUPERIOR (detallada) ---------- */
+  .top{
+    width: var(--w); height: var(--d);
+    margin-left: calc(var(--w) / -2);
+    margin-top:  calc(var(--d) / -2);
+    transform: rotateX(90deg) translateZ(calc(var(--h) / 2));
+    border-radius: 10px;
+    background: linear-gradient(180deg, #4a505a, #2b3038 45%, #171a1f);
+    overflow: hidden;
+  }
+
+  .top-panel{
+    position: absolute;
+    inset: 13px 16px;
+    border-radius: 8px;
+    background: linear-gradient(180deg, #2c323a, #1b1f25 60%, #13171b);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.12),
+                inset 0 -5px 12px rgba(0,0,0,.6),
+                0 1px 0 rgba(255,255,255,.05);
+    display: flex;
+    align-items: stretch;
+    gap: 10px;
+    padding: 9px 11px;
+  }
+
+  .top-vents{
+    flex: 1;
+    border-radius: 5px;
+    background: repeating-linear-gradient(90deg,
+      #070a0d 0 6px,
+      rgba(255,255,255,.055) 6px 7px,
+      transparent 7px 13px);
+    box-shadow: inset 0 0 8px rgba(0,0,0,.85);
+  }
+
+  .top-badge{
+    position: relative;
+    width: 44px;
+    border-radius: 5px;
+    background: linear-gradient(180deg, #6a727b, #3a4048 55%, #262b31);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.35),
+                0 2px 3px rgba(0,0,0,.55);
+  }
+  .top-badge::after{
+    content: "";
+    position: absolute;
+    left: 50%; top: 50%;
+    width: 18px; height: 3px;
+    margin: -1.5px 0 0 -9px;
+    border-radius: 2px;
+    background: #0d1013;
+    box-shadow: 0 -6px 0 #0d1013, 0 6px 0 #0d1013;
+  }
+
+  /* ---------- BASE INFERIOR (detallada) ---------- */
+  .bottom{
+    width: var(--w); height: var(--d);
+    margin-left: calc(var(--w) / -2);
+    margin-top:  calc(var(--d) / -2);
+    transform: rotateX(-90deg) translateZ(calc(var(--h) / 2));
+    border-radius: 10px;
+    background: linear-gradient(180deg, #0e1115, #1d2126);
+    overflow: hidden;
+  }
+
+  .bot-panel{
+    position: absolute;
+    inset: 18px 20px;
+    border-radius: 7px;
+    background: linear-gradient(180deg, #15181c, #0a0c0f);
+    box-shadow: inset 0 2px 9px rgba(0,0,0,.9);
+    display: flex;
+    gap: 10px;
+    padding: 9px;
+  }
+
+  .bot-vents{
+    flex: 1;
+    border-radius: 4px;
+    background: repeating-linear-gradient(90deg,
+      #05070a 0 5px, transparent 5px 11px);
+  }
+
+  .bot-label{
+    position: relative;
+    width: 62px;
+    border-radius: 3px;
+    background: linear-gradient(180deg, #ddd7c2, #b0a88f);
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,.28),
+                0 1px 2px rgba(0,0,0,.6);
+  }
+  .bot-label::after{
+    content: "";
+    position: absolute;
+    inset: 6px 8px;
+    background: repeating-linear-gradient(180deg,
+      rgba(42,38,30,.65) 0 1px, transparent 1px 4px);
+  }
+
+  .foot{
+    position: absolute;
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 40% 35%, #4a5058, #14171b 70%);
+    box-shadow: 0 1px 2px rgba(0,0,0,.8),
+                inset 0 1px 1px rgba(255,255,255,.1);
+  }
+  .foot.tl{ left: 7px;  top: 7px; }
+  .foot.tr{ right: 7px; top: 7px; }
+  .foot.bl{ left: 7px;  bottom: 7px; }
+  .foot.br{ right: 7px; bottom: 7px; }
+
+  /* ============ ANTENAS ============ */
+  .antennas{
+    position: absolute;
+    left: 50%;
+    top: 0;
+    width: 0;
+    height: 0;
+  }
+
+  .rod{
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    width: 5px;
+    height: 108px;
+    margin-left: -2.5px;
+    border-radius: 3px;
+    transform-origin: bottom center;
+    transform-style: preserve-3d;
+    background: linear-gradient(90deg, #767d85, #e2e8ef 45%, #565c64);
+    box-shadow: 0 0 5px rgba(0,0,0,.6);
+  }
+  .rod::after{
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #5c636b, #cfd6dd 45%, #4a5058);
+    transform: rotateY(90deg);
+  }
+  .rod::before{
+    content: "";
+    position: absolute;
+    top: -5px;
+    left: 50%;
+    width: 9px; height: 9px;
+    margin-left: -4.5px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #e7edf4, #6c737b 60%, #2b3036);
+    box-shadow: 0 0 6px rgba(0,0,0,.6);
+  }
+  .rod.left  { transform: rotate(-24deg); }
+  .rod.right { transform: rotate(24deg); }
+
+  /* ============ PANTALLA ============ */
+  .screen{
+    position: absolute;
+    left: 14px; right: 14px; top: 14px; bottom: 62px;
+    border-radius: 20px / 26px;
+    overflow: hidden;
+    isolation: isolate;
+    background: radial-gradient(120% 130% at 30% 15%, #1b222a, #0a0d11 55%, #04060a);
+    box-shadow: inset 0 0 0 2px #0b0e11,
+                inset 0 0 0 4px #262b31,
+                inset 0 0 30px rgba(0,0,0,.9);
+    transition: box-shadow .5s ease;
+  }
+
+  .tv.on .screen{
+    box-shadow: inset 0 0 0 2px #0b0e11,
+                inset 0 0 0 4px #262b31,
+                inset 0 0 40px rgba(90,180,255,.25),
+                0 0 42px rgba(90,190,255,.35),
+                0 0 110px rgba(60,150,255,.22);
+  }
+
+  .content{
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity .35s ease;
+  }
+  .tv.on .content{ opacity: 1; }
+
+  .bars{
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg,
+      #c9c9c9 0 14.28%,
+      #c9c93a 14.28% 28.56%,
+      #3ac9c9 28.56% 42.84%,
+      #3ac93a 42.84% 57.12%,
+      #c93ac9 57.12% 71.4%,
+      #c93a3a 71.4% 85.68%,
+      #3a3ac9 85.68% 100%);
+    filter: saturate(1.15) brightness(.88);
+  }
+
+  .noise{
+    position: absolute;
+    inset: -12%;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/></filter><rect width='140' height='140' filter='url(%23n)' opacity='0.6'/></svg>");
+    background-size: 140px 140px;
+    opacity: .32;
+    mix-blend-mode: overlay;
+    animation: noiseShift .28s steps(3) infinite;
+  }
+  @keyframes noiseShift{
+    0%   { transform: translate(0, 0); }
+    33%  { transform: translate(-4px, 3px); }
+    66%  { transform: translate(3px, -4px); }
+    100% { transform: translate(0, 0); }
+  }
+
+  .roll{
+    position: absolute;
+    inset: -25%;
+    background: linear-gradient(180deg,
+      transparent 0%,
+      rgba(255,255,255,.14) 44%,
+      rgba(255,255,255,.04) 56%,
+      transparent 100%);
+    animation: rollDown 5s linear infinite;
+  }
+  @keyframes rollDown{
+    0%   { transform: translateY(-55%); }
+    100% { transform: translateY(55%); }
+  }
+
+  .scanlines{
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(180deg,
+      rgba(0,0,0,.35) 0 1px,
+      transparent 1px 3px);
+    opacity: .5;
+    mix-blend-mode: multiply;
+    pointer-events: none;
+  }
+
+  .vignette{
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(115% 115% at 50% 50%,
+      transparent 52%, rgba(0,0,0,.6) 100%);
+    pointer-events: none;
+  }
+
+  .glare{
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(115deg,
+      rgba(255,255,255,.16) 0%,
+      rgba(255,255,255,.05) 26%,
+      transparent 46%);
+    pointer-events: none;
+  }
+
+  .flash{
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 50%, #fff, rgba(180,230,255,.6) 40%, transparent 75%);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .flash.go{ animation: flashAnim .6s ease-out; }
+  @keyframes flashAnim{
+    0%   { opacity: 0; transform: scale(.55); }
+    14%  { opacity: 1; }
+    100% { opacity: 0; transform: scale(1.2); }
+  }
+
+  /* ============ PANEL FRONTAL ============ */
+  .panel{
+    position: absolute;
+    left: 14px; right: 14px; bottom: 12px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 12px;
+    border-radius: 9px;
+    background: linear-gradient(180deg, #2f353c, #1b1f24 70%, #15181c);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.08),
+                inset 0 -6px 12px rgba(0,0,0,.5),
+                0 2px 6px rgba(0,0,0,.6);
+  }
+
+  .knob{
+    position: relative;
+    width: 26px; height: 26px;
+    border-radius: 50%;
+    flex: 0 0 auto;
+    background: radial-gradient(circle at 35% 30%, #6d747c, #2f343a 60%, #16191d);
+    box-shadow: 0 2px 4px rgba(0,0,0,.7),
+                inset 0 1px 1px rgba(255,255,255,.25);
+  }
+  .knob::after{
+    content: "";
+    position: absolute;
+    left: 50%; top: 3px;
+    width: 2px; height: 9px;
+    margin-left: -1px;
+    border-radius: 1px;
+    background: #9fe8ff;
+    box-shadow: 0 0 6px #6fd8ff;
+    transform-origin: bottom center;
+  }
+  .knob:nth-of-type(2)::after{ transform: rotate(115deg); }
+
+  .grille{
+    flex: 1;
+    height: 26px;
+    border-radius: 4px;
+    background-color: #14181c;
+    background-image: radial-gradient(circle, #0a0c0e 1px, transparent 1.4px);
+    background-size: 7px 7px;
+    box-shadow: inset 0 0 8px rgba(0,0,0,.9);
+  }
+
+  .led{
+    width: 8px; height: 8px;
+    flex: 0 0 auto;
+    border-radius: 50%;
+    background: #2a2f35;
+    box-shadow: inset 0 0 3px #000;
+    transition: background .3s, box-shadow .3s;
+  }
+  .tv.on .led{
+    background: #4dff88;
+    box-shadow: 0 0 10px #4dff88, 0 0 22px rgba(77,255,136,.6);
+  }
+
+  /* ============ CONTROLES ============ */
+  .controls{
+    position: fixed;
+    left: 50%;
+    bottom: 22px;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 999px;
+    background: rgba(18,22,28,.55);
+    border: 1px solid rgba(255,255,255,.12);
+    box-shadow: 0 14px 34px rgba(0,0,0,.45),
+                inset 0 1px 0 rgba(255,255,255,.08);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    z-index: 10;
+    transition: opacity .3s ease, transform .3s ease;
+  }
+
+  /* interfaz oculta para uso como objeto de juego */
+  body.ui-hidden .controls{
+    opacity: 0;
+    pointer-events: none;
+    transform: translateX(-50%) translateY(24px);
+  }
+
+  .controls button{
+    appearance: none;
+    width: 48px; height: 48px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    cursor: pointer;
+    color: #dbe6f2;
+    font-size: 17px;
+    line-height: 1;
+    border: 1px solid rgba(255,255,255,.14);
+    background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.03));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.15),
+                0 4px 10px rgba(0,0,0,.35);
+    transition: transform .15s, background .2s, box-shadow .25s, color .25s;
+    user-select: none;
+  }
+  .controls button:hover{
+    background: linear-gradient(180deg, rgba(255,255,255,.28), rgba(255,255,255,.08));
+    transform: translateY(-2px);
+  }
+  .controls button:active{ transform: translateY(0) scale(.94); }
+  .controls button:focus-visible{ outline: 2px solid #5bc8ff; outline-offset: 2px; }
+
+  #power{ width: 56px; height: 56px; font-size: 21px; }
+  #power.active{
+    color: #8dffb0;
+    border-color: rgba(120,255,170,.55);
+    background: linear-gradient(180deg, rgba(90,255,160,.28), rgba(90,255,160,.06));
+    box-shadow: 0 0 20px rgba(90,255,160,.45),
+                inset 0 1px 0 rgba(255,255,255,.2);
+  }
+
+  #spin{
+    width: 56px; height: 56px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .5px;
+  }
+
+  /* ============ RESPONSIVE ============ */
+  @media (max-width: 520px), (max-height: 620px){
+    :root{ --w: 260px; --h: 192px; --d: 116px; }
+    .rod{ height: 80px; }
+    .controls button{ width: 42px; height: 42px; font-size: 15px; }
+    #power, #spin{ width: 50px; height: 50px; }
+  }
+</style>
+</head>
+<body>
+
+  <!-- ============ ESCENARIO ============ -->
+  <div class="stage">
+    <div class="tv-wrap" id="tv-wrap">
+      <div class="tv on" id="tv">
+
+        <!-- Antenas -->
+        <div class="antennas">
+          <span class="rod left"></span>
+          <span class="rod right"></span>
+        </div>
+
+        <!-- ---------- CARA FRONTAL ---------- -->
+        <div class="face front">
+
+          <div class="screen" id="screen">
+            <div class="content">
+              <div class="bars"></div>
+              <div class="noise"></div>
+              <div class="roll"></div>
+            </div>
+            <div class="scanlines"></div>
+            <div class="vignette"></div>
+            <div class="glare"></div>
+            <div class="flash" id="flash"></div>
+          </div>
+
+          <div class="panel">
+            <span class="knob"></span>
+            <span class="knob"></span>
+            <span class="grille"></span>
+            <span class="led"></span>
+          </div>
+
+        </div>
+
+        <!-- ---------- CARA TRASERA ---------- -->
+        <div class="face back"></div>
+
+        <!-- ---------- LATERALES ---------- -->
+        <div class="face left"></div>
+        <div class="face right"></div>
+
+        <!-- ---------- TAPA SUPERIOR ---------- -->
+        <div class="face top">
+          <div class="top-panel">
+            <div class="top-vents"></div>
+            <div class="top-badge"></div>
+          </div>
+        </div>
+
+        <!-- ---------- BASE INFERIOR ---------- -->
+        <div class="face bottom">
+          <div class="bot-panel">
+            <div class="bot-vents"></div>
+            <div class="bot-label"></div>
+          </div>
+          <span class="foot tl"></span>
+          <span class="foot tr"></span>
+          <span class="foot bl"></span>
+          <span class="foot br"></span>
+        </div>
+
+      </div>
+
+      <div class="shadow"></div>
+    </div>
+  </div>
+
+  <!-- ============ CONTROLES (ocultables) ============ -->
+  <div class="controls" id="controls">
+    <button id="rotL"  title="Girar a la izquierda (←)">◀</button>
+    <button id="power" class="active" title="Encender / Apagar (espacio)" aria-pressed="true">⏻</button>
+    <button id="rotR"  title="Girar a la derecha (→)">▶</button>
+    <button id="spin"  title="Giro completo 360°">360°</button>
+  </div>
+
+<script>
+/* =====================================================================
+   API PÚBLICA  →  window.TV
+   ---------------------------------------------------------------------
+   ROTACIÓN
+     TV.setRotation(deg)        gira sobre el eje Y (izq ↔ der)
+     TV.rotate(delta)           suma grados
+     TV.getRotation()           ángulo normalizado 0–360
+     TV.setRotation3D({x,y,z})  control total en los 3 ejes
+     TV.setScale(s)             escala (1 = normal)
+
+   POSICIÓN
+     TV.setPosition(x, y)       mueve el objeto completo (incluye sombra)
+
+   ENERGÍA
+     TV.on() / TV.off() / TV.toggle() / TV.isOn()
+
+   INTERFAZ
+     TV.hideUI() / TV.showUI() / TV.toggleUI() / TV.uiVisible()
+
+   ANIMACIÓN
+     TV.setSmooth(false)        desactiva transiciones → control frame a frame
+     TV.setSmooth(true)         reactiva transiciones suaves
+     TV.flash()                 destello de encendido
+     TV.reset()                 vuelve al estado inicial
+
+   ELEMENTOS
+     TV.el      → el televisor (recibe rotación/escala)
+     TV.wrap    → contenedor (recibe posición)
+
+   PARÁMETROS DE URL
+     ?ui=0        arranca sin controles
+     ?clean=1     igual que ui=0
+     ?game=1      sin controles + sin transiciones (modo juego)
+     ?power=0     arranca apagado
+   ===================================================================== */
+
+(function(){
+  "use strict";
+
+  const tv       = document.getElementById('tv');
+  const wrap     = document.getElementById('tv-wrap');
+  const flash    = document.getElementById('flash');
+  const powerBtn = document.getElementById('power');
+  const rotL     = document.getElementById('rotL');
+  const rotR     = document.getElementById('rotR');
+  const spinBtn  = document.getElementById('spin');
+
+  const STEP = 15;                      // grados por pulsación de botón
+
+  /* ---- estado interno ---- */
+  const state = { rx: 6, ry: 0, rz: 0, s: 1 };
+  let isOn = true;
+
+  function applyTransform(){
+    tv.style.transform =
+      'rotateX(' + state.rx + 'deg) ' +
+      'rotateY(' + state.ry + 'deg) ' +
+      'rotateZ(' + state.rz + 'deg) ' +
+      'scale(' + state.s + ')';
+  }
+
+  function applyPowerUI(){
+    tv.classList.toggle('on', isOn);
+    powerBtn.classList.toggle('active', isOn);
+    powerBtn.setAttribute('aria-pressed', String(isOn));
+  }
+
+  function doFlash(){
+    flash.classList.remove('go');
+    void flash.offsetWidth;             // reinicia la animación
+    flash.classList.add('go');
+  }
+
+  /* ================= API ================= */
+  const TV = {
+    el: tv,
+    wrap: wrap,
+
+    /* ---- rotación ---- */
+    setRotation(deg){ state.ry = deg; applyTransform(); return TV; },
+    rotate(delta){ state.ry += delta; applyTransform(); return TV; },
+    getRotation(){ return ((state.ry % 360) + 360) % 360; },
+    setRotation3D(o){
+      o = o || {};
+      if (o.x !== undefined) state.rx = o.x;
+      if (o.y !== undefined) state.ry = o.y;
+      if (o.z !== undefined) state.rz = o.z;
+      applyTransform(); return TV;
+    },
+    setScale(s){ state.s = s; applyTransform(); return TV; },
+
+    /* ---- posición ---- */
+    setPosition(x, y){
+      wrap.style.transform = 'translate(' + (x || 0) + 'px,' + (y || 0) + 'px)';
+      return TV;
+    },
+
+    /* ---- energía ---- */
+    on(){ isOn = true; applyPowerUI(); doFlash(); return TV; },
+    off(){ isOn = false; applyPowerUI(); return TV; },
+    toggle(){ isOn ? TV.off() : TV.on(); return TV; },
+    isOn(){ return isOn; },
+
+    /* ---- interfaz ---- */
+    hideUI(){ document.body.classList.add('ui-hidden'); return TV; },
+    showUI(){ document.body.classList.remove('ui-hidden'); return TV; },
+    toggleUI(){ document.body.classList.toggle('ui-hidden'); return TV; },
+    uiVisible(){ return !document.body.classList.contains('ui-hidden'); },
+
+    /* ---- animación ---- */
+    setSmooth(v){ tv.classList.toggle('snap', !v); return TV; },
+    flash: doFlash,
+
+    reset(){
+      state.rx = 6; state.ry = 0; state.rz = 0; state.s = 1;
+      applyTransform();
+      TV.setPosition(0, 0);
+      TV.setSmooth(true);
+      TV.showUI();
+      TV.on();
+      return TV;
+    }
+  };
+
+  window.TV = TV;
+
+  /* ================= EVENTOS DE UI ================= */
+  rotL.addEventListener('click', () => TV.rotate(-STEP));
+  rotR.addEventListener('click', () => TV.rotate(STEP));
+  powerBtn.addEventListener('click', () => TV.toggle());
+
+  spinBtn.addEventListener('click', () => {
+    tv.classList.add('spin');
+    TV.rotate(360);
+    window.setTimeout(() => tv.classList.remove('spin'), 1400);
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft'){  TV.rotate(-STEP); e.preventDefault(); }
+    if (e.key === 'ArrowRight'){ TV.rotate(STEP);  e.preventDefault(); }
+    if (e.key === ' ' || e.key === 'Enter'){ TV.toggle(); e.preventDefault(); }
+  });
+
+  /* ================= PARÁMETROS DE URL ================= */
+  const q = new URLSearchParams(location.search);
+
+  if (q.get('game') === '1'){
+    TV.hideUI();
+    TV.setSmooth(false);
+  }
+  if (q.get('ui') === '0' || q.get('clean') === '1') TV.hideUI();
+  if (q.get('power') === '0') TV.off();
+
+  /* ================= ARRANQUE ================= */
+  applyTransform();
+  applyPowerUI();
+  window.setTimeout(doFlash, 350);
+
+})();
+</script>
+</body>
+</html>
