@@ -1,0 +1,1334 @@
+Para lograr que la lavadora se pueda mover en todos los ángulos posibles (rotación libre en 3D tipo "órbita"), he modificado el sistema de arrastre. Ahora, si arrastras el ratón (o dedo) de izquierda a derecha, gira sobre su eje Y; y si arrastras de arriba a abajo, gira sobre su eje X.
+
+De esta forma puedes verla desde el techo, desde abajo, desde los lados e incluso voltearla por completo. Mantendrá el botón ISO como un "atajo" para volver a la posición perfecta del juego, pero podrás moverla libremente desde ahí.
+
+Aquí tienes el código:
+
+```html
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lavadora Pixel 3D · Rotación Total</title>
+<style>
+  :root{
+    --w: 250px;
+    --h: 320px;
+    --d: 235px;
+  }
+
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+
+  html,body{
+    height:100%; margin:0;
+    background:transparent;
+    overflow:hidden;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color:#e8eef6;
+  }
+
+  /* ================= ESCENARIO ================= */
+  .stage{
+    position:fixed; inset:0;
+    display:flex; align-items:center; justify-content:center;
+    padding-top: 10vh;
+    perspective: 1800px;
+    perspective-origin: 50% 50%;
+    transition: padding-top .6s ease, perspective .6s ease;
+  }
+
+  .stage.iso {
+    padding-top: 15vh; 
+    perspective: 3000px; 
+    perspective-origin: 50% 50%;
+  }
+
+  /* ================= VIBRACIÓN ================= */
+  .shaker{
+    display:inline-block;
+    will-change: transform;
+  }
+  .shaker.shaking{
+    animation: shakeAnim .11s linear infinite;
+  }
+  @keyframes shakeAnim{
+    0%   { transform: translate(0px, 0px); }
+    15%  { transform: translate(-1.4px, 0.7px); }
+    30%  { transform: translate(1.1px, -0.6px); }
+    45%  { transform: translate(-0.7px, 1.2px); }
+    60%  { transform: translate(1.4px, -0.9px); }
+    75%  { transform: translate(-0.9px, 0.5px); }
+    90%  { transform: translate(0.9px, -0.8px); }
+    100% { transform: translate(0px, 0px); }
+  }
+
+  /* ================= WRAP ================= */
+  .wm-wrap{
+    position:relative;
+    width:var(--w); height:var(--h);
+    transform-style:preserve-3d;
+    will-change:transform;
+    cursor:grab;
+    touch-action: none; /* Evita que se scrollee la pantalla al arrastrar en móvil */
+  }
+  .wm-wrap:active{ cursor:grabbing; }
+
+  .shadow{
+    position:absolute;
+    left:50%; bottom:-46px;
+    width:120%; height:44px;
+    transform:translateX(-50%);
+    background:radial-gradient(ellipse at center, rgba(0,0,0,.5), rgba(0,0,0,.2) 45%, transparent 72%);
+    filter:blur(9px);
+    pointer-events:none;
+    transition: opacity .3s, transform .6s ease, bottom .6s ease;
+  }
+
+  .stage.iso .shadow {
+    bottom: -15px;
+    transform: translateX(-50%) scaleY(0.4) scaleX(1.1) rotate(45deg);
+    opacity: 0.5;
+  }
+
+  /* ================= CUERPO ================= */
+  .wm{
+    position:absolute; inset:0;
+    transform-style:preserve-3d;
+    transform-origin: 50% 100%;
+    transform: rotateX(5deg) rotateY(0deg) rotateZ(0deg) scale(1);
+    transition: transform .6s cubic-bezier(.34,1.15,.4,1);
+    will-change:transform;
+  }
+  .wm.spin{ transition-duration:1.3s; transition-timing-function:cubic-bezier(.6,.04,.3,1); }
+  .wm.snap{ transition:none !important; }
+
+  .face{
+    position:absolute; top:50%; left:50%;
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,.35);
+  }
+
+  .tex{
+    position:absolute; inset:0; pointer-events:none;
+    background-image: conic-gradient(from 0deg,
+      rgba(255,255,255,.07) 0 25%,
+      rgba(0,0,0,.07) 0 50%,
+      rgba(255,255,255,.07) 0 75%,
+      rgba(0,0,0,.07) 0 100%);
+    background-size:4px 4px;
+    opacity:.6;
+  }
+
+  /* ---------- FRENTE ---------- */
+  .f-front{
+    width:var(--w); height:var(--h);
+    margin-left:calc(var(--w)/-2); margin-top:calc(var(--h)/-2);
+    transform: translateZ(calc(var(--d)/2));
+    transform-style:preserve-3d;
+    background:
+      linear-gradient(90deg,
+        rgba(0,0,0,.20) 0 4px,
+        rgba(255,255,255,.40) 4px 8px,
+        rgba(255,255,255,0) 8px calc(100% - 10px),
+        rgba(0,0,0,.10) calc(100% - 10px) calc(100% - 6px),
+        rgba(0,0,0,.24) calc(100% - 6px) 100%),
+      linear-gradient(180deg,
+        #f2f4f7 0 4px, #e8ecf1 4px 8px, #dde2e8 8px 12px,
+        #dde2e8 12px calc(100% - 16px),
+        #cdd3db calc(100% - 16px) calc(100% - 12px),
+        #b8bec7 calc(100% - 12px) calc(100% - 6px),
+        #9aa1aa calc(100% - 6px) 100%);
+  }
+
+  .cp{
+    position:absolute; left:0; right:0; top:0; height:58px;
+    display:flex; align-items:center; gap:9px;
+    padding:0 11px;
+    background: linear-gradient(180deg,
+      #3d454e 0 3px, #2b333b 3px 6px, #242b32 6px calc(100% - 4px), #171c21 calc(100% - 4px) 100%);
+    border-bottom:3px solid #0e1215;
+  }
+
+  .cp-display{
+    width:84px; height:40px; flex:0 0 auto;
+    border-radius:2px;
+    background:#0d1317;
+    box-shadow: inset 0 0 0 2px #1c252c, inset 0 0 12px rgba(80,255,160,.12);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:1px;
+  }
+  .cp-digits{
+    font-size:17px; font-weight:700; letter-spacing:2px;
+    color:#5cff9d; text-shadow:0 0 7px rgba(92,255,157,.85);
+    line-height:1;
+  }
+  .cp-sub{
+    font-size:7px; letter-spacing:1.5px; color:#3ea871;
+    text-shadow:0 0 5px rgba(62,168,113,.7);
+  }
+
+  .cp-dial{
+    position:relative; flex:0 0 auto;
+    width:36px; height:36px; border-radius:50%;
+    background:radial-gradient(circle at 34% 28%, #79818a, #39414a 58%, #1a2026);
+    box-shadow:0 2px 4px rgba(0,0,0,.7), inset 0 1px 1px rgba(255,255,255,.28);
+  }
+  .cp-dial span{
+    position:absolute; left:50%; top:5px;
+    width:3px; height:11px; margin-left:-1.5px;
+    background:#ffb347; border-radius:1px;
+    box-shadow:0 0 6px rgba(255,179,71,.9);
+    transform-origin:bottom center;
+  }
+  .wm.running .cp-dial span{ animation: dialSpin 5s linear infinite; }
+  @keyframes dialSpin{ to{ transform:rotate(360deg); } }
+
+  .cp-buttons{ display:flex; gap:5px; margin-left:auto; }
+  .cp-btn{
+    width:13px; height:13px; display:block;
+    background:linear-gradient(180deg,#5d656e,#343b43);
+    border:1px solid #12161a;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.28);
+  }
+  .cp-btn.led{
+    background:linear-gradient(180deg,#8dffb4,#2fa85a);
+    box-shadow:0 0 7px rgba(141,255,180,.9);
+  }
+  .wm.running .cp-btn.led{ animation: ledBlink 1.1s steps(1) infinite; }
+  @keyframes ledBlink{ 0%,60%{ opacity:1 } 61%,100%{ opacity:.25 } }
+
+  .drawer{
+    position:absolute; left:12px; top:66px; width:92px; height:18px;
+    background:linear-gradient(180deg,#d3d8de 0 2px,#b9bfc7 2px calc(100% - 2px),#9aa1aa calc(100% - 2px) 100%);
+    border:2px solid #868d96;
+    border-radius:2px;
+  }
+  .drawer::after{
+    content:""; position:absolute; left:50%; top:50%;
+    width:34px; height:5px; margin:-2.5px 0 0 -17px;
+    background:#6d747d; border-radius:1px;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.4);
+  }
+
+  .brand{
+    position:absolute; right:12px; top:66px; height:18px;
+    display:flex; align-items:center;
+    padding:0 6px;
+    font-size:7px; letter-spacing:1.2px; color:#7b828b;
+    background:linear-gradient(180deg,#c9ced5,#aeb4bc);
+    border:2px solid #8f969f; border-radius:2px;
+  }
+
+  .porthole{
+    position:absolute; left:50%; top:100px;
+    width:190px; height:190px; margin-left:-95px;
+    transform-style:preserve-3d;
+  }
+
+  .drum{
+    position:absolute; inset:16px; border-radius:50%;
+    overflow:hidden;
+    background:radial-gradient(circle at 50% 34%, #3a424b 0%, #1a2026 55%, #080b0e 100%);
+    box-shadow: inset 0 0 0 5px #2c333a, inset 0 0 20px rgba(0,0,0,.95);
+  }
+  .wm.running .drum{
+    box-shadow: inset 0 0 0 5px #2c333a, inset 0 0 22px rgba(0,0,0,.95),
+                0 0 22px rgba(90,190,255,.35);
+  }
+
+  .drum-spin{ position:absolute; inset:0; }
+  .wm.running .drum-spin{ animation: drumSpin 2.4s linear infinite; }
+  @keyframes drumSpin{ to{ transform:rotate(360deg); } }
+
+  .holes{
+    position:absolute; inset:0;
+    background-image:radial-gradient(circle, #060809 2px, transparent 2.6px);
+    background-size:14px 14px;
+    opacity:.85;
+  }
+
+  .clothes i{
+    position:absolute; display:block;
+    border-radius:45% 55% 50% 50% / 55% 45% 55% 45%;
+    filter:saturate(.95);
+  }
+  .c1{ left:16%; top:50%; width:36%; height:27%; background:#e05a5a; transform:rotate(14deg); }
+  .c2{ left:46%; top:42%; width:31%; height:24%; background:#4a8fe0; transform:rotate(-22deg); }
+  .c3{ left:28%; top:64%; width:29%; height:22%; background:#f0c94a; transform:rotate(40deg); }
+  .c4{ left:53%; top:61%; width:25%; height:20%; background:#6fd08a; transform:rotate(-9deg); }
+
+  .water{
+    position:absolute; left:-22%; right:-22%; bottom:-12%; height:0;
+    border-radius:45% 45% 0 0 / 10% 10% 0 0;
+    background:linear-gradient(180deg, rgba(120,205,255,.50), rgba(28,105,185,.85));
+    transition: height .9s ease;
+  }
+  .water::before{
+    content:""; position:absolute; left:0; right:0; top:-5px; height:10px;
+    background:repeating-linear-gradient(90deg,
+      rgba(255,255,255,.55) 0 6px, transparent 6px 14px);
+    opacity:.55;
+    animation: wave 1.6s linear infinite;
+  }
+  @keyframes wave{ to{ transform:translateX(28px); } }
+  .wm.running .water{ height:54%; }
+
+  .bubbles{ position:absolute; inset:0; opacity:0; transition:opacity .4s; }
+  .wm.running .bubbles{ opacity:1; }
+  .bubbles i{
+    position:absolute; display:block;
+    width:6px; height:6px; border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, #ffffff, rgba(160,225,255,.55));
+    box-shadow:0 0 4px rgba(180,235,255,.8);
+    animation: rise 3s linear infinite;
+  }
+  .bubbles i:nth-child(1){ left:22%; bottom:22%; animation-delay:0s;   }
+  .bubbles i:nth-child(2){ left:44%; bottom:18%; animation-delay:.6s;  width:4px; height:4px; }
+  .bubbles i:nth-child(3){ left:64%; bottom:26%; animation-delay:1.1s; }
+  .bubbles i:nth-child(4){ left:34%; bottom:14%; animation-delay:1.7s; width:5px; height:5px; }
+  .bubbles i:nth-child(5){ left:56%; bottom:30%; animation-delay:2.2s; width:4px; height:4px; }
+  @keyframes rise{
+    0%   { transform:translateY(0) scale(.7); opacity:0; }
+    25%  { opacity:.9; }
+    100% { transform:translateY(-72px) scale(1.15); opacity:0; }
+  }
+
+  .door{
+    position:absolute; inset:0;
+    border-radius:50%;
+    transform-origin:left center;
+    transform: rotateY(0deg);
+    transition: transform .6s cubic-bezier(.34,1.15,.4,1);
+    transform-style:preserve-3d;
+    backface-visibility:visible;
+  }
+  .wm.door-open .door{ transform: rotateY(-108deg); }
+
+  .door-ring{
+    position:absolute; inset:0; border-radius:50%;
+    background:radial-gradient(circle at 36% 30%, #f4f7fa 0%, #d0d6dd 28%, #9da5ae 62%, #6b727b 100%);
+    box-shadow:
+      inset 0 0 0 3px #8b929b,
+      inset 0 0 0 8px #ccd2d9,
+      inset 0 0 0 12px #7d848d,
+      0 5px 12px rgba(0,0,0,.55);
+  }
+
+  .door-glass{
+    position:absolute; inset:24px; border-radius:50%;
+    background:
+      radial-gradient(circle at 34% 26%, rgba(255,255,255,.62) 0%, rgba(255,255,255,.14) 20%, rgba(150,205,255,.10) 44%, rgba(24,64,116,.48) 78%, rgba(8,26,52,.72) 100%),
+      radial-gradient(circle at 50% 62%, rgba(130,195,255,.22), rgba(10,25,50,.65));
+    box-shadow: inset 0 0 20px rgba(0,0,0,.75), inset 0 0 0 2px rgba(255,255,255,.20);
+  }
+
+  .door-glare{
+    position:absolute; inset:26px; border-radius:50%;
+    background:linear-gradient(125deg,
+      rgba(255,255,255,.40) 0%,
+      rgba(255,255,255,.12) 18%,
+      transparent 38%);
+    pointer-events:none;
+  }
+
+  .door-handle{
+    position:absolute; right:-7px; top:50%;
+    width:15px; height:58px; margin-top:-29px;
+    border-radius:4px;
+    background:linear-gradient(90deg,#dfe4ea,#9aa1aa 48%,#666d76);
+    box-shadow:0 3px 6px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.55);
+  }
+
+  .base-strip{
+    position:absolute; left:0; right:0; bottom:0; height:18px;
+    background:linear-gradient(180deg,#8d949d 0 2px,#6d747d 2px calc(100% - 2px),#4b525a calc(100% - 2px) 100%);
+    border-top:2px solid #7d848d;
+  }
+  .base-strip::before,
+  .base-strip::after{
+    content:""; position:absolute; bottom:-4px;
+    width:18px; height:10px; border-radius:0 0 3px 3px;
+    background:linear-gradient(180deg,#5b626b,#2c3238);
+    box-shadow:0 2px 3px rgba(0,0,0,.6);
+  }
+  .base-strip::before{ left:16px; }
+  .base-strip::after{ right:16px; }
+
+  /* ---------- TRASERA ---------- */
+  .f-back{
+    width:var(--w); height:var(--h);
+    margin-left:calc(var(--w)/-2); margin-top:calc(var(--h)/-2);
+    transform: rotateY(180deg) translateZ(calc(var(--d)/2));
+    overflow:hidden;
+    background:linear-gradient(180deg,
+      #cfd4da 0 6px, #c2c8cf 6px calc(100% - 18px),
+      #a9b0b8 calc(100% - 18px) calc(100% - 10px), #8f969f calc(100% - 10px) 100%);
+  }
+  .f-back::before{
+    content:""; position:absolute; left:26px; right:26px; top:24px; height:96px;
+    background:repeating-linear-gradient(180deg,
+      #3c434b 0 4px, #6f767f 4px 6px, #cfd4da 6px 11px);
+    border:3px solid #6d747d;
+    border-radius:3px;
+    box-shadow:inset 0 0 10px rgba(0,0,0,.55);
+  }
+  .f-back::after{
+    content:""; position:absolute; left:50%; bottom:26px;
+    width:120px; height:120px; margin-left:-60px; border-radius:50%;
+    background:radial-gradient(circle at 38% 32%, #b9c0c8, #8b929b 58%, #5f666f);
+    box-shadow:inset 0 0 0 5px #767d86, 0 3px 8px rgba(0,0,0,.45);
+  }
+  .back-hose{
+    position:absolute; right:18px; top:26px; width:16px; height:130px;
+    border-radius:8px;
+    background:linear-gradient(90deg,#3f464e,#70777f 45%,#2c3238);
+    box-shadow:0 2px 5px rgba(0,0,0,.5);
+  }
+  .back-sticker{
+    position:absolute; left:20px; bottom:22px; width:66px; height:44px;
+    background:linear-gradient(180deg,#efe9d6,#cfc7ac);
+    border:2px solid #8f969f;
+    box-shadow:inset 0 0 0 3px rgba(255,255,255,.5);
+  }
+  .back-sticker::after{
+    content:""; position:absolute; inset:8px 7px;
+    background:repeating-linear-gradient(180deg,
+      rgba(60,55,44,.6) 0 1px, transparent 1px 4px);
+  }
+
+  /* ---------- LATERALES ---------- */
+  .f-right{
+    width:var(--d); height:var(--h);
+    margin-left:calc(var(--d)/-2); margin-top:calc(var(--h)/-2);
+    transform: rotateY(90deg) translateZ(calc(var(--w)/2));
+    overflow:hidden;
+    background:linear-gradient(180deg,
+      #e2e6eb 0 5px, #d5dae0 5px calc(100% - 16px),
+      #bcc2ca calc(100% - 16px) calc(100% - 8px), #9ba2ab calc(100% - 8px) 100%);
+  }
+  .f-right::before{
+    content:""; position:absolute; left:24px; right:24px; top:30px; height:120px;
+    background:repeating-linear-gradient(90deg,
+      #b3b9c1 0 5px, #e6eaef 5px 7px, #cdd3da 7px 13px);
+    border:2px solid #9aa1aa;
+    border-radius:3px;
+  }
+  .f-right::after{
+    content:""; position:absolute; left:0; top:96px;
+    width:14px; height:120px;
+    background:linear-gradient(180deg,#9aa1aa 0 8px,#6d747d 8px 112px,#9aa1aa 112px 120px);
+    border-right:2px solid #5a616a;
+  }
+
+  .f-left{
+    width:var(--d); height:var(--h);
+    margin-left:calc(var(--d)/-2); margin-top:calc(var(--h)/-2);
+    transform: rotateY(-90deg) translateZ(calc(var(--w)/2));
+    overflow:hidden;
+    background:linear-gradient(180deg,
+      #d9dee4 0 5px, #ccd2d9 5px calc(100% - 16px),
+      #b3b9c1 calc(100% - 16px) calc(100% - 8px), #949ba4 calc(100% - 8px) 100%);
+  }
+  .f-left::before{
+    content:""; position:absolute; left:26px; right:26px; top:34px; height:150px;
+    background:repeating-linear-gradient(90deg,
+      #a9b0b8 0 5px, #dde2e8 5px 7px, #c4cad1 7px 13px);
+    border:2px solid #9aa1aa;
+    border-radius:3px;
+  }
+
+  /* ================= SUPERIOR ================= */
+  .f-top{
+    width:var(--w); height:var(--d);
+    margin-left:calc(var(--w)/-2); margin-top:calc(var(--d)/-2);
+    transform: rotateX(90deg) translateZ(calc(var(--h)/2));
+    overflow:hidden;
+    background:
+      linear-gradient(180deg,
+        #f5f8fb 0 3px, #e9edf2 3px 6px,
+        #e0e5ea 6px calc(100% - 14px),
+        #cdd3da calc(100% - 14px) calc(100% - 7px),
+        #b0b7bf calc(100% - 7px) 100%);
+  }
+
+  .top-deck{
+    position:absolute;
+    top: 20px; left: 30px; right: 30px; height: 122px;
+    border-radius: 5px;
+    background: linear-gradient(180deg, #dfe4e9, #c6ccd3);
+    box-shadow:
+      inset 0 0 0 2px #aab1ba,
+      inset 0 2px 6px rgba(0,0,0,.22),
+      inset 0 -2px 4px rgba(255,255,255,.55),
+      0 1px 0 rgba(255,255,255,.7);
+    padding: 8px;
+    display: flex;
+    gap: 8px;
+  }
+  .top-vents{
+    flex: 1;
+    border-radius: 3px;
+    background: repeating-linear-gradient(90deg,
+      #5a626b 0 4px, #959ca5 4px 6px, #c1c7ce 6px 12px);
+    box-shadow: inset 0 0 8px rgba(0,0,0,.35);
+  }
+  .top-deck::before,
+  .top-deck::after{
+    content:""; position:absolute;
+    width:6px; height:6px; border-radius:50%;
+    background: radial-gradient(circle at 35% 30%, #a8aeb5, #3a4149 65%);
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,.4);
+  }
+  .top-deck::before{ left:4px; top:4px; }
+  .top-deck::after{ right:4px; top:4px; }
+
+  .top-plate{
+    position:absolute; right: 22px; bottom: 24px;
+    padding: 4px 9px; border-radius: 2px;
+    background: linear-gradient(180deg, #d0d5db, #a9b0b8);
+    box-shadow:
+      inset 0 0 0 1px #7a818a,
+      inset 0 1px 0 rgba(255,255,255,.55),
+      0 1px 2px rgba(0,0,0,.3);
+    font-size: 7px; letter-spacing: 1.6px; font-weight: 700;
+    color: #3a414d; font-family: ui-monospace, monospace;
+  }
+
+  .top-energy{
+    position:absolute; left: 22px; bottom: 24px;
+    width: 50px; height: 34px; border-radius: 2px;
+    background: linear-gradient(180deg, #f2d94c, #d0a01a);
+    border: 2px solid #8f6f10;
+    box-shadow:
+      inset 0 0 0 3px rgba(255,255,255,.35),
+      0 1px 2px rgba(0,0,0,.3);
+  }
+  .top-energy::before{
+    content:"A++"; position:absolute; inset:0;
+    display:grid; place-items:center;
+    font-size:11px; font-weight:900; color:#3a2a00;
+    letter-spacing:.5px; font-family: ui-monospace, monospace;
+  }
+  .top-energy::after{
+    content:""; position:absolute; left:4px; right:4px; top:50%;
+    height:1px;
+    background: repeating-linear-gradient(90deg,
+      rgba(0,0,0,.55) 0 3px, transparent 3px 6px);
+  }
+
+  .top-screw{
+    position:absolute; width: 9px; height: 9px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #a8aeb5, #565d66 65%, #2c3238);
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,.4), 0 1px 1px rgba(255,255,255,.4);
+  }
+  .top-screw::after{
+    content:""; position:absolute; left:50%; top:50%;
+    width: 5px; height: 1.5px; margin: -0.75px 0 0 -2.5px;
+    background: #1a1f24; transform: rotate(35deg);
+  }
+  .top-screw.tl{ left: 7px; top: 7px; }
+  .top-screw.tr{ right: 7px; top: 7px; }
+  .top-screw.bl{ left: 7px; bottom: 7px; }
+  .top-screw.br{ right: 7px; bottom: 7px; }
+
+  /* ---------- INFERIOR ---------- */
+  .f-bottom{
+    width:var(--w); height:var(--d);
+    margin-left:calc(var(--w)/-2); margin-top:calc(var(--d)/-2);
+    transform: rotateX(-90deg) translateZ(calc(var(--h)/2));
+    overflow:hidden;
+    background:linear-gradient(180deg,#0c0f12,#1b2026 60%,#0a0d10);
+  }
+  .f-bottom::before{
+    content:""; position:absolute; inset:26px 30px; border-radius:6px;
+    background:repeating-linear-gradient(90deg,#05070a 0 6px,transparent 6px 14px);
+    box-shadow:inset 0 0 12px rgba(0,0,0,.9);
+  }
+  .foot{
+    position:absolute; width:20px; height:20px; border-radius:50%;
+    background:radial-gradient(circle at 38% 32%, #565d66, #14181c 72%);
+    box-shadow:0 1px 3px rgba(0,0,0,.85), inset 0 1px 1px rgba(255,255,255,.12);
+  }
+  .foot.a{ left:14px;  top:14px; }
+  .foot.b{ right:14px; top:14px; }
+  .foot.c{ left:14px;  bottom:14px; }
+  .foot.d{ right:14px; bottom:14px; }
+
+  /* ================= CONTROLES ================= */
+  .controls{
+    position:fixed; left:50%; bottom:16px;
+    transform:translateX(-50%);
+    display:flex; align-items:center; gap:7px;
+    padding:7px 9px; border-radius:8px;
+    background:rgba(16,20,26,.6);
+    border:2px solid rgba(255,255,255,.12);
+    box-shadow:0 12px 30px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.08);
+    backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+    z-index:20; transition:opacity .3s, transform .3s;
+  }
+  body.ui-hidden .controls{
+    opacity:0; pointer-events:none; transform:translateX(-50%) translateY(26px);
+  }
+
+  .controls button{
+    appearance:none; width:44px; height:44px;
+    display:grid; place-items:center;
+    font-family:inherit; font-size:16px; line-height:1;
+    color:#dbe6f2; cursor:pointer;
+    border-radius:5px; border:2px solid #0b0e12;
+    background:linear-gradient(180deg,#3d4a56,#232c35);
+    box-shadow:inset 0 2px 0 rgba(255,255,255,.14), inset 0 -3px 0 rgba(0,0,0,.45), 0 3px 0 #0b0e12;
+    transition:transform .08s, filter .15s;
+    user-select:none;
+  }
+  .controls button:hover{ filter:brightness(1.18); }
+  .controls button:active{ transform:translateY(3px); box-shadow:inset 0 2px 0 rgba(255,255,255,.1); }
+  .controls button:focus-visible{ outline:2px solid #5bc8ff; outline-offset:2px; }
+  #btnSpin{ width:56px; font-size:11px; font-weight:700; letter-spacing:.5px; }
+  #btnMute{ width:44px; font-size:14px; }
+  #btnMute.muted{ color:#ff8f8f; }
+  
+  #btnView{ 
+    width:50px; font-size:11px; font-weight:700; letter-spacing:.5px;
+    background:linear-gradient(180deg,#5a7a9a,#2d4560);
+    color:#cce5ff;
+  }
+  #btnView.iso {
+    background:linear-gradient(180deg,#39d07a,#1d8b4c);
+    color:#04170c;
+    box-shadow:inset 0 2px 0 rgba(255,255,255,.35), inset 0 -3px 0 rgba(0,0,0,.35), 0 3px 0 #0b0e12;
+  }
+
+  /* ================= DIÁLOGO ================= */
+  .backdrop{
+    position:fixed; top:0; left:0; right:0; height:auto;
+    display:flex; justify-content:center; align-items:flex-start;
+    padding: 12px 12px 0; pointer-events:none; opacity:0;
+    transition:opacity .25s ease; z-index:50;
+  }
+  .backdrop.show{ opacity:1; pointer-events:auto; }
+  .backdrop.show::before{
+    content:""; position:fixed; top:0; left:0; right:0; height: 55vh;
+    background: radial-gradient(ellipse 640px 380px at 50% 12%, rgba(0,0,0,.5), rgba(0,0,0,.18) 55%, transparent 78%);
+    pointer-events:none; z-index:-1;
+  }
+
+  .dialog{
+    width: 336px; max-width: calc(100vw - 24px); max-height: calc(48vh - 12px);
+    display: flex; flex-direction: column;
+    background:#1b212a; border:3px solid #0a0d11;
+    box-shadow: 0 0 0 3px #39434e, 0 0 0 6px #0a0d11, 0 18px 50px rgba(0,0,0,.75), 0 0 60px rgba(0,0,0,.55);
+    transform: scale(.92) translateY(-8px);
+    transition: transform .22s cubic-bezier(.34,1.4,.4,1);
+    position:relative; overflow:hidden; pointer-events:auto;
+  }
+  .backdrop.show .dialog{ transform: scale(1) translateY(0); }
+  .dialog::after{
+    content:""; position:absolute; inset:0; pointer-events:none;
+    background:repeating-linear-gradient(180deg, rgba(0,0,0,.16) 0 1px, transparent 1px 3px);
+    opacity:.55;
+  }
+
+  .dlg-head{
+    display:flex; align-items:center; gap:8px;
+    padding:9px 11px; background:linear-gradient(180deg,#33404c,#212a33);
+    border-bottom:3px solid #0a0d11; flex-shrink:0;
+  }
+  .dlg-dot{
+    width:9px; height:9px; border-radius:50%; background:#4dff88;
+    box-shadow:0 0 8px rgba(77,255,136,.9);
+  }
+  .dlg-dot.off{ background:#4a525b; box-shadow:none; }
+  .dlg-title{ font-size:10px; letter-spacing:1.6px; font-weight:700; color:#cfe0ef; }
+  .dlg-x{
+    margin-left:auto; width:22px; height:22px;
+    display:grid; place-items:center; font-size:12px; color:#93a2b2;
+    background:linear-gradient(180deg,#3d4a56,#232c35);
+    border:2px solid #0a0d11; border-radius:4px; cursor:pointer;
+  }
+  .dlg-x:hover{ color:#fff; filter:brightness(1.2); }
+
+  .dlg-body{
+    padding:12px 12px 14px; position:relative; z-index:1;
+    overflow-y:auto; flex:1 1 auto;
+  }
+
+  .dlg-status{
+    display:grid; grid-template-columns:auto 1fr; gap:5px 12px;
+    padding:9px 10px; margin-bottom:12px; background:#12181e;
+    border:2px solid #2b343e; box-shadow:inset 0 0 12px rgba(0,0,0,.6);
+    font-size:10.5px; letter-spacing:1px;
+  }
+  .dlg-status .k{ color:#6d7f90; }
+  .dlg-status .v{ color:#5cff9d; text-shadow:0 0 6px rgba(92,255,157,.6); text-align:right; }
+
+  .dlg-actions{ display:grid; gap:7px; }
+
+  .pxbtn{
+    font-family:inherit; font-size:11px; letter-spacing:1.4px; text-transform:uppercase; font-weight:700;
+    padding:11px 10px; color:#dfe7ef; cursor:pointer; border:2px solid #0a0d11;
+    background:linear-gradient(180deg,#3d4a56,#232c35);
+    box-shadow:inset 0 2px 0 rgba(255,255,255,.13), inset 0 -3px 0 rgba(0,0,0,.45), 0 3px 0 #0a0d11;
+    transition:transform .08s, filter .15s;
+  }
+  .pxbtn:hover{ filter:brightness(1.18); }
+  .pxbtn:active{ transform:translateY(3px); box-shadow:inset 0 2px 0 rgba(255,255,255,.1); }
+  .pxbtn:disabled{ opacity:.38; cursor:not-allowed; filter:none; transform:none; }
+  .pxbtn.go{
+    background:linear-gradient(180deg,#39d07a,#1d8b4c); color:#04170c;
+    box-shadow:inset 0 2px 0 rgba(255,255,255,.35), inset 0 -3px 0 rgba(0,0,0,.35), 0 3px 0 #0a0d11;
+  }
+  .pxbtn.stop{
+    background:linear-gradient(180deg,#e0605a,#a82f2a); color:#ffe9e7;
+    box-shadow:inset 0 2px 0 rgba(255,255,255,.28), inset 0 -3px 0 rgba(0,0,0,.35), 0 3px 0 #0a0d11;
+  }
+  .pxbtn.ghost{
+    background:transparent; color:#7f8e9e; box-shadow:none; border-color:#2b343e;
+    padding:7px 10px; font-size:10px;
+  }
+  .pxbtn.ghost:hover{ color:#c2d2e2; border-color:#41505f; filter:none; }
+
+  .dlg-note{
+    margin-top:9px; min-height:12px; font-size:9.5px; line-height:1.5; letter-spacing:.6px; color:#8b9aab;
+  }
+  .dlg-note.warn{ color:#ffb347; }
+
+  /* ================= RESPONSIVE ================= */
+  @media (max-width:560px), (max-height:700px){
+    :root{ --w:196px; --h:252px; --d:184px; }
+    .porthole{ width:150px; height:150px; margin-left:-75px; top:80px; }
+    .drum{ inset:13px; }
+    .door-glass, .door-glare{ inset:19px; }
+    .cp{ height:46px; padding:0 8px; gap:7px; }
+    .cp-display{ width:66px; height:32px; }
+    .cp-digits{ font-size:13px; }
+    .cp-sub{ font-size:6px; }
+    .cp-dial{ width:29px; height:29px; }
+    .cp-dial span{ height:9px; top:4px; }
+    .drawer{ top:53px; left:10px; width:72px; height:15px; }
+    .brand{ top:53px; right:10px; height:15px; font-size:6px; }
+    .controls button{ width:38px; height:38px; font-size:14px; }
+    #btnSpin{ width:48px; font-size:10px; }
+    #btnView{ width:44px; font-size:10px; }
+    .top-deck{ top:16px; left:22px; right:22px; height:96px; }
+    .top-plate{ right:16px; bottom:16px; font-size:6px; padding:3px 6px; }
+    .top-energy{ left:16px; bottom:16px; width:42px; height:28px; }
+    .top-energy::before{ font-size:9px; }
+    .dialog{ max-height: calc(52vh - 12px); }
+    .stage.iso { padding-top: 10vh; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ================= ESCENARIO ================= -->
+<div class="stage" id="stage">
+  <div class="shaker" id="shaker">
+    <div class="wm-wrap" id="wrap">
+      <div class="wm" id="wm">
+
+        <!-- ============ FRENTE ============ -->
+        <div class="face f-front">
+          <div class="cp">
+            <div class="cp-display">
+              <div class="cp-digits" id="digits">2:00</div>
+              <div class="cp-sub" id="subLabel">LISTO</div>
+            </div>
+            <div class="cp-dial"><span></span></div>
+            <div class="cp-buttons">
+              <i class="cp-btn"></i>
+              <i class="cp-btn led"></i>
+              <i class="cp-btn"></i>
+            </div>
+          </div>
+
+          <div class="drawer"></div>
+          <div class="brand">LAVOMATIC 3000</div>
+
+          <div class="porthole">
+            <div class="drum">
+              <div class="drum-spin">
+                <div class="holes"></div>
+                <div class="clothes">
+                  <i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i>
+                </div>
+              </div>
+              <div class="water"></div>
+              <div class="bubbles"><i></i><i></i><i></i><i></i><i></i></div>
+            </div>
+            <div class="door" id="door">
+              <div class="door-ring"></div>
+              <div class="door-glass"></div>
+              <div class="door-glare"></div>
+              <div class="door-handle"></div>
+            </div>
+          </div>
+
+          <div class="base-strip"></div>
+          <div class="tex"></div>
+        </div>
+
+        <!-- ============ TRASERA ============ -->
+        <div class="face f-back">
+          <div class="back-hose"></div>
+          <div class="back-sticker"></div>
+          <div class="tex"></div>
+        </div>
+
+        <!-- ============ DERECHA ============ -->
+        <div class="face f-right"><div class="tex"></div></div>
+
+        <!-- ============ IZQUIERDA ============ -->
+        <div class="face f-left"><div class="tex"></div></div>
+
+        <!-- ============ SUPERIOR DETALLADA ============ -->
+        <div class="face f-top">
+          <div class="top-deck">
+            <div class="top-vents"></div>
+            <div class="top-vents"></div>
+          </div>
+          <div class="top-energy"></div>
+          <div class="top-plate">LAVOMATIC</div>
+          <span class="top-screw tl"></span>
+          <span class="top-screw tr"></span>
+          <span class="top-screw bl"></span>
+          <span class="top-screw br"></span>
+          <div class="tex"></div>
+        </div>
+
+        <!-- ============ INFERIOR ============ -->
+        <div class="face f-bottom">
+          <span class="foot a"></span>
+          <span class="foot b"></span>
+          <span class="foot c"></span>
+          <span class="foot d"></span>
+        </div>
+
+      </div>
+      <div class="shadow" id="shadow"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= CONTROLES ================= -->
+<div class="controls" id="controls">
+  <button id="btnL" title="Girar izquierda (←)">◀</button>
+  <button id="btnR" title="Girar derecha (→)">▶</button>
+  <button id="btnSpin" title="Giro 360°">360°</button>
+  <button id="btnView" title="Vista Isométrica">ISO</button>
+  <button id="btnMute" title="Silenciar / Activar sonido">🔊</button>
+</div>
+
+<!-- ================= DIÁLOGO ================= -->
+<div class="backdrop" id="backdrop">
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
+    <div class="dlg-head">
+      <span class="dlg-dot" id="dlgDot"></span>
+      <span class="dlg-title" id="dlgTitle">PANEL · LAVOMATIC 3000</span>
+      <button class="dlg-x" id="btnX" aria-label="Cerrar">✕</button>
+    </div>
+    <div class="dlg-body">
+      <div class="dlg-status" id="dlgStatus"></div>
+      <div class="dlg-actions">
+        <button class="pxbtn" id="btnDoor">Abrir puerta</button>
+        <button class="pxbtn go" id="btnPower">Encender</button>
+        <button class="pxbtn ghost" id="btnCancel">Cancelar</button>
+      </div>
+      <div class="dlg-note" id="dlgNote"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  const stage     = document.getElementById('stage');
+  const wm        = document.getElementById('wm');
+  const wrap      = document.getElementById('wrap');
+  const shaker    = document.getElementById('shaker');
+  const digits    = document.getElementById('digits');
+  const subLabel  = document.getElementById('subLabel');
+  const backdrop  = document.getElementById('backdrop');
+  const btnDoor   = document.getElementById('btnDoor');
+  const btnPower  = document.getElementById('btnPower');
+  const btnCancel = document.getElementById('btnCancel');
+  const btnX      = document.getElementById('btnX');
+  const dlgStatus = document.getElementById('dlgStatus');
+  const dlgNote   = document.getElementById('dlgNote');
+  const dlgDot    = document.getElementById('dlgDot');
+  const btnL      = document.getElementById('btnL');
+  const btnR      = document.getElementById('btnR');
+  const btnSpin   = document.getElementById('btnSpin');
+  const btnView   = document.getElementById('btnView');
+  const btnMute   = document.getElementById('btnMute');
+
+  const STEP = 20;
+
+  const st = {
+    rx: 5, ry: 0, rz: 0, s: 1,
+    isIso: false,
+    running: false,
+    doorOpen: false,
+    total: 120,
+    left: 120,
+    endAt: 0,
+    raf: 0,
+    interactive: true
+  };
+
+  /* ================= AUDIO ================= */
+  let actx = null, motor = null, waterSnd = null, muted = false;
+
+  function ensureAudio(){
+    if (!actx){
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      actx = new Ctx();
+    }
+    if (actx.state === 'suspended') actx.resume();
+    return actx;
+  }
+
+  function canSound(){ return !muted && ensureAudio(); }
+
+  function startMotor(){
+    const ctx = ensureAudio(); if (!ctx) return;
+    if (motor) return;
+    const osc  = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.value = 44;
+    const filt = ctx.createBiquadFilter();
+    filt.type = 'lowpass'; filt.frequency.value = 190; filt.Q.value = 0.8;
+    const gain = ctx.createGain(); gain.gain.value = 0;
+    const lfo = ctx.createOscillator(); lfo.frequency.value = 2.7;
+    const lfoGain = ctx.createGain(); lfoGain.gain.value = 5;
+    lfo.connect(lfoGain); lfoGain.connect(osc.frequency);
+    osc.connect(filt); filt.connect(gain); gain.connect(ctx.destination);
+    osc.start(); lfo.start();
+    gain.gain.linearRampToValueAtTime(0.032, ctx.currentTime + 0.5);
+    motor = { osc, lfo, gain };
+  }
+
+  function stopMotor(){
+    if (!actx || !motor) return;
+    const t = actx.currentTime;
+    motor.gain.gain.cancelScheduledValues(t);
+    motor.gain.gain.setValueAtTime(motor.gain.gain.value, t);
+    motor.gain.gain.linearRampToValueAtTime(0.0001, t + 0.4);
+    try { motor.osc.stop(t + 0.5); } catch(_){}
+    try { motor.lfo.stop(t + 0.5); } catch(_){}
+    motor = null;
+  }
+
+  function startWater(){
+    const ctx = ensureAudio(); if (!ctx) return;
+    if (waterSnd) return;
+    const len = ctx.sampleRate * 2;
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+    const filt = ctx.createBiquadFilter(); filt.type = 'bandpass'; filt.frequency.value = 780; filt.Q.value = 0.6;
+    const gain = ctx.createGain(); gain.gain.value = 0;
+    src.connect(filt); filt.connect(gain); gain.connect(ctx.destination);
+    src.start();
+    gain.gain.linearRampToValueAtTime(0.018, ctx.currentTime + 0.6);
+    waterSnd = { src, gain };
+  }
+
+  function stopWater(){
+    if (!actx || !waterSnd) return;
+    const t = actx.currentTime;
+    waterSnd.gain.gain.cancelScheduledValues(t);
+    waterSnd.gain.gain.setValueAtTime(waterSnd.gain.gain.value, t);
+    waterSnd.gain.gain.linearRampToValueAtTime(0.0001, t + 0.4);
+    try { waterSnd.src.stop(t + 0.5); } catch(_){}
+    waterSnd = null;
+  }
+
+  function beep(freq, dur, vol, type){
+    const ctx = canSound(); if (!ctx) return;
+    const osc = ctx.createOscillator(); const gain = ctx.createGain();
+    osc.type = type || 'square'; osc.frequency.value = freq;
+    gain.gain.setValueAtTime(vol, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(); osc.stop(ctx.currentTime + dur + 0.02);
+  }
+
+  function sndClick(){ beep(1250, 0.035, 0.045); }
+  function sndDoor(){ beep(420, 0.12, 0.06, 'triangle'); }
+  function sndStart(){ beep(660, 0.09, 0.06); setTimeout(()=>beep(880,0.1,0.06), 90); }
+  function sndStop(){ beep(520, 0.09, 0.05); setTimeout(()=>beep(380,0.14,0.05), 90); }
+  function sndDing(){
+    const ctx = canSound(); if (!ctx) return;
+    [880, 1320, 1760].forEach((f, i) => {
+      const osc = ctx.createOscillator(); const g = ctx.createGain();
+      osc.type = 'sine'; osc.frequency.value = f;
+      const t = ctx.currentTime + i * 0.12;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.075, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.7);
+      osc.connect(g); g.connect(ctx.destination);
+      osc.start(t); osc.stop(t + 0.75);
+    });
+  }
+
+  /* ================= TRANSFORM & VISTA ================= */
+  function applyTransform(){
+    wm.style.transform =
+      'rotateX(' + st.rx + 'deg) ' +
+      'rotateY(' + st.ry + 'deg) ' +
+      'rotateZ(' + st.rz + 'deg) ' +
+      'scale(' + st.s + ')';
+  }
+
+  function updateViewUI(){
+    stage.classList.toggle('iso', st.isIso);
+    btnView.classList.toggle('iso', st.isIso);
+    // El botón ahora dice ISO o RESET dependiendo del estado
+    btnView.textContent = st.isIso ? 'RESET' : 'ISO';
+  }
+
+  function setView(v){
+    if (v === 'iso' && !st.isIso) {
+      st.isIso = true;
+      st.rx = 60;
+      st.ry = -45;
+      st.rz = 0;
+    } else if (v === 'normal' && st.isIso) {
+      st.isIso = false;
+      st.rx = 5;
+      st.ry = 0;
+      st.rz = 0;
+    }
+    applyTransform();
+    updateViewUI();
+    sndClick();
+  }
+
+  /* ================= TIEMPO ================= */
+  function fmt(sec){
+    sec = Math.max(0, Math.ceil(sec));
+    return Math.floor(sec/60) + ':' + String(sec % 60).padStart(2, '0');
+  }
+
+  let lastShown = -1;
+  function renderTime(force){
+    const s = Math.ceil(st.left);
+    if (!force && s === lastShown) return;
+    lastShown = s;
+    digits.textContent = fmt(s);
+  }
+
+  function render(){
+    wm.classList.toggle('running', st.running);
+    wm.classList.toggle('door-open', st.doorOpen);
+    shaker.classList.toggle('shaking', st.running);
+
+    if (st.running)        subLabel.textContent = 'LAVANDO';
+    else if (st.left <= 0) subLabel.textContent = 'FIN';
+    else                   subLabel.textContent = 'LISTO';
+
+    renderTime(true);
+  }
+
+  /* ================= CICLO ================= */
+  function tick(){
+    const now = performance.now();
+    st.left = Math.max(0, (st.endAt - now) / 1000);
+    renderTime();
+    if (st.left <= 0.02){ finishWash(); return; }
+    st.raf = requestAnimationFrame(tick);
+  }
+
+  function startWash(){
+    if (st.running || st.doorOpen) return;
+    if (st.left <= 0 || st.left > st.total) st.left = st.total;
+    st.running = true;
+    st.endAt = performance.now() + st.left * 1000;
+    render();
+    sndStart();
+    startMotor();
+    startWater();
+    st.raf = requestAnimationFrame(tick);
+  }
+
+  function stopWash(){
+    if (!st.running) return;
+    cancelAnimationFrame(st.raf);
+    st.running = false;
+    st.left = st.total;
+    render();
+    stopMotor();
+    stopWater();
+    sndStop();
+  }
+
+  function finishWash(){
+    cancelAnimationFrame(st.raf);
+    st.running = false;
+    st.left = 0;
+    render();
+    stopMotor();
+    stopWater();
+    sndDing();
+  }
+
+  /* ================= PUERTA ================= */
+  function openDoor(){
+    if (st.doorOpen || st.running) return;
+    st.doorOpen = true;
+    sndDoor();
+    render();
+  }
+  function closeDoor(){
+    if (!st.doorOpen) return;
+    st.doorOpen = false;
+    sndDoor();
+    render();
+  }
+
+  /* ================= DIÁLOGO ================= */
+  function refreshDialog(){
+    const run = st.running;
+    const open = st.doorOpen;
+
+    dlgDot.classList.toggle('off', !run);
+
+    let estado;
+    if (run)               estado = 'LAVANDO · ' + fmt(st.left);
+    else if (st.left <= 0) estado = 'FINALIZADO';
+    else                   estado = 'EN ESPERA';
+
+    dlgStatus.innerHTML =
+      '<span class="k">PUERTA</span><span class="v">' + (open ? 'ABIERTA' : 'CERRADA') + '</span>' +
+      '<span class="k">ESTADO</span><span class="v">' + estado + '</span>' +
+      '<span class="k">CICLO</span><span class="v">' + fmt(st.total) + '</span>';
+
+    btnDoor.textContent = open ? 'Cerrar puerta' : 'Abrir puerta';
+    btnDoor.disabled = run;
+
+    btnPower.textContent = run ? 'Parar lavado' : 'Encender';
+    btnPower.classList.toggle('go', !run);
+    btnPower.classList.toggle('stop', run);
+    btnPower.disabled = open && !run;
+
+    dlgNote.classList.remove('warn');
+    if (run){
+      dlgNote.textContent = 'La puerta está bloqueada mientras la lavadora está en marcha.';
+      dlgNote.classList.add('warn');
+    } else if (open){
+      dlgNote.textContent = 'Cierra la puerta para poder iniciar el lavado.';
+      dlgNote.classList.add('warn');
+    } else if (st.left <= 0){
+      dlgNote.textContent = 'Ciclo terminado. Pulsa ENCENDER para volver a lavar.';
+    } else {
+      dlgNote.textContent = 'Ciclo de 2 minutos con tambor giratorio, agua y vibración.';
+    }
+  }
+
+  function openDialog(){
+    if (!st.interactive) return;
+    refreshDialog();
+    backdrop.classList.add('show');
+    sndClick();
+  }
+  function closeDialog(){ backdrop.classList.remove('show'); }
+
+  /* ================= EVENTOS DIÁLOGO ================= */
+  btnDoor.addEventListener('click', () => {
+    st.doorOpen ? closeDoor() : openDoor();
+    closeDialog();
+  });
+  btnPower.addEventListener('click', () => {
+    st.running ? stopWash() : startWash();
+    closeDialog();
+  });
+  btnCancel.addEventListener('click', () => { sndClick(); closeDialog(); });
+  btnX.addEventListener('click', () => { sndClick(); closeDialog(); });
+  backdrop.addEventListener('click', (e) => {
+    if (e.target === backdrop) closeDialog();
+  });
+
+  /* ================= CONTROLES DE GIRO ================= */
+  btnL.addEventListener('click', () => { TV.rotate(-STEP); sndClick(); });
+  btnR.addEventListener('click', () => { TV.rotate(STEP);  sndClick(); });
+  btnSpin.addEventListener('click', () => {
+    sndClick();
+    wm.classList.add('spin');
+    st.ry += 360;
+    applyTransform();
+    window.setTimeout(() => wm.classList.remove('spin'), 1400);
+  });
+  
+  btnView.addEventListener('click', () => {
+    TV.toggleView();
+  });
+
+  btnMute.addEventListener('click', () => {
+    muted = !muted;
+    btnMute.textContent = muted ? '🔇' : '🔊';
+    btnMute.classList.toggle('muted', muted);
+    if (!muted) sndClick();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeDialog();
+    if (backdrop.classList.contains('show')) return;
+    if (e.key === 'ArrowLeft'){  TV.rotate(-STEP); sndClick(); e.preventDefault(); }
+    if (e.key === 'ArrowRight'){ TV.rotate(STEP);  sndClick(); e.preventDefault(); }
+    if (e.key === 'v' || e.key === 'V'){ TV.toggleView(); e.preventDefault(); }
+    if (e.key === 'm' || e.key === 'M'){ btnMute.click(); e.preventDefault(); }
+  });
+
+  /* ================= DRAG + CLICK (Rotación Total) ================= */
+  let dragging = false, moved = false, startX = 0, startY = 0, startRx = 0, startRy = 0;
+
+  wrap.addEventListener('pointerdown', (e) => {
+    if (!st.interactive) return;
+    dragging = true; moved = false;
+    startX = e.clientX;
+    startY = e.clientY;
+    startRx = st.rx;
+    startRy = st.ry;
+    wm.classList.add('snap');
+    try { wrap.setPointerCapture(e.pointerId); } catch(_){}
+  });
+
+  wrap.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const dx = e.clientX - startX;
+    const dy = e.clientY - startY;
+    
+    if (Math.abs(dx) > 4 || Math.abs(dy) > 4) moved = true;
+    
+    if (moved){
+      // Arrastrar horizontalmente rota en Y
+      st.ry = startRy + dx * 0.65;
+      // Arrastrar verticalmente rota en X (invertido para que sea natural)
+      st.rx = startRx - dy * 0.65;
+      
+      // Si el usuario interactúa manualmente, quitamos el modo "ISO" forzado
+      if (st.isIso) {
+        st.isIso = false;
+        stage.classList.remove('iso');
+        btnView.classList.remove('iso');
+        btnView.textContent = 'ISO';
+      }
+      
+      applyTransform();
+    }
+  });
+
+  function endDrag(){
+    if (!dragging) return;
+    dragging = false;
+    wm.classList.remove('snap');
+    if (!moved) openDialog(); // Si no se movió, fue un clic para abrir el diálogo
+  }
+  wrap.addEventListener('pointerup', endDrag);
+  wrap.addEventListener('pointercancel', () => {
+    dragging = false;
+    wm.classList.remove('snap');
+  });
+
+  /* ================= API ================= */
+  const TV = {
+    el: wm,
+    wrap: wrap,
+
+    setView(v){ setView(v); return TV; },
+    toggleView(){ setView(st.isIso ? 'normal' : 'iso'); return TV; },
+    isIso(){ return st.isIso; },
+
+    setRotation(deg){ st.ry = deg; applyTransform(); return TV; },
+    rotate(delta){ st.ry += delta; applyTransform(); return TV; },
+    getRotation(){ return ((st.ry % 360) + 360) % 360; },
+    setRotation3D(o){
+      o = o || {};
+      if (o.x !== undefined) st.rx = o.x;
+      if (o.y !== undefined) st.ry = o.y;
+      if (o.z !== undefined) st.rz = o.z;
+      applyTransform(); return TV;
+    },
+    setScale(s){ st.s = s; applyTransform(); return TV; },
+
+    setPosition(x, y){
+      wrap.style.transform = 'translate(' + (x || 0) + 'px,' + (y || 0) + 'px)';
+      return TV;
+    },
+
+    openDoor(){ openDoor(); return TV; },
+    closeDoor(){ closeDoor(); return TV; },
+    toggleDoor(){ st.doorOpen ? closeDoor() : openDoor(); return TV; },
+    isDoorOpen(){ return st.doorOpen; },
+
+    start(){ startWash(); return TV; },
+    stop(){ stopWash(); return TV; },
+    toggleWash(){ st.running ? stopWash() : startWash(); return TV; },
+    isRunning(){ return st.running; },
+    getTimeLeft(){ return st.left; },
+    setDuration(seg){
+      st.total = Math.max(1, seg | 0);
+      if (!st.running) st.left = st.total;
+      render();
+      return TV;
+    },
+
+    hideUI(){ document.body.classList.add('ui-hidden'); return TV; },
+    showUI(){ document.body.classList.remove('ui-hidden'); return TV; },
+    toggleUI(){ document.body.classList.toggle('ui-hidden'); return TV; },
+    uiVisible(){ return !document.body.classList.contains('ui-hidden'); },
+    setInteractive(v){ st.interactive = !!v; return TV; },
+    openDialog(){ openDialog(); return TV; },
+    closeDialog(){ closeDialog(); return TV; },
+
+    mute(){ muted = true; btnMute.textContent = '🔇'; btnMute.classList.add('muted'); return TV; },
+    unmute(){ muted = false; btnMute.textContent = '🔊'; btnMute.classList.remove('muted'); return TV; },
+    isMuted(){ return muted; },
+
+    setSmooth(v){ wm.classList.toggle('snap', !v); return TV; },
+    reset(){
+      st.rx = 5; st.ry = 0; st.rz = 0; st.s = 1;
+      st.isIso = false;
+      updateViewUI();
+      cancelAnimationFrame(st.raf);
+      stopMotor(); stopWater();
+      st.running = false;
+      st.doorOpen = false;
+      st.left = st.total;
+      applyTransform();
+      TV.setPosition(0, 0);
+      TV.setSmooth(true);
+      TV.showUI();
+      TV.setInteractive(true);
+      closeDialog();
+      render();
+      return TV;
+    }
+  };
+
+  window.LAVADORA = TV;
+  window.TV = TV;
+
+  /* ================= URL PARAMS ================= */
+  const q = new URLSearchParams(location.search);
+  if (q.get('game') === '1'){
+    TV.hideUI();
+    TV.setSmooth(false);
+    TV.setInteractive(false);
+  }
+  if (q.get('ui') === '0' || q.get('clean') === '1') TV.hideUI();
+  if (q.get('mute') === '1') TV.mute();
+  if (q.get('view') === 'iso') TV.setView('iso');
+
+  /* ================= ARRANQUE ================= */
+  applyTransform();
+  updateViewUI();
+  render();
+})();
+</script>
+</body>
+</html>
+```
