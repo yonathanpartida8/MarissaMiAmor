@@ -2,6 +2,11 @@
  * EL CUARTO EN 3D (Fase 80): darle la vuelta al cuarto para ver sus cuatro paredes, como una casita de muñecas que
  * giras en la mano.
  *
+ *   (Fase 94) El 3D de CUATRO DIRECCIONES: siempre se mira de frente, con la misma cámara de la casita de siempre, y
+ *   sólo se cambia de pared (0, 90, 180 y 270 grados exactos), con un fundido suavecito; nunca en diagonal. Así cada
+ *   mueble y cada objeto de código se ve exactamente de uno de sus cuatro lados. El 3D que se abría en diagonal y se
+ *   giraba libre quedó guardado en archivo/3d-isometrico/ para una actualización futura.
+ *
  *   · Todo se pinta en UN solo lienzo (nada de cientos de capas: así no parpadea ni se pone lento en el teléfono): el
  *     piso con su textura, las cuatro paredes con su tapiz y su lambrín, las puertas, lo colgado en la pared, las
  *     alfombras, los muebles y los dos monitos.
@@ -30,7 +35,7 @@ import { hondoPuerta } from "./puertas.js";
 import { ICO } from "./iconos.js";
 import { nivel } from "./graficos.js";
 
-const HW = 498, T = 18, BASE = 30, CORTE = 44, PASO = 22.5, DW = 92, DH = 184, LAMB = 155, SP = 6;
+const HW = 498, T = 18, BASE = 30, CORTE = 44, PASO = 90, DW = 92, DH = 184, LAMB = 155, SP = 6;
 // (Fase 86) El pedazo de tierra debajo de la casita: lo que sobresale alrededor de la base (con pasto) y su hondo.
 const TT = T + 18, TIERRA = TIERRA3D_PX * 4;
 const lim = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -71,7 +76,7 @@ export class Vista3D {
     this.j = j; this.abierta = false; this.cerrando = false; this.n = null;
     this.th = 0; this.vel = 0; this.zoom = 1; this.foco = [0, 0]; this.libre = false; this.tw = null; this._hits = []; this._marca = null;
     this.vistas = new Map(); this.planos = new Set(); this.cola = new Map(); this.trabajando = false;
-    this.modelos = new Map(); this.pats = new Map(); this.ptr = new Map();
+    this.modelos = new Map(); this.pats = new Map(); this.ptr = new Map(); this.vivas = new Map(); this._intentos = new Map();
     this.sucio = true; this._vol = []; this._faltan = 0;
     this._ciclo = this._ciclo.bind(this);
   }
@@ -99,10 +104,9 @@ export class Vista3D {
     clearTimeout(this._tQuieto);
     // (Ya que se ve el 3D, la casita de abajo deja de pintarse: no se ve y así el teléfono descansa.)
     this._tQuieto = setTimeout(() => { if (this.abierta && !this.cerrando) j.raiz?.classList.add("vista3d-quieta"); }, 420);
-    const meta = 45;
-    this._preparar([PASO, meta, meta + PASO, 0]);
-    if (reducido()) this.th = meta;
-    else this.tw = { th0: 0, th1: meta, t0: performance.now() + 160, ms: 1250 };
+    // (Fase 94) Se abre de frente, como la casita de siempre (nada de diagonal), y se preparan sus cuatro lados.
+    this.vivas.clear(); this._intentos.clear();
+    this._preparar([0, 90, 270, 180]);
     this._tAnt = 0;
     cancelAnimationFrame(this.raf);
     this.raf = requestAnimationFrame(this._ciclo);
@@ -125,31 +129,48 @@ export class Vista3D {
         j.raiz?.classList.remove("vista3d", "vista3d-quieta");
       }, rapido ? 0 : 250);
     };
-    if (rapido || reducido()) { fin(); return; }
-    const vuelta = Math.round(this.th / 360) * 360;
-    this.tw = { th0: this.th, th1: vuelta, t0: performance.now(), ms: Math.min(950, 380 + Math.abs(vuelta - this.th) * 5), fin };
-    j.sonar?.("whoosh", { volumen: 0.35 });
+    // (Fase 94) Los objetos de código que se miraron de otro lado regresan a su giro de siempre.
+    try { j.codigo?.avisarTodos?.(); } catch (e) { /* nada */ }
+    fin();
+    if (!rapido) j.sonar?.("whoosh", { volumen: 0.35 });
   }
   destruir() { this.cerrando = true; this.abierta = false; cancelAnimationFrame(this.raf); this._ro?.disconnect(); this.n?.remove(); this.cola.clear(); this.vistas.clear(); }
-  /** Un cuarto de vuelta (con los botones o las flechas). */
+  /** (Fase 94) Mirar la pared de al lado: un cuarto de vuelta exacto, con un fundido (sin pasar por la diagonal). */
   girarPaso(dir) {
     if (!this.abierta || this.cerrando) return;
-    const meta = Math.round((this.th + dir * 90) / PASO) * PASO;
-    this.vel = 0;
-    if (reducido()) { this.th = meta; this.sucio = true; }
-    else this.tw = { th0: this.th, th1: meta, t0: performance.now(), ms: 640 };
+    const ahora = performance.now();
+    if (ahora - (this._tPaso || 0) < 240) return;
+    this._tPaso = ahora;
+    this.vel = 0; this.tw = null;
+    this._fundido(dir);
+    this.th = norm(Math.round(this.th / 90) * 90 + dir * 90);
+    this._preparar([0, 90, 270, 180]);
+    this.sucio = true;
+    try { this._dibujar(ahora); this._ultimo = ahora; this.sucio = false; } catch (e) { /* nada */ }
     this.j.sonar?.("clic", { volumen: 0.35 });
+  }
+  /** La vista de antes se desvanece (corriéndose un poquito hacia donde giras) encima de la nueva. */
+  _fundido(dir) {
+    const a = this.antes;
+    if (!a || reducido()) return;
+    try {
+      a.width = this.cv.width; a.height = this.cv.height;
+      a.getContext("2d").drawImage(this.cv, 0, 0);
+      a.style.setProperty("--dir", String(dir));
+      a.classList.remove("va"); void a.offsetWidth; a.classList.add("va");
+    } catch (e) { /* nada */ }
   }
 
   /* ═══ Lo de la pantalla: el lienzo, el título, «Listo» y los botones para girar ═══ */
   _armar() {
     const b = (cls, t, al) => el("button.ca-3d-b." + cls, { type: "button", "aria-label": t, title: t, onClick: al }, [el("i", { html: ICO.girar })]);
     this.cv = el("canvas.ca-3d-lienzo", { "aria-hidden": "true" });
+    this.antes = el("canvas.ca-3d-antes", { "aria-hidden": "true" });
     this.espacio = new Espacio3d();
     this.tituloN = el("b", { text: "" });
-    this.cargaN = el("small.ca-3d-ayuda", { role: "status", "aria-live": "polite", text: "Toca para caminar · arrastra para mirar" });
+    this.cargaN = el("small.ca-3d-ayuda", { role: "status", "aria-live": "polite", text: "Toca para caminar · las flechas cambian de pared" });
     this.n = el("div.ca-3d", { role: "dialog", "aria-label": "El cuarto en 3D", tabindex: "-1" }, [
-      this.espacio.cv, this.cv,
+      this.espacio.cv, this.cv, this.antes,
       el("div.ca-3d-arriba", {}, [
         el("div.ca-3d-t", {}, [this.tituloN, this.cargaN]),
         el("button.ca-3d-listo", { type: "button", onClick: () => this.cerrar() }, [el("span", { text: "Listo" })]),
@@ -242,7 +263,8 @@ export class Vista3D {
       // Girar con los dos dedos (como una perilla) y moverse con su punto de en medio.
       const ang = Math.atan2(b.y - a.y, b.x - a.x);
       let dA = ((ang - P0.a0) * 180) / Math.PI; dA = ((dA + 540) % 360) - 180;
-      if (Math.abs(dA) > 6 || P0.gira) { P0.gira = true; this.th = P0.th0 - dA; }
+      // (Fase 94) Girar los dos dedos como perilla cambia de pared (una vez por gesto), sin ángulos de en medio.
+      if (!P0.gira && Math.abs(dA) > 32) { P0.gira = true; this.girarPaso(dA > 0 ? -1 : 1); }
       this._arrastrarVista(m[0] - P0.m[0], m[1] - P0.m[1]); P0.m = m;
       this.sucio = true;
       return;
@@ -251,7 +273,7 @@ export class Vista3D {
     if (!A || A.id !== e.pointerId) return;
     if (!A.mov && Math.hypot(e.clientX - A.x0, e.clientY - A.y0) > 8) A.mov = true;
     if (!A.mov) return;
-    if (A.gira) this.th = A.th0 + (e.clientX - A.x0) * this._gpp();
+    if (A.gira) { if (!A.giro && Math.abs(e.clientX - A.x0) > 60) { A.giro = true; this.girarPaso(e.clientX > A.x0 ? 1 : -1); } }
     else this._arrastrarVista(e.clientX - px, e.clientY - py);
     this.sucio = true;
   }
@@ -287,7 +309,7 @@ export class Vista3D {
         return;
       }
       if (h.tipo === "puerta") { this.libre = false; j.puertasN?.tocar(h.ref); return; }
-      if (h.tipo === "obj" && j.objs.get(h.ref.o.id) === h.ref) { this.libre = false; j._toqueXY = null; j._tocarObj(h.ref); return; }
+      if (h.tipo === "obj" && j.objs.get(h.ref.o.id) === h.ref) { this.libre = false; j._toqueXY = null; this._tocado = { id: h.ref.o.id, t: performance.now() }; j._tocarObj(h.ref); return; }
     }
     const p = this._alPiso(x, y);
     if (!p) return;
@@ -378,7 +400,7 @@ export class Vista3D {
     const tq = Math.round(this.th / PASO) * PASO;
     for (const { r, g0, f } of this._vol) {
       const m = this.vistas.get(this._clave(r));
-      for (let i = 0; i < 16; i++) for (const s of [1, -1]) {
+      for (let i = 0; i < 4; i++) for (const s of [1, -1]) {
         const q = norm(tq + s * i * PASO), g = norm(f ? g0 - q : g0 + q);
         if (!m || !m.has(g)) { this._vistaEn(r, g, g0, f); return; }
       }
@@ -416,6 +438,7 @@ export class Vista3D {
       if (est !== this._estAyuda) { this._estAyuda = est; this._ayuda(); }
     }
     if (ahora - (this._tRell || 0) > 400) { this._tRell = ahora; this._rellenar(); this._ayuda(); }
+    if (ahora - (this._tViva || 0) > 120) { this._tViva = ahora; this._vivas(ahora); }
   }
   _avanzar(ahora, dt) {
     if (this.tw) {
@@ -447,8 +470,45 @@ export class Vista3D {
     this.foco = [this.foco[0] + dx * f, this.foco[1] + dz * f];
     return true;
   }
+  /** (Fase 94) El lado de un objeto de código que se ve desde la cámara (null si no gira). */
+  _gCod(r) {
+    const d = r.d;
+    if (!d.codigo?.juego || d.noGira) return null;
+    const g0 = this.j._giro(d, r.o), TQ = Math.round(this.th / 90) * 90;
+    return norm(Math.round((r.o.f ? g0 - TQ : g0 + TQ) / 90) * 90);
+  }
+  /** (Fase 94) Los objetos de código del cuarto se ven como están de verdad: se le pide su foto al objeto vivo (de a
+   *  uno): al cambiar de pared, justo después de tocarlo, seguido mientras está funcionando y, si no, de vez en cuando. */
+  _vivas(ahora) {
+    const j = this.j, cod = j.codigo;
+    if (!cod?.fotoViva || this._pidiendo || this.cerrando) return;
+    let mejor = null, pm = 0;
+    for (const r of j.objs.values()) {
+      const d = r.d;
+      if (r.o.c !== this.c || d.codigo?.tipo !== "html" || r.n?.hidden) continue;
+      const id = r.o.id, g = this._gCod(r), v = this.vivas.get(id), it = this._intentos.get(id), desde = ahora - (it?.t || 0);
+      const toque = this._tocado?.id === id ? ahora - this._tocado.t : 1e9;
+      let p = 0;
+      if (toque < 1600 && desde > 160) p = 5;
+      else if ((!v || v.g !== g) && (!it || it.g !== g || desde > 2500)) p = 4;
+      else if (cod.anda?.(id) && desde > 300) p = 3;
+      else if (desde > 5000) p = 1;
+      if (p > pm) { pm = p; mejor = [r, g]; }
+    }
+    if (!mejor) return;
+    const [r, g] = mejor, id = r.o.id;
+    this._pidiendo = true;
+    this._intentos.set(id, { g, t: ahora });
+    cod.fotoViva(id, g).then((url) => new Promise((ok) => {
+      if (!url || !this.abierta) return ok();
+      const im = new Image();
+      im.onload = () => { if (this.abierta) { this.vivas.set(id, { g, im }); this.sucio = true; } ok(); };
+      im.onerror = () => ok();
+      im.src = url;
+    })).catch(() => {}).finally(() => { this._pidiendo = false; });
+  }
   _ayuda() {
-    const t = this._faltan > 0 ? "Preparando la vuelta…" : this.libre ? "Toca el botón de en medio para verte" : "Toca para caminar · arrastra para mirar";
+    const t = this._faltan > 0 ? "Preparando la vuelta…" : this.libre ? "Toca el botón de en medio para verte" : "Toca para caminar · las flechas cambian de pared";
     if (this.cargaN && this.cargaN.textContent !== t) this.cargaN.textContent = t;
     this.cargaN?.classList.toggle("cargando", this._faltan > 0);
   }
@@ -777,7 +837,12 @@ export class Vista3D {
     // (ax, ay): el punto de la imagen que va en su lugar; (bx, by): dónde empieza el dibujo de siempre en la imagen.
     let v = null, ax = 0, ay = 0, bx = 0, by = 0, img = null, girada = false;
     // (Fase 92) Un objeto de juego que gira: el lado que se ve desde la cámara (su giro más el del cuarto).
-    if (d.propio) { const TQ = Math.round(this.th / PASO) * PASO, g0 = this.j._giro(d, o); v = (d.vistaEn && d.vistaEn(norm(o.f ? g0 - TQ : g0 + TQ))) || d.vista?.(); if (v) { ax = v.w / 2; ay = v.h - bajo; by = v.h - d.h; bx = (v.w - d.w) / 2; } }
+    if (d.propio) {
+      // (Fase 94) Un objeto de código vivo: su foto de ahorita (prendido, apagado, lavando…) del lado que se ve.
+      const TQ = Math.round(this.th / PASO) * PASO, g0 = this.j._giro(d, o), vv = this.vivas.get(o.id);
+      v = vv && vv.g === this._gCod(r) ? { cv: vv.im, w: d.w, h: d.h } : (d.vistaEn && d.vistaEn(norm(o.f ? g0 - TQ : g0 + TQ))) || d.vista?.();
+      if (v) { ax = v.w / 2; ay = v.h - bajo; by = v.h - d.h; bx = (v.w - d.w) / 2; }
+    }
     else if (r.vg && !colgado) { v = r.vg; ax = v.ax; ay = v.ay; girada = true; }
     else {
       v = vistaFrenteYa(d, e, C);

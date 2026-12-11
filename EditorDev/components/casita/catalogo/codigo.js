@@ -50,7 +50,8 @@ var q=cl.querySelectorAll("script,iframe,video,audio,object,embed,link[rel=style
 for(var z=0;z<mo.length;z++)mo[z].removeAttribute("data-casita-oculta");var oc2=cl.querySelectorAll("[data-casita-oculta]");for(var z2=0;z2<oc2.length;z2++)oc2[z2].parentNode.removeChild(oc2[z2]);
 var tw=document.createTreeWalker(cl,128),cm=[];while(tw.nextNode())cm.push(tw.currentNode);for(var k=0;k<cm.length;k++)cm[k].parentNode.removeChild(cm[k]);
 var x=new XMLSerializer().serializeToString(cl);
-avisa({casitaFoto:id,svg:'<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+Hh+'"><foreignObject x="0" y="0" width="'+W+'" height="'+Hh+'">'+x+'</foreignObject></svg>',w:W,h:Hh});
+var an=false;try{var A2=api();an=!!(A2&&typeof A2.isRunning==="function"&&A2.isRunning())}catch(e){}
+avisa({casitaFoto:id,anda:an,svg:'<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+Hh+'"><foreignObject x="0" y="0" width="'+W+'" height="'+Hh+'">'+x+'</foreignObject></svg>',w:W,h:Hh});
 }catch(e){avisa({casitaFoto:id,error:String(e)})}}
 addEventListener("message",function(ev){var m=ev.data||{};if(ev.source!==P)return;
 if(m.casita==="foto")foto(m.id,m.giro);
@@ -175,7 +176,7 @@ function aImagen(url, w, h, c = null) {
 }
 
 /** Pide la foto a un marco (que ya cargó). */
-function pedirFoto(f, espera = 0, giro = undefined) {
+function pedirFoto(f, espera = 0, giro = undefined, info = null) {
   return new Promise((ok) => {
     const q = DE_MARCO.get(f.contentWindow) || {};
     const id = Math.random().toString(36).slice(2);
@@ -183,6 +184,7 @@ function pedirFoto(f, espera = 0, giro = undefined) {
     q.foto = (m) => {
       if (m.casitaFoto !== id) return;
       clearTimeout(fin);
+      if (info) info.anda = !!m.anda;
       if (!m.svg || m.svg.length > 4_000_000) return ok(null);
       ok("data:image/svg+xml;charset=utf-8," + encodeURIComponent(m.svg));
     };
@@ -314,6 +316,20 @@ export function conectarCodigo({ estado, graficosBajos, foto }) {
     avisar: (id, toque = false) => mandar(id, toque),
     /** (Fase 93) Que haga lo suyo (start/stop de una lavadora). */
     accion: (id) => { const v = VIVOS.get(id); if (v?.listo) try { v.f.contentWindow.postMessage({ casita: "accion" }, "*"); } catch (e) { /* nada */ } },
+    /** (Fase 94) Para el 3D: la foto de ahorita del objeto vivo (desde el lado `g`, si gira). Al acabar, `avisarTodos`
+     *  lo regresa a su giro de siempre. */
+    fotoViva: async (id, g) => {
+      const v = VIVOS.get(id);
+      if (!v?.listo || !v.f.isConnected) return null;
+      const d = v.d, info = {}, gira = typeof g === "number" && d.codigo.juego && !d.noGira;
+      const s = await pedirFoto(v.f, 0, gira ? g : undefined, info);
+      v.anda = !!info.anda;
+      if (!s) return null;
+      const cj = d.codigo.lienzo ? d.codigo.caja || { x: 0, y: 0, w: LIENZO, h: LIENZO } : null;
+      return (await aImagen(s, d.w, d.h, cj))?.url || null;
+    },
+    /** (Fase 94) ¿Está funcionando (la lavadora lavando)? Lo que dijo en su última foto. */
+    anda: (id) => !!VIVOS.get(id)?.anda,
     /** Cambió algo de todos (la noche): que todos se enteren. */
     avisarTodos: () => { for (const id of VIVOS.keys()) mandar(id, false); },
     /** Apagar todo lo vivo (al cerrar la casita). */

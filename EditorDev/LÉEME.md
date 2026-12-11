@@ -1653,6 +1653,19 @@ están el librito, el editor (`/EditorDev/`), la casita y el servidor (`/api/…
 - **Lo que venga fuera de la página no se ve**: si el archivo trae una explicación antes de `<!DOCTYPE>` o ``` al
   final (como al copiarlo de una IA), sólo se usa de `<!DOCTYPE` a `</html>`.
 
+### Fase 94: el 3D de cuatro direcciones (y el isométrico, archivado)
+
+- **El 3D isométrico se archivó**: el que se abría en diagonal (45 grados) y se giraba libre quedó tal cual en
+  `components/casita/archivo/3d-isometrico/` (con su LÉEME que explica cómo volver a usarlo con un solo cambio en
+  `index.js`). El juego ya no lo carga.
+- **El 3D nuevo mira siempre de frente**, con la misma cámara de la casita de siempre: se abre de frente y sólo cambia
+  de pared en cuartos de vuelta exactos (0, 90, 180 y 270 grados), con un fundido suavecito; nunca pasa por la diagonal.
+  Las flechas de abajo, las del teclado, girar dos dedos como perilla (una pared por gesto) o arrastrar con el botón
+  derecho del mouse cambian de pared. Un dedo sigue moviendo la vista, y «Listo» regresa al cuarto de siempre.
+- **Los objetos tienen acción en el 3D**: al tocar un objeto de código (la lavadora, la tele…) hace lo suyo, y en el 3D
+  se ve como está de verdad: el 3D le pide su foto al objeto vivo (del lado que se ve), justo después de tocarlo, seguido
+  mientras está funcionando y, si no, de vez en cuando. Al cerrar el 3D cada objeto regresa a su giro.
+
 ## Cómo está hecho
 
 ```

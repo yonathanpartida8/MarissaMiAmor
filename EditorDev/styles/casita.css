@@ -2187,6 +2187,11 @@ html.ca-abierta .jt-capa, html.ca-abierta .jt-capa > .jt-secpanel { background: 
 .ca-3d-fondo { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 .ca-3d-lienzo { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
 .ca-3d-lienzo:active { cursor: grabbing; }
+/* (Fase 94) Al cambiar de pared: la vista de antes se desvanece encima de la nueva, corriéndose un poquito. */
+.ca-3d-antes { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; opacity: 0; }
+.ca-3d-antes.va { animation: ca3dAntes .38s cubic-bezier(.3,.7,.3,1) forwards; }
+@keyframes ca3dAntes { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateX(calc(var(--dir, 1) * -7%)) scale(.985); } }
+@media (prefers-reduced-motion: reduce) { .ca-3d-antes.va { animation: none; } }
 .ca-3d-arriba { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 0; pointer-events: none; }
 .ca-3d-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 7px 14px 8px; border-radius: 18px; background: rgba(255, 255, 255, .82); box-shadow: 0 4px 14px rgba(110, 50, 90, .12); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
 .ca-3d-t b { font-family: inherit; font-weight: 800; font-size: 15px; line-height: 1.15; color: var(--ca-tinta); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
