@@ -776,7 +776,8 @@ export class Vista3D {
     const d = r.d, o = r.o, e = o.e || {}, C = colorDe(d, e), bajo = colgado ? 0 : (hondura(d) * E) / 2;
     // (ax, ay): el punto de la imagen que va en su lugar; (bx, by): dónde empieza el dibujo de siempre en la imagen.
     let v = null, ax = 0, ay = 0, bx = 0, by = 0, img = null, girada = false;
-    if (d.propio) { v = d.vista?.(); if (v) { ax = v.w / 2; ay = v.h - bajo; by = v.h - d.h; bx = (v.w - d.w) / 2; } }
+    // (Fase 92) Un objeto de juego que gira: el lado que se ve desde la cámara (su giro más el del cuarto).
+    if (d.propio) { const TQ = Math.round(this.th / PASO) * PASO, g0 = this.j._giro(d, o); v = (d.vistaEn && d.vistaEn(norm(o.f ? g0 - TQ : g0 + TQ))) || d.vista?.(); if (v) { ax = v.w / 2; ay = v.h - bajo; by = v.h - d.h; bx = (v.w - d.w) / 2; } }
     else if (r.vg && !colgado) { v = r.vg; ax = v.ax; ay = v.ay; girada = true; }
     else {
       v = vistaFrenteYa(d, e, C);

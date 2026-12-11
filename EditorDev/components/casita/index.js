@@ -191,6 +191,7 @@ export class Casita {
         if (!this.vivo) return;
         for (const r of this.objs.values()) {
           if (r.d.k !== k) continue;
+          this._codigoClases(r);
           // (Fase 91) Si ya se supo su forma de verdad, toma su tamaño.
           if (parseFloat(r.n.style.width) !== r.d.w) { r.n.style.width = r.d.w + "px"; r.n.style.height = r.d.h + "px"; reencajar(r.n); this._colocar(r); }
           this._dibujarObj(r, r.o);
@@ -1155,12 +1156,26 @@ export class Casita {
     if (d.dom) n.append(d.dom());
     // (Fase 90) Lo de código: su material (vidrio, decoración, mueble) y su brillo se notan.
     if (d.codigo) { n.classList.add("codigo", "cod-" + d.codigo.material); if (d.codigo.brillo) { n.classList.add("cod-brilla"); n.style.setProperty("--cod-brillo", d.codigo.brillo); } }
+    if (d.codigo) queueMicrotask(() => this._codigoClases(r));
     // La luz del sol que entra por la ventana (con su polvito) y el brillo de las lámparas de noche.
     if (d.rayo) n.prepend(el("i.ca-rayo", {}, [el("i.ca-polvito")]));
     if (d.brilla) { r.glow = el("i.ca-brillo", { style: { width: d.brilla.r * 2 + "px", height: d.brilla.r * 2 + "px", "--c": d.brilla.c || "#ffd68c" } }); this.mundo.append(r.glow); }
     this.mundo.append(n);
     if (d.k === "reloj") this._ponerReloj(n);
     return r;
+  }
+  /** (Fase 92) Un objeto de código que se prende (como la tele): su halo de luz y su brillo de noche (si aún no lo tenía). */
+  _codigoClases(r) {
+    const c = r.d.codigo;
+    if (!c || !r.n) return;
+    r.n.classList.toggle("cod-juego", !!c.juego);
+    r.n.classList.toggle("cod-enciende", !!c.enciende);
+    if (c.luz) r.n.style.setProperty("--cod-luz", c.luz);
+    if (r.d.brilla && !r.glow && this.mundo) {
+      r.glow = el("i.ca-brillo", { style: { width: r.d.brilla.r * 2 + "px", height: r.d.brilla.r * 2 + "px", "--c": r.d.brilla.c || "#ffd68c" } });
+      this.mundo.append(r.glow);
+      if (r.n.isConnected) { this._colocar(r); this._estadoClases(r); }
+    }
   }
   _dibujarObj(r, o) {
     const C = colorDe(r.d, o.e);

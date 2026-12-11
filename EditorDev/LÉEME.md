@@ -1621,6 +1621,23 @@ están el librito, el editor (`/EditorDev/`), la casita y el servidor (`/api/…
   ancho de su forma. Su foto (3D y «Acomodar») se recorta igual.
 - El nombre sale de su `<title>` sin la descripción: «Televisor 3D · Objeto para juego» → «Televisor 3D».
 
+### Fase 92: los objetos de código completos, con luz, con sus lados en 3D y para verlos en grande
+
+- **Arreglado: la foto de un objeto HTML salía mal o no salía.** (1) Un comentario con dobles guiones
+  (`<!-- ---- -->`, como los del televisor) rompía la foto, así que se veía otra cosa; ahora se quitan los
+  comentarios antes de la foto. (2) Las caras de atrás de lo hecho en 3D con CSS (`backface-visibility: hidden`) se
+  pintaban encima: de frente se veía la espalda; ahora el ayudante mide hacia dónde mira cada cara y deja sólo las que
+  se ven. (3) La foto con el objeto girado ya no espera un cuadro de animación (el marco escondido no los recibe).
+  Nunca se ve su interfaz de controles: arranca como `?game=1`.
+- **En 360 cambia de lado**: un objeto de juego que gira saca su foto desde 8 lados (cada 45°). En el cuarto en 3D se
+  ve el lado que da a la cámara (su giro más el del cuarto), y en la casita, cuando no está vivo, su foto del lado al
+  que lo giraste.
+- **Toma la luz del juego**: de tarde, tibio; de noche, más oscuro como lo demás (y apagado, todavía más). Lo que se
+  prende (como la tele: tiene `on`/`off`) es luz: tiene su halo de su color mientras está prendido, un destello al
+  prenderlo, y de noche alumbra alrededor y no se oscurece.
+- **Verlo en grande en «Acomodar»**: cada objeto de código trae su botón «Ver»: una ventanita con el objeto vivo y,
+  si se puede, «Apagar/Prender», «Girar» (45°) y «Dar la vuelta» (gira solito), más «Ponerlo aquí».
+
 ## Cómo está hecho
 
 ```

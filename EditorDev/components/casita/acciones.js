@@ -184,6 +184,8 @@ export const ACCIONES = {
     const m = d.codigo.material;
     j.sonar(m === "vidrio" ? "campanita" : m === "mueble" ? "tok" : "pop", { volumen: 0.7 });
     if (on && d.codigo.brillo) j.particulas("brillo", o, 0, -Math.round(d.h * 0.6), 4);
+    // (Fase 92) Al prender: un destello de luz que se abre (y luego su halo se queda mientras esté prendido).
+    if (on && n) { n.classList.remove("cod-prende"); void n.offsetWidth; n.classList.add("cod-prende"); setTimeout(() => n.classList.remove("cod-prende"), 900); }
   },
   // (Fase 69) El organizador: al tocarlo se abren (o se cierran) sus puertitas; abierto, sale su hojita para sacar u ordenar.
   guarda(j, o) {

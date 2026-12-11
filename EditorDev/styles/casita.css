@@ -2237,3 +2237,37 @@ html.ca-abierta .jt-capa, html.ca-abierta .jt-capa > .jt-secpanel { background: 
 .ca-pedazo { pointer-events: none !important; }
 .ca-pedazo > .ca-codigo > iframe { display: none; }
 @media (prefers-reduced-motion: reduce) { .ca-codigo > .cod-destello, .ca-obj.codigo .cod-espera { animation: none !important; } }
+
+/* ── Fase 92: la luz de los objetos de código ───────────────────────────────────────────────────────────
+   Toman la luz del cuarto (de tarde, tibios; de noche y con la luz apagada, más oscuros, como lo demás), y lo que se
+   prende (la tele) tiene su halo de luz mientras está prendido, un destello al prenderse, y de noche alumbra. */
+.ca-mundo.tarde .ca-obj.codigo > :is(.ca-obj-arte, .ca-codigo) { filter: sepia(.12) saturate(1.06) brightness(.98); }
+.ca-mundo.noche .ca-obj.codigo > :is(.ca-obj-arte, .ca-codigo) { filter: brightness(.8) saturate(.88); }
+.ca-mundo.noche .ca-obj.codigo.e-apagado > :is(.ca-obj-arte, .ca-codigo) { filter: brightness(.7) saturate(.8); }
+/* Prendido, lo que alumbra no se oscurece (es luz). */
+.ca-mundo.noche .ca-obj.cod-enciende:not(.e-apagado) > :is(.ca-obj-arte, .ca-codigo) { filter: brightness(1.05) saturate(1.05) drop-shadow(0 0 6px var(--cod-luz, #9fd8ff)); }
+.ca-obj.cod-enciende > .ca-codigo::before { content: ""; position: absolute; left: -35%; right: -35%; top: -25%; bottom: -10%; z-index: -1; border-radius: 50%; pointer-events: none; background: radial-gradient(closest-side, color-mix(in srgb, var(--cod-luz, #9fd8ff) 42%, transparent), transparent); opacity: 0; transition: opacity .5s ease; }
+.ca.fx1 .ca-obj.cod-enciende:not(.e-apagado) > .ca-codigo::before { opacity: .55; animation: caCodLuz 3.2s ease-in-out infinite; }
+.ca.fx1 .ca-mundo.noche .ca-obj.cod-enciende:not(.e-apagado) > .ca-codigo::before { opacity: 1; }
+@keyframes caCodLuz { 50% { transform: scale(1.06); filter: brightness(1.12); } }
+/* El destello al prender. */
+.ca-obj.cod-prende > .ca-codigo::after { content: ""; position: absolute; left: -20%; right: -20%; top: -20%; bottom: 0; border-radius: 50%; pointer-events: none; background: radial-gradient(closest-side, rgba(255, 255, 255, .95), color-mix(in srgb, var(--cod-luz, #9fd8ff) 60%, transparent) 45%, transparent); mix-blend-mode: screen; animation: caCodPrende .85s ease-out forwards; }
+@keyframes caCodPrende { 0% { opacity: 0; transform: scale(.4); } 18% { opacity: 1; } 100% { opacity: 0; transform: scale(1.35); } }
+@media (prefers-reduced-motion: reduce) { .ca-obj.cod-enciende > .ca-codigo::before { animation: none !important; } .ca-obj.cod-prende > .ca-codigo::after { animation-duration: .01s; } }
+/* (Fase 92) «Ver» en «Acomodar» y la ventanita para ver un objeto de código en grande. */
+.ca-cat-ver { position: absolute; right: 6px; bottom: 6px; padding: 4px 9px; border-radius: 999px; background: #fff; color: #c0396b; font: 800 11px/1 Nunito, system-ui, sans-serif; box-shadow: 0 2px 6px rgba(120, 40, 80, .25); cursor: pointer; }
+.ca-cat-b { position: relative; }
+.ca-ver-cod { position: fixed; inset: 0; z-index: 9000; display: grid; place-items: center; padding: 16px; background: rgba(40, 18, 46, .55); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); animation: caVerEntra .25s ease-out; }
+.ca-ver-tarjeta { display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: min(420px, 100%); padding: 18px 18px 16px; border-radius: 26px; background: #fffaf6; box-shadow: 0 24px 60px rgba(40, 10, 40, .45); }
+.ca-ver-t { font: 800 18px/1.2 Nunito, system-ui, sans-serif; color: #3b2a3f; text-align: center; }
+.ca-ver-sub { font: 600 12px/1.3 Nunito, system-ui, sans-serif; color: #8c6b80; text-align: center; }
+.ca-ver-escena { position: relative; display: grid; place-items: end center; margin: 6px 0 4px; border-radius: 20px; background: radial-gradient(circle at 50% 80%, #ffe6f0, #f7e9ff 55%, #efe4f7); overflow: hidden; }
+.ca-ver-escena > img { max-width: 86%; max-height: 86%; margin-bottom: 7%; }
+.ca-ver-objeto { position: relative; margin-bottom: 4%; overflow: visible; }
+.ca-ver-objeto > iframe { position: absolute; left: 0; top: 0; border: 0; pointer-events: none; }
+.ca-ver-botones { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.ca-ver-b { min-height: 40px; padding: 0 16px; border: 1px solid #f1c6d8; border-radius: 999px; background: #fff; color: #3b2a3f; font: 800 13px/1 Nunito, system-ui, sans-serif; cursor: pointer; }
+.ca-ver-b.primario { border: 0; background: linear-gradient(135deg, #e0558e, #f39a7c); color: #fff; box-shadow: 0 8px 18px -8px rgba(224, 85, 142, .9); }
+.ca-ver-b:active { transform: scale(.96); }
+@keyframes caVerEntra { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ca-ver-cod { animation: none; } }

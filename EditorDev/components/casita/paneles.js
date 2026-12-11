@@ -233,6 +233,8 @@ export function cajonCatalogo(j) {
       el("small", { text: d.n }),
       tags.length ? el("span.ca-cat-tags", {}, tags) : null,
       d.nuevo ? el("b.ca-cat-nuevo", { text: "Nuevo" }) : null,
+      // (Fase 92) Lo de código se puede ver en grande antes de ponerlo: vivo, prendiéndolo y dándole la vuelta.
+      d.codigo ? el("span.ca-cat-ver", { role: "button", tabindex: "0", "aria-label": `Ver ${d.n} en grande`, text: "Ver", onClick: (e) => { e.stopPropagation(); e.preventDefault(); import("./catalogo/codigo.js").then((m) => m.verCodigo(d, () => j.agregar(d.k))); }, onPointerdown: (e) => e.stopPropagation() }) : null,
     ].filter(Boolean));
     mini._cargar && (b._cargar = mini._cargar);
     // (Fase 73) Deslizar SIEMPRE desliza (de lado o hacia arriba y abajo): nunca saca nada sin querer. Para llevarla al

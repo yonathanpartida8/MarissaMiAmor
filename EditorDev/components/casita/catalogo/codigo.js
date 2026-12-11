@@ -39,22 +39,27 @@ function vivo(el){for(var x=el;x&&x.nodeType===1;x=x.parentElement){var s=getCom
 function nada(c){return !c||c==="transparent"||c==="rgba(0, 0, 0, 0)"}
 function pinta(el,s){var t=el.tagName.toLowerCase();if(t==="canvas"||t==="img"||t==="svg"||t==="video"||t==="picture")return true;if(s.backgroundImage!=="none"||!nada(s.backgroundColor)||s.boxShadow!=="none")return true;if(parseFloat(s.borderTopWidth)+parseFloat(s.borderLeftWidth)>0&&!nada(s.borderTopColor))return true;for(var c=el.firstChild;c;c=c.nextSibling)if(c.nodeType===3&&c.nodeValue.trim())return true;return false}
 function caja(){var b=document.body;if(!b)return null;var L=1e9,T=1e9,R=-1e9,B=-1e9,els=b.getElementsByTagName("*");for(var i=0;i<els.length&&i<4000;i++){var el=els[i];if(el.tagName.toLowerCase()!=="svg"&&el.closest&&el.closest("svg"))continue;var s=getComputedStyle(el);if(!pinta(el,s)||!vivo(el))continue;var r=el.getBoundingClientRect();if(r.width<1||r.height<1)continue;L=Math.min(L,r.left);T=Math.min(T,r.top);R=Math.max(R,r.right);B=Math.max(B,r.bottom)}return R>L&&B>T?{x:Math.max(0,L),y:Math.max(0,T),w:Math.min(innerWidth,R)-Math.max(0,L),h:Math.min(innerHeight,B)-Math.max(0,T)}:null}
-function foto(id){try{
+function foto(id,g){var a=api();if(typeof g==="number"&&a&&typeof a.setRotation==="function"){try{a.setSmooth&&a.setSmooth(false);a.setRotation(g);giro=g}catch(e){}setTimeout(function(){foto1(id)},40)}else foto1(id)}
+function ocultas(){var els=document.body?document.body.getElementsByTagName("*"):[],m=[];for(var i=0;i<els.length&&i<4000;i++){var el=els[i],s=getComputedStyle(el);if(s.backfaceVisibility!=="hidden"||s.position==="static")continue;var p=[],cs=["left:0;top:0","right:0;top:0","left:0;bottom:0"];for(var k=0;k<3;k++){var d=document.createElement("i");d.style.cssText="position:absolute;display:block;width:0;height:0;margin:0;padding:0;border:0;"+cs[k];el.appendChild(d);p.push(d)}var a=p[0].getBoundingClientRect(),b=p[1].getBoundingClientRect(),c=p[2].getBoundingClientRect();for(var k2=0;k2<3;k2++)el.removeChild(p[k2]);var cr=(b.left-a.left)*(c.top-a.top)-(b.top-a.top)*(c.left-a.left);if(cr<=0.5){el.setAttribute("data-casita-oculta","");m.push(el)}}return m}
+function foto1(id){try{
+var mo=ocultas();
 var W=innerWidth||300,Hh=innerHeight||300,cl=H.cloneNode(true),oc=document.querySelectorAll("canvas"),cc=cl.querySelectorAll("canvas");
 for(var i=0;i<oc.length&&i<cc.length;i++){try{var r=oc[i].getBoundingClientRect(),im=document.createElement("img");im.src=oc[i].toDataURL("image/png");im.setAttribute("style",(cc[i].getAttribute("style")||"")+";width:"+r.width+"px;height:"+r.height+"px");if(cc[i].className)im.setAttribute("class",cc[i].className);if(cc[i].id)im.id=cc[i].id;cc[i].parentNode.replaceChild(im,cc[i]);}catch(e){}}
 var q=cl.querySelectorAll("script,iframe,video,audio,object,embed,link[rel=stylesheet]");for(var j=0;j<q.length;j++)q[j].parentNode.removeChild(q[j]);
+for(var z=0;z<mo.length;z++)mo[z].removeAttribute("data-casita-oculta");var oc2=cl.querySelectorAll("[data-casita-oculta]");for(var z2=0;z2<oc2.length;z2++)oc2[z2].parentNode.removeChild(oc2[z2]);
+var tw=document.createTreeWalker(cl,128),cm=[];while(tw.nextNode())cm.push(tw.currentNode);for(var k=0;k<cm.length;k++)cm[k].parentNode.removeChild(cm[k]);
 var x=new XMLSerializer().serializeToString(cl);
 avisa({casitaFoto:id,svg:'<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+Hh+'"><foreignObject x="0" y="0" width="'+W+'" height="'+Hh+'">'+x+'</foreignObject></svg>',w:W,h:Hh});
 }catch(e){avisa({casitaFoto:id,error:String(e)})}}
 addEventListener("message",function(ev){var m=ev.data||{};if(ev.source!==P)return;
-if(m.casita==="foto")foto(m.id);
+if(m.casita==="foto")foto(m.id,m.giro);
 else if(m.casita==="estado"){H.setAttribute("data-on",m.on?"si":"no");H.setAttribute("data-noche",m.noche?"si":"no");if(m.toque){H.setAttribute("data-toque","");clearTimeout(t0);t0=setTimeout(function(){H.removeAttribute("data-toque")},450);}
 var a=api();if(a){
 try{if(typeof m.on==="boolean"&&m.on!==prendido){var ya=typeof a.isOn==="function"?!!a.isOn():prendido;if(ya!==m.on){if(m.on&&typeof a.on==="function")a.on();else if(!m.on&&typeof a.off==="function")a.off();else if(typeof a.toggle==="function")a.toggle();}prendido=m.on}}catch(e){}
 try{if(typeof m.giro==="number"&&m.giro!==giro&&typeof a.setRotation==="function"){var suave=giro!==null&&typeof a.setSmooth==="function";if(suave)a.setSmooth(true);a.setRotation(m.giro);giro=m.giro;if(suave)setTimeout(function(){try{a.setSmooth(false)}catch(e){}},900)}}catch(e){}}
 try{dispatchEvent(new CustomEvent("casita",{detail:{on:!!m.on,noche:!!m.noche,toque:!!m.toque,giro:m.giro||0}}))}catch(e){}}});
 H.setAttribute("data-on","si");
-function listo(){preparar();setTimeout(function(){preparar();var a=api();avisa({casitaListo:1,juego:!!a,gira:!!(a&&typeof a.setRotation==="function"),caja:caja(),vw:innerWidth,vh:innerHeight})},a0())}
+function listo(){preparar();setTimeout(function(){preparar();var a=api();avisa({casitaListo:1,juego:!!a,gira:!!(a&&typeof a.setRotation==="function"),enciende:!!(a&&(typeof a.on==="function"||typeof a.toggle==="function")),caja:caja(),vw:innerWidth,vh:innerHeight})},a0())}
 function a0(){return api()?480:40}
 if(document.readyState==="complete")listo();else addEventListener("load",listo);
 })();<\/script>`;
@@ -93,6 +98,12 @@ function aprender(d, m) {
     if (w !== d.w) { d.w = w; if (d.brilla) d.brilla.x = w / 2; d.codigo.otroTam = true; }
   }
   if (m.juego) d.codigo.juego = true;
+  // (Fase 92) Lo que se prende: su luz (un halo de su color) y, de noche, alumbra alrededor mientras esté prendido.
+  if (m.enciende && !d.codigo.enciende) {
+    d.codigo.enciende = true;
+    d.codigo.luz = d.codigo.brillo || "#9fd8ff";
+    if (!d.brilla) d.brilla = { x: d.w / 2, y: Math.round(d.h * 0.45), r: Math.round(Math.max(110, Math.max(d.w, d.h) * 1.3)), c: d.codigo.luz, propio: "!apagado" };
+  }
   if (m.gira && d.capa === "piso") d.noGira = false;
 }
 
@@ -153,7 +164,7 @@ function aImagen(url, w, h, c = null) {
 }
 
 /** Pide la foto a un marco (que ya cargó). */
-function pedirFoto(f, espera = 0) {
+function pedirFoto(f, espera = 0, giro = undefined) {
   return new Promise((ok) => {
     const q = DE_MARCO.get(f.contentWindow) || {};
     const id = Math.random().toString(36).slice(2);
@@ -165,7 +176,7 @@ function pedirFoto(f, espera = 0) {
       ok("data:image/svg+xml;charset=utf-8," + encodeURIComponent(m.svg));
     };
     DE_MARCO.set(f.contentWindow, q);
-    setTimeout(() => { try { f.contentWindow.postMessage({ casita: "foto", id }, "*"); } catch (e) { ok(null); } }, espera);
+    setTimeout(() => { try { f.contentWindow.postMessage({ casita: "foto", id, giro }, "*"); } catch (e) { ok(null); } }, espera);
   });
 }
 
@@ -205,8 +216,20 @@ async function fotoDe(d) {
     });
     if (!cargo) return null;
     // Un ratito para que dibuje (su canvas, su primera animación).
-    const svg = await pedirFoto(f, 650);
-    return svg ? await aImagen(svg, d.w, d.h, c.lienzo ? c.caja || { x: 0, y: 0, w: LIENZO, h: LIENZO } : null) : null;
+    const cj = c.lienzo ? c.caja || { x: 0, y: 0, w: LIENZO, h: LIENZO } : null, gira = c.juego && !d.noGira;
+    const svg = await pedirFoto(f, 650, gira ? 0 : undefined);
+    const fr = svg ? await aImagen(svg, d.w, d.h, cj) : null;
+    if (!fr) return null;
+    // (Fase 92) Un objeto de juego que gira: su foto desde cada lado (cada 45°), para el 3D y para cuando no está vivo.
+    if (gira) {
+      fr.angulos = { 0: fr.url };
+      for (const g of [45, 90, 135, 180, 225, 270, 315]) {
+        const s2 = await pedirFoto(f, 30, g);
+        const im = s2 ? await aImagen(s2, d.w, d.h, cj) : null;
+        if (im) fr.angulos[g] = im.url;
+      }
+    }
+    return fr;
   } finally { DE_MARCO.delete(f.contentWindow); caja.remove(); }
 }
 
@@ -249,7 +272,7 @@ async function encender(caja, n, id) {
       mandar(id, false);
       // Su foto de verdad, ya en la pantalla (lo que dibuja con su tiempo): la del 3D y la miniatura se ponen al día.
       const cj = d.codigo.lienzo ? d.codigo.caja || { x: 0, y: 0, w: LIENZO, h: LIENZO } : null;
-      if (!FOTOS.get(d.k)?.viva) setTimeout(() => { if (!f.isConnected) return; pedirFoto(f).then((s) => s && aImagen(s, d.w, d.h, cj)).then((im) => { if (im) { FOTOS.set(d.k, { ...im, viva: true }); alFoto(d.k); } }); }, 1200);
+      if (!FOTOS.get(d.k)?.viva) setTimeout(() => { if (!f.isConnected) return; pedirFoto(f).then((s) => s && aImagen(s, d.w, d.h, cj)).then((im) => { if (im) { const ya = FOTOS.get(d.k); FOTOS.set(d.k, { ...im, viva: true, angulos: ya?.angulos ? { ...ya.angulos, [giroVivo(id)]: im.url } : null }); alFoto(d.k); } }); }, 1200);
     },
   });
 }
@@ -261,6 +284,7 @@ function apagar(caja, n, id) {
   v.f.remove();
   n?.classList.remove("codigo-vivo");
 }
+const giroVivo = (id) => { const g = +estadoDe(id)?.giro || 0; return ((Math.round(g / 45) * 45) % 360 + 360) % 360; };
 /** Le cuenta al objeto vivo cómo está (prendido, de noche) y si lo acaban de tocar. */
 function mandar(id, toque) {
   const v = VIVOS.get(id);
@@ -284,9 +308,16 @@ export function conectarCodigo({ estado, graficosBajos, foto }) {
 }
 
 /* ── El dibujo de siempre: su foto (o un cartelito lindo mientras sale) ── */
-function arteDe(d) {
+/** (Fase 92) La foto desde un ángulo (la más cercana que haya). */
+function fotoEn(F, g) {
+  if (!F) return null;
+  if (!F.angulos) return F.url;
+  const a = ((Math.round(g / 45) * 45) % 360 + 360) % 360;
+  return F.angulos[a] || F.angulos[0] || F.url;
+}
+function arteDe(d, e) {
   const w = d.w, h = d.h, F = FOTOS.get(d.k);
-  const url = d.codigo.tipo === "svg" ? rutaAUrl(d.codigo.ruta) : F?.url;
+  const url = d.codigo.tipo === "svg" ? rutaAUrl(d.codigo.ruta) : fotoEn(F, +e?.giro || 0);
   if (url) return `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true"><image class="cod-foto" href="${url.replace(/"/g, "%22")}" x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet"/></svg>`;
   const r = Math.min(18, w / 5, h / 5), c = d.codigo.brillo || "#ff9ec7";
   return `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true"><defs><linearGradient id="codg-${d.k}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="${c}" stop-opacity=".55"/></linearGradient></defs><rect class="cod-espera" x="2" y="2" width="${w - 4}" height="${h - 4}" rx="${r}" fill="url(#codg-${d.k})" stroke="${c}" stroke-width="2" stroke-dasharray="6 5"/><path d="M${w / 2} ${h / 2 - 12}c1.6 7 4 9.4 11 11-7 1.6-9.4 4-11 11-1.6-7-4-9.4-11-11 7-1.6 9.4-4 11-11z" fill="${c}"/></svg>`;
@@ -326,7 +357,9 @@ function registrar(o) {
   else { d.pesado = true; if (h > w * 1.6) d.volcable = true; if (o.encima != null) d.tope = Math.max(0, Math.min(h - 8, +o.encima)); }
   // Brilla: con su color (y de noche alumbra alrededor mientras esté prendido).
   if (o.brillo) d.brilla = { x: w / 2, y: Math.round(h * 0.45), r: Math.round(Math.max(90, Math.max(w, h) * 1.15)), c: o.brillo, propio: "!apagado" };
-  d.arte = () => arteDe(d);
+  d.arte = (e) => arteDe(d, e);
+  // (Fase 92) En el 3D: la foto del lado que se ve desde la cámara.
+  d.vistaEn = (g) => { const u = fotoEn(FOTOS.get(k), g); return u ? { url: u, w: d.w, h: d.h } : null; };
   d.vista = () => { const F = FOTOS.get(k); return F ? { url: F.url, w, h } : null; };
   // Lo vivo (sólo los .html): su marco va encima del dibujo; el brillito del vidrio, encima de todo.
   d.dom = () => {
@@ -340,6 +373,63 @@ function registrar(o) {
   CATALOGO[k] = d;
   sacarFoto(d);
   return true;
+}
+
+/**
+ * (Fase 92) VER EN GRANDE: el objeto vivo en una ventanita, con lo que se le puede hacer (prender, girar, darle la
+ * vuelta entera) antes de ponerlo en la casa. `poner` lo pone en el cuarto.
+ */
+export async function verCodigo(d, poner) {
+  document.querySelector(".ca-ver-cod")?.remove();
+  const c = d.codigo, B = Math.max(180, Math.min(300, innerWidth - 90, innerHeight - 320));
+  const capa = Object.assign(document.createElement("div"), { className: "ca-ver-cod" });
+  capa.setAttribute("role", "dialog"); capa.setAttribute("aria-modal", "true"); capa.setAttribute("aria-label", d.n);
+  const tarjeta = Object.assign(document.createElement("div"), { className: "ca-ver-tarjeta" });
+  const tit = Object.assign(document.createElement("b"), { className: "ca-ver-t", textContent: d.n });
+  const sub = Object.assign(document.createElement("small"), { className: "ca-ver-sub", textContent: { vidrio: "Vidrio: se rompe si se cae", decoracion: "Decoración: se patea y se puede romper", mueble: "Mueble: pesado, no se rompe" }[c.material] || "" });
+  const escena = Object.assign(document.createElement("div"), { className: "ca-ver-escena" });
+  escena.style.width = escena.style.height = B + "px";
+  const fila = Object.assign(document.createElement("div"), { className: "ca-ver-botones" });
+  const boton = (t, al, clase = "") => { const x = Object.assign(document.createElement("button"), { type: "button", className: "ca-ver-b " + clase, textContent: t }); x.addEventListener("click", al); fila.append(x); return x; };
+  tarjeta.append(tit, sub, escena, fila);
+  capa.append(tarjeta);
+  // Dentro de la casita (que va encima de todo lo demás); ya en la página, para que su marco tenga ventana.
+  (document.querySelector(".jt-capa.ver") || document.querySelector(".ca") || document.body).append(capa);
+  let f = null, on = true, giro = 0, vuelta = 0, tVuelta = 0;
+  const cerrar = () => { clearInterval(tVuelta); if (f) DE_MARCO.delete(f.contentWindow); capa.remove(); removeEventListener("keydown", tecla, true); };
+  const tecla = (e) => { if (e.key === "Escape") { e.stopPropagation(); cerrar(); } };
+  addEventListener("keydown", tecla, true);
+  capa.addEventListener("click", (e) => { if (e.target === capa) cerrar(); });
+  const mandarVer = () => { try { f?.contentWindow.postMessage({ casita: "estado", on, noche: false, giro }, "*"); } catch (e) { /* nada */ } };
+  // El objeto: un .svg es su dibujo; un .html, vivo en su marco aislado, del tamaño de la escena.
+  if (c.tipo === "svg") {
+    const im = Object.assign(document.createElement("img"), { src: rutaAUrl(c.ruta), alt: "" });
+    escena.append(im);
+  } else {
+    const texto = await textoDe(c.ruta);
+    if (sinTamano(texto)) c.lienzo = LIENZO;
+    oir();
+    const k = Math.min(B / d.w, B / d.h), cara = { ...d, w: Math.round(d.w * k), h: Math.round(d.h * k) };
+    f = marco(cara, paginaDe(texto, c.ruta), "ca-ver-marco", c.lienzo);
+    const caja = Object.assign(document.createElement("div"), { className: "ca-ver-objeto" });
+    caja.style.width = cara.w + "px"; caja.style.height = cara.h + "px";
+    caja.append(f);
+    escena.append(caja);
+    if (!c.lienzo) { f.style.width = d.w + "px"; f.style.height = d.h + "px"; f.style.transformOrigin = "0 0"; f.style.transform = `scale(${k})`; }
+    DE_MARCO.set(f.contentWindow, { listo: (m) => { aprender(d, m); if (c.lienzo) encajar(f, { ...cara, codigo: c }); mandarVer(); } });
+  }
+  if (c.enciende || (c.juego && c.tipo === "html")) { const b = boton("Apagar", () => { on = !on; b.textContent = on ? "Apagar" : "Prender"; mandarVer(); }); }
+  if (c.juego && !d.noGira) {
+    boton("Girar", () => { giro = (giro + 45) % 360; mandarVer(); });
+    const v = boton("Dar la vuelta", () => {
+      if (tVuelta) { clearInterval(tVuelta); tVuelta = 0; v.textContent = "Dar la vuelta"; return; }
+      v.textContent = "Parar";
+      tVuelta = setInterval(() => { vuelta = (vuelta + 3) % 360; giro = vuelta; mandarVer(); }, 33);
+    });
+  }
+  boton("Ponerlo aquí", () => { cerrar(); poner?.(); }, "primario");
+  boton("Cerrar", cerrar);
+  fila.querySelector(".primario")?.focus();
 }
 
 /** (Fase 91) Lo vivo dentro de un objeto, otra vez a su medida (cuando cambió su tamaño). */
