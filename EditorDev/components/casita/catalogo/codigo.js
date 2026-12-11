@@ -31,16 +31,17 @@ const sinMov = () => typeof matchMedia === "function" && matchMedia("(prefers-re
    transiciones), se prende y se apaga con la casita (on/off) y gira con ella (setRotation). Además mide lo que de
    verdad dibuja (su caja) para que quepa en el objeto aunque esté hecho para una pantalla grande. */
 const AYUDANTE = `<script>window.CASITA={juego:true,version:1};(function(){
-var P=parent,H=document.documentElement,A=null,giro=null,prendido=null,t0=0,FN=["hideUI","setRotation","on","off","toggle","isOn","setSmooth","setScale","setPosition"];
+var P=parent,H=document.documentElement,A=null,giro=null,prendido=null,t0=0,FN=["hideUI","setRotation","on","off","toggle","isOn","setSmooth","setScale","setPosition","start","stop","isRunning","setInteractive"];
 function avisa(m){try{P.postMessage(m,"*")}catch(e){}}
 function api(){if(A)return A;var c=window.OBJETO;if(c&&typeof c==="object")return A=c;var ks=Object.keys(window);for(var i=0;i<ks.length;i++){try{var v=window[ks[i]];if(!v||typeof v!=="object"||v===window||v===document||v.nodeType||v===window.CASITA)continue;var n=0;for(var j=0;j<FN.length;j++)if(typeof v[FN[j]]==="function")n++;if(n>=3)return A=v}catch(e){}}return null}
-function preparar(){var a=api();if(!a)return;try{a.hideUI&&a.hideUI()}catch(e){}try{a.setSmooth&&a.setSmooth(false)}catch(e){}}
+function preparar(){var a=api();if(!a)return;try{a.hideUI&&a.hideUI()}catch(e){}try{a.setSmooth&&a.setSmooth(false)}catch(e){}try{a.setInteractive&&a.setInteractive(false)}catch(e){}}
+function ciclo(a){return !!(a&&typeof a.on!=="function"&&typeof a.toggle!=="function"&&typeof a.start==="function")}
 function vivo(el){for(var x=el;x&&x.nodeType===1;x=x.parentElement){var s=getComputedStyle(x);if(s.display==="none"||s.visibility==="hidden"||+s.opacity<0.05)return false}return true}
 function nada(c){return !c||c==="transparent"||c==="rgba(0, 0, 0, 0)"}
 function pinta(el,s){var t=el.tagName.toLowerCase();if(t==="canvas"||t==="img"||t==="svg"||t==="video"||t==="picture")return true;if(s.backgroundImage!=="none"||!nada(s.backgroundColor)||s.boxShadow!=="none")return true;if(parseFloat(s.borderTopWidth)+parseFloat(s.borderLeftWidth)>0&&!nada(s.borderTopColor))return true;for(var c=el.firstChild;c;c=c.nextSibling)if(c.nodeType===3&&c.nodeValue.trim())return true;return false}
-function caja(){var b=document.body;if(!b)return null;var L=1e9,T=1e9,R=-1e9,B=-1e9,els=b.getElementsByTagName("*");for(var i=0;i<els.length&&i<4000;i++){var el=els[i];if(el.tagName.toLowerCase()!=="svg"&&el.closest&&el.closest("svg"))continue;var s=getComputedStyle(el);if(!pinta(el,s)||!vivo(el))continue;var r=el.getBoundingClientRect();if(r.width<1||r.height<1)continue;L=Math.min(L,r.left);T=Math.min(T,r.top);R=Math.max(R,r.right);B=Math.max(B,r.bottom)}return R>L&&B>T?{x:Math.max(0,L),y:Math.max(0,T),w:Math.min(innerWidth,R)-Math.max(0,L),h:Math.min(innerHeight,B)-Math.max(0,T)}:null}
+function caja(){var b=document.body;if(!b)return null;var L=1e9,T=1e9,R=-1e9,B=-1e9,els=b.getElementsByTagName("*");for(var i=0;i<els.length&&i<4000;i++){var el=els[i];if(el.tagName.toLowerCase()!=="svg"&&el.closest&&el.closest("svg"))continue;var s=getComputedStyle(el);if(!pinta(el,s)||!vivo(el))continue;if(String(s.filter).indexOf("blur(")>=0||/shadow|sombra/i.test(String(el.className&&el.className.baseVal!=null?el.className.baseVal:el.className)))continue;var r=el.getBoundingClientRect();if(r.width<1||r.height<1)continue;L=Math.min(L,r.left);T=Math.min(T,r.top);R=Math.max(R,r.right);B=Math.max(B,r.bottom)}return R>L&&B>T?{x:Math.max(0,L),y:Math.max(0,T),w:Math.min(innerWidth,R)-Math.max(0,L),h:Math.min(innerHeight,B)-Math.max(0,T)}:null}
 function foto(id,g){var a=api();if(typeof g==="number"&&a&&typeof a.setRotation==="function"){try{a.setSmooth&&a.setSmooth(false);a.setRotation(g);giro=g}catch(e){}setTimeout(function(){foto1(id)},40)}else foto1(id)}
-function ocultas(){var els=document.body?document.body.getElementsByTagName("*"):[],m=[];for(var i=0;i<els.length&&i<4000;i++){var el=els[i],s=getComputedStyle(el);if(s.backfaceVisibility!=="hidden"||s.position==="static")continue;var p=[],cs=["left:0;top:0","right:0;top:0","left:0;bottom:0"];for(var k=0;k<3;k++){var d=document.createElement("i");d.style.cssText="position:absolute;display:block;width:0;height:0;margin:0;padding:0;border:0;"+cs[k];el.appendChild(d);p.push(d)}var a=p[0].getBoundingClientRect(),b=p[1].getBoundingClientRect(),c=p[2].getBoundingClientRect();for(var k2=0;k2<3;k2++)el.removeChild(p[k2]);var cr=(b.left-a.left)*(c.top-a.top)-(b.top-a.top)*(c.left-a.left);if(cr<=0.5){el.setAttribute("data-casita-oculta","");m.push(el)}}return m}
+function ocultas(){var els=document.body?document.body.getElementsByTagName("*"):[],m=[];for(var i=0;i<els.length&&i<4000;i++){var el=els[i],s=getComputedStyle(el);if((s.backfaceVisibility!=="hidden"&&!/matrix3d/.test(s.transform))||s.position==="static"||s.transformStyle==="preserve-3d")continue;var p=[],cs=["left:0;top:0","right:0;top:0","left:0;bottom:0"];for(var k=0;k<3;k++){var d=document.createElement("i");d.style.cssText="position:absolute;display:block;width:0;height:0;margin:0;padding:0;border:0;"+cs[k];el.appendChild(d);p.push(d)}var a=p[0].getBoundingClientRect(),b=p[1].getBoundingClientRect(),c=p[2].getBoundingClientRect();for(var k2=0;k2<3;k2++)el.removeChild(p[k2]);var cr=(b.left-a.left)*(c.top-a.top)-(b.top-a.top)*(c.left-a.left);if(cr<=0.5){el.setAttribute("data-casita-oculta","");m.push(el)}}return m}
 function foto1(id){try{
 var mo=ocultas();
 var W=innerWidth||300,Hh=innerHeight||300,cl=H.cloneNode(true),oc=document.querySelectorAll("canvas"),cc=cl.querySelectorAll("canvas");
@@ -53,13 +54,14 @@ avisa({casitaFoto:id,svg:'<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" 
 }catch(e){avisa({casitaFoto:id,error:String(e)})}}
 addEventListener("message",function(ev){var m=ev.data||{};if(ev.source!==P)return;
 if(m.casita==="foto")foto(m.id,m.giro);
+else if(m.casita==="accion"){var ac=api();if(ac&&ciclo(ac)){try{(typeof ac.isRunning==="function"&&ac.isRunning())?ac.stop():ac.start()}catch(e){}}}
 else if(m.casita==="estado"){H.setAttribute("data-on",m.on?"si":"no");H.setAttribute("data-noche",m.noche?"si":"no");if(m.toque){H.setAttribute("data-toque","");clearTimeout(t0);t0=setTimeout(function(){H.removeAttribute("data-toque")},450);}
 var a=api();if(a){
 try{if(typeof m.on==="boolean"&&m.on!==prendido){var ya=typeof a.isOn==="function"?!!a.isOn():prendido;if(ya!==m.on){if(m.on&&typeof a.on==="function")a.on();else if(!m.on&&typeof a.off==="function")a.off();else if(typeof a.toggle==="function")a.toggle();}prendido=m.on}}catch(e){}
 try{if(typeof m.giro==="number"&&m.giro!==giro&&typeof a.setRotation==="function"){var suave=giro!==null&&typeof a.setSmooth==="function";if(suave)a.setSmooth(true);a.setRotation(m.giro);giro=m.giro;if(suave)setTimeout(function(){try{a.setSmooth(false)}catch(e){}},900)}}catch(e){}}
 try{dispatchEvent(new CustomEvent("casita",{detail:{on:!!m.on,noche:!!m.noche,toque:!!m.toque,giro:m.giro||0}}))}catch(e){}}});
 H.setAttribute("data-on","si");
-function listo(){preparar();setTimeout(function(){preparar();var a=api();avisa({casitaListo:1,juego:!!a,gira:!!(a&&typeof a.setRotation==="function"),enciende:!!(a&&(typeof a.on==="function"||typeof a.toggle==="function")),caja:caja(),vw:innerWidth,vh:innerHeight})},a0())}
+function listo(){preparar();setTimeout(function(){preparar();var a=api();avisa({casitaListo:1,juego:!!a,gira:!!(a&&typeof a.setRotation==="function"),enciende:!!(a&&(typeof a.on==="function"||typeof a.toggle==="function")),ciclo:ciclo(a),caja:caja(),vw:innerWidth,vh:innerHeight})},a0())}
 function a0(){return api()?480:40}
 if(document.readyState==="complete")listo();else addEventListener("load",listo);
 })();<\/script>`;
@@ -68,7 +70,13 @@ if(document.readyState==="complete")listo();else addEventListener("load",listo);
 function paginaDe(texto, ruta) {
   const base = new URL(rutaAUrl(ruta.replace(/[^/]+$/, "")), location.href).href;
   const cabeza = `<base href="${base.replace(/"/g, "%22")}"><meta name="color-scheme" content="light"><style>html,body{background:transparent;margin:0;width:100%;height:100%;overflow:hidden}</style>${AYUDANTE}`;
-  const t = String(texto || "");
+  let t = String(texto || "");
+  // (Fase 93) Lo que venga fuera de la página (una explicación pegada antes de <!DOCTYPE>, unas ``` al final) no se ve.
+  const i0 = t.search(/<!doctype\b|<html\b/i), i1 = t.search(/<\/html>\s*[^]*$/i);
+  if (i0 > 0) t = t.slice(i0);
+  const fin = t.toLowerCase().lastIndexOf("</html>");
+  if (fin >= 0) t = t.slice(0, fin + 7);
+  void i1;
   if (/<head[^>]*>/i.test(t)) return t.replace(/<head[^>]*>/i, (m) => m + cabeza);
   if (/<html[^>]*>/i.test(t)) return t.replace(/<html[^>]*>/i, (m) => m + "<head>" + cabeza + "</head>");
   return `<!doctype html><html><head>${cabeza}</head><body>${t}</body></html>`;
@@ -92,12 +100,15 @@ function encajar(f, d) {
 function aprender(d, m) {
   if (!m) return;
   if (d.codigo.lienzo && m.caja && m.caja.w > 4 && m.caja.h > 4 && !d.codigo.caja) {
-    d.codigo.caja = m.caja;
+    // Un margencito arriba y a los lados (lo de 3D se dibuja apenas distinto en la foto); abajo no: toca el piso.
+    const c = m.caja, mx = c.w * 0.04, my = c.h * 0.05;
+    d.codigo.caja = { x: c.x - mx, y: c.y - my, w: c.w + mx * 2, h: c.h + my };
     // Su ancho, el de su forma de verdad (el alto se queda: el de su lugar o el que dijiste con @alto).
-    const w = Math.max(16, Math.min(420, Math.round(d.h * (m.caja.w / m.caja.h))));
+    const w = Math.max(16, Math.min(420, Math.round(d.h * (d.codigo.caja.w / d.codigo.caja.h))));
     if (w !== d.w) { d.w = w; if (d.brilla) d.brilla.x = w / 2; d.codigo.otroTam = true; }
   }
   if (m.juego) d.codigo.juego = true;
+  if (m.ciclo) d.codigo.ciclo = true;   // (Fase 93: se pone a funcionar con start()/stop(), como la lavadora)
   // (Fase 92) Lo que se prende: su luz (un halo de su color) y, de noche, alumbra alrededor mientras esté prendido.
   if (m.enciende && !d.codigo.enciende) {
     d.codigo.enciende = true;
@@ -220,10 +231,11 @@ async function fotoDe(d) {
     const svg = await pedirFoto(f, 650, gira ? 0 : undefined);
     const fr = svg ? await aImagen(svg, d.w, d.h, cj) : null;
     if (!fr) return null;
-    // (Fase 92) Un objeto de juego que gira: su foto desde cada lado (cada 45°), para el 3D y para cuando no está vivo.
+    // (Fase 92/93) Un objeto de juego que gira: su foto desde sus 4 lados exactos (como los demás muebles), para el 3D y
+    // para cuando no está vivo. Nada de ángulos de en medio.
     if (gira) {
       fr.angulos = { 0: fr.url };
-      for (const g of [45, 90, 135, 180, 225, 270, 315]) {
+      for (const g of [90, 180, 270]) {
         const s2 = await pedirFoto(f, 30, g);
         const im = s2 ? await aImagen(s2, d.w, d.h, cj) : null;
         if (im) fr.angulos[g] = im.url;
@@ -284,7 +296,7 @@ function apagar(caja, n, id) {
   v.f.remove();
   n?.classList.remove("codigo-vivo");
 }
-const giroVivo = (id) => { const g = +estadoDe(id)?.giro || 0; return ((Math.round(g / 45) * 45) % 360 + 360) % 360; };
+const giroVivo = (id) => { const g = +estadoDe(id)?.giro || 0; return ((Math.round(g / 90) * 90) % 360 + 360) % 360; };
 /** Le cuenta al objeto vivo cómo está (prendido, de noche) y si lo acaban de tocar. */
 function mandar(id, toque) {
   const v = VIVOS.get(id);
@@ -300,6 +312,8 @@ export function conectarCodigo({ estado, graficosBajos, foto }) {
   return {
     /** Lo tocaron (o cambió de estado): que se entere. */
     avisar: (id, toque = false) => mandar(id, toque),
+    /** (Fase 93) Que haga lo suyo (start/stop de una lavadora). */
+    accion: (id) => { const v = VIVOS.get(id); if (v?.listo) try { v.f.contentWindow.postMessage({ casita: "accion" }, "*"); } catch (e) { /* nada */ } },
     /** Cambió algo de todos (la noche): que todos se enteren. */
     avisarTodos: () => { for (const id of VIVOS.keys()) mandar(id, false); },
     /** Apagar todo lo vivo (al cerrar la casita). */
@@ -312,7 +326,7 @@ export function conectarCodigo({ estado, graficosBajos, foto }) {
 function fotoEn(F, g) {
   if (!F) return null;
   if (!F.angulos) return F.url;
-  const a = ((Math.round(g / 45) * 45) % 360 + 360) % 360;
+  const a = ((Math.round(g / 90) * 90) % 360 + 360) % 360;
   return F.angulos[a] || F.angulos[0] || F.url;
 }
 function arteDe(d, e) {
@@ -418,9 +432,10 @@ export async function verCodigo(d, poner) {
     if (!c.lienzo) { f.style.width = d.w + "px"; f.style.height = d.h + "px"; f.style.transformOrigin = "0 0"; f.style.transform = `scale(${k})`; }
     DE_MARCO.set(f.contentWindow, { listo: (m) => { aprender(d, m); if (c.lienzo) encajar(f, { ...cara, codigo: c }); mandarVer(); } });
   }
-  if (c.enciende || (c.juego && c.tipo === "html")) { const b = boton("Apagar", () => { on = !on; b.textContent = on ? "Apagar" : "Prender"; mandarVer(); }); }
+  if (c.ciclo) { let anda = false; const b = boton("Encender", () => { anda = !anda; b.textContent = anda ? "Detener" : "Encender"; try { f?.contentWindow.postMessage({ casita: "accion" }, "*"); } catch (e) { /* nada */ } }); }
+  else if (c.enciende) { const b = boton("Apagar", () => { on = !on; b.textContent = on ? "Apagar" : "Prender"; mandarVer(); }); }
   if (c.juego && !d.noGira) {
-    boton("Girar", () => { giro = (giro + 45) % 360; mandarVer(); });
+    boton("Girar", () => { giro = (giro + 90) % 360; mandarVer(); });
     const v = boton("Dar la vuelta", () => {
       if (tVuelta) { clearInterval(tVuelta); tVuelta = 0; v.textContent = "Dar la vuelta"; return; }
       v.textContent = "Parar";

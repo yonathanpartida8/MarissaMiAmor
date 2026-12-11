@@ -178,6 +178,8 @@ export const ACCIONES = {
     const r = j.objs.get(o.id), d = o.def || r?.d;
     if (!d?.codigo) return;
     rebote(n);
+    // (Fase 93) Lo que se pone a funcionar (start/stop, como la lavadora): cada toque lo prende o lo detiene.
+    if (d.codigo.ciclo) { j.codigo?.accion(o.id); j.sonar(d.codigo.material === "mueble" ? "lavadora" : "interruptor", { volumen: 0.7 }); return; }
     const on = !!(o.e || r?.o.e)?.apagado;
     j.estado(o, { apagado: !on });
     j.codigo?.avisar(o.id, true);

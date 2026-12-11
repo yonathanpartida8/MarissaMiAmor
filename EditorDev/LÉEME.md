@@ -1638,6 +1638,21 @@ están el librito, el editor (`/EditorDev/`), la casita y el servidor (`/api/…
 - **Verlo en grande en «Acomodar»**: cada objeto de código trae su botón «Ver»: una ventanita con el objeto vivo y,
   si se puede, «Apagar/Prender», «Girar» (45°) y «Dar la vuelta» (gira solito), más «Ponerlo aquí».
 
+### Fase 93: la lavadora (y todo objeto de juego) con sus ángulos exactos, su tamaño y en el piso
+
+- **Sólo los 4 lados exactos** (0°, 90°, 180° y 270°), como los demás muebles: se quitaron las fotos de 45° (salían con
+  caras despegadas). En el cuarto y en el 3D se usa el lado más cercano; «Girar» en la vista en grande también va de
+  90 en 90.
+- **Las fotos de cada lado salen bien aunque las caras no digan `backface-visibility`**: se quita cada cara 3D que mira
+  hacia atrás (y ya no el contenedor que gira entero, que dejaba en blanco la foto de lado y de espaldas).
+- **Toca el piso**: su sombra borrosa (lo que tiene `blur` o se llama shadow/sombra) ya no cuenta como parte del objeto;
+  lo de abajo de su dibujo queda justo en el piso, en la casa y en el 3D. Arriba y a los lados un margencito para que no
+  se corte.
+- **Objetos que se ponen a funcionar** (con `start()`/`stop()`, como la lavadora): tocarlos los prende o los detiene
+  (con su sonido de lavadora), en vez de prender/apagar; en modo juego también se llama `setInteractive(false)`.
+- **Lo que venga fuera de la página no se ve**: si el archivo trae una explicación antes de `<!DOCTYPE>` o ``` al
+  final (como al copiarlo de una IA), sólo se usa de `<!DOCTYPE` a `</html>`.
+
 ## Cómo está hecho
 
 ```
