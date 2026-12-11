@@ -1604,6 +1604,23 @@ están el librito, el editor (`/EditorDev/`), la casita y el servidor (`/api/…
   - Arreglado: en el 3D, lo tuyo colgado en la pared se dibujaba dos veces, corrido 4 pixeles; y si una imagen no se
     dejaba leer, tocar las cosas en el 3D se volvía impreciso para siempre.
 
+### Fase 91: objetos de juego (como el televisor 3D con `window.TV`)
+
+- **Tu televisor (`sala/TV.Mueble.html`) ya es un objeto de la casita**: mueble de la sala, vivo, con sus barras de
+  color, su luz verde y sus antenas.
+- **Objetos de juego, para todos los que vengan así**: si el `.html` trae un control global (`window.TV`,
+  `window.OBJETO` o cualquier objeto con al menos tres de `hideUI`, `setSmooth`, `on`, `off`, `toggle`, `isOn`,
+  `setRotation`…), la casita lo usa sola:
+  - arranca como `?game=1` (`hideUI()` y `setSmooth(false)`): dentro de la casita no hay dirección con parámetros, así
+    que lo hace ella; y el archivo puede revisar `window.CASITA`, que ahí siempre existe;
+  - tocarlo lo prende o lo apaga con `on()`/`off()` (y se guarda y lo ve tu amorcito);
+  - girarlo en «Acomodar» lo gira de verdad con `setRotation(0/90/180/270)`, con una vuelta suave (antes los objetos de
+    código no se giraban).
+- **Lo hecho para una pantalla grande ya cabe**: si el archivo no dice su tamaño (`<meta name="tamaño">`), se dibuja en
+  600×600, la casita mide lo que de verdad dibuja y lo achica para que quepa en el objeto, parado en su base y con el
+  ancho de su forma. Su foto (3D y «Acomodar») se recorta igual.
+- El nombre sale de su `<title>` sin la descripción: «Televisor 3D · Objeto para juego» → «Televisor 3D».
+
 ## Cómo está hecho
 
 ```

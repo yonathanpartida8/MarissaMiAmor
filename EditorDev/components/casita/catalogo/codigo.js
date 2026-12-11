@@ -24,11 +24,21 @@ const MAX_OBJETOS = 80, MAX_VIVOS = 24, MAX_TEXTO = 2_000_000;
 const sinMov = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /* ── El ayudante que va dentro de cada marco ─────────────────────────────────────────────────────────────────
-   Avisa cuando cargó, recibe el estado (prendido, noche, toque) y saca la foto de lo que dibujó (un SVG con
-   foreignObject, con los <canvas> convertidos en imagen). Todo por postMessage: no ve nada de afuera. */
-const AYUDANTE = `<script>(function(){
-var P=parent,H=document.documentElement;
+   Avisa cuando cargó, recibe el estado (prendido, noche, toque, giro) y saca la foto de lo que dibujó (un SVG con
+   foreignObject, con los <canvas> convertidos en imagen). Todo por postMessage: no ve nada de afuera.
+   (Fase 91) OBJETOS DE JUEGO: si el archivo trae su control (window.OBJETO, o cualquier objeto global con hideUI,
+   setRotation, on, off, toggle, isOn, setSmooth…, como window.TV), arranca como «?game=1» (sin su interfaz y sin
+   transiciones), se prende y se apaga con la casita (on/off) y gira con ella (setRotation). Además mide lo que de
+   verdad dibuja (su caja) para que quepa en el objeto aunque esté hecho para una pantalla grande. */
+const AYUDANTE = `<script>window.CASITA={juego:true,version:1};(function(){
+var P=parent,H=document.documentElement,A=null,giro=null,prendido=null,t0=0,FN=["hideUI","setRotation","on","off","toggle","isOn","setSmooth","setScale","setPosition"];
 function avisa(m){try{P.postMessage(m,"*")}catch(e){}}
+function api(){if(A)return A;var c=window.OBJETO;if(c&&typeof c==="object")return A=c;var ks=Object.keys(window);for(var i=0;i<ks.length;i++){try{var v=window[ks[i]];if(!v||typeof v!=="object"||v===window||v===document||v.nodeType||v===window.CASITA)continue;var n=0;for(var j=0;j<FN.length;j++)if(typeof v[FN[j]]==="function")n++;if(n>=3)return A=v}catch(e){}}return null}
+function preparar(){var a=api();if(!a)return;try{a.hideUI&&a.hideUI()}catch(e){}try{a.setSmooth&&a.setSmooth(false)}catch(e){}}
+function vivo(el){for(var x=el;x&&x.nodeType===1;x=x.parentElement){var s=getComputedStyle(x);if(s.display==="none"||s.visibility==="hidden"||+s.opacity<0.05)return false}return true}
+function nada(c){return !c||c==="transparent"||c==="rgba(0, 0, 0, 0)"}
+function pinta(el,s){var t=el.tagName.toLowerCase();if(t==="canvas"||t==="img"||t==="svg"||t==="video"||t==="picture")return true;if(s.backgroundImage!=="none"||!nada(s.backgroundColor)||s.boxShadow!=="none")return true;if(parseFloat(s.borderTopWidth)+parseFloat(s.borderLeftWidth)>0&&!nada(s.borderTopColor))return true;for(var c=el.firstChild;c;c=c.nextSibling)if(c.nodeType===3&&c.nodeValue.trim())return true;return false}
+function caja(){var b=document.body;if(!b)return null;var L=1e9,T=1e9,R=-1e9,B=-1e9,els=b.getElementsByTagName("*");for(var i=0;i<els.length&&i<4000;i++){var el=els[i];if(el.tagName.toLowerCase()!=="svg"&&el.closest&&el.closest("svg"))continue;var s=getComputedStyle(el);if(!pinta(el,s)||!vivo(el))continue;var r=el.getBoundingClientRect();if(r.width<1||r.height<1)continue;L=Math.min(L,r.left);T=Math.min(T,r.top);R=Math.max(R,r.right);B=Math.max(B,r.bottom)}return R>L&&B>T?{x:Math.max(0,L),y:Math.max(0,T),w:Math.min(innerWidth,R)-Math.max(0,L),h:Math.min(innerHeight,B)-Math.max(0,T)}:null}
 function foto(id){try{
 var W=innerWidth||300,Hh=innerHeight||300,cl=H.cloneNode(true),oc=document.querySelectorAll("canvas"),cc=cl.querySelectorAll("canvas");
 for(var i=0;i<oc.length&&i<cc.length;i++){try{var r=oc[i].getBoundingClientRect(),im=document.createElement("img");im.src=oc[i].toDataURL("image/png");im.setAttribute("style",(cc[i].getAttribute("style")||"")+";width:"+r.width+"px;height:"+r.height+"px");if(cc[i].className)im.setAttribute("class",cc[i].className);if(cc[i].id)im.id=cc[i].id;cc[i].parentNode.replaceChild(im,cc[i]);}catch(e){}}
@@ -36,13 +46,16 @@ var q=cl.querySelectorAll("script,iframe,video,audio,object,embed,link[rel=style
 var x=new XMLSerializer().serializeToString(cl);
 avisa({casitaFoto:id,svg:'<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+Hh+'"><foreignObject x="0" y="0" width="'+W+'" height="'+Hh+'">'+x+'</foreignObject></svg>',w:W,h:Hh});
 }catch(e){avisa({casitaFoto:id,error:String(e)})}}
-var t0=0;
 addEventListener("message",function(ev){var m=ev.data||{};if(ev.source!==P)return;
 if(m.casita==="foto")foto(m.id);
 else if(m.casita==="estado"){H.setAttribute("data-on",m.on?"si":"no");H.setAttribute("data-noche",m.noche?"si":"no");if(m.toque){H.setAttribute("data-toque","");clearTimeout(t0);t0=setTimeout(function(){H.removeAttribute("data-toque")},450);}
-try{dispatchEvent(new CustomEvent("casita",{detail:{on:!!m.on,noche:!!m.noche,toque:!!m.toque}}))}catch(e){}}});
+var a=api();if(a){
+try{if(typeof m.on==="boolean"&&m.on!==prendido){var ya=typeof a.isOn==="function"?!!a.isOn():prendido;if(ya!==m.on){if(m.on&&typeof a.on==="function")a.on();else if(!m.on&&typeof a.off==="function")a.off();else if(typeof a.toggle==="function")a.toggle();}prendido=m.on}}catch(e){}
+try{if(typeof m.giro==="number"&&m.giro!==giro&&typeof a.setRotation==="function"){var suave=giro!==null&&typeof a.setSmooth==="function";if(suave)a.setSmooth(true);a.setRotation(m.giro);giro=m.giro;if(suave)setTimeout(function(){try{a.setSmooth(false)}catch(e){}},900)}}catch(e){}}
+try{dispatchEvent(new CustomEvent("casita",{detail:{on:!!m.on,noche:!!m.noche,toque:!!m.toque,giro:m.giro||0}}))}catch(e){}}});
 H.setAttribute("data-on","si");
-function listo(){setTimeout(function(){avisa({casitaListo:1})},40)}
+function listo(){preparar();setTimeout(function(){preparar();var a=api();avisa({casitaListo:1,juego:!!a,gira:!!(a&&typeof a.setRotation==="function"),caja:caja(),vw:innerWidth,vh:innerHeight})},a0())}
+function a0(){return api()?480:40}
 if(document.readyState==="complete")listo();else addEventListener("load",listo);
 })();<\/script>`;
 
@@ -56,6 +69,33 @@ function paginaDe(texto, ruta) {
   return `<!doctype html><html><head>${cabeza}</head><body>${t}</body></html>`;
 }
 
+/**
+ * (Fase 91) Lo que no dice su tamaño (sin <meta name="tamaño">) se dibuja en una pantalla grande (LIENZO×LIENZO) y se
+ * achica para que su dibujo de verdad (la caja que mide el ayudante) quepa en el objeto, parado en su base.
+ */
+const LIENZO = 600;
+const sinTamano = (texto) => !/<meta[^>]+name=["'](?:tama(?:ñ|n|&ntilde;)o|size|casita-tamano)["']/i.test(String(texto || "").slice(0, 20000));
+function encajar(f, d) {
+  const L = d.codigo.lienzo;
+  if (!L) return;
+  const c = d.codigo.caja || { x: 0, y: 0, w: L, h: L }, k = Math.min(d.w / c.w, d.h / c.h);
+  const tx = d.w / 2 - (c.x + c.w / 2) * k, ty = d.h - (c.y + c.h) * k;
+  f.style.transform = `translate(${tx.toFixed(2)}px, ${ty.toFixed(2)}px) scale(${k.toFixed(5)})`;
+  f.style.opacity = "1";
+}
+/** Lo que el ayudante contó al cargar: su caja (si se ajusta) y si es un objeto de juego que gira. */
+function aprender(d, m) {
+  if (!m) return;
+  if (d.codigo.lienzo && m.caja && m.caja.w > 4 && m.caja.h > 4 && !d.codigo.caja) {
+    d.codigo.caja = m.caja;
+    // Su ancho, el de su forma de verdad (el alto se queda: el de su lugar o el que dijiste con @alto).
+    const w = Math.max(16, Math.min(420, Math.round(d.h * (m.caja.w / m.caja.h))));
+    if (w !== d.w) { d.w = w; if (d.brilla) d.brilla.x = w / 2; d.codigo.otroTam = true; }
+  }
+  if (m.juego) d.codigo.juego = true;
+  if (m.gira && d.capa === "piso") d.noGira = false;
+}
+
 const TEXTOS = new Map();
 function textoDe(ruta) {
   if (!TEXTOS.has(ruta)) TEXTOS.set(ruta, fetch(rutaAUrl(ruta), { cache: "no-cache" }).then((r) => (r.ok ? r.text() : "")).then((t) => (t.length > MAX_TEXTO ? "" : t)).catch(() => ""));
@@ -63,7 +103,7 @@ function textoDe(ruta) {
 }
 
 /** Un marco aislado (sólo scripts: sin acceso a la casita, sin ventanas nuevas, sin navegar la página). */
-function marco(d, html, clase) {
+function marco(d, html, clase, lienzo = d.codigo.lienzo) {
   const f = document.createElement("iframe");
   f.className = clase;
   f.setAttribute("sandbox", "allow-scripts");
@@ -71,7 +111,9 @@ function marco(d, html, clase) {
   f.setAttribute("aria-hidden", "true");
   f.setAttribute("tabindex", "-1");
   f.setAttribute("scrolling", "no");
-  f.style.cssText = `width:${d.w}px;height:${d.h}px;border:0;background:transparent;color-scheme:light;pointer-events:none`;
+  f.style.cssText = lienzo
+    ? `width:${lienzo}px;height:${lienzo}px;border:0;background:transparent;color-scheme:light;pointer-events:none;transform-origin:0 0;opacity:0`
+    : `width:${d.w}px;height:${d.h}px;border:0;background:transparent;color-scheme:light;pointer-events:none`;
   f.srcdoc = html;
   return f;
 }
@@ -85,13 +127,13 @@ function oir() {
   addEventListener("message", (ev) => {
     const q = DE_MARCO.get(ev.source), m = ev.data;
     if (!q || !m || typeof m !== "object") return;
-    if (m.casitaListo) q.listo?.();
+    if (m.casitaListo) q.listo?.(m);
     else if (m.casitaFoto != null) q.foto?.(m);
   });
 }
 
 /** De la foto (SVG con su dibujo) a una imagen PNG nítida. Si el navegador no deja, la foto tal cual (marcada). */
-function aImagen(url, w, h) {
+function aImagen(url, w, h, c = null) {
   return new Promise((ok) => {
     const im = new Image();
     im.onload = () => {
@@ -99,7 +141,9 @@ function aImagen(url, w, h) {
         const k = 2, cv = document.createElement("canvas");
         cv.width = Math.max(1, Math.round(w * k)); cv.height = Math.max(1, Math.round(h * k));
         const cx = cv.getContext("2d");
-        cx.drawImage(im, 0, 0, cv.width, cv.height);
+        // (Fase 91) Con su caja: sólo lo que dibuja, del tamaño del objeto y parado en su base.
+        if (c) { const q = Math.min(w / c.w, h / c.h) * k, dw = c.w * q, dh = c.h * q; cx.drawImage(im, c.x, c.y, c.w, c.h, (cv.width - dw) / 2, cv.height - dh, dw, dh); }
+        else cx.drawImage(im, 0, 0, cv.width, cv.height);
         ok({ url: cv.toDataURL("image/png"), w, h });
       } catch (e) { ok({ url, w, h, sucia: true }); }
     };
@@ -146,6 +190,7 @@ async function fotoDe(d) {
   if (c.tipo === "svg") return aImagen(rutaAUrl(c.ruta), d.w, d.h);
   const texto = await textoDe(c.ruta);
   if (!texto) return null;
+  if (sinTamano(texto)) c.lienzo = LIENZO;
   oir();
   // Escondido pero dentro de la pantalla (fuera de ella, el navegador lo duerme y no dibuja).
   const caja = document.createElement("div");
@@ -156,12 +201,12 @@ async function fotoDe(d) {
   try {
     const cargo = await new Promise((ok) => {
       const fin = setTimeout(() => ok(false), 6000);
-      DE_MARCO.set(f.contentWindow, { listo: () => { clearTimeout(fin); ok(true); } });
+      DE_MARCO.set(f.contentWindow, { listo: (m) => { clearTimeout(fin); aprender(d, m); ok(true); } });
     });
     if (!cargo) return null;
     // Un ratito para que dibuje (su canvas, su primera animación).
     const svg = await pedirFoto(f, 650);
-    return svg ? await aImagen(svg, d.w, d.h) : null;
+    return svg ? await aImagen(svg, d.w, d.h, c.lienzo ? c.caja || { x: 0, y: 0, w: LIENZO, h: LIENZO } : null) : null;
   } finally { DE_MARCO.delete(f.contentWindow); caja.remove(); }
 }
 
@@ -188,18 +233,23 @@ async function encender(caja, n, id) {
   if (!d || VIVOS.has(id) || VIVOS.size >= MAX_VIVOS || bajos()) return;
   const texto = await textoDe(d.codigo.ruta);
   if (!texto || !caja.isConnected || VIVOS.has(id)) return;
+  if (sinTamano(texto)) d.codigo.lienzo = LIENZO;
   oir();
   const f = marco(d, paginaDe(texto, d.codigo.ruta), "ca-codigo-vivo");
+  if (d.codigo.caja) encajar(f, d);
   const v = { f, d, listo: false };
   VIVOS.set(id, v);
   caja.prepend(f);
   DE_MARCO.set(f.contentWindow, {
-    listo: () => {
+    listo: (m) => {
       v.listo = true;
+      aprender(d, m);
+      encajar(f, d);
       n.classList.add("codigo-vivo");
       mandar(id, false);
       // Su foto de verdad, ya en la pantalla (lo que dibuja con su tiempo): la del 3D y la miniatura se ponen al día.
-      if (!FOTOS.get(d.k)?.viva) setTimeout(() => { if (!f.isConnected) return; pedirFoto(f).then((s) => s && aImagen(s, d.w, d.h)).then((im) => { if (im) { FOTOS.set(d.k, { ...im, viva: true }); alFoto(d.k); } }); }, 1200);
+      const cj = d.codigo.lienzo ? d.codigo.caja || { x: 0, y: 0, w: LIENZO, h: LIENZO } : null;
+      if (!FOTOS.get(d.k)?.viva) setTimeout(() => { if (!f.isConnected) return; pedirFoto(f).then((s) => s && aImagen(s, d.w, d.h, cj)).then((im) => { if (im) { FOTOS.set(d.k, { ...im, viva: true }); alFoto(d.k); } }); }, 1200);
     },
   });
 }
@@ -291,6 +341,9 @@ function registrar(o) {
   sacarFoto(d);
   return true;
 }
+
+/** (Fase 91) Lo vivo dentro de un objeto, otra vez a su medida (cuando cambió su tamaño). */
+export function reencajar(n) { for (const v of VIVOS.values()) if (n?.contains(v.f)) encajar(v.f, v.d); }
 
 /** La foto de un objeto de código (para quien la necesite: los pedacitos al romperse, por ejemplo). */
 export const fotoCodigo = (k) => FOTOS.get(k) || null;

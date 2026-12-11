@@ -63,7 +63,9 @@ export function metaCodigo(texto, tipo = "html") {
   const meta = (n) => { const m = new RegExp(`<meta[^>]+name=["']${n}["'][^>]*content=["']([^"']{1,40})["']`, "i").exec(t) || new RegExp(`<meta[^>]+content=["']([^"']{1,40})["'][^>]*name=["']${n}["']`, "i").exec(t); return m ? m[1].trim() : null; };
   if (tipo === "html") {
     const ti = /<title>([^<]{1,60})<\/title>/i.exec(t);
-    if (ti && ti[1].trim() && !/^(document|documento|sin t[ií]tulo|untitled|index|prueba|test)$/i.test(ti[1].trim())) r.nombre = ti[1].trim().slice(0, 40);
+    // (Fase 91) «Televisor 3D · Objeto para juego» → «Televisor 3D» (lo de después de · | — es la descripción).
+    const tt = ti ? ti[1].split(/\s+[·|—–]\s+|\s+-\s+/)[0].trim() : "";
+    if (tt && !/^(document|documento|sin t[ií]tulo|untitled|index|prueba|test)$/i.test(tt)) r.nombre = tt.slice(0, 40);
     const tam = meta("tama(?:ñ|n|&ntilde;)o") || meta("size") || meta("casita-tamano");
     const m = tam && /(\d{2,4})\s*[x×*]\s*(\d{2,4})/.exec(tam);
     if (m) { r.ancho = +m[1]; r.alto = +m[2]; }

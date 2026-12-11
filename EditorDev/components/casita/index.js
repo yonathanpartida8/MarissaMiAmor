@@ -40,7 +40,7 @@ import { Fisica } from "./fisica.js";
 const VEL_PASO = 168, VEL_TROTE = 246, TROTE_DESDE = 640;
 import { guisoDe } from "./catalogo/cocina75.js";
 import { cargarPropios } from "./catalogo/propios.js";
-import { cargarCodigo, conectarCodigo } from "./catalogo/codigo.js";
+import { cargarCodigo, conectarCodigo, reencajar } from "./catalogo/codigo.js";
 import { giroDe, vistaGirada, vistaFrente, vistaFrenteYa, vistasListas, lugarGirado, hondura, ELEV_GIRO, NOMBRE_VISTA, soloFrenteAtras, pausarVistas } from "./girar.js";
 import { modelo as modelo3d, pintar as pintar3d, lugarEn as lugar3d, POSES as POSES3D, CEL as CEL3D } from "./monito3d.js";
 import { CATALOGO, COSAS_MANO, RECETAS, colorDe } from "./catalogo/index.js";
@@ -185,9 +185,18 @@ export class Casita {
     cargarPropios().then((n) => { if (n > 0 && this.vivo && this.casa) this._pintarCasa(this.casa); }, () => {});
     // (Fase 90) Tus objetos de código (assets/objetos-codigo): vivos, con su foto para el 3D y su física.
     this.codigo = conectarCodigo({
-      estado: (id) => { const r = this.objs.get(id); return { on: !r?.o.e?.apagado, noche: this.esNoche() }; },
+      estado: (id) => { const r = this.objs.get(id); return { on: !r?.o.e?.apagado, noche: this.esNoche(), giro: r ? giroDe(r.o) : 0 }; },
       graficosBajos: () => nivel(this.gfx) < 1,
-      foto: (k) => { if (!this.vivo) return; for (const r of this.objs.values()) if (r.d.k === k) this._dibujarObj(r, r.o); if (this.vista3d) this.vista3d.sucio = true; },
+      foto: (k) => {
+        if (!this.vivo) return;
+        for (const r of this.objs.values()) {
+          if (r.d.k !== k) continue;
+          // (Fase 91) Si ya se supo su forma de verdad, toma su tamaño.
+          if (parseFloat(r.n.style.width) !== r.d.w) { r.n.style.width = r.d.w + "px"; r.n.style.height = r.d.h + "px"; reencajar(r.n); this._colocar(r); }
+          this._dibujarObj(r, r.o);
+        }
+        if (this.vista3d) this.vista3d.sucio = true;
+      },
     });
     cargarCodigo().then((n) => { if (n > 0 && this.vivo && this.casa) this._pintarCasa(this.casa); }, () => {});
     this._enlazar();

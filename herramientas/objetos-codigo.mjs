@@ -75,6 +75,20 @@ ${Object.keys(CARPETAS).map((c) => `- \`${c}/\` — ${LEEME_CARPETA[c] || ""}`).
   - \`data-toque\`: aparece un instante cada vez que lo tocan (para un brinquito o unas chispas).
   - \`addEventListener("casita", (e) => …)\` con \`e.detail\` = \`{ on, noche, toque }\`.
 - **Su foto** (para la vista 3D y la miniatura de «Acomodar») se saca sola de lo que dibuja al cargar.
+- **Sin \`<meta name="tamaño">\`** se dibuja en una pantalla grande (600×600) y la casita mide lo que de verdad dibuja
+  (su caja) para que quepa en el objeto, parado en su base, con el ancho de su forma. Así sirve un HTML hecho para verse
+  solo en el navegador.
+
+## Objetos de juego (con su control, como \`window.TV\`)
+
+Si tu archivo trae un objeto global con sus botones —\`hideUI\`, \`setSmooth\`, \`on\`, \`off\`, \`toggle\`, \`isOn\`,
+\`setRotation\`… (al menos tres), como \`window.TV\`, o \`window.OBJETO\`— la casita lo usa sola:
+
+- **Arranca como \`?game=1\`**: llama \`hideUI()\` y \`setSmooth(false)\` (adentro de la casita no hay dirección con
+  parámetros; también puedes revisar \`window.CASITA\`, que ahí siempre existe).
+- **Tocarlo lo prende o lo apaga** con \`on()\` / \`off()\` (o \`toggle()\`), y se guarda como los demás objetos.
+- **Girarlo en «Acomodar» lo gira de verdad** con \`setRotation(0 | 90 | 180 | 270)\` (con una vuelta suave).
+- Lo demás (\`setPosition\`, \`setScale\`, \`setRotation3D\`, \`el\`, \`wrap\`…) queda para tu propio código.
 
 ## Lo que hay ahora
 
