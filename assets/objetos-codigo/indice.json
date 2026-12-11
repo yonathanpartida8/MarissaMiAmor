@@ -33,6 +33,16 @@
    "ancho": 70,
    "alto": 150,
    "brillo": "#ff8fc8"
+  },
+  {
+   "id": "sala/tv-html",
+   "carpeta": "sala",
+   "ruta": "assets/objetos-codigo/sala/TV.Mueble.html",
+   "tipo": "html",
+   "nombre": "Televisor 3D · Objeto para juego",
+   "material": "mueble",
+   "ancho": 102,
+   "alto": 120
   }
  ]
 }

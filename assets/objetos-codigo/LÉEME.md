@@ -58,6 +58,7 @@ Cada carpeta es un lugar de la casa (y una categoría de «Acomodar»):
 | pared | Corazón de neón | decoracion · brilla · pared | 150×110 | `pared/corazon-neon.decoracion.brilla.html` |
 | recamara | Ropero de estrellitas | mueble | 120×170 | `recamara/ropero-de-estrellitas@170.mueble.svg` |
 | sala | Lámpara de lava | vidrio · brilla | 70×150 | `sala/lampara-de-lava.vidrio.brilla.html` |
+| sala | Televisor 3D · Objeto para juego | mueble | 102×120 | `sala/TV.Mueble.html` |
 
 La lista (`indice.json`) la rehace `node herramientas/objetos-codigo.mjs` (y la acción de GitHub «Objetos de la
 casita», sola, cada vez que subes algo aquí).
