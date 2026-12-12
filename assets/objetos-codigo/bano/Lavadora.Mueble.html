@@ -1,0 +1,1159 @@
+Para hacerla totalmente Pixel Art, he rediseñado todo el CSS. He eliminado los degradados suaves, los bordes redondeados y las sombras difuminadas para reemplazarlos por bordes gruesos, sombras sólidas, colores planos y "dithered" (tramado) para simular los gráficos de 8/16 bits. También he añadido una fuente retro, he convertido las animaciones para que se muevan a "fotogramas" (steps) y he usado clip-path para hacer que la puerta tenga un borde octogonal, que es como se dibujan los círculos en pixel art.
+
+Aquí tienes el código:
+
+```html
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lavadora Pixel Art 3D</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=VT323&display=swap');
+
+  :root{
+    --w: 250px;
+    --h: 320px;
+    --d: 235px;
+  }
+
+  *{ 
+    box-sizing:border-box; 
+    -webkit-tap-highlight-color:transparent; 
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+
+  html,body{
+    height:100%; margin:0;
+    background:transparent;
+    overflow:hidden;
+    font-family: 'VT323', monospace;
+    color:#e8eef6;
+    text-transform: uppercase;
+  }
+
+  /* ================= ESCENARIO ================= */
+  .stage{
+    position:fixed; inset:0;
+    display:flex; align-items:center; justify-content:center;
+    padding-top: 10vh;
+    perspective: 1800px;
+    perspective-origin: 50% 50%;
+    transition: padding-top .4s steps(4), perspective .4s steps(4);
+  }
+
+  .stage.iso {
+    padding-top: 15vh; 
+    perspective: 3000px; 
+    perspective-origin: 50% 50%;
+  }
+
+  /* ================= VIBRACIÓN ================= */
+  .shaker{
+    display:inline-block;
+    will-change: transform;
+  }
+  .shaker.shaking{
+    animation: shakeAnim .15s steps(2) infinite;
+  }
+  @keyframes shakeAnim{
+    0%   { transform: translate(0px, 0px); }
+    25%  { transform: translate(-3px, 2px); }
+    50%  { transform: translate(2px, -3px); }
+    75%  { transform: translate(-2px, -2px); }
+    100% { transform: translate(0px, 0px); }
+  }
+
+  /* ================= WRAP ================= */
+  .wm-wrap{
+    position:relative;
+    width:var(--w); height:var(--h);
+    transform-style:preserve-3d;
+    will-change:transform;
+    cursor:grab;
+    touch-action: none;
+  }
+  .wm-wrap:active{ cursor:grabbing; }
+
+  .shadow{
+    position:absolute;
+    left:50%; bottom:-30px;
+    width:110%; height:30px;
+    transform:translateX(-50%);
+    background:#000;
+    opacity: 0.3;
+    pointer-events:none;
+    transition: opacity .3s, transform .4s steps(4), bottom .4s steps(4);
+  }
+
+  .stage.iso .shadow {
+    bottom: -10px;
+    transform: translateX(-50%) scaleY(0.4) scaleX(1.1) rotate(45deg);
+    opacity: 0.5;
+  }
+
+  /* ================= CUERPO ================= */
+  .wm{
+    position:absolute; inset:0;
+    transform-style:preserve-3d;
+    transform-origin: 50% 100%;
+    transform: rotateX(5deg) rotateY(0deg) rotateZ(0deg) scale(1);
+    transition: transform .5s steps(5);
+    will-change:transform;
+  }
+  .wm.spin{ transition-duration:1.2s; }
+  .wm.snap{ transition:none !important; }
+
+  .face{
+    position:absolute; top:50%; left:50%;
+    /* Borde grueso de pixel art */
+    border: 4px solid #1a1c20;
+  }
+
+  /* ================= FRENTE ================= */
+  .f-front{
+    width:var(--w); height:var(--h);
+    margin-left:calc(var(--w)/-2); margin-top:calc(var(--h)/-2);
+    transform: translateZ(calc(var(--d)/2));
+    transform-style:preserve-3d;
+    /* Sombreado duro en bloques */
+    background: 
+      linear-gradient(90deg, 
+        rgba(0,0,0,0.2) 0 8px, 
+        transparent 8px calc(100% - 8px), 
+        rgba(0,0,0,0.2) calc(100% - 8px) 100%),
+      linear-gradient(180deg, 
+        #ffffff 0 12px, 
+        #dddddd 12px 100%);
+  }
+
+  /* Panel de control superior */
+  .cp{
+    position:absolute; left:0; right:0; top:0; height:58px;
+    display:flex; align-items:center; gap:9px;
+    padding:0 11px;
+    background:#222;
+    border-bottom: 4px solid #111;
+  }
+
+  .cp-display{
+    width:84px; height:40px; flex:0 0 auto;
+    background:#0f0;
+    border: 3px solid #000;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    box-shadow: inset 3px 3px 0 rgba(0,0,0,0.2);
+  }
+  .cp-digits{
+    font-size:24px; font-weight:700; letter-spacing:2px;
+    color:#050;
+    line-height:1;
+  }
+  .cp-sub{
+    font-size:12px; color:#060; margin-top:-2px;
+  }
+
+  .cp-dial{
+    position:relative; flex:0 0 auto;
+    width:36px; height:36px;
+    background:#555;
+    border: 3px solid #111;
+    /* Simula un círculo pixelado */
+    clip-path: polygon(25% 0, 75% 0, 100% 25%, 100% 75%, 75% 100%, 25% 100%, 0 75%, 0 25%);
+  }
+  .cp-dial span{
+    position:absolute; left:50%; top:4px;
+    width:4px; height:10px; margin-left:-2px;
+    background:#f90;
+    transform-origin:bottom center;
+  }
+  .wm.running .cp-dial span{ 
+    animation: dialSpin 2s steps(8) infinite; 
+  }
+  @keyframes dialSpin{ to{ transform:rotate(360deg); } }
+
+  .cp-buttons{ display:flex; gap:5px; margin-left:auto; }
+  .cp-btn{
+    width:14px; height:14px; display:block;
+    background:#666;
+    border: 2px solid #111;
+    box-shadow: inset -2px -2px 0 rgba(0,0,0,0.4);
+  }
+  .cp-btn.led{
+    background:#0f0;
+  }
+  .wm.running .cp-btn.led{ 
+    animation: ledBlink 1s steps(1) infinite; 
+  }
+  @keyframes ledBlink{ 0%,60%{ opacity:1 } 61%,100%{ opacity:0 } }
+
+  /* Cajón detergente */
+  .drawer{
+    position:absolute; left:12px; top:66px; width:92px; height:18px;
+    background:#eee;
+    border: 3px solid #333;
+    box-shadow: inset 0 -4px 0 #999;
+  }
+  .drawer::after{
+    content:""; position:absolute; left:50%; top:4px;
+    width:34px; height:4px; margin-left:-17px;
+    background:#666;
+  }
+
+  .brand{
+    position:absolute; right:12px; top:66px; height:18px;
+    display:flex; align-items:center;
+    padding:0 6px;
+    font-size:14px; color:#111;
+    background:#bbb;
+    border: 3px solid #333;
+  }
+
+  /* ================= PORTILLA ================= */
+  .porthole{
+    position:absolute; left:50%; top:100px;
+    width:190px; height:190px; margin-left:-95px;
+    transform-style:preserve-3d;
+  }
+
+  .drum{
+    position:absolute; inset:16px;
+    background:#222;
+    border: 4px solid #111;
+    /* Círculo pixelado */
+    clip-path: polygon(15% 0, 85% 0, 100% 15%, 100% 85%, 85% 100%, 15% 100%, 0 85%, 0 15%);
+    overflow:hidden;
+    box-shadow: inset 0 0 0 4px #555;
+  }
+  .wm.running .drum{
+    border-color: #4bf;
+    box-shadow: inset 0 0 0 4px #fff;
+  }
+
+  .drum-spin{ position:absolute; inset:0; }
+  .wm.running .drum-spin{ 
+    animation: drumSpin 2s steps(4) infinite; 
+  }
+  @keyframes drumSpin{ to{ transform:rotate(360deg); } }
+
+  .holes{
+    position:absolute; inset:0;
+    background-image: radial-gradient(#000 2px, transparent 2px);
+    background-size:16px 16px;
+    opacity:0.6;
+  }
+
+  /* Ropa pixelada */
+  .clothes i{
+    position:absolute; display:block;
+  }
+  .c1{ left:15%; top:50%; width:25px; height:25px; background:#e05a5a; }
+  .c2{ left:45%; top:35%; width:30px; height:20px; background:#4a8fe0; }
+  .c3{ left:25%; top:65%; width:20px; height:30px; background:#f0c94a; }
+  .c4{ left:55%; top:60%; width:25px; height:25px; background:#6fd08a; }
+
+  .water{
+    position:absolute; left:-20%; right:-20%; bottom:-10%; height:0;
+    background:#4bf;
+    opacity:0.7;
+    transition: height .4s steps(4);
+  }
+  .wm.running .water{ height:54%; }
+
+  .bubbles{ position:absolute; inset:0; opacity:0; transition:opacity .2s; }
+  .wm.running .bubbles{ opacity:1; }
+  .bubbles i{
+    position:absolute; display:block;
+    width:8px; height:8px; background:#fff;
+    animation: rise 2s steps(5) infinite;
+  }
+  .bubbles i:nth-child(1){ left:20%; bottom:20%; animation-delay:0s;   }
+  .bubbles i:nth-child(2){ left:40%; bottom:10%; animation-delay:.4s;  }
+  .bubbles i:nth-child(3){ left:60%; bottom:30%; animation-delay:.8s; }
+  .bubbles i:nth-child(4){ left:30%; bottom:15%; animation-delay:1.2s; }
+  .bubbles i:nth-child(5){ left:70%; bottom:25%; animation-delay:1.6s; }
+  @keyframes rise{
+    0%   { transform:translateY(0); opacity:1; }
+    100% { transform:translateY(-60px); opacity:0; }
+  }
+
+  /* Puerta */
+  .door{
+    position:absolute; inset:0;
+    transform-origin:left center;
+    transform: rotateY(0deg);
+    transition: transform .4s steps(4);
+    transform-style:preserve-3d;
+    backface-visibility:visible;
+    background:#ddd;
+    border: 4px solid #111;
+    /* Círculo pixelado más grueso */
+    clip-path: polygon(15% 0, 85% 0, 100% 15%, 100% 85%, 85% 100%, 15% 100%, 0 85%, 0 15%);
+    box-shadow: inset 0 0 0 4px #888;
+  }
+  .wm.door-open .door{ transform: rotateY(-110deg); }
+
+  .door-glass{
+    position:absolute; inset:25px;
+    background:#59f;
+    border: 4px solid #333;
+    clip-path: polygon(15% 0, 85% 0, 100% 15%, 100% 85%, 85% 100%, 15% 100%, 0 85%, 0 15%);
+    /* Reflejo pixelado */
+    background-image: linear-gradient(135deg, transparent 40%, #fff 40% 50%, transparent 50%);
+  }
+
+  .door-handle{
+    position:absolute; right:-8px; top:50%;
+    width:16px; height:50px; margin-top:-25px;
+    background:#999;
+    border: 3px solid #111;
+    box-shadow: inset -3px 0 0 #555;
+  }
+
+  .base-strip{
+    position:absolute; left:0; right:0; bottom:0; height:18px;
+    background:#666;
+    border-top: 4px solid #333;
+  }
+
+  /* ================= TRASERA ================= */
+  .f-back{
+    width:var(--w); height:var(--h);
+    margin-left:calc(var(--w)/-2); margin-top:calc(var(--h)/-2);
+    transform: rotateY(180deg) translateZ(calc(var(--d)/2));
+    overflow:hidden;
+    background:#ccc;
+  }
+  /* Rejilla pixelada */
+  .f-back::before{
+    content:""; position:absolute; left:26px; right:26px; top:24px; height:96px;
+    background: repeating-linear-gradient(180deg, #333 0 6px, #ccc 6px 12px);
+    border: 4px solid #111;
+  }
+  .f-back::after{
+    content:""; position:absolute; left:50%; bottom:26px;
+    width:120px; height:120px; margin-left:-60px;
+    background:#888;
+    border: 4px solid #111;
+    clip-path: polygon(15% 0, 85% 0, 100% 15%, 100% 85%, 85% 100%, 15% 100%, 0 85%, 0 15%);
+  }
+
+  /* ================= LATERALES ================= */
+  .f-right{
+    width:var(--d); height:var(--h);
+    margin-left:calc(var(--d)/-2); margin-top:calc(var(--h)/-2);
+    transform: rotateY(90deg) translateZ(calc(var(--w)/2));
+    overflow:hidden;
+    background:#ddd;
+  }
+  .f-right::before{
+    content:""; position:absolute; left:24px; right:24px; top:30px; height:120px;
+    background: repeating-linear-gradient(90deg, #bbb 0 6px, #ddd 6px 12px);
+    border: 4px solid #111;
+  }
+
+  .f-left{
+    width:var(--d); height:var(--h);
+    margin-left:calc(var(--d)/-2); margin-top:calc(var(--h)/-2);
+    transform: rotateY(-90deg) translateZ(calc(var(--w)/2));
+    overflow:hidden;
+    background:#ddd;
+  }
+
+  /* ================= SUPERIOR ================= */
+  .f-top{
+    width:var(--w); height:var(--d);
+    margin-left:calc(var(--w)/-2); margin-top:calc(var(--d)/-2);
+    transform: rotateX(90deg) translateZ(calc(var(--h)/2));
+    overflow:hidden;
+    background:#fff;
+  }
+
+  .top-deck{
+    position:absolute;
+    top: 20px; left: 30px; right: 30px; height: 122px;
+    background: #ccc;
+    border: 4px solid #111;
+    padding: 8px;
+    display: flex;
+    gap: 8px;
+  }
+  .top-vents{
+    flex: 1;
+    background: repeating-linear-gradient(90deg, #333 0 6px, #ccc 6px 12px);
+    border: 2px solid #111;
+  }
+
+  .top-plate{
+    position:absolute; right: 22px; bottom: 24px;
+    padding: 2px 6px;
+    background: #999;
+    border: 3px solid #111;
+    font-size: 14px; color:#111;
+  }
+
+  .top-energy{
+    position:absolute; left: 22px; bottom: 24px;
+    width: 50px; height: 34px;
+    background: #fd0;
+    border: 3px solid #111;
+    display:grid; place-items:center;
+    font-size:16px; font-weight:bold; color:#111;
+  }
+
+  /* ================= INFERIOR ================= */
+  .f-bottom{
+    width:var(--w); height:var(--d);
+    margin-left:calc(var(--w)/-2); margin-top:calc(var(--d)/-2);
+    transform: rotateX(-90deg) translateZ(calc(var(--h)/2));
+    overflow:hidden;
+    background:#222;
+  }
+  .foot{
+    position:absolute; width:16px; height:16px;
+    background:#444;
+    border: 3px solid #111;
+  }
+  .foot.a{ left:14px;  top:14px; }
+  .foot.b{ right:14px; top:14px; }
+  .foot.c{ left:14px;  bottom:14px; }
+  .foot.d{ right:14px; bottom:14px; }
+
+  /* ================= CONTROLES ================= */
+  .controls{
+    position:fixed; left:50%; bottom:16px;
+    transform:translateX(-50%);
+    display:flex; align-items:center; gap:8px;
+    padding:8px; 
+    background:#222;
+    border: 4px solid #111;
+    box-shadow: 4px 4px 0 rgba(0,0,0,0.5);
+    z-index:20; transition:opacity .2s, transform .2s;
+  }
+  body.ui-hidden .controls{
+    opacity:0; pointer-events:none; transform:translateX(-50%) translateY(26px);
+  }
+
+  .controls button{
+    appearance:none; width:44px; height:44px;
+    display:grid; place-items:center;
+    font-family:inherit; font-size:20px; line-height:1;
+    color:#fff; cursor:pointer;
+    border: 3px solid #111;
+    background:#555;
+    box-shadow: inset -3px -3px 0 rgba(0,0,0,0.5), inset 3px 3px 0 rgba(255,255,255,0.2);
+    transition:transform .1s steps(2);
+    text-transform: uppercase;
+  }
+  .controls button:hover{ background:#666; }
+  .controls button:active{ transform:translateY(3px); box-shadow: none; }
+  #btnSpin{ width:56px; font-size:14px; }
+  #btnMute{ width:44px; font-size:16px; }
+  #btnMute.muted{ background:#a33; }
+  
+  #btnView{ 
+    width:56px; font-size:14px;
+    background:#338;
+  }
+  #btnView.iso {
+    background:#3a3;
+  }
+
+  /* ================= DIÁLOGO ================= */
+  .backdrop{
+    position:fixed; top:0; left:0; right:0; height:auto;
+    display:flex; justify-content:center; align-items:flex-start;
+    padding: 12px 12px 0; pointer-events:none; opacity:0;
+    transition:opacity .15s steps(2); z-index:50;
+  }
+  .backdrop.show{ opacity:1; pointer-events:auto; }
+
+  .dialog{
+    width: 340px; max-width: calc(100vw - 24px); max-height: calc(48vh - 12px);
+    display: flex; flex-direction: column;
+    background:#222; 
+    border: 4px solid #fff;
+    outline: 4px solid #000;
+    box-shadow: 8px 8px 0 rgba(0,0,0,0.5);
+    transform: scale(.9);
+    transition: transform .15s steps(2);
+    position:relative; overflow:hidden; pointer-events:auto;
+  }
+  .backdrop.show .dialog{ transform: scale(1); }
+
+  .dlg-head{
+    display:flex; align-items:center; gap:8px;
+    padding:8px 12px; background:#3a3; border-bottom: 4px solid #111; flex-shrink:0;
+  }
+  .dlg-title{ font-size:16px; color:#fff; }
+  .dlg-x{
+    margin-left:auto; width:24px; height:24px;
+    display:grid; place-items:center; font-size:20px; color:#fff;
+    background:#a33; border: 3px solid #111; cursor:pointer;
+    box-shadow: inset -2px -2px 0 rgba(0,0,0,0.5);
+  }
+  .dlg-x:active{ transform:translateY(2px); box-shadow:none; }
+
+  .dlg-body{
+    padding:16px 12px 14px; position:relative; z-index:1;
+    overflow-y:auto; flex:1 1 auto;
+  }
+
+  .dlg-status{
+    display:grid; grid-template-columns:auto 1fr; gap:6px 12px;
+    padding:10px; margin-bottom:14px; background:#111;
+    border: 3px solid #444;
+    font-size:16px;
+  }
+  .dlg-status .k{ color:#888; }
+  .dlg-status .v{ color:#0f0; text-align:right; }
+
+  .dlg-actions{ display:grid; gap:8px; }
+
+  .pxbtn{
+    font-family:inherit; font-size:18px; text-transform:uppercase;
+    padding:10px; color:#fff; cursor:pointer; border:3px solid #111;
+    background:#555;
+    box-shadow: inset -3px -3px 0 rgba(0,0,0,0.5), inset 3px 3px 0 rgba(255,255,255,0.2);
+    transition:transform .1s steps(2);
+  }
+  .pxbtn:active{ transform:translateY(3px); box-shadow:none; }
+  .pxbtn:disabled{ opacity:.4; cursor:not-allowed; transform:none; box-shadow:none; }
+  
+  .pxbtn.go{ background:#3a3; }
+  .pxbtn.stop{ background:#a33; }
+  
+  .pxbtn.ghost{
+    background:transparent; color:#aaa; border-color:#555;
+    box-shadow:none; padding:8px; font-size:16px;
+  }
+
+  .dlg-note{
+    margin-top:10px; font-size:16px; line-height:1.2; color:#aaa;
+  }
+  .dlg-note.warn{ color:#f90; }
+
+  /* ================= RESPONSIVE ================= */
+  @media (max-width:560px), (max-height:700px){
+    :root{ --w:196px; --h:252px; --d:184px; }
+    .porthole{ width:150px; height:150px; margin-left:-75px; top:80px; }
+    .drum{ inset:13px; }
+    .door-glass{ inset:19px; }
+    .cp{ height:46px; padding:0 8px; gap:7px; }
+    .cp-display{ width:66px; height:32px; }
+    .cp-digits{ font-size:20px; }
+    .cp-sub{ font-size:10px; }
+    .cp-dial{ width:29px; height:29px; }
+    .cp-dial span{ height:9px; top:4px; }
+    .drawer{ top:53px; left:10px; width:72px; height:15px; }
+    .brand{ top:53px; right:10px; height:15px; font-size:12px; }
+    .controls button{ width:38px; height:38px; font-size:16px; }
+    #btnSpin, #btnView{ width:48px; font-size:12px; }
+    .top-deck{ top:16px; left:22px; right:22px; height:96px; }
+    .dialog{ max-height: calc(52vh - 12px); }
+  }
+</style>
+</head>
+<body>
+
+<!-- ================= ESCENARIO ================= -->
+<div class="stage" id="stage">
+  <div class="shaker" id="shaker">
+    <div class="wm-wrap" id="wrap">
+      <div class="wm" id="wm">
+
+        <!-- ============ FRENTE ============ -->
+        <div class="face f-front">
+          <div class="cp">
+            <div class="cp-display">
+              <div class="cp-digits" id="digits">2:00</div>
+              <div class="cp-sub" id="subLabel">LISTO</div>
+            </div>
+            <div class="cp-dial"><span></span></div>
+            <div class="cp-buttons">
+              <i class="cp-btn"></i>
+              <i class="cp-btn led"></i>
+              <i class="cp-btn"></i>
+            </div>
+          </div>
+
+          <div class="drawer"></div>
+          <div class="brand">LAVOMATIC</div>
+
+          <div class="porthole">
+            <div class="drum">
+              <div class="drum-spin">
+                <div class="holes"></div>
+                <div class="clothes">
+                  <i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i>
+                </div>
+              </div>
+              <div class="water"></div>
+              <div class="bubbles"><i></i><i></i><i></i><i></i><i></i></div>
+            </div>
+            <div class="door" id="door">
+              <div class="door-glass"></div>
+              <div class="door-handle"></div>
+            </div>
+          </div>
+
+          <div class="base-strip"></div>
+        </div>
+
+        <!-- ============ TRASERA ============ -->
+        <div class="face f-back"></div>
+
+        <!-- ============ DERECHA ============ -->
+        <div class="face f-right"></div>
+
+        <!-- ============ IZQUIERDA ============ -->
+        <div class="face f-left"></div>
+
+        <!-- ============ SUPERIOR ============ -->
+        <div class="face f-top">
+          <div class="top-deck">
+            <div class="top-vents"></div>
+            <div class="top-vents"></div>
+          </div>
+          <div class="top-energy">A++</div>
+          <div class="top-plate">LAVOMATIC</div>
+        </div>
+
+        <!-- ============ INFERIOR ============ -->
+        <div class="face f-bottom">
+          <span class="foot a"></span>
+          <span class="foot b"></span>
+          <span class="foot c"></span>
+          <span class="foot d"></span>
+        </div>
+
+      </div>
+      <div class="shadow" id="shadow"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= CONTROLES ================= -->
+<div class="controls" id="controls">
+  <button id="btnL" title="Girar izquierda">◀</button>
+  <button id="btnR" title="Girar derecha">▶</button>
+  <button id="btnSpin" title="Giro 360°">360°</button>
+  <button id="btnView" title="Vista Isométrica">ISO</button>
+  <button id="btnMute" title="Silenciar">🔊</button>
+</div>
+
+<!-- ================= DIÁLOGO ================= -->
+<div class="backdrop" id="backdrop">
+  <div class="dialog" role="dialog" aria-modal="true">
+    <div class="dlg-head">
+      <span class="dlg-title">PANEL DE CONTROL</span>
+      <button class="dlg-x" id="btnX" aria-label="Cerrar">X</button>
+    </div>
+    <div class="dlg-body">
+      <div class="dlg-status" id="dlgStatus"></div>
+      <div class="dlg-actions">
+        <button class="pxbtn" id="btnDoor">Abrir puerta</button>
+        <button class="pxbtn go" id="btnPower">Encender</button>
+        <button class="pxbtn ghost" id="btnCancel">Cancelar</button>
+      </div>
+      <div class="dlg-note" id="dlgNote"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  const stage     = document.getElementById('stage');
+  const wm        = document.getElementById('wm');
+  const wrap      = document.getElementById('wrap');
+  const shaker    = document.getElementById('shaker');
+  const digits    = document.getElementById('digits');
+  const subLabel  = document.getElementById('subLabel');
+  const backdrop  = document.getElementById('backdrop');
+  const btnDoor   = document.getElementById('btnDoor');
+  const btnPower  = document.getElementById('btnPower');
+  const btnCancel = document.getElementById('btnCancel');
+  const btnX      = document.getElementById('btnX');
+  const dlgStatus = document.getElementById('dlgStatus');
+  const dlgNote   = document.getElementById('dlgNote');
+  const btnL      = document.getElementById('btnL');
+  const btnR      = document.getElementById('btnR');
+  const btnSpin   = document.getElementById('btnSpin');
+  const btnView   = document.getElementById('btnView');
+  const btnMute   = document.getElementById('btnMute');
+
+  const STEP = 20;
+
+  const st = {
+    rx: 5, ry: 0, rz: 0, s: 1,
+    isIso: false,
+    running: false,
+    doorOpen: false,
+    total: 120,
+    left: 120,
+    endAt: 0,
+    raf: 0,
+    interactive: true
+  };
+
+  /* ================= AUDIO ================= */
+  let actx = null, motor = null, waterSnd = null, muted = false;
+
+  function ensureAudio(){
+    if (!actx){
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      actx = new Ctx();
+    }
+    if (actx.state === 'suspended') actx.resume();
+    return actx;
+  }
+
+  function canSound(){ return !muted && ensureAudio(); }
+
+  function startMotor(){
+    const ctx = ensureAudio(); if (!ctx) return;
+    if (motor) return;
+    const osc  = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.value = 44;
+    const filt = ctx.createBiquadFilter();
+    filt.type = 'lowpass'; filt.frequency.value = 190; filt.Q.value = 0.8;
+    const gain = ctx.createGain(); gain.gain.value = 0;
+    const lfo = ctx.createOscillator(); lfo.frequency.value = 2.7;
+    const lfoGain = ctx.createGain(); lfoGain.gain.value = 5;
+    lfo.connect(lfoGain); lfoGain.connect(osc.frequency);
+    osc.connect(filt); filt.connect(gain); gain.connect(ctx.destination);
+    osc.start(); lfo.start();
+    gain.gain.linearRampToValueAtTime(0.032, ctx.currentTime + 0.5);
+    motor = { osc, lfo, gain };
+  }
+
+  function stopMotor(){
+    if (!actx || !motor) return;
+    const t = actx.currentTime;
+    motor.gain.gain.cancelScheduledValues(t);
+    motor.gain.gain.setValueAtTime(motor.gain.gain.value, t);
+    motor.gain.gain.linearRampToValueAtTime(0.0001, t + 0.4);
+    try { motor.osc.stop(t + 0.5); } catch(_){}
+    try { motor.lfo.stop(t + 0.5); } catch(_){}
+    motor = null;
+  }
+
+  function startWater(){
+    const ctx = ensureAudio(); if (!ctx) return;
+    if (waterSnd) return;
+    const len = ctx.sampleRate * 2;
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+    const filt = ctx.createBiquadFilter(); filt.type = 'bandpass'; filt.frequency.value = 780; filt.Q.value = 0.6;
+    const gain = ctx.createGain(); gain.gain.value = 0;
+    src.connect(filt); filt.connect(gain); gain.connect(ctx.destination);
+    src.start();
+    gain.gain.linearRampToValueAtTime(0.018, ctx.currentTime + 0.6);
+    waterSnd = { src, gain };
+  }
+
+  function stopWater(){
+    if (!actx || !waterSnd) return;
+    const t = actx.currentTime;
+    waterSnd.gain.gain.cancelScheduledValues(t);
+    waterSnd.gain.gain.setValueAtTime(waterSnd.gain.gain.value, t);
+    waterSnd.gain.gain.linearRampToValueAtTime(0.0001, t + 0.4);
+    try { waterSnd.src.stop(t + 0.5); } catch(_){}
+    waterSnd = null;
+  }
+
+  function beep(freq, dur, vol, type){
+    const ctx = canSound(); if (!ctx) return;
+    const osc = ctx.createOscillator(); const gain = ctx.createGain();
+    osc.type = type || 'square'; osc.frequency.value = freq;
+    gain.gain.setValueAtTime(vol, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(); osc.stop(ctx.currentTime + dur + 0.02);
+  }
+
+  function sndClick(){ beep(1250, 0.035, 0.045); }
+  function sndDoor(){ beep(420, 0.12, 0.06, 'triangle'); }
+  function sndStart(){ beep(660, 0.09, 0.06); setTimeout(()=>beep(880,0.1,0.06), 90); }
+  function sndStop(){ beep(520, 0.09, 0.05); setTimeout(()=>beep(380,0.14,0.05), 90); }
+  function sndDing(){
+    const ctx = canSound(); if (!ctx) return;
+    [880, 1320, 1760].forEach((f, i) => {
+      const osc = ctx.createOscillator(); const g = ctx.createGain();
+      osc.type = 'sine'; osc.frequency.value = f;
+      const t = ctx.currentTime + i * 0.12;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.075, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.7);
+      osc.connect(g); g.connect(ctx.destination);
+      osc.start(t); osc.stop(t + 0.75);
+    });
+  }
+
+  /* ================= TRANSFORM & VISTA ================= */
+  function applyTransform(){
+    wm.style.transform =
+      'rotateX(' + st.rx + 'deg) ' +
+      'rotateY(' + st.ry + 'deg) ' +
+      'rotateZ(' + st.rz + 'deg) ' +
+      'scale(' + st.s + ')';
+  }
+
+  function updateViewUI(){
+    stage.classList.toggle('iso', st.isIso);
+    btnView.classList.toggle('iso', st.isIso);
+    btnView.textContent = st.isIso ? 'RESET' : 'ISO';
+  }
+
+  function setView(v){
+    if (v === 'iso' && !st.isIso) {
+      st.isIso = true;
+      st.rx = 60;
+      st.ry = -45;
+      st.rz = 0;
+    } else if (v === 'normal' && st.isIso) {
+      st.isIso = false;
+      st.rx = 5;
+      st.ry = 0;
+      st.rz = 0;
+    }
+    applyTransform();
+    updateViewUI();
+    sndClick();
+  }
+
+  /* ================= TIEMPO ================= */
+  function fmt(sec){
+    sec = Math.max(0, Math.ceil(sec));
+    return Math.floor(sec/60) + ':' + String(sec % 60).padStart(2, '0');
+  }
+
+  let lastShown = -1;
+  function renderTime(force){
+    const s = Math.ceil(st.left);
+    if (!force && s === lastShown) return;
+    lastShown = s;
+    digits.textContent = fmt(s);
+  }
+
+  function render(){
+    wm.classList.toggle('running', st.running);
+    wm.classList.toggle('door-open', st.doorOpen);
+    shaker.classList.toggle('shaking', st.running);
+
+    if (st.running)        subLabel.textContent = 'LAVANDO';
+    else if (st.left <= 0) subLabel.textContent = 'FIN';
+    else                   subLabel.textContent = 'LISTO';
+
+    renderTime(true);
+  }
+
+  /* ================= CICLO ================= */
+  function tick(){
+    const now = performance.now();
+    st.left = Math.max(0, (st.endAt - now) / 1000);
+    renderTime();
+    if (st.left <= 0.02){ finishWash(); return; }
+    st.raf = requestAnimationFrame(tick);
+  }
+
+  function startWash(){
+    if (st.running || st.doorOpen) return;
+    if (st.left <= 0 || st.left > st.total) st.left = st.total;
+    st.running = true;
+    st.endAt = performance.now() + st.left * 1000;
+    render();
+    sndStart();
+    startMotor();
+    startWater();
+    st.raf = requestAnimationFrame(tick);
+  }
+
+  function stopWash(){
+    if (!st.running) return;
+    cancelAnimationFrame(st.raf);
+    st.running = false;
+    st.left = st.total;
+    render();
+    stopMotor();
+    stopWater();
+    sndStop();
+  }
+
+  function finishWash(){
+    cancelAnimationFrame(st.raf);
+    st.running = false;
+    st.left = 0;
+    render();
+    stopMotor();
+    stopWater();
+    sndDing();
+  }
+
+  /* ================= PUERTA ================= */
+  function openDoor(){
+    if (st.doorOpen || st.running) return;
+    st.doorOpen = true;
+    sndDoor();
+    render();
+  }
+  function closeDoor(){
+    if (!st.doorOpen) return;
+    st.doorOpen = false;
+    sndDoor();
+    render();
+  }
+
+  /* ================= DIÁLOGO ================= */
+  function refreshDialog(){
+    const run = st.running;
+    const open = st.doorOpen;
+
+    let estado;
+    if (run)               estado = 'LAVANDO · ' + fmt(st.left);
+    else if (st.left <= 0) estado = 'FINALIZADO';
+    else                   estado = 'EN ESPERA';
+
+    dlgStatus.innerHTML =
+      '<span class="k">PUERTA</span><span class="v">' + (open ? 'ABIERTA' : 'CERRADA') + '</span>' +
+      '<span class="k">ESTADO</span><span class="v">' + estado + '</span>' +
+      '<span class="k">CICLO</span><span class="v">' + fmt(st.total) + '</span>';
+
+    btnDoor.textContent = open ? 'Cerrar puerta' : 'Abrir puerta';
+    btnDoor.disabled = run;
+
+    btnPower.textContent = run ? 'Parar lavado' : 'Encender';
+    btnPower.classList.toggle('go', !run);
+    btnPower.classList.toggle('stop', run);
+    btnPower.disabled = open && !run;
+
+    dlgNote.classList.remove('warn');
+    if (run){
+      dlgNote.textContent = 'La puerta se bloquea al lavar.';
+      dlgNote.classList.add('warn');
+    } else if (open){
+      dlgNote.textContent = 'Cierra la puerta para iniciar.';
+      dlgNote.classList.add('warn');
+    } else if (st.left <= 0){
+      dlgNote.textContent = 'Ciclo terminado. Pulsa encender.';
+    } else {
+      dlgNote.textContent = 'Listo para lavar (2 minutos).';
+    }
+  }
+
+  function openDialog(){
+    if (!st.interactive) return;
+    refreshDialog();
+    backdrop.classList.add('show');
+    sndClick();
+  }
+  function closeDialog(){ backdrop.classList.remove('show'); }
+
+  /* ================= EVENTOS DIÁLOGO ================= */
+  btnDoor.addEventListener('click', () => {
+    st.doorOpen ? closeDoor() : openDoor();
+    closeDialog();
+  });
+  btnPower.addEventListener('click', () => {
+    st.running ? stopWash() : startWash();
+    closeDialog();
+  });
+  btnCancel.addEventListener('click', () => { sndClick(); closeDialog(); });
+  btnX.addEventListener('click', () => { sndClick(); closeDialog(); });
+  backdrop.addEventListener('click', (e) => {
+    if (e.target === backdrop) closeDialog();
+  });
+
+  /* ================= CONTROLES DE GIRO ================= */
+  btnL.addEventListener('click', () => { TV.rotate(-STEP); sndClick(); });
+  btnR.addEventListener('click', () => { TV.rotate(STEP);  sndClick(); });
+  btnSpin.addEventListener('click', () => {
+    sndClick();
+    wm.classList.add('spin');
+    st.ry += 360;
+    applyTransform();
+    window.setTimeout(() => wm.classList.remove('spin'), 1200);
+  });
+  
+  btnView.addEventListener('click', () => {
+    TV.toggleView();
+  });
+
+  btnMute.addEventListener('click', () => {
+    muted = !muted;
+    btnMute.textContent = muted ? '🔇' : '🔊';
+    btnMute.classList.toggle('muted', muted);
+    if (!muted) sndClick();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeDialog();
+    if (backdrop.classList.contains('show')) return;
+    if (e.key === 'ArrowLeft'){  TV.rotate(-STEP); sndClick(); e.preventDefault(); }
+    if (e.key === 'ArrowRight'){ TV.rotate(STEP);  sndClick(); e.preventDefault(); }
+    if (e.key === 'v' || e.key === 'V'){ TV.toggleView(); e.preventDefault(); }
+    if (e.key === 'm' || e.key === 'M'){ btnMute.click(); e.preventDefault(); }
+  });
+
+  /* ================= DRAG + CLICK (Rotación Total) ================= */
+  let dragging = false, moved = false, startX = 0, startY = 0, startRx = 0, startRy = 0;
+
+  wrap.addEventListener('pointerdown', (e) => {
+    if (!st.interactive) return;
+    dragging = true; moved = false;
+    startX = e.clientX;
+    startY = e.clientY;
+    startRx = st.rx;
+    startRy = st.ry;
+    wm.classList.add('snap');
+    try { wrap.setPointerCapture(e.pointerId); } catch(_){}
+  });
+
+  wrap.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const dx = e.clientX - startX;
+    const dy = e.clientY - startY;
+    
+    if (Math.abs(dx) > 4 || Math.abs(dy) > 4) moved = true;
+    
+    if (moved){
+      st.ry = startRy + dx * 0.65;
+      st.rx = startRx - dy * 0.65;
+      
+      if (st.isIso) {
+        st.isIso = false;
+        stage.classList.remove('iso');
+        btnView.classList.remove('iso');
+        btnView.textContent = 'ISO';
+      }
+      
+      applyTransform();
+    }
+  });
+
+  function endDrag(){
+    if (!dragging) return;
+    dragging = false;
+    wm.classList.remove('snap');
+    if (!moved) openDialog();
+  }
+  wrap.addEventListener('pointerup', endDrag);
+  wrap.addEventListener('pointercancel', () => {
+    dragging = false;
+    wm.classList.remove('snap');
+  });
+
+  /* ================= API ================= */
+  const TV = {
+    el: wm,
+    wrap: wrap,
+
+    setView(v){ setView(v); return TV; },
+    toggleView(){ setView(st.isIso ? 'normal' : 'iso'); return TV; },
+    isIso(){ return st.isIso; },
+
+    setRotation(deg){ st.ry = deg; applyTransform(); return TV; },
+    rotate(delta){ st.ry += delta; applyTransform(); return TV; },
+    getRotation(){ return ((st.ry % 360) + 360) % 360; },
+    setRotation3D(o){
+      o = o || {};
+      if (o.x !== undefined) st.rx = o.x;
+      if (o.y !== undefined) st.ry = o.y;
+      if (o.z !== undefined) st.rz = o.z;
+      applyTransform(); return TV;
+    },
+    setScale(s){ st.s = s; applyTransform(); return TV; },
+
+    setPosition(x, y){
+      wrap.style.transform = 'translate(' + (x || 0) + 'px,' + (y || 0) + 'px)';
+      return TV;
+    },
+
+    openDoor(){ openDoor(); return TV; },
+    closeDoor(){ closeDoor(); return TV; },
+    toggleDoor(){ st.doorOpen ? closeDoor() : openDoor(); return TV; },
+    isDoorOpen(){ return st.doorOpen; },
+
+    start(){ startWash(); return TV; },
+    stop(){ stopWash(); return TV; },
+    toggleWash(){ st.running ? stopWash() : startWash(); return TV; },
+    isRunning(){ return st.running; },
+    getTimeLeft(){ return st.left; },
+    setDuration(seg){
+      st.total = Math.max(1, seg | 0);
+      if (!st.running) st.left = st.total;
+      render();
+      return TV;
+    },
+
+    hideUI(){ document.body.classList.add('ui-hidden'); return TV; },
+    showUI(){ document.body.classList.remove('ui-hidden'); return TV; },
+    toggleUI(){ document.body.classList.toggle('ui-hidden'); return TV; },
+    uiVisible(){ return !document.body.classList.contains('ui-hidden'); },
+    setInteractive(v){ st.interactive = !!v; return TV; },
+    openDialog(){ openDialog(); return TV; },
+    closeDialog(){ closeDialog(); return TV; },
+
+    mute(){ muted = true; btnMute.textContent = '🔇'; btnMute.classList.add('muted'); return TV; },
+    unmute(){ muted = false; btnMute.textContent = '🔊'; btnMute.classList.remove('muted'); return TV; },
+    isMuted(){ return muted; },
+
+    setSmooth(v){ wm.classList.toggle('snap', !v); return TV; },
+    reset(){
+      st.rx = 5; st.ry = 0; st.rz = 0; st.s = 1;
+      st.isIso = false;
+      updateViewUI();
+      cancelAnimationFrame(st.raf);
+      stopMotor(); stopWater();
+      st.running = false;
+      st.doorOpen = false;
+      st.left = st.total;
+      applyTransform();
+      TV.setPosition(0, 0);
+      TV.setSmooth(true);
+      TV.showUI();
+      TV.setInteractive(true);
+      closeDialog();
+      render();
+      return TV;
+    }
+  };
+
+  window.LAVADORA = TV;
+  window.TV = TV;
+
+  /* ================= URL PARAMS ================= */
+  const q = new URLSearchParams(location.search);
+  if (q.get('game') === '1'){
+    TV.hideUI();
+    TV.setSmooth(false);
+    TV.setInteractive(false);
+  }
+  if (q.get('ui') === '0' || q.get('clean') === '1') TV.hideUI();
+  if (q.get('mute') === '1') TV.mute();
+  if (q.get('view') === 'iso') TV.setView('iso');
+
+  /* ================= ARRANQUE ================= */
+  applyTransform();
+  updateViewUI();
+  render();
+})();
+</script>
+</body>
+</html>
+```
+
+Cambios principales para transformarlo a Pixel Art:
+
+1. Bordes Duros y Sin Redondeo: Se ha eliminado border-radius. Ahora los bordes son de 3 o 4 píxeles de grosor (border: 4px solid). Para la puerta y el tambor, se ha utilizado clip-path con cortes en los vértices (ej. polygon(15% 0, 85% 0, ...)), lo cual es la técnica estándar para hacer círculos en pixel art sin que se vean curvas perfectas.
+2. Sombras Sólidas: En lugar de degradados suaves o desenfoques, se usan sombras sólidas y desplazadas (ej. box-shadow: inset -3px -3px 0 rgba(0,0,0,0.5)) para dar sensación de volumen en los botones y paneles.
+3. Tipografía Retro: Se ha importado la fuente VT323 de Google Fonts, que le da ese toque inconfundible de videojuego de 8/16 bits.
+4. Animaciones "Step": Las animaciones (como el giro del tambor, el parpadeo del LED y el movimiento de las burbujas) ahora usan steps(). Esto significa que no se mueven de forma fluida, sino que saltan de posición en posición, imitando la baja tasa de refresco de los juegos clásicos.
+5. Texturas Planas: Los fondos de los paneles laterales, la parte trasera y la tapa superior usan degradados duros (linear-gradient con cortes secos) para simular las rejillas de ventilación y el sombreado tipo "dithering".
+6. Interfaz de Diálogo: El cuadro de diálogo tiene un borde doble (blanco y negro), una fuente legible pero retro, y botones con relieve duro que se "hunden" al presionarlos.
