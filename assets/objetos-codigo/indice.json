@@ -12,6 +12,46 @@
    "alto": 110
   },
   {
+   "id": "bano/lavamanos-html",
+   "carpeta": "bano",
+   "ruta": "assets/objetos-codigo/bano/lavamanos.Mueble.html",
+   "tipo": "html",
+   "nombre": "Lavadero Cute Pixel Art",
+   "material": "mueble",
+   "ancho": 94,
+   "alto": 110
+  },
+  {
+   "id": "bano/lavamanosvistalateralderecha-html",
+   "carpeta": "bano",
+   "ruta": "assets/objetos-codigo/bano/lavamanosVistaLateralDerecha.Mueble.html",
+   "tipo": "html",
+   "nombre": "Lavadero Cute Pixel Art",
+   "material": "mueble",
+   "ancho": 94,
+   "alto": 110
+  },
+  {
+   "id": "bano/lavamanosvistalateralizquierda-html",
+   "carpeta": "bano",
+   "ruta": "assets/objetos-codigo/bano/lavamanosVistaLateralIzquierda.Mueble.html",
+   "tipo": "html",
+   "nombre": "Lavadero Cute Pixel Art",
+   "material": "mueble",
+   "ancho": 94,
+   "alto": 110
+  },
+  {
+   "id": "bano/lavamanosvistatrasera-html",
+   "carpeta": "bano",
+   "ruta": "assets/objetos-codigo/bano/lavamanosVistaTrasera.Mueble.html",
+   "tipo": "html",
+   "nombre": "Lavadero Cute Pixel Art",
+   "material": "mueble",
+   "ancho": 94,
+   "alto": 110
+  },
+  {
    "id": "pared/corazon-neon-html",
    "carpeta": "pared",
    "ruta": "assets/objetos-codigo/pared/corazon-neon.decoracion.brilla.html",
