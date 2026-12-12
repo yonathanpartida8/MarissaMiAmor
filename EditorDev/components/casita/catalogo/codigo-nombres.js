@@ -21,6 +21,13 @@
  *   Ejemplos:  sala/lampara-de-lava@150.vidrio.brilla.html   pared/corazon-neon.decoracion.brilla.html
  *              cocina/alacena-magica.mueble.svg              bano/jabonera.vidrio.svg
  *
+ * (Fase 96) UN OBJETO CON SUS VISTAS EN VARIOS ARCHIVOS: el mismo nombre y, al final, de qué lado se ve. Se juntan
+ * en un solo objeto, y la casita usa cada archivo al girarlo (y en el 3D, al verlo desde cada lado):
+ *     lavamanos.mueble.html                         (de frente)
+ *     lavamanosVistaLateralIzquierda.mueble.html    (o lavamanos-vista-izquierda, o lavamanos.vista-izquierda)
+ *     lavamanosVistaTrasera.mueble.html             (o …VistaAtras, …-vista-espalda)
+ *     lavamanosVistaLateralDerecha.mueble.html
+ *
  * Dentro del .html (todo es opcional):  <title>Su nombre</title>   <meta name="tamaño" content="120x160">
  *   <meta name="casita-brillo" content="#ff8fbf">   (el color con que brilla)
  *   <meta name="casita-encima" content="24">        (un mueble: a cuántos pixeles de arriba está su tapa, para poner cosas)
@@ -37,6 +44,17 @@ export const MATERIALES = {
 };
 const EXTRAS = { brilla: ["brilla", "brillo", "brillante", "luz", "glow", "neon"], pared: ["pared", "colgado", "cuelga", "colgar"] };
 const busca = (tabla, t) => Object.keys(tabla).find((k) => tabla[k].includes(t)) || null;
+/**
+ * (Fase 96) De qué lado es una vista: 0 de frente, 90 su lado izquierdo, 180 de espaldas, 270 su lado derecho (los
+ * mismos de «Girar» en Acomodar). «lavamanosVistaLateralDerecha» → { base: "lavamanos", angulo: 270 }.
+ */
+const LADOS = { derecha: 270, right: 270, izquierda: 90, left: 90, trasera: 180, atras: 180, espalda: 180, espaldas: 180, back: 180, frontal: 0, frente: 0, delantera: 0, front: 0 };
+const VISTA_FIN = /[\s_\-.]*(?:(?:vista|view)[\s_\-]*(?:lateral[\s_\-]*)?|lateral[\s_\-]*)(derecha|right|izquierda|left|trasera|atr[aá]s|espaldas?|back|frontal|frente|delantera|front)$/i;
+export function vistaDe(nombre) {
+  const m = VISTA_FIN.exec(String(nombre || ""));
+  if (!m || m.index === 0) return null;
+  return { base: String(nombre).slice(0, m.index), angulo: LADOS[plano(m[1])] ?? 0 };
+}
 /** Lo chiquito es decoración; lo demás, mueble. */
 export const materialDe = (carpeta) => (["cositas", "adornos", "plantas", "pared"].includes(carpeta) ? "decoracion" : "mueble");
 
@@ -48,13 +66,19 @@ export function leerCodigo(archivo) {
   let nombre = partes.shift() || "", alto = null, material = null;
   const r = { brilla: false, pared: false };
   nombre = nombre.replace(/@(\d{2,3})\b/, (_, n) => { alto = +n; return ""; });
+  // (Fase 96) ¿Es una de sus vistas? («…VistaTrasera»)
+  const crudo = nombre;
+  let vista = null;
+  const v = vistaDe(nombre);
+  if (v) { nombre = v.base; vista = v.angulo; }
   for (const p of partes) {
     const t = plano(p).replace(/@(\d{2,3})\b/, (_, n) => { alto = +n; return ""; }).trim();
-    const m = busca(MATERIALES, t), x = busca(EXTRAS, t);
+    const m = busca(MATERIALES, t), x = busca(EXTRAS, t), vv = vista == null ? vistaDe("x-" + t) : null;
     if (m && !material) material = m;
     else if (x) r[x] = true;
+    else if (vv) vista = vv.angulo;
   }
-  return { nombre: nombre.replace(/[_\-]+/g, " ").trim(), alto, material, tipo, ...r };
+  return { nombre: nombre.replace(/[_\-]+/g, " ").trim(), crudo, alto, material, tipo, vista, ...r };
 }
 
 /** Lo que el archivo dice de sí mismo (su <title>, su tamaño, su brillo, su tapa). */
@@ -117,15 +141,26 @@ export function medidaCodigo(o) {
  * texto: "<!doctype…>" }]. Regresa [{ id, carpeta, ruta, tipo, nombre, material, ancho, alto, brillo, encima, capa }].
  */
 export function armarCodigo(archivos) {
-  const lista = [], vistos = new Set();
-  for (const a of archivos) {
+  const lista = [], vistos = new Map();
+  // (Fase 96) La vista de frente primero (así el objeto toma su nombre, su tamaño y su brillo del frente).
+  const orden = [...archivos].sort((x, y) => (leerCodigo(x.archivo).vista ?? 0) - (leerCodigo(y.archivo).vista ?? 0));
+  for (const a of orden) {
     const c = carpetaDe(a.carpeta);
     if (!c || !CODIGO.test(a.archivo) || /^_|^l[eé]eme/i.test(a.archivo)) continue;
-    const L = leerCodigo(a.archivo), M = metaCodigo(a.texto, L.tipo);
+    const L = leerCodigo(a.archivo), M = metaCodigo(a.texto, L.tipo), ang = L.vista ?? 0;
     const id = `${c}/${slug(L.nombre || a.archivo)}-${L.tipo}`;
-    if (vistos.has(id)) continue;
-    vistos.add(id);
+    if (vistos.has(id)) {
+      // Otra vista del mismo objeto: se junta (y su id de antes queda como alias, por si ya estaba puesto en la casa).
+      const ya = vistos.get(id);
+      ya.vistas ||= { 0: ya.ruta };
+      if (!ya.vistas[ang]) ya.vistas[ang] = a.ruta;
+      const viejo = `${c}/${slug(L.crudo || a.archivo)}-${L.tipo}`;
+      if (viejo !== id) (ya.alias ||= []).includes(viejo) || ya.alias.push(viejo);
+      continue;
+    }
     const o = { id, carpeta: c, ruta: a.ruta, tipo: L.tipo, nombre: M.nombre || bonito(L.nombre), material: L.material || materialDe(c) };
+    vistos.set(id, o);
+    if (L.vista) { o.vistas = { [ang]: a.ruta }; const viejo = `${c}/${slug(L.crudo || a.archivo)}-${L.tipo}`; if (viejo !== id) o.alias = [viejo]; }
     if (M.ancho) o.ancho = M.ancho;
     if (L.alto || M.alto) o.alto = L.alto || M.alto;
     if (M.proporcion) o.proporcion = +M.proporcion.toFixed(4);
@@ -137,6 +172,14 @@ export function armarCodigo(archivos) {
     if (M.encima != null) o.encima = M.encima;
     if (L.pared || c === "pared") o.capa = "pared";
     lista.push(o);
+  }
+  for (const o of lista) {
+    if (!o.vistas) continue;
+    // Con una sola vista es un objeto normal; si falta la de frente, la primera que haya hace de frente.
+    const angs = Object.keys(o.vistas).map(Number).sort((x, y) => x - y);
+    if (angs.length < 2) { o.ruta = o.vistas[angs[0]]; delete o.vistas; continue; }
+    o.ruta = o.vistas[0] || o.vistas[angs[0]];
+    if (o.alias) o.alias.sort();
   }
   return lista.sort((a, b) => a.id.localeCompare(b.id));
 }
@@ -155,4 +198,8 @@ El nombre lleva puntitos:   nombre.material.html   (o .svg)
   alto     = @150 en el nombre (por ejemplo  florero@150.vidrio.html)
 
 Ejemplos:   lampara-de-lava@150.vidrio.brilla.html     reloj.decoracion.svg     ropero.mueble.html
+
+Un objeto con sus vistas en varios archivos (se juntan solos y se usan al girarlo y en el 3D):
+            lavamanos.mueble.html  lavamanosVistaLateralIzquierda.mueble.html
+            lavamanosVistaTrasera.mueble.html  lavamanosVistaLateralDerecha.mueble.html
 `;

@@ -56,7 +56,7 @@ avisa({casitaFoto:id,anda:an,svg:'<svg xmlns="http://www.w3.org/2000/svg" width=
 addEventListener("message",function(ev){var m=ev.data||{};if(ev.source!==P)return;
 if(m.casita==="foto")foto(m.id,m.giro);
 else if(m.casita==="accion"){var ac=api();if(ac&&ciclo(ac)){try{(typeof ac.isRunning==="function"&&ac.isRunning())?ac.stop():ac.start()}catch(e){}}}
-else if(m.casita==="estado"){H.setAttribute("data-on",m.on?"si":"no");H.setAttribute("data-noche",m.noche?"si":"no");if(m.toque){H.setAttribute("data-toque","");clearTimeout(t0);t0=setTimeout(function(){H.removeAttribute("data-toque")},450);}
+else if(m.casita==="estado"){H.setAttribute("data-on",m.on?"si":"no");H.setAttribute("data-noche",m.noche?"si":"no");if(m.toque){H.setAttribute("data-toque","");clearTimeout(t0);t0=setTimeout(function(){H.removeAttribute("data-toque")},450);if(!api())tocar();}
 var a=api();if(a){
 try{if(typeof m.on==="boolean"&&m.on!==prendido){var ya=typeof a.isOn==="function"?!!a.isOn():prendido;if(ya!==m.on){if(m.on&&typeof a.on==="function")a.on();else if(!m.on&&typeof a.off==="function")a.off();else if(typeof a.toggle==="function")a.toggle();}prendido=m.on}}catch(e){}
 try{if(typeof m.giro==="number"&&m.giro!==giro&&typeof a.setRotation==="function"){var suave=giro!==null&&typeof a.setSmooth==="function";if(suave)a.setSmooth(true);a.setRotation(m.giro);giro=m.giro;if(suave)setTimeout(function(){try{a.setSmooth(false)}catch(e){}},900)}}catch(e){}}
@@ -64,6 +64,7 @@ try{dispatchEvent(new CustomEvent("casita",{detail:{on:!!m.on,noche:!!m.noche,to
 H.setAttribute("data-on","si");
 function listo(){preparar();setTimeout(function(){preparar();var a=api();avisa({casitaListo:1,juego:!!a,gira:!!(a&&typeof a.setRotation==="function"),enciende:!!(a&&(typeof a.on==="function"||typeof a.toggle==="function")),ciclo:ciclo(a),caja:caja(),vw:innerWidth,vh:innerHeight})},a0())}
 function a0(){return api()?480:40}
+function tocar(){try{var b=caja()||{x:0,y:0,w:innerWidth,h:innerHeight},x=b.x+b.w/2,y=b.y+b.h*0.55,el=document.elementFromPoint(x,y)||document.querySelector("canvas")||document.body;if(!el)return;var o={bubbles:true,cancelable:true,clientX:x,clientY:y,pointerId:1,isPrimary:true,pointerType:"touch",button:0,buttons:1};try{el.dispatchEvent(new PointerEvent("pointerdown",o))}catch(e){}try{el.dispatchEvent(new PointerEvent("pointerup",o))}catch(e){}try{el.dispatchEvent(new MouseEvent("click",o))}catch(e){}}catch(e){}}
 if(document.readyState==="complete")listo();else addEventListener("load",listo);
 })();<\/script>`;
 
@@ -92,18 +93,26 @@ const sinTamano = (texto) => !/<meta[^>]+name=["'](?:tama(?:ñ|n|&ntilde;)o|size
 function encajar(f, d) {
   const L = d.codigo.lienzo;
   if (!L) return;
-  const c = d.codigo.caja || { x: 0, y: 0, w: L, h: L }, k = Math.min(d.w / c.w, d.h / c.h);
+  const c = (f._ruta && d.codigo.cajas?.[f._ruta]) || d.codigo.caja || { x: 0, y: 0, w: L, h: L }, k = Math.min(d.w / c.w, d.h / c.h);
   const tx = d.w / 2 - (c.x + c.w / 2) * k, ty = d.h - (c.y + c.h) * k;
-  f.style.transform = `translate(${tx.toFixed(2)}px, ${ty.toFixed(2)}px) scale(${k.toFixed(5)})`;
+  // (Fase 96) Reflejada (la vista de un lado hace del otro): x → d.w − x.
+  f.style.transform = f._espejo ? `translate(${(d.w - tx).toFixed(2)}px, ${ty.toFixed(2)}px) scale(${(-k).toFixed(5)}, ${k.toFixed(5)})` : `translate(${tx.toFixed(2)}px, ${ty.toFixed(2)}px) scale(${k.toFixed(5)})`;
   f.style.opacity = "1";
 }
 /** Lo que el ayudante contó al cargar: su caja (si se ajusta) y si es un objeto de juego que gira. */
-function aprender(d, m) {
+/** La caja de lo que dibuja, con un margencito arriba y a los lados (lo de 3D se dibuja apenas distinto en la foto);
+ *  abajo no: toca el piso. */
+function cajaDe(m) {
+  if (!m?.caja || m.caja.w <= 4 || m.caja.h <= 4) return null;
+  const c = m.caja, mx = c.w * 0.04, my = c.h * 0.05;
+  return { x: c.x - mx, y: c.y - my, w: c.w + mx * 2, h: c.h + my };
+}
+function aprender(d, m, ruta = null) {
   if (!m) return;
-  if (d.codigo.lienzo && m.caja && m.caja.w > 4 && m.caja.h > 4 && !d.codigo.caja) {
-    // Un margencito arriba y a los lados (lo de 3D se dibuja apenas distinto en la foto); abajo no: toca el piso.
-    const c = m.caja, mx = c.w * 0.04, my = c.h * 0.05;
-    d.codigo.caja = { x: c.x - mx, y: c.y - my, w: c.w + mx * 2, h: c.h + my };
+  // (Fase 96) Un objeto con sus vistas en varios archivos: cada una con su caja (de lado es más angosto).
+  if (ruta && d.codigo.vistas && d.codigo.lienzo) { const cv = cajaDe(m); if (cv) (d.codigo.cajas ||= {})[ruta] = cv; }
+  if (d.codigo.lienzo && m.caja && m.caja.w > 4 && m.caja.h > 4 && !d.codigo.caja && (!ruta || !d.codigo.vistas || ruta === d.codigo.ruta)) {
+    d.codigo.caja = cajaDe(m);
     // Su ancho, el de su forma de verdad (el alto se queda: el de su lugar o el que dijiste con @alto).
     const w = Math.max(16, Math.min(420, Math.round(d.h * (d.codigo.caja.w / d.codigo.caja.h))));
     if (w !== d.w) { d.w = w; if (d.brilla) d.brilla.x = w / 2; d.codigo.otroTam = true; }
@@ -156,7 +165,7 @@ function oir() {
 }
 
 /** De la foto (SVG con su dibujo) a una imagen PNG nítida. Si el navegador no deja, la foto tal cual (marcada). */
-function aImagen(url, w, h, c = null) {
+function aImagen(url, w, h, c = null, espejo = false) {
   return new Promise((ok) => {
     const im = new Image();
     im.onload = () => {
@@ -164,6 +173,8 @@ function aImagen(url, w, h, c = null) {
         const k = 2, cv = document.createElement("canvas");
         cv.width = Math.max(1, Math.round(w * k)); cv.height = Math.max(1, Math.round(h * k));
         const cx = cv.getContext("2d");
+        // (Fase 96) Una vista que no viene (su lado derecho): la del otro lado, reflejada.
+        if (espejo) { cx.translate(cv.width, 0); cx.scale(-1, 1); }
         // (Fase 91) Con su caja: sólo lo que dibuja, del tamaño del objeto y parado en su base.
         if (c) { const q = Math.min(w / c.w, h / c.h) * k, dw = c.w * q, dh = c.h * q; cx.drawImage(im, c.x, c.y, c.w, c.h, (cv.width - dw) / 2, cv.height - dh, dw, dh); }
         else cx.drawImage(im, 0, 0, cv.width, cv.height);
@@ -209,27 +220,53 @@ function bombear() {
     fotoDe(d).then((v) => { if (v) { FOTOS.set(d.k, v); alFoto(d.k); } }).finally(() => { sacando--; bombear(); });
   }
 }
+/** (Fase 96) El archivo de la vista que toca a ese giro, y si va reflejada (el lado derecho que no vino, con el
+ *  izquierdo al revés). Sin vistas: el archivo de siempre. */
+function vistaEn(d, g) {
+  const V = d.codigo.vistas, ruta = d.codigo.ruta;
+  if (!V) return { ruta, espejo: false };
+  const a = ((Math.round((+g || 0) / 90) * 90) % 360 + 360) % 360;
+  if (V[a]) return { ruta: V[a], espejo: false };
+  if ((a === 90 || a === 270) && V[360 - a]) return { ruta: V[360 - a], espejo: true };
+  return { ruta: V[0] || ruta, espejo: false };
+}
 async function fotoDe(d) {
   const c = d.codigo;
   if (c.tipo === "svg") return aImagen(rutaAUrl(c.ruta), d.w, d.h);
-  const texto = await textoDe(c.ruta);
+  // (Fase 96) Con sus vistas en varios archivos: la foto de cada una (la de frente primero: de ahí sale su tamaño).
+  if (c.vistas) {
+    const angulos = {};
+    let base = null;
+    for (const g of [0, 90, 180, 270]) {
+      if (!c.vistas[g]) continue;
+      const im = await fotoArchivo(d, c.vistas[g]);
+      if (im) { angulos[g] = im.url; base ||= im; }
+    }
+    for (const g of [90, 270]) if (!angulos[g] && angulos[360 - g]) { const im = await aImagen(angulos[360 - g], d.w, d.h, null, true); if (im) angulos[g] = im.url; }
+    return base ? { ...base, url: angulos[0] || base.url, angulos } : null;
+  }
+  return fotoArchivo(d, c.ruta);
+}
+async function fotoArchivo(d, ruta) {
+  const c = d.codigo;
+  const texto = await textoDe(ruta);
   if (!texto) return null;
   if (sinTamano(texto)) c.lienzo = LIENZO;
   oir();
   // Escondido pero dentro de la pantalla (fuera de ella, el navegador lo duerme y no dibuja).
   const caja = document.createElement("div");
   caja.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;overflow:visible;opacity:.001;pointer-events:none;z-index:-1";
-  const f = marco(d, paginaDe(texto, c.ruta), "ca-codigo-foto");
+  const f = marco(d, paginaDe(texto, ruta), "ca-codigo-foto");
   caja.append(f);
   document.body.append(caja);
   try {
     const cargo = await new Promise((ok) => {
       const fin = setTimeout(() => ok(false), 6000);
-      DE_MARCO.set(f.contentWindow, { listo: (m) => { clearTimeout(fin); aprender(d, m); ok(true); } });
+      DE_MARCO.set(f.contentWindow, { listo: (m) => { clearTimeout(fin); aprender(d, m, ruta); ok(true); } });
     });
     if (!cargo) return null;
     // Un ratito para que dibuje (su canvas, su primera animación).
-    const cj = c.lienzo ? c.caja || { x: 0, y: 0, w: LIENZO, h: LIENZO } : null, gira = c.juego && !d.noGira;
+    const cj = c.lienzo ? c.cajas?.[ruta] || c.caja || { x: 0, y: 0, w: LIENZO, h: LIENZO } : null, gira = c.juego && !d.noGira && !c.vistas;
     const svg = await pedirFoto(f, 650, gira ? 0 : undefined);
     const fr = svg ? await aImagen(svg, d.w, d.h, cj) : null;
     if (!fr) return null;
@@ -268,25 +305,28 @@ async function encender(caja, n, id) {
   const d = caja._d;
   podar();
   if (!d || VIVOS.has(id) || VIVOS.size >= MAX_VIVOS || bajos()) return;
-  const texto = await textoDe(d.codigo.ruta);
+  // (Fase 96) Con sus vistas en varios archivos: el de su giro de ahorita.
+  const vi = vistaEn(d, giroVivo(id));
+  const texto = await textoDe(vi.ruta);
   if (!texto || !caja.isConnected || VIVOS.has(id)) return;
   if (sinTamano(texto)) d.codigo.lienzo = LIENZO;
   oir();
-  const f = marco(d, paginaDe(texto, d.codigo.ruta), "ca-codigo-vivo");
+  const f = marco(d, paginaDe(texto, vi.ruta), "ca-codigo-vivo");
+  f._ruta = vi.ruta; f._espejo = vi.espejo;
   if (d.codigo.caja) encajar(f, d);
-  const v = { f, d, listo: false };
+  const v = { f, d, listo: false, ruta: vi.ruta, espejo: vi.espejo };
   VIVOS.set(id, v);
   caja.prepend(f);
   DE_MARCO.set(f.contentWindow, {
     listo: (m) => {
       v.listo = true;
-      aprender(d, m);
+      aprender(d, m, vi.ruta);
       encajar(f, d);
       n.classList.add("codigo-vivo");
       mandar(id, false);
       // Su foto de verdad, ya en la pantalla (lo que dibuja con su tiempo): la del 3D y la miniatura se ponen al día.
       const cj = d.codigo.lienzo ? d.codigo.caja || { x: 0, y: 0, w: LIENZO, h: LIENZO } : null;
-      if (!FOTOS.get(d.k)?.viva) setTimeout(() => { if (!f.isConnected) return; pedirFoto(f).then((s) => s && aImagen(s, d.w, d.h, cj)).then((im) => { if (im) { const ya = FOTOS.get(d.k); FOTOS.set(d.k, { ...im, viva: true, angulos: ya?.angulos ? { ...ya.angulos, [giroVivo(id)]: im.url } : null }); alFoto(d.k); } }); }, 1200);
+      if (!FOTOS.get(d.k)?.viva && !vi.espejo) setTimeout(() => { if (!f.isConnected) return; pedirFoto(f).then((s) => s && aImagen(s, d.w, d.h, cj)).then((im) => { if (im) { const ya = FOTOS.get(d.k); FOTOS.set(d.k, { ...im, viva: true, angulos: ya?.angulos ? { ...ya.angulos, [giroVivo(id)]: im.url } : null }); alFoto(d.k); } }); }, 1200);
     },
   });
 }
@@ -303,6 +343,11 @@ const giroVivo = (id) => { const g = +estadoDe(id)?.giro || 0; return ((Math.rou
 function mandar(id, toque) {
   const v = VIVOS.get(id);
   if (!v?.listo) return;
+  // (Fase 96) Lo giraron y esa vista es otro archivo: se cambia el marco por el de esa vista.
+  if (v.d.codigo.vistas) {
+    const vi = vistaEn(v.d, giroVivo(id));
+    if (vi.ruta !== v.ruta || vi.espejo !== v.espejo) { const caja = v.f.parentElement, n = caja?.parentElement; if (caja) { apagar(caja, n, id); encender(caja, n, id); } return; }
+  }
   try { v.f.contentWindow.postMessage({ casita: "estado", ...estadoDe(id), toque: !!toque }, "*"); } catch (e) { /* nada */ }
 }
 
@@ -321,12 +366,14 @@ export function conectarCodigo({ estado, graficosBajos, foto }) {
     fotoViva: async (id, g) => {
       const v = VIVOS.get(id);
       if (!v?.listo || !v.f.isConnected) return null;
-      const d = v.d, info = {}, gira = typeof g === "number" && d.codigo.juego && !d.noGira;
+      const d = v.d, info = {}, gira = typeof g === "number" && d.codigo.juego && !d.noGira && !d.codigo.vistas;
+      // (Fase 96) Con sus vistas en archivos: sólo si lo vivo es la vista que se ve desde ahí (si no, su foto).
+      if (d.codigo.vistas) { const vi = vistaEn(d, g); if (vi.ruta !== v.ruta || vi.espejo !== v.espejo) return null; }
       const s = await pedirFoto(v.f, 0, gira ? g : undefined, info);
       v.anda = !!info.anda;
       if (!s) return null;
-      const cj = d.codigo.lienzo ? d.codigo.caja || { x: 0, y: 0, w: LIENZO, h: LIENZO } : null;
-      return (await aImagen(s, d.w, d.h, cj))?.url || null;
+      const cj = d.codigo.lienzo ? d.codigo.cajas?.[v.ruta] || d.codigo.caja || { x: 0, y: 0, w: LIENZO, h: LIENZO } : null;
+      return (await aImagen(s, d.w, d.h, cj, v.espejo))?.url || null;
     },
     /** (Fase 94) ¿Está funcionando (la lavadora lavando)? Lo que dijo en su última foto. */
     anda: (id) => !!VIVOS.get(id)?.anda,
@@ -377,9 +424,11 @@ function registrar(o) {
   const tipo = /\.svg$/i.test(o.ruta) ? "svg" : "html";
   const d = {
     k, n: String(o.nombre || "Mi objeto").slice(0, 40), cat: C.cat, capa, w, h, propio: true, ya34: true,
-    codigo: { ruta: o.ruta, tipo, material, brillo: o.brillo || null },
+    codigo: { ruta: o.ruta, tipo, material, brillo: o.brillo || null, vistas: vistasOk(o.vistas, tipo) },
     y: capa === "pared" ? 300 : 505, al: "codigo", noGira: true,
   };
+  // (Fase 96) Con sus vistas en varios archivos: gira como los muebles (de 90 en 90), cada lado con su archivo.
+  if (d.codigo.vistas && capa === "piso") d.noGira = false;
   // La física de su material (la de siempre: fisica.js e index.js).
   const chico = h <= 120 && w <= 100, alto = h > w * 1.25;
   if (material === "vidrio") { d.fragil = "vidrio"; if (chico) { d.portatil = true; d.noEstorba = true; } }
@@ -401,8 +450,20 @@ function registrar(o) {
     return caja;
   };
   CATALOGO[k] = d;
+  // (Fase 96) Sus vistas sueltas de antes (si ya estaban puestas en la casa) ahora son este mismo objeto.
+  for (const a of Array.isArray(o.alias) ? o.alias.slice(0, 8) : []) {
+    const k2 = claveCorta("cod", String(a));
+    if (!(k2 in CATALOGO)) Object.defineProperty(CATALOGO, k2, { value: d, enumerable: false, configurable: true, writable: true });
+  }
   sacarFoto(d);
   return true;
+}
+/** (Fase 96) Las vistas que vienen en la lista: sólo archivos de la carpeta de objetos y del mismo tipo. */
+function vistasOk(V, tipo) {
+  if (!V || typeof V !== "object" || tipo !== "html") return null;
+  const r = {};
+  for (const g of [0, 90, 180, 270]) { const x = V[g]; if (typeof x === "string" && /^assets\/objetos-codigo\//.test(x) && !/\.\./.test(x) && /\.html?$/i.test(x)) r[g] = x; }
+  return Object.keys(r).length >= 2 ? r : null;
 }
 
 /**

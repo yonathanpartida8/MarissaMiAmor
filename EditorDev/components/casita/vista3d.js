@@ -23,9 +23,9 @@
  *   · Se gira deslizando (con su impulso), con los botones de los lados o con las flechas del teclado; se acerca con
  *     dos dedos, la ruedita o tocando dos veces. «Listo» (o atrás) regresa al cuarto de siempre, girando de vuelta.
  */
-import { el } from "../ui.js";
+import { el, aviso } from "../ui.js";
 import { sinMovimiento as reducido } from "../transiciones.js";
-import { H, PISO, FONDO_3D, FRENTE_3D, cuarto, inicioDe, enCuarto } from "./cuartos.js";
+import { H, PISO, FONDO, FONDO_3D, FRENTE_3D, cuarto, inicioDe, enCuarto, frenteDe } from "./cuartos.js";
 import { vistaGirada, vistaFrenteYa, hondura, ELEV_GIRO as E } from "./girar.js";
 import { modelo, pintar, POSES, CEL } from "./monito3d.js";
 import { colorDe } from "./catalogo/index.js";
@@ -77,6 +77,8 @@ export class Vista3D {
     this.th = 0; this.vel = 0; this.zoom = 1; this.foco = [0, 0]; this.libre = false; this.tw = null; this._hits = []; this._marca = null;
     this.vistas = new Map(); this.planos = new Set(); this.cola = new Map(); this.trabajando = false;
     this.modelos = new Map(); this.pats = new Map(); this.ptr = new Map(); this.vivas = new Map(); this._intentos = new Map();
+    // (Fase 96) Acomodar en el 3D: lo elegido, lo que llevas con el dedo y dónde se vería.
+    this.edita = false; this.selId = null; this.agarre = null; this.mueve = null;
     this.sucio = true; this._vol = []; this._faltan = 0;
     this._ciclo = this._ciclo.bind(this);
   }
@@ -106,6 +108,7 @@ export class Vista3D {
     this._tQuieto = setTimeout(() => { if (this.abierta && !this.cerrando) j.raiz?.classList.add("vista3d-quieta"); }, 420);
     // (Fase 94) Se abre de frente, como la casita de siempre (nada de diagonal), y se preparan sus cuatro lados.
     this.vivas.clear(); this._intentos.clear();
+    this._acomodar(false, true);
     this._preparar([0, 90, 270, 180]);
     this._tAnt = 0;
     cancelAnimationFrame(this.raf);
@@ -118,6 +121,7 @@ export class Vista3D {
     if (!this.abierta || this.cerrando) return;
     const j = this.j;
     this.cerrando = true; this.vel = 0; this.arr = null; this.pinza = null; this.ptr.clear();
+    clearTimeout(this._tLargo); this.agarre = null; this.mueve = null; this._acomodar(false, true);
     j.raiz?.classList.remove("vista3d-quieta");
     const fin = () => {
       this.n?.classList.remove("ver");
@@ -175,9 +179,22 @@ export class Vista3D {
         el("div.ca-3d-t", {}, [this.tituloN, this.cargaN]),
         el("button.ca-3d-listo", { type: "button", onClick: () => this.cerrar() }, [el("span", { text: "Listo" })]),
       ]),
+      // (Fase 96) Lo que elegiste para acomodar: girarlo, voltearlo, quitarlo o «Listo».
+      this.selN = el("div.ca-3d-sel", { hidden: true, role: "toolbar", "aria-label": "Acomodar lo que elegiste" }, [
+        this.selT = el("b.ca-3d-sel-t", { text: "" }),
+        el("div.ca-3d-sel-bs", {}, [
+          this.selGirarB = el("button.ca-3d-sb", { type: "button", onClick: () => this._selGirar() }, [el("i", { html: ICO.girar }), el("span", { text: "Girar" })]),
+          el("button.ca-3d-sb", { type: "button", onClick: () => this._selVoltear() }, [el("i", { html: ICO.voltear }), el("span", { text: "Voltear" })]),
+          el("button.ca-3d-sb.quita", { type: "button", onClick: () => this._selQuitar() }, [el("i", { html: ICO.borrar }), el("span", { text: "Quitar" })]),
+          el("button.ca-3d-sb.listo", { type: "button", onClick: () => this._elegir(null) }, [el("i", { html: ICO.listo }), el("span", { text: "Listo" })]),
+        ]),
+      ]),
       el("div.ca-3d-abajo", {}, [
         b("izq", "Girar hacia la izquierda", () => this.girarPaso(-1)),
-        el("button.ca-3d-b.centro", { type: "button", "aria-label": "Ver a mi monito", title: "Ver a mi monito", onClick: () => this.centrar() }, [el("i", { html: ICO.enfocar || ICO.corazon })]),
+        el("div.ca-3d-medio", {}, [
+          el("button.ca-3d-b.centro", { type: "button", "aria-label": "Ver a mi monito", title: "Ver a mi monito", onClick: () => this.centrar() }, [el("i", { html: ICO.enfocar || ICO.corazon })]),
+          this.acomB = el("button.ca-3d-b.acomodar", { type: "button", "aria-label": "Acomodar en 3D", title: "Acomodar: mover, girar y quitar cosas", "aria-pressed": "false", onClick: () => this._acomodar(!this.edita) }, [el("i", { html: ICO.acomodar })]),
+        ]),
         b("der", "Girar hacia la derecha", () => this.girarPaso(1)),
       ]),
     ]);
@@ -238,8 +255,28 @@ export class Vista3D {
     this.vel = 0;
     if (this.tw && !this.tw.fin) this.tw = null;
     const ahora = performance.now();
-    if (this.ptr.size === 1) this.arr = { id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: ahora, th0: this.th, gira: e.pointerType === "mouse" && (e.button === 2 || e.shiftKey), mov: false };
+    clearTimeout(this._tLargo);
+    if (this.ptr.size === 1) {
+      // (Fase 96) Acomodando: lo elegido se lleva con el dedo. Jugando: dejar el dedo encima de una cosa la agarra.
+      const h = this._objEn(e.clientX, e.clientY);
+      if (this.edita && h && h.o.id === this.selId && this._movible(h)) { this._agarrar(h, e); return; }
+      this.arr = { id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: ahora, th0: this.th, gira: e.pointerType === "mouse" && (e.button === 2 || e.shiftKey), mov: false };
+      if (h && this._movible(h) && !(e.pointerType === "mouse" && e.button !== 0)) {
+        const A = this.arr;
+        this._tLargo = setTimeout(() => {
+          if (this.arr !== A || A.mov || this.ptr.size !== 1 || this.cerrando) return;
+          const r = this.j.objs.get(h.o.id);
+          if (!r) return;
+          this.arr = null;
+          if (!this.edita) this._acomodar(true);
+          this._elegir(r);
+          this._agarrar(r, { pointerId: A.id, clientX: this.ptr.get(A.id)?.x ?? A.x0, clientY: this.ptr.get(A.id)?.y ?? A.y0 });
+          try { navigator.vibrate?.(14); } catch (er) { /* nada */ }
+        }, 430);
+      }
+    }
     else if (this.ptr.size === 2) {
+      if (this.agarre) { this.agarre = null; this.mueve = null; this.sucio = true; }
       const [a, b] = [...this.ptr.values()];
       this.pinza = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, z0: this.zoom, a0: Math.atan2(b.y - a.y, b.x - a.x), th0: this.th, m: [(a.x + b.x) / 2, (a.y + b.y) / 2] };
       this.arr = null;
@@ -257,6 +294,7 @@ export class Vista3D {
     if (!p || this.cerrando) return;
     const px = p.x, py = p.y;
     p.x = e.clientX; p.y = e.clientY;
+    if (this.agarre && this.agarre.pid === e.pointerId) { this._llevar(e.clientX, e.clientY); return; }
     if (this.pinza && this.ptr.size >= 2) {
       const [a, b] = [...this.ptr.values()], d = Math.hypot(a.x - b.x, a.y - b.y) || 1, m = [(a.x + b.x) / 2, (a.y + b.y) / 2], P0 = this.pinza;
       this.zoom = lim((P0.z0 * d) / P0.d0, 1, 2.4);
@@ -271,7 +309,7 @@ export class Vista3D {
     }
     const A = this.arr;
     if (!A || A.id !== e.pointerId) return;
-    if (!A.mov && Math.hypot(e.clientX - A.x0, e.clientY - A.y0) > 8) A.mov = true;
+    if (!A.mov && Math.hypot(e.clientX - A.x0, e.clientY - A.y0) > 8) { A.mov = true; clearTimeout(this._tLargo); }
     if (!A.mov) return;
     if (A.gira) { if (!A.giro && Math.abs(e.clientX - A.x0) > 60) { A.giro = true; this.girarPaso(e.clientX > A.x0 ? 1 : -1); } }
     else this._arrastrarVista(e.clientX - px, e.clientY - py);
@@ -280,6 +318,8 @@ export class Vista3D {
   _arriba(e, cancelado) {
     if (!this.ptr.has(e.pointerId)) return;
     this.ptr.delete(e.pointerId);
+    clearTimeout(this._tLargo);
+    if (this.agarre && this.agarre.pid === e.pointerId) { this._soltarAgarre(cancelado); return; }
     if (this.pinza) {
       if (this.ptr.size < 2) {
         this.pinza = null; this.arr = null;
@@ -300,6 +340,13 @@ export class Vista3D {
   _tocar(cx, cy) {
     const j = this.j, x = (cx - this.rect.left) * this.dpr, y = (cy - this.rect.top) * this.dpr;
     if (j.cerrarMenu?.()) return;   // (si había un menú abierto, el toque sólo lo cierra)
+    // (Fase 96) Acomodando: tocar una cosa la elige; tocar el piso suelta lo elegido.
+    if (this.edita) {
+      const h = this._objEn(cx, cy);
+      if (h && this._movible(h)) this._elegir(h);
+      else { if (h) j.sonar?.("nop", { volumen: 0.4 }); this._elegir(null); }
+      return;
+    }
     for (let i = this._hits.length - 1; i >= 0; i--) {
       const h = this._hits[i];
       if (!this._dentro(h, x, y)) continue;
@@ -318,6 +365,123 @@ export class Vista3D {
     this._marca = { x: ax - inicioDe(j.vistaCuarto), z: hondo(ay), t: performance.now() };
     this.sucio = true;
   }
+  /* ═══ (Fase 96) Acomodar en el 3D: elegir, llevar con el dedo, girar, voltear y quitar ═══ */
+  /** La cosa de más enfrente bajo el dedo (o null). */
+  _objEn(cx, cy) {
+    if (!this.rect) return null;
+    const x = (cx - this.rect.left) * this.dpr, y = (cy - this.rect.top) * this.dpr;
+    for (let i = this._hits.length - 1; i >= 0; i--) {
+      const h = this._hits[i];
+      if (h.tipo === "puerta" || h.tipo === "mono") { if (this._dentro(h, x, y)) return null; continue; }
+      if (h.tipo === "obj" && this.j.objs.get(h.ref.o.id) === h.ref && this._dentro(h, x, y)) return h.ref;
+    }
+    return null;
+  }
+  /** Lo que se puede llevar por el piso (lo de la pared, el techo, las mascotas y lo que se recarga, no). */
+  _movible(r) { const d = r?.d; return !!d && (d.capa === "piso" || d.capa === "alfombra") && !d.mascota && !d.techo && !d.larga && !r.o.e?.tirado; }
+  _acomodar(on, callado = false) {
+    on = !!on;
+    if (!on) { this._elegir(null, true); this.agarre = null; this.mueve = null; }
+    if (this.edita === on && callado) return;
+    this.edita = on;
+    this.n?.classList.toggle("acomoda", on);
+    this.acomB?.setAttribute("aria-pressed", String(on));
+    if (on) { this.libre = true; this.j.cerrarMenu?.(); }
+    this._estAyuda = -1; this._ayuda(); this.sucio = true;
+    if (!callado) this.j.sonar?.(on ? "abrir" : "ding", { volumen: 0.45 });
+  }
+  _elegir(r, callado = false) {
+    this.selId = r ? r.o.id : null;
+    if (this.selN) {
+      this.selN.hidden = !r;
+      if (r) { this.selT.textContent = r.d.n || "Lo que elegiste"; this.selGirarB.hidden = !this.j._girable(r.d); }
+    }
+    if (r && !callado) this.j.sonar?.("pop", { volumen: 0.45 });
+    this.sucio = true;
+  }
+  /** Empieza a llevarlo: lo que se mueva el dedo en el piso es lo que se mueve la cosa. */
+  _agarrar(r, e) {
+    const x = (e.clientX - this.rect.left) * this.dpr, y = (e.clientY - this.rect.top) * this.dpr, f0 = this._alPiso(x, y);
+    if (!f0) return;
+    this.arr = null;
+    this.agarre = { id: r.o.id, pid: e.pointerId, f0, o0: [r.gx, r.o.y], mov: false, x0: e.clientX, y0: e.clientY, hs: null };
+    this.mueve = null;
+    this.j.sonar?.("levantar", { volumen: 0.5 });
+  }
+  _llevar(cx, cy) {
+    const A = this.agarre, j = this.j, r = j.objs.get(A.id);
+    if (!r) { this.agarre = null; this.mueve = null; return; }
+    if (!A.mov && Math.hypot(cx - A.x0, cy - A.y0) < 6) return;
+    A.mov = true;
+    const p = this._alPiso((cx - this.rect.left) * this.dpr, (cy - this.rect.top) * this.dpr);
+    if (!p) return;
+    const d = r.d, c = r.o.c, x0 = inicioDe(c), cw = cuarto(c).w, fr = frenteDe(c);
+    let gx = lim(A.o0[0] + (p[0] - A.f0[0]), x0 + d.w / 2 + 4, x0 + cw - d.w / 2 - 4);
+    let y = lim(A.o0[1] + (p[1] - A.f0[1]), d.capa === "alfombra" ? FONDO + 24 : FONDO + 8, fr - 6), noCabe = false;
+    // Un mueble no se mete en otro: se recorre al lugar libre más cercano (y si no hay, se ve en rojo).
+    if (d.capa === "piso" && !d.portatil) {
+      A.hs ||= j._huellasOtros(r);
+      const L = j._libreCerca(r, gx, y, A.hs);
+      if (L) { gx = L.x; y = L.y; } else noCabe = true;
+    }
+    this.mueve = { id: A.id, gx, y, noCabe };
+    this.sucio = true;
+  }
+  _soltarAgarre(cancelado) {
+    const A = this.agarre, M = this.mueve, j = this.j;
+    this.agarre = null; this.mueve = null; this.sucio = true;
+    const r = A && j.objs.get(A.id);
+    if (!r || !A.mov || !M || cancelado) return;
+    if (M.noCabe) { j.sonar?.("nop", { volumen: 0.5 }); aviso("Ahí no cabe: regresó a su lugar", 1800); return; }
+    const c = r.o.c, x0 = inicioDe(c);
+    j._guardarObj(r, { x: Math.round(M.gx - x0), y: Math.round(M.y) }, "soltar");
+    const rn = j.objs.get(A.id);
+    if (rn) this._elegir(rn, true);
+  }
+  _selGirar() {
+    const j = this.j, r = j.objs.get(this.selId);
+    if (!r || !j._girable(r.d)) return;
+    j._guardarObj(r, { e: { ...(r.o.e || {}), giro: (j._giro(r.d, r.o) + 90) % 360 } }, "whoosh");
+    this._preparar([0, 90, 270, 180]);
+    this.sucio = true;
+  }
+  _selVoltear() {
+    const j = this.j, r = j.objs.get(this.selId);
+    if (!r) return;
+    j._guardarObj(r, { f: !r.o.f }, "whoosh");
+    this._preparar([0, 90, 270, 180]);
+    this.sucio = true;
+  }
+  _selQuitar() {
+    const j = this.j, r = j.objs.get(this.selId);
+    if (!r) return;
+    this._elegir(null, true);
+    j._borrar(r);
+    aviso("Quitado. Puedes deshacerlo en «Acomodar».", 2400);
+    this.sucio = true;
+  }
+  /** ¿Dónde está (o se vería) esa cosa? (llevándola con el dedo, donde va) */
+  _posDe(r) {
+    const M = this.mueve;
+    if (M && M.id === r.o.id) return { gx: M.gx, x: M.gx - inicioDe(r.o.c), y: M.y, lleva: true, noCabe: M.noCabe };
+    return { gx: r.gx, x: r.o.x, y: r.o.y, lleva: false, noCabe: false };
+  }
+  /** El aro de lo elegido, en el piso (rosa; rojo si ahí no cabe), latiendo. */
+  _aro(ctx, plano, ahora) {
+    const r = this.selId && this.j.objs.get(this.selId);
+    if (!r || r.o.c !== this.c) return;
+    const d = r.d, q = this._posDe(r), hd = d.capa === "alfombra" ? (d.h * 1) / E : hondura(d), g = this.j._giro(d, r.o) % 180;
+    const ancho = (g ? hd : d.w) / 2 + 10, hondo2 = (g ? d.w : hd) / 2 + 10, zc = hondo(q.y) + hd / 2, t = (ahora % 1100) / 1100;
+    plano(0.7);
+    ctx.save();
+    ctx.beginPath(); ctx.ellipse(q.x, zc, ancho, hondo2, 0, 0, Math.PI * 2);
+    ctx.fillStyle = q.noCabe ? "rgba(235,70,90,.22)" : "rgba(255,143,190,.18)"; ctx.fill();
+    ctx.lineWidth = 4; ctx.setLineDash([14, 10]); ctx.lineDashOffset = -t * 48;
+    ctx.strokeStyle = q.noCabe ? "rgba(225,50,75,.95)" : `rgba(229,103,154,${(0.75 + 0.25 * Math.sin(t * Math.PI * 2)).toFixed(3)})`; ctx.stroke();
+    ctx.restore();
+    this._caminan = true;   // (para que lata)
+  }
+
   /** ¿El punto (en pixeles del lienzo) cae en lo pintado de esa cosa? (con su transparencia, si se puede saber) */
   _dentro(h, x, y) {
     const q = h.m.transformPoint(new DOMPoint(x, y));
@@ -434,7 +598,7 @@ export class Vista3D {
     if (mueve || this.sucio || ahora - (this._ultimo || 0) > cada) {
       this.sucio = false; this._ultimo = ahora;
       try { this._dibujar(ahora); } catch (e) { try { console.debug("DBG 3d", e?.message); } catch (e2) { /* nada */ } }
-      const est = (this._faltan > 0 ? 1 : 0) + (this.libre ? 2 : 0);
+      const est = (this._faltan > 0 ? 1 : 0) + (this.libre ? 2 : 0) + (this.edita ? 4 : 0) + (this.selId ? 8 : 0) + (this.agarre ? 16 : 0);
       if (est !== this._estAyuda) { this._estAyuda = est; this._ayuda(); }
     }
     if (ahora - (this._tRell || 0) > 400) { this._tRell = ahora; this._rellenar(); this._ayuda(); }
@@ -473,7 +637,7 @@ export class Vista3D {
   /** (Fase 94) El lado de un objeto de código que se ve desde la cámara (null si no gira). */
   _gCod(r) {
     const d = r.d;
-    if (!d.codigo?.juego || d.noGira) return null;
+    if (!(d.codigo?.juego || d.codigo?.vistas) || d.noGira) return null;   // (Fase 96: también las de varios archivos)
     const g0 = this.j._giro(d, r.o), TQ = Math.round(this.th / 90) * 90;
     return norm(Math.round((r.o.f ? g0 - TQ : g0 + TQ) / 90) * 90);
   }
@@ -508,7 +672,7 @@ export class Vista3D {
     })).catch(() => {}).finally(() => { this._pidiendo = false; });
   }
   _ayuda() {
-    const t = this._faltan > 0 ? "Preparando la vuelta…" : this.libre ? "Toca el botón de en medio para verte" : "Toca para caminar · las flechas cambian de pared";
+    const t = this.edita ? (this.agarre ? "Suéltalo donde lo quieras" : this.selId ? "Arrástralo para moverlo · o usa los botones" : "Acomodar: toca algo para elegirlo") : this._faltan > 0 ? "Preparando la vuelta…" : this.libre ? "Toca el botón de en medio para verte" : "Toca para caminar · deja el dedo en algo para moverlo";
     if (this.cargaN && this.cargaN.textContent !== t) this.cargaN.textContent = t;
     this.cargaN?.classList.toggle("cargando", this._faltan > 0);
   }
@@ -672,6 +836,8 @@ export class Vista3D {
 
     // ── Las alfombras (en el piso, debajo de todo lo demás) ──
     for (const r of j.objs.values()) if (r.o.c === c && r.d.capa === "alfombra" && !r.n?.hidden) this._alfombra(ctx, r, plano);
+    // (Fase 96) Lo elegido para acomodar: su aro en el piso.
+    if (this.edita) this._aro(ctx, plano, ahora);
 
     // ── (Fase 83) A dónde va tu monito: un circulito que late en el piso ──
     if (this._marca) {
@@ -761,7 +927,7 @@ export class Vista3D {
   }
   /** Una alfombra: su dibujo acostado en el piso (lo que en la cajita se veía de lado, aquí mide lo hondo de verdad). */
   _alfombra(ctx, r, plano) {
-    const o = r.o, d = r.d, e = o.e || {}, C = colorDe(d, e), v = vistaFrenteYa(d, e, C);
+    const q = this._posDe(r), o = q.lleva ? { ...r.o, x: q.x, y: q.y } : r.o, d = r.d, e = o.e || {}, C = colorDe(d, e), v = vistaFrenteYa(d, e, C);
     let img = v ? (v.cv || imagen(v.url, () => (this.sucio = true))) : null, iw = v?.w || d.w, ih = v?.h || d.h, pad = v ? 4 : 0;
     if (!img) { img = imagen(svgUrl(d.arte(e, C), d.w, d.h), () => (this.sucio = true)); iw = d.w; ih = d.h; pad = 0; }
     if (!img) return;
@@ -779,7 +945,8 @@ export class Vista3D {
     const sentados = new Map();
     for (const m of [j.yo, j.suyo]) if (m?._3d?.r && m._3dUlt && !m.n?.hidden) { const id = m._3d.r.o.id; if (!sentados.has(id)) sentados.set(id, []); sentados.get(id).push(m); }
     for (const r of j.objs.values()) {
-      const o = r.o, d = r.d, e = o.e || {};
+      // (Fase 96) Lo que llevas con el dedo se pinta donde va (un poquito levantado).
+      const q = this._posDe(r), o = q.lleva ? { ...r.o, x: q.x, y: q.y } : r.o, d = r.d, e = o.e || {};
       if (o.c !== c || r.n?.hidden || d.capa === "alfombra") continue;
       if (d.capa === "pared" && !e.tirado) {
         if (!d.techo) continue;
@@ -790,13 +957,14 @@ export class Vista3D {
       }
       // ¿Está encima de un mueble? Entonces va a la altura de su tapa y un poquito más adelante que el mueble.
       let h = 0, zc, zOrden = null;
-      const a = puedeSubirse(d) ? j._encima(r.gx, o.y, o.id) : null;
+      const a = !q.lleva && puedeSubirse(d) ? j._encima(r.gx, o.y, o.id) : null;
       if (a) {
         const s = a.r;
         h = Math.max(0, s.o.y - a.y);
         zc = hondo(s.o.y) + lim((a.y - o.y) / E, 0, Math.max(0, hondura(s.d) - 8)) + 6;
         zOrden = P(s.o.x, hondo(s.o.y) + hondura(s.d) / 2)[2] - 0.5 - (a.y - o.y) * 0.001;
       } else zc = hondo(o.y) + hondura(d) / 2;
+      if (q.lleva) h += 10;
       const p = P(o.x, zc, h), z = zOrden ?? p[2], monos = sentados.get(o.id) || [];
       if (!a && this._conVolumen(r)) {
         const g0 = j._giro(d, o), f = !!o.f, gq = norm(f ? g0 - TQ : g0 + TQ);

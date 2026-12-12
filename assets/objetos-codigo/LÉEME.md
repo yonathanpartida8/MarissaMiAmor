@@ -20,6 +20,10 @@ El nombre lleva puntitos:   nombre.material.html   (o .svg)
   alto     = @150 en el nombre (por ejemplo  florero@150.vidrio.html)
 
 Ejemplos:   lampara-de-lava@150.vidrio.brilla.html     reloj.decoracion.svg     ropero.mueble.html
+
+Un objeto con sus vistas en varios archivos (se juntan solos y se usan al girarlo y en el 3D):
+            lavamanos.mueble.html  lavamanosVistaLateralIzquierda.mueble.html
+            lavamanosVistaTrasera.mueble.html  lavamanosVistaLateralDerecha.mueble.html
 ```
 
 ## Dónde va
@@ -71,9 +75,6 @@ Si tu archivo trae un objeto global con sus botones —`hideUI`, `setSmooth`, `o
 | --- | --- | --- | --- | --- |
 | bano | Lavadora Pixel Art 3D | mueble | 94×110 | `bano/Lavadora.Mueble.html` |
 | bano | Lavadero Cute Pixel Art | mueble | 94×110 | `bano/lavamanos.Mueble.html` |
-| bano | Lavadero Cute Pixel Art | mueble | 94×110 | `bano/lavamanosVistaLateralDerecha.Mueble.html` |
-| bano | Lavadero Cute Pixel Art | mueble | 94×110 | `bano/lavamanosVistaLateralIzquierda.Mueble.html` |
-| bano | Lavadero Cute Pixel Art | mueble | 94×110 | `bano/lavamanosVistaTrasera.Mueble.html` |
 | pared | Corazón de neón | decoracion · brilla · pared | 150×110 | `pared/corazon-neon.decoracion.brilla.html` |
 | recamara | Ropero de estrellitas | mueble | 120×170 | `recamara/ropero-de-estrellitas@170.mueble.svg` |
 | sala | Lámpara de lava | vidrio · brilla | 70×150 | `sala/lampara-de-lava.vidrio.brilla.html` |

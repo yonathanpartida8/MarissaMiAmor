@@ -2204,6 +2204,23 @@ html.ca-abierta .jt-capa, html.ca-abierta .jt-capa > .jt-secpanel { background: 
 .ca-3d-b { pointer-events: auto; width: 52px; height: 52px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .9); color: #84557a; box-shadow: 0 6px 16px rgba(110, 50, 90, .18); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .15s; }
 .ca-3d-b svg { width: 26px; height: 26px; }
 .ca-3d-b.izq svg { transform: scaleX(-1); }
+/* (Fase 96) Acomodar en el 3D: el botón (prendido se ve rosa), el aro en el piso y la barrita de lo elegido. */
+.ca-3d-medio { display: flex; gap: 12px; pointer-events: none; }
+.ca-3d-b.acomodar[aria-pressed="true"] { background: linear-gradient(135deg, #ff9cc6, #e0558e); color: #fff; box-shadow: 0 6px 18px rgba(224, 85, 142, .38); }
+.ca-3d.acomoda .ca-3d-lienzo { cursor: pointer; }
+.ca-3d-sel { position: absolute; left: 50%; bottom: calc(80px + env(safe-area-inset-bottom, 0px)); translate: -50% 0; z-index: 3; display: grid; gap: 6px; justify-items: center; width: min(92%, 420px); padding: 8px 10px 10px; border-radius: 20px; background: rgba(255, 255, 255, .94); color: #6d3d5e; box-shadow: 0 10px 26px rgba(110, 50, 90, .22); animation: ca3dSel .22s cubic-bezier(.3, 1.4, .5, 1); }
+.ca-3d-sel[hidden] { display: none; }
+.ca-3d-sel-t { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 14px/1.2 Jost, system-ui, sans-serif; }
+.ca-3d-sel-bs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.ca-3d-sb { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px 12px; border: 1.5px solid rgba(179, 36, 94, .18); border-radius: 99px; background: #fff; color: #9b2f62; font: 600 13.5px/1 Jost, system-ui, sans-serif; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .15s; }
+.ca-3d-sb[hidden] { display: none; }
+.ca-3d-sb svg { width: 18px; height: 18px; }
+.ca-3d-sb:active { transform: scale(.94); }
+.ca-3d-sb.quita { color: #c0394f; }
+.ca-3d-sb.listo { background: linear-gradient(135deg, #ff9cc6, #e0558e); border-color: transparent; color: #fff; }
+@keyframes ca3dSel { from { opacity: 0; translate: -50% 10px; } to { opacity: 1; translate: -50% 0; } }
+:root[data-tema="oscuro"] .ca .ca-3d-sel, .ca-3d.noche .ca-3d-sel { background: rgba(42, 33, 48, .92); color: #f6e9f1; }
+:root[data-tema="oscuro"] .ca .ca-3d-sb:not(.listo), .ca-3d.noche .ca-3d-sb:not(.listo) { background: rgba(60, 46, 68, .9); color: #ffd3e6; border-color: rgba(255, 180, 215, .2); }
 .ca-3d-b:active { transform: scale(.9); }
 :root[data-tema="oscuro"] .ca .ca-3d-t, :root[data-tema="oscuro"] .ca .ca-3d-b, .ca-3d.noche .ca-3d-t, .ca-3d.noche .ca-3d-b { background: rgba(42, 33, 48, .84); color: #f6e9f1; }
 .ca-3d.noche .ca-3d-t b { color: #f6e9f1; }

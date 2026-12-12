@@ -19,37 +19,18 @@
    "nombre": "Lavadero Cute Pixel Art",
    "material": "mueble",
    "ancho": 94,
-   "alto": 110
-  },
-  {
-   "id": "bano/lavamanosvistalateralderecha-html",
-   "carpeta": "bano",
-   "ruta": "assets/objetos-codigo/bano/lavamanosVistaLateralDerecha.Mueble.html",
-   "tipo": "html",
-   "nombre": "Lavadero Cute Pixel Art",
-   "material": "mueble",
-   "ancho": 94,
-   "alto": 110
-  },
-  {
-   "id": "bano/lavamanosvistalateralizquierda-html",
-   "carpeta": "bano",
-   "ruta": "assets/objetos-codigo/bano/lavamanosVistaLateralIzquierda.Mueble.html",
-   "tipo": "html",
-   "nombre": "Lavadero Cute Pixel Art",
-   "material": "mueble",
-   "ancho": 94,
-   "alto": 110
-  },
-  {
-   "id": "bano/lavamanosvistatrasera-html",
-   "carpeta": "bano",
-   "ruta": "assets/objetos-codigo/bano/lavamanosVistaTrasera.Mueble.html",
-   "tipo": "html",
-   "nombre": "Lavadero Cute Pixel Art",
-   "material": "mueble",
-   "ancho": 94,
-   "alto": 110
+   "alto": 110,
+   "vistas": {
+    "0": "assets/objetos-codigo/bano/lavamanos.Mueble.html",
+    "90": "assets/objetos-codigo/bano/lavamanosVistaLateralIzquierda.Mueble.html",
+    "180": "assets/objetos-codigo/bano/lavamanosVistaTrasera.Mueble.html",
+    "270": "assets/objetos-codigo/bano/lavamanosVistaLateralDerecha.Mueble.html"
+   },
+   "alias": [
+    "bano/lavamanosvistalateralderecha-html",
+    "bano/lavamanosvistalateralizquierda-html",
+    "bano/lavamanosvistatrasera-html"
+   ]
   },
   {
    "id": "pared/corazon-neon-html",

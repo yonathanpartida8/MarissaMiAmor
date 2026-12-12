@@ -13,3 +13,7 @@ El nombre lleva puntitos:   nombre.material.html   (o .svg)
   alto     = @150 en el nombre (por ejemplo  florero@150.vidrio.html)
 
 Ejemplos:   lampara-de-lava@150.vidrio.brilla.html     reloj.decoracion.svg     ropero.mueble.html
+
+Un objeto con sus vistas en varios archivos (se juntan solos y se usan al girarlo y en el 3D):
+            lavamanos.mueble.html  lavamanosVistaLateralIzquierda.mueble.html
+            lavamanosVistaTrasera.mueble.html  lavamanosVistaLateralDerecha.mueble.html
