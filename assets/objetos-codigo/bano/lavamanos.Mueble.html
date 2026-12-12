@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lavadero Cute Pixel Art - Super Detallado</title>
+<style>
+  /* Reseteo total para evitar cuadros azules, selecciones o scroll */
+  html, body {
+    margin: 0;
+    padding: 0;
+    background-color: transparent; /* Fondo invisible */
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent; 
+    -webkit-touch-callout: none; 
+    user-select: none; 
+  }
+
+  canvas {
+    width: 320px; 
+    height: 400px;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    cursor: pointer;
+    outline: none;
+  }
+</style>
+</head>
+<body>
+
+<canvas id="game" width="160" height="200"></canvas>
+
+<script>
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+
+  /* =========================================
+     PALETA DE COLORES PERSONALIZABLE
+     ========================================= */
+  const palette = {
+    // Madera (Mueble)
+    woodBase: '#d4a373',
+    woodLight: '#faedcd',
+    woodDark: '#9c6644',
+    woodGrain: '#b5835a',
+    woodShadow: '#6b4423',
+    
+    // Espejo
+    mirrorFrame: '#f8ad9d', 
+    mirrorBorder: '#f4978e',
+    mirrorGlass: '#e0f7fa',
+    mirrorReflection: '#ffffff',
+    mirrorBow: '#ff8fab',
+    mirrorStar: '#ffe066',
+    
+    // Cerámica (Lavabo)
+    ceramic: '#ffffff',
+    ceramicShadow: '#b0c4de',
+    ceramicHighlight: '#f0f8ff',
+    ceramicHeart: '#ffb7b2',
+    drain: '#78909c',
+    
+    // Toalla
+    towel: '#fbc3bc',
+    towelStripe: '#ffb7b2',
+    towelFringe: '#f4978e',
+    
+    // Jabón
+    soap: '#caf0f8',
+    soapBubble: '#ffffff',
+    
+    // Patito de Goma
+    duckBody: '#ffe066',
+    duckBeak: '#ff8fab',
+    duckEye: '#1a1c20',
+    
+    // Grifo / Metal
+    metalBase: '#b2c9ab', 
+    metalLight: '#e2f0d9',
+    metalShadow: '#8ca883',
+    metalDark: '#607d8b',
+    knobRed: '#ff9b9b',
+    knobBlue: '#9bc4ff',
+    
+    // Agua
+    waterDeep: '#48cae4',
+    waterSurface: '#90e0ef',
+    waterFoam: '#ffffff',
+    bubble: '#ffffff',
+    
+    // Extras
+    sparkle: '#ffffff'
+  };
+
+  // --- API PARA CAMBIAR COLORES DESDE TU JUEGO ---
+  window.SinkCustomizer = {
+    setColors: function(newColors) {
+      for (let key in newColors) {
+        if (palette.hasOwnProperty(key)) {
+          palette[key] = newColors[key];
+        }
+      }
+    },
+    getPalette: function() {
+      return { ...palette };
+    }
+  };
+
+  // --- ESTADO DEL AGUA ---
+  let isWaterOn = false;
+  let waterLevel = 0; 
+  const MAX_WATER = 0.75; 
+  let waterTime = 0;
+  
+  // Burbujas
+  let bubbles = [];
+  function spawnBubble() {
+    if (bubbles.length < 15) {
+      bubbles.push({
+        x: 60 + Math.random() * 40,
+        y: 130,
+        speed: 0.5 + Math.random() * 0.8,
+        size: Math.random() > 0.5 ? 1 : 2
+      });
+    }
+  }
+
+  // --- AUDIO (Web Audio API) ---
+  let audioCtx = null;
+  let waterSound = null;
+
+  function initAudio() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  }
+
+  function toggleWaterSound(on) {
+    if (!audioCtx) return;
+    
+    if (on) {
+      if (waterSound) return;
+      const bufferSize = audioCtx.sampleRate * 2;
+      const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+      const source = audioCtx.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+      
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 1200;
+      filter.Q.value = 0.4;
+
+      const gain = audioCtx.createGain();
+      gain.gain.value = 0;
+      
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(audioCtx.destination);
+      source.start();
+
+      gain.gain.linearRampToValueAtTime(0.04, audioCtx.currentTime + 0.2);
+      waterSound = { source, gain };
+    } else {
+      if (!waterSound) return;
+      const t = audioCtx.currentTime;
+      waterSound.gain.gain.cancelScheduledValues(t);
+      waterSound.gain.gain.setValueAtTime(waterSound.gain.gain.value, t);
+      waterSound.gain.gain.linearRampToValueAtTime(0.0001, t + 0.3);
+      
+      const sw = waterSound;
+      setTimeout(() => {
+        try { sw.source.stop(); } catch(e) {}
+      }, 350);
+      waterSound = null;
+    }
+  }
+
+  // --- INTERACCIÓN ---
+  canvas.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    initAudio();
+    isWaterOn = !isWaterOn;
+    toggleWaterSound(isWaterOn);
+  });
+
+  // --- DIBUJO PIXEL ART SUPER DETALLADO ---
+  function drawPixel(x, y, w, h, color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, w, h);
+  }
+
+  function drawPixelEllipse(cx, cy, rx, ry, color) {
+    ctx.fillStyle = color;
+    for (let y = -ry; y <= ry; y++) {
+      for (let x = -rx; x <= rx; x++) {
+        if ((x*x)/(rx*rx) + (y*y)/(ry*ry) <= 1) {
+            ctx.fillRect(cx + x, cy + y, 1, 1);
+        }
+      }
+    }
+  }
+
+  function drawScene() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // ==========================================
+    // 1. ESPEJO ORNAMENTADO
+    // ==========================================
+    // Sombra
+    drawPixel(46, 16, 68, 76, palette.woodShadow);
+    // Marco exterior
+    drawPixel(42, 10, 76, 76, palette.mirrorFrame);
+    drawPixel(44, 12, 72, 72, palette.mirrorBorder);
+    // Detalles esquinas
+    drawPixel(42, 10, 4, 4, palette.mirrorBow);
+    drawPixel(114, 10, 4, 4, palette.mirrorBow);
+    drawPixel(42, 82, 4, 4, palette.mirrorBow);
+    drawPixel(114, 82, 4, 4, palette.mirrorBow);
+    // Cristal
+    drawPixel(48, 18, 64, 64, palette.mirrorGlass);
+    // Reflejos
+    ctx.fillStyle = palette.mirrorReflection;
+    for(let i=0; i<14; i++) ctx.fillRect(50+i, 38-i, 2, 2);
+    for(let i=0; i<10; i++) ctx.fillRect(64+i, 76-i, 2, 2);
+    
+    // Laúd en el espejo (Estrella / Destello)
+    drawPixel(80, 30, 2, 6, palette.mirrorStar);
+    drawPixel(78, 32, 6, 2, palette.mirrorStar);
+    
+    // Lazo superior
+    drawPixel(72, 8, 16, 6, palette.mirrorBow);
+    drawPixel(76, 6, 8, 4, palette.mirrorBow);
+    drawPixel(78, 12, 4, 4, palette.mirrorBow);
+    drawPixel(70, 10, 4, 4, palette.mirrorBow);
+    drawPixel(86, 10, 4, 4, palette.mirrorBow);
+
+    // ==========================================
+    // 2. MUEBLE DE MADERA DETALLADO
+    // ==========================================
+    // Sombra profunda
+    drawPixel(26, 136, 108, 60, palette.woodShadow);
+    // Cuerpo principal
+    drawPixel(24, 134, 112, 60, palette.woodBase);
+    // Vetas de madera (Líneas horizontales)
+    ctx.fillStyle = palette.woodGrain;
+    for(let y=138; y<190; y+=6) ctx.fillRect(26, y, 108, 1);
+    
+    // Cajón superior
+    drawPixel(28, 138, 104, 12, palette.woodLight);
+    drawPixel(30, 140, 100, 8, palette.woodBase);
+    drawPixel(28, 150, 104, 2, palette.woodDark);
+    
+    // Patas talladas
+    drawPixel(28, 194, 10, 6, palette.woodDark);
+    drawPixel(30, 196, 6, 4, palette.woodShadow);
+    drawPixel(122, 194, 10, 6, palette.woodDark);
+    drawPixel(124, 196, 6, 4, palette.woodShadow);
+    
+    // Puerta izquierda
+    drawPixel(30, 154, 48, 38, palette.woodLight);
+    drawPixel(32, 156, 44, 34, palette.woodBase);
+    drawPixel(36, 160, 36, 26, palette.woodGrain); // Panel hundido
+    drawPixel(38, 162, 32, 22, palette.woodLight);
+    // Tirador izquierdo (Corazón)
+    drawPixel(54, 170, 6, 6, palette.mirrorFrame);
+    drawPixel(55, 168, 4, 4, palette.mirrorFrame);
+    drawPixel(53, 172, 8, 2, palette.mirrorFrame);
+    
+    // Puerta derecha
+    drawPixel(82, 154, 48, 38, palette.woodLight);
+    drawPixel(84, 156, 44, 34, palette.woodBase);
+    drawPixel(88, 160, 36, 26, palette.woodGrain); // Panel hundido
+    drawPixel(90, 162, 32, 22, palette.woodLight);
+    // Tirador derecho (Corazón)
+    drawPixel(100, 170, 6, 6, palette.mirrorFrame);
+    drawPixel(101, 168, 4, 4, palette.mirrorFrame);
+    drawPixel(99, 172, 8, 2, palette.mirrorFrame);
+
+    // ==========================================
+    // 3. ACCESORIOS (Toalla y Jabón)
+    // ==========================================
+    // Toalla colgando
+    drawPixel(106, 112, 18, 44, palette.towel);
+    drawPixel(106, 112, 3, 44, palette.towelStripe); 
+    drawPixel(108, 128, 16, 2, palette.towelStripe);
+    drawPixel(108, 142, 16, 2, palette.towelStripe);
+    for(let i=0; i<18; i+=3) drawPixel(106+i, 150, 1, 6, palette.towelFringe);
+
+    // Jabón en el borde
+    drawPixel(36, 112, 12, 6, palette.soap);
+    drawPixel(38, 110, 8, 2, palette.soapBubble);
+    drawPixel(40, 108, 4, 2, palette.soapBubble); // Espuma
+
+    // ==========================================
+    // 4. LAVABO (Cerámica Brillante)
+    // ==========================================
+    // Sombra
+    drawPixelEllipse(80, 124, 62, 18, palette.ceramicShadow);
+    // Borde exterior grueso
+    drawPixelEllipse(80, 116, 62, 22, palette.ceramic);
+    // Brillo superior del borde
+    ctx.fillStyle = palette.ceramicHighlight;
+    for(let x=30; x<130; x++) {
+        let y = 116 - Math.sqrt(62*62 - (x-80)*(x-80)) * (22/62);
+        if(!isNaN(y)) ctx.fillRect(x, y, 1, 2);
+    }
+    // Borde interior (hueco)
+    drawPixelEllipse(80, 118, 54, 16, palette.ceramicShadow);
+    drawPixelEllipse(80, 119, 52, 14, palette.drain); // Fondo profundo
+
+    // Corazón tallado en el frente
+    drawPixel(76, 126, 8, 4, palette.ceramicHeart);
+    drawPixel(74, 124, 4, 4, palette.ceramicHeart);
+    drawPixel(82, 124, 4, 4, palette.ceramicHeart);
+    drawPixel(78, 130, 4, 2, palette.ceramicHeart);
+
+    // ==========================================
+    // 5. EL AGUA (Con físicas y burbujas)
+    // ==========================================
+    if (waterLevel > 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(80, 118, 52, 14, 0, 0, Math.PI * 2);
+      ctx.clip();
+
+      const waterHeight = waterLevel * 30; 
+      const waterY = 133 - waterHeight;
+
+      // Cuerpo del agua (Profundidad)
+      drawPixel(20, waterY, 120, 40, palette.waterDeep);
+      
+      // Superficie (Más clara)
+      drawPixel(20, waterY, 120, 6, palette.waterSurface);
+      
+      // Espuma / Ondas
+      for (let x = 20; x < 140; x += 6) {
+        const offset = Math.sin((x + waterTime) * 0.1) * 1.5;
+        drawPixel(x, waterY + offset, 4, 2, palette.waterFoam);
+      }
+
+      // Patito de goma flotando (Solo si hay suficiente agua)
+      if (waterLevel > 0.3) {
+        const duckY = waterY - 2 + Math.sin(waterTime * 0.05) * 1.5;
+        const duckX = 95 + Math.cos(waterTime * 0.03) * 3;
+        
+        // Cuerpo
+        drawPixel(duckX, duckY, 12, 8, palette.duckBody);
+        drawPixel(duckX+2, duckY-2, 8, 4, palette.duckBody);
+        // Pico
+        drawPixel(duckX+10, duckY+2, 4, 3, palette.duckBeak);
+        // Ojo
+        drawPixel(duckX+8, duckY, 2, 2, palette.duckEye);
+        // Brillo
+        drawPixel(duckX+2, duckY+2, 2, 2, palette.sparkle);
+      }
+
+      // Burbujas animadas
+      if (isWaterOn && Math.random() > 0.6) spawnBubble();
+      for (let i = bubbles.length - 1; i >= 0; i--) {
+        let b = bubbles[i];
+        b.y -= b.speed;
+        if (b.y < waterY) {
+          bubbles.splice(i, 1);
+        } else {
+          drawPixel(b.x, b.y, b.size, b.size, palette.bubble);
+        }
+      }
+      
+      ctx.restore();
+    }
+
+    // Desagüe (Se dibuja encima del agua para simular profundidad)
+    drawPixel(76, 128, 8, 2, palette.metalShadow);
+    drawPixel(78, 130, 4, 2, palette.metalDark);
+    drawPixel(78, 127, 4, 1, palette.metalLight);
+
+    // ==========================================
+    // 6. GRIFO (Metal Detallado)
+    // ==========================================
+    // Base
+    drawPixel(70, 98, 20, 12, palette.metalShadow);
+    drawPixel(72, 98, 16, 10, palette.metalBase);
+    drawPixel(74, 98, 12, 4, palette.metalLight);
+    
+    // Cuello
+    drawPixel(76, 78, 8, 20, palette.metalShadow);
+    drawPixel(78, 78, 4, 20, palette.metalLight);
+    
+    // Pico curvo
+    drawPixel(76, 74, 24, 8, palette.metalShadow);
+    drawPixel(78, 76, 20, 4, palette.metalBase);
+    drawPixel(80, 76, 16, 2, palette.metalLight);
+    drawPixel(96, 76, 4, 6, palette.metalDark); // Punta
+    drawPixel(96, 76, 2, 4, palette.metalBase);
+
+    // Mandos (Estilo Estrella / Flor pixelada)
+    // Izquierdo (Rojo)
+    drawPixel(56, 92, 10, 6, palette.metalShadow);
+    drawPixel(54, 94, 14, 2, palette.metalShadow);
+    drawPixel(56, 90, 10, 4, palette.knobRed);
+    drawPixel(58, 88, 6, 2, palette.knobRed);
+    drawPixel(58, 100, 6, 4, palette.metalBase);
+
+    // Derecho (Azul)
+    drawPixel(94, 92, 10, 6, palette.metalShadow);
+    drawPixel(92, 94, 14, 2, palette.metalShadow);
+    drawPixel(94, 90, 10, 4, palette.knobBlue);
+    drawPixel(96, 88, 6, 2, palette.knobBlue);
+    drawPixel(96, 100, 6, 4, palette.metalBase);
+
+    // ==========================================
+    // 7. CHORRO DE AGUA
+    // ==========================================
+    if (isWaterOn) {
+      // Caída principal (Con textura de agua)
+      drawPixel(94, 82, 4, 36, palette.waterDeep);
+      drawPixel(95, 82, 2, 36, palette.waterSurface); 
+      drawPixel(94, 84, 4, 2, palette.waterFoam); // Gota de aire
+      
+      // Salpicaduras en el lavabo
+      const splashOffset = Math.floor(Math.random() * 3);
+      drawPixel(90, 114 - splashOffset, 12, 2, palette.waterSurface);
+      drawPixel(88, 116, 16, 2, palette.waterFoam);
+      drawPixel(86, 112, 4, 2, palette.waterFoam);
+      drawPixel(98, 112, 4, 2, palette.waterFoam);
+    }
+
+    // Destellos estáticos (Magia cute)
+    drawPixel(38, 18, 2, 2, palette.mirrorStar);
+    drawPixel(37, 19, 4, 1, palette.mirrorStar);
+    drawPixel(22, 26, 1, 1, palette.mirrorStar);
+    drawPixel(120, 130, 2, 2, palette.mirrorStar);
+  }
+
+  // --- BUCLE DE ANIMACIÓN ---
+  function loop() {
+    // Físicas del agua
+    if (isWaterOn) {
+      if (waterLevel < MAX_WATER) {
+        waterLevel += 0.005; // Llenado
+      }
+    } else {
+      if (waterLevel > 0) {
+        waterLevel -= 0.003; // Drenaje
+      }
+    }
+    
+    waterTime += 1;
+    drawScene();
+    requestAnimationFrame(loop);
+  }
+
+  // Iniciar
+  loop();
+</script>
+</body>
+</html>

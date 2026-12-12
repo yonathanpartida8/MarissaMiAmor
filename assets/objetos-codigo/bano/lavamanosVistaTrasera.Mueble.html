@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lavadero Cute Pixel Art - Vista Trasera Corregida</title>
+<style>
+  /* Reseteo total para evitar cuadros azules, selecciones o scroll */
+  html, body {
+    margin: 0;
+    padding: 0;
+    background-color: transparent; /* Fondo invisible */
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent; 
+    -webkit-touch-callout: none; 
+    user-select: none; 
+  }
+
+  canvas {
+    width: 320px; 
+    height: 400px;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    cursor: pointer;
+    outline: none;
+  }
+</style>
+</head>
+<body>
+
+<canvas id="game" width="160" height="200"></canvas>
+
+<script>
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+
+  /* =========================================
+     PALETA DE COLORES PERSONALIZABLE
+     ========================================= */
+  const palette = {
+    // Madera (Mueble trasero)
+    woodBase: '#c28b65', 
+    woodLight: '#e6b89c',
+    woodDark: '#8b5a2b',
+    woodPanel: '#a06b42',
+    woodShadow: '#5c3a21',
+    
+    // Espejo (Trasera)
+    mirrorBack: '#b5835a',
+    mirrorBorder: '#9c6644',
+    mirrorBracket: '#b0bec5',
+    bracketShadow: '#78909c',
+    
+    // Fontanería (PVC y Cobre)
+    pipePVC: '#e0e0e0',
+    pipeLight: '#ffffff',
+    pipeShadow: '#9e9e9e',
+    pipeDark: '#616161',
+    pipeWater: '#48cae4',
+    hoseMetal: '#cfd8dc',
+    hoseShadow: '#90a4ae',
+    flange: '#78909c',
+    
+    // Válvulas de paso
+    valveRed: '#ff5252',
+    valveBlue: '#448aff',
+    valveMetal: '#78909c',
+    valveKnob: '#b0bec5',
+    valveShadow: '#455a64',
+    
+    // Detalles Cute
+    spiderWeb: '#e0e0e0',
+    spiderBody: '#333333',
+    spiderEye: '#ff5252',
+    
+    // Extras
+    sparkle: '#ffffff'
+  };
+
+  // --- API PARA CAMBIAR COLORES ---
+  window.SinkCustomizer = {
+    setColors: function(newColors) {
+      for (let key in newColors) {
+        if (palette.hasOwnProperty(key)) {
+          palette[key] = newColors[key];
+        }
+      }
+    },
+    getPalette: function() {
+      return { ...palette };
+    }
+  };
+
+  // --- ESTADO DEL AGUA ---
+  let isWaterOn = false;
+  let waterLevel = 0; 
+  const MAX_WATER = 0.8; 
+  let waterTime = 0;
+  
+  // Partículas
+  let bubbles = [];
+  let fallingDrops = [];
+  let frameCount = 0;
+
+  function updateParticles() {
+    frameCount++;
+    
+    // Gotas cayendo por el desagüe
+    if (isWaterOn && frameCount % 10 === 0) {
+      fallingDrops.push({
+        x: 77 + Math.random() * 4,
+        y: 116,
+        speed: 1.5 + Math.random() * 1.5
+      });
+    }
+
+    // Actualizar gotas
+    for (let i = fallingDrops.length - 1; i >= 0; i--) {
+      let d = fallingDrops[i];
+      d.y += d.speed;
+      if (d.y > 150) { // Llega al sifón
+        fallingDrops.splice(i, 1);
+      }
+    }
+
+    // Burbujas en el sifón
+    if (isWaterOn && waterLevel > 0.1 && frameCount % 15 === 0 && bubbles.length < 6) {
+      bubbles.push({
+        x: 72 + Math.random() * 16,
+        y: 172,
+        speed: 0.3 + Math.random() * 0.4,
+        size: Math.random() > 0.5 ? 1 : 2
+      });
+    }
+
+    // Actualizar burbujas
+    for (let i = bubbles.length - 1; i >= 0; i--) {
+      let b = bubbles[i];
+      b.y -= b.speed;
+      // Desaparecen si llegan a la superficie del agua en el sifón
+      const maxTrapLevel = 23;
+      let trapWaterHeight = (waterLevel / MAX_WATER) * maxTrapLevel;
+      if (trapWaterHeight > maxTrapLevel) trapWaterHeight = maxTrapLevel;
+      const trapWaterY = 175 - trapWaterHeight;
+      
+      if (b.y < trapWaterY || (!isWaterOn && b.y < 175)) {
+        bubbles.splice(i, 1);
+      }
+    }
+  }
+
+  // --- AUDIO (Web Audio API) ---
+  let audioCtx = null;
+  let waterSound = null;
+
+  function initAudio() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  }
+
+  function toggleWaterSound(on) {
+    if (!audioCtx) return;
+    
+    if (on) {
+      if (waterSound) return;
+      const bufferSize = audioCtx.sampleRate * 2;
+      const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+      const source = audioCtx.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+      
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 1200;
+      filter.Q.value = 0.4;
+
+      const gain = audioCtx.createGain();
+      gain.gain.value = 0;
+      
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(audioCtx.destination);
+      source.start();
+
+      gain.gain.linearRampToValueAtTime(0.04, audioCtx.currentTime + 0.2);
+      waterSound = { source, gain };
+    } else {
+      if (!waterSound) return;
+      const t = audioCtx.currentTime;
+      waterSound.gain.gain.cancelScheduledValues(t);
+      waterSound.gain.gain.setValueAtTime(waterSound.gain.gain.value, t);
+      waterSound.gain.gain.linearRampToValueAtTime(0.0001, t + 0.3);
+      
+      const sw = waterSound;
+      setTimeout(() => {
+        try { sw.source.stop(); } catch(e) {}
+      }, 350);
+      waterSound = null;
+    }
+  }
+
+  // --- INTERACCIÓN ---
+  canvas.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    initAudio();
+    isWaterOn = !isWaterOn;
+    toggleWaterSound(isWaterOn);
+  });
+
+  // --- DIBUJO PIXEL ART ---
+  function drawPixel(x, y, w, h, color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, w, h);
+  }
+
+  function drawScene() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // ==========================================
+    // 1. ESPEJO (Parte Trasera)
+    // ==========================================
+    drawPixel(44, 14, 72, 72, palette.mirrorBorder);
+    drawPixel(46, 16, 68, 68, palette.mirrorBack);
+    
+    // Vetas de madera
+    ctx.fillStyle = palette.mirrorBorder;
+    for(let y=20; y<80; y+=6) ctx.fillRect(46, y, 68, 1);
+    ctx.fillStyle = palette.woodDark;
+    ctx.fillRect(60, 16, 1, 68);
+    
+    // Soportes metálicos (Sujeción a la pared)
+    drawPixel(54, 24, 6, 52, palette.mirrorBracket);
+    drawPixel(100, 24, 6, 52, palette.mirrorBracket);
+    drawPixel(54, 24, 52, 4, palette.bracketShadow);
+    
+    // Tornillos de soporte
+    drawPixel(56, 28, 2, 2, palette.woodShadow);
+    drawPixel(102, 28, 2, 2, palette.woodShadow);
+    drawPixel(56, 72, 2, 2, palette.woodShadow);
+    drawPixel(102, 72, 2, 2, palette.woodShadow);
+
+    // ==========================================
+    // 2. MUEBLE (Panel Trasero)
+    // ==========================================
+    drawPixel(24, 136, 112, 60, palette.woodShadow); 
+    drawPixel(26, 134, 108, 60, palette.woodPanel); 
+    
+    // Vetas de madera
+    ctx.fillStyle = palette.woodDark;
+    for(let y=140; y<190; y+=8) ctx.fillRect(26, y, 108, 1);
+    
+    // Recorte para las tuberías
+    drawPixel(64, 134, 32, 16, palette.woodShadow);
+    drawPixel(64, 134, 32, 2, palette.woodLight);
+    drawPixel(64, 148, 32, 2, palette.woodDark);
+
+    // Bisagras
+    drawPixel(26, 150, 6, 10, palette.valveMetal);
+    drawPixel(128, 150, 6, 10, palette.valveMetal);
+    drawPixel(28, 152, 2, 6, palette.valveShadow);
+    drawPixel(130, 152, 2, 6, palette.valveShadow);
+
+    // Patas
+    drawPixel(28, 194, 10, 6, palette.woodDark);
+    drawPixel(122, 194, 10, 6, palette.woodDark);
+
+    // ==========================================
+    // 3. FONTANERÍA: DESAGÜE Y SIFÓN (Lógica Real)
+    // ==========================================
+    // Brida de pared (Entrada del desagüe)
+    drawPixel(110, 145, 12, 12, palette.flange);
+    drawPixel(112, 147, 8, 8, palette.pipeShadow);
+    
+    // Tubo de desagüe horizontal hacia la pared
+    drawPixel(95, 148, 15, 6, palette.pipePVC);
+    drawPixel(95, 148, 15, 2, palette.pipeLight);
+    drawPixel(95, 152, 15, 2, palette.pipeShadow);
+
+    // Abrazadera (Soporte del tubo a la madera)
+    drawPixel(102, 146, 4, 10, palette.valveMetal);
+    drawPixel(103, 147, 2, 8, palette.pipeShadow);
+
+    // Tubo que baja del lavabo
+    drawPixel(75, 115, 10, 20, palette.pipePVC);
+    drawPixel(75, 115, 2, 20, palette.pipeLight);
+    drawPixel(83, 115, 2, 20, palette.pipeShadow);
+
+    // Codo superior del sifón
+    drawPixel(65, 135, 20, 10, palette.pipePVC);
+    drawPixel(65, 135, 20, 2, palette.pipeLight);
+    drawPixel(65, 143, 20, 2, palette.pipeShadow);
+
+    // Cuerpo del Sifón (Forma de "P" o "U")
+    drawPixel(65, 145, 10, 25, palette.pipePVC); // Bajada izq
+    drawPixel(65, 145, 2, 25, palette.pipeLight);
+    drawPixel(85, 145, 10, 15, palette.pipePVC); // Subida der
+    drawPixel(93, 145, 2, 15, palette.pipeShadow);
+    
+    // Curva inferior (Trampa de agua)
+    drawPixel(65, 168, 30, 10, palette.pipePVC);
+    drawPixel(65, 168, 30, 2, palette.pipeLight);
+    drawPixel(65, 176, 30, 2, palette.pipeShadow);
+    
+    // Tapón de registro (Cleanout)
+    drawPixel(76, 178, 8, 4, palette.pipeDark);
+    drawPixel(77, 178, 6, 2, palette.pipeLight);
+    drawPixel(79, 180, 2, 2, palette.pipeShadow);
+
+    // ==========================================
+    // 4. FONTANERÍA: AGUA FRÍA Y CALIENTE
+    // ==========================================
+    
+    // --- Agua Fría (Izquierda) ---
+    // Brida en la pared
+    drawPixel(28, 116, 8, 12, palette.flange);
+    // Tubo de cobre desde la pared
+    drawPixel(34, 120, 8, 6, palette.hoseMetal);
+    // Válvula de corte (Azul)
+    drawPixel(42, 114, 10, 18, palette.valveMetal);
+    drawPixel(44, 118, 6, 10, palette.valveShadow);
+    drawPixel(40, 110, 14, 6, palette.valveBlue);
+    drawPixel(44, 108, 6, 8, palette.valveBlue);
+    drawPixel(45, 109, 4, 6, palette.pipeLight); 
+    // Manguera trenzada (Sube al grifo)
+    drawPixel(46, 100, 6, 16, palette.hoseMetal);
+    for(let y=101; y<115; y+=3) drawPixel(46, y, 6, 1, palette.hoseShadow);
+
+    // --- Agua Caliente (Derecha) ---
+    // Brida en la pared
+    drawPixel(124, 116, 8, 12, palette.flange);
+    // Tubo de cobre desde la pared
+    drawPixel(118, 120, 8, 6, palette.hoseMetal);
+    // Válvula de corte (Roja)
+    drawPixel(108, 114, 10, 18, palette.valveMetal);
+    drawPixel(110, 118, 6, 10, palette.valveShadow);
+    drawPixel(106, 110, 14, 6, palette.valveRed);
+    drawPixel(110, 108, 6, 8, palette.valveRed);
+    drawPixel(111, 109, 4, 6, palette.pipeLight);
+    // Manguera trenzada
+    drawPixel(108, 100, 6, 16, palette.hoseMetal);
+    for(let y=101; y<115; y+=3) drawPixel(108, y, 6, 1, palette.hoseShadow);
+
+    // ==========================================
+    // 5. FÍSICAS DEL AGUA EN LAS TUBERÍAS
+    // ==========================================
+    
+    // Gotas cayendo por el desagüe
+    for (let i = 0; i < fallingDrops.length; i++) {
+      let d = fallingDrops[i];
+      drawPixel(d.x, d.y, 2, 4, palette.pipeWater);
+      drawPixel(d.x, d.y, 1, 4, palette.pipeLight); // Brillo
+    }
+
+    // Agua en el Sifón
+    if (waterLevel > 0) {
+      const maxTrapLevel = 23; 
+      let trapWaterHeight = (waterLevel / MAX_WATER) * maxTrapLevel;
+      if (trapWaterHeight > maxTrapLevel) trapWaterHeight = maxTrapLevel;
+      
+      const trapWaterY = 175 - trapWaterHeight;
+
+      // Bloque de agua
+      drawPixel(67, trapWaterY, 26, trapWaterHeight, palette.pipeWater);
+      
+      // Onda en la superficie del sifón
+      const offset = Math.sin(waterTime * 0.1) * 1;
+      drawPixel(67, trapWaterY + offset, 26, 1, palette.pipeLight);
+      
+      // Burbujas
+      for (let i = 0; i < bubbles.length; i++) {
+        let b = bubbles[i];
+        drawPixel(b.x, b.y, b.size, b.size, palette.pipeLight);
+      }
+    }
+
+    // ==========================================
+    // 6. DETALLES CUTE
+    // ==========================================
+    // Telaraña y araña
+    ctx.fillStyle = palette.spiderWeb;
+    ctx.fillRect(132, 136, 1, 12);
+    ctx.fillRect(128, 142, 12, 1);
+    ctx.fillRect(132, 136, 6, 6);
+    // Araña
+    drawPixel(134, 140, 3, 3, palette.spiderBody);
+    drawPixel(135, 139, 1, 1, palette.spiderBody);
+    drawPixel(135, 141, 1, 1, palette.spiderEye);
+    drawPixel(133, 139, 1, 1, palette.spiderBody);
+    drawPixel(137, 139, 1, 1, palette.spiderBody);
+  }
+
+  // --- BUCLE DE ANIMACIÓN ---
+  function loop() {
+    // Físicas del agua
+    if (isWaterOn) {
+      if (waterLevel < MAX_WATER) {
+        waterLevel += 0.004; 
+      }
+    } else {
+      if (waterLevel > 0) {
+        waterLevel -= 0.003; 
+      }
+    }
+    
+    waterTime += 1;
+    updateParticles();
+    drawScene();
+    requestAnimationFrame(loop);
+  }
+
+  // Iniciar
+  loop();
+</script>
+</body>
+</html>
