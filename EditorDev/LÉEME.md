@@ -1666,6 +1666,24 @@ están el librito, el editor (`/EditorDev/`), la casita y el servidor (`/api/…
   se ve como está de verdad: el 3D le pide su foto al objeto vivo (del lado que se ve), justo después de tocarlo, seguido
   mientras está funcionando y, si no, de vez en cuando. Al cerrar el 3D cada objeto regresa a su giro.
 
+### Fase 95: lista para Google Play, con notificaciones y permisos nativos
+
+- **Para Google Play**: el flujo `.github/workflows/apk.yml` ahora hace también el **AAB** (lo que se sube a Play),
+  para **Android 16** (`targetSdk 36`, plugin de Android 8.13.2) y revisa la app con lint. La guía completa (crear
+  la llave, los secretos, Play Console y sus formularios) está en `android/PLAY-STORE.md`.
+- **Firma sólo con tus secretos**: ya no hay ninguna contraseña escrita en el código ni llave en la caché. Sin los
+  secretos `ANDROID_KEYSTORE_B64` y `ANDROID_KEYSTORE_PASS` se construye sin firmar y no se publica.
+- **Notificaciones nativas sin Firebase** (la app no lleva llaves): el servidor guarda los avisos en el buzón de
+  quien tiene la app (`GET /api/avisos`, con espera de hasta 25 s) y la app los recoge cada ~15 minutos o **al
+  instante**. Cada tipo tiene su canal de Android (Mensajitos, Toques y «te amo», Lugares, Casita y Mesecitos).
+  Tocar un aviso abre la app en esa parte.
+- **Permisos del teléfono** (Configuración, sólo dentro de la app): notificaciones, ubicación, ubicación todo el
+  tiempo, sin límite de batería, cámara y micrófono, cada uno con su botón; «Avisos al instante»; «Compartir mi
+  ubicación con la app cerrada» (servicio con su notificación fija, sigue al reiniciar el teléfono); «Probar un
+  aviso» y «Ajustes del teléfono». En la web y en el APK viejo no aparece nada de esto.
+- **Atrás** con la animación de Android 16, y un error viejo arreglado (salir de un video a pantalla completa con
+  «atrás» tronaba en Android 7).
+
 ## Cómo está hecho
 
 ```

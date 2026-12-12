@@ -11,7 +11,7 @@ import { ico } from "./iconos.js";
 import { PREF, poner, alCambiar, VERSION } from "../config/preferencias.js";
 import * as SRV from "../integraciones/servidor.js";
 import * as PUSH from "../integraciones/avisos.js";
-import { donde } from "../integraciones/plataforma.js";
+import { donde, puede, permisos, pedirPermiso, nativo, probarAvisoNativo } from "../integraciones/plataforma.js";
 
 /** Un interruptor (role=switch): `leer()` dice si está prendido; `escribir(on)` lo cambia. */
 function interruptor(etq, leer, escribir) {
@@ -73,6 +73,9 @@ export function vistaAjustes(app, { alVolver }) {
     if (!e.soportado) noti.disabled = true;
   }).catch(() => { notiEst.textContent = "No se pudo revisar."; });
 
+  // (Fase 95) La app de Android nativa: sus permisos, avisos al instante y la ubicación con la app cerrada.
+  const permisosN = puede("permisos") ? grupoPermisos(con, sonar) : null;
+
   const v = el("div.mp-vista.mp-ajustes", {}, [
     el("div.mp-perfil-cab", { style: { "--i": 0 } }, [el("button.mp-volver", { type: "button", html: `${ico("izquierda")}<span>Volver</span>`, onClick: () => alVolver() }), el("h2", { text: "Configuración" })]),
     el("p.mp-aj-intro", { style: { "--i": 1 }, text: "Cómo se ve, se oye y se siente My Love Pages en este aparato." }),
@@ -92,6 +95,7 @@ export function vistaAjustes(app, { alVolver }) {
     ]),
     grupo(7, "texto", "Idioma", [fila("Español de", "", idioma)]),
     grupo(8, "campana", "Notificaciones", [fila("Avisos de tu amorcito", null, noti), notiEst]),
+    permisosN,
     grupo(9, "tuerca", "Más", [
       el("button.mp-aj-mas", { type: "button", onClick: () => app.config?.abrir() }, [el("i", { html: ico("herramientas") }), el("span", {}, [el("b", { text: "Ajustes avanzados del editor" }), el("small", { text: "Refresco, calidad, estilo del editor y más" })]), el("i.mp-aj-f", { html: ico("derecha") })]),
       el("div.mp-aj-acerca", {}, [
@@ -102,5 +106,68 @@ export function vistaAjustes(app, { alVolver }) {
   ]);
   // Si algo cambia desde otro lado (la ventana avanzada, otro aparato), aquí se ve al momento.
   const quitar = alCambiar(() => { if (!v.isConnected) { quitar(); return; } for (const n of vivos) n._pintar?.(); });
+  // (Fase 95) Al volver de los ajustes de Android, cómo quedaron los permisos (y si las notificaciones siguen).
+  if (permisosN) {
+    const alPermiso = (e) => {
+      if (!v.isConnected) { removeEventListener("nativa-permisos", alPermiso); return; }
+      permisosN._pintar(e.detail);
+      PUSH.estado().then((x) => { prendidas = !!x.prendidas; noti._pintar(); notiEst.textContent = prendidas ? "Prendidas en este aparato" : "Apagadas en este aparato"; }).catch(() => {});
+    };
+    addEventListener("nativa-permisos", alPermiso);
+  }
   return v;
+}
+
+/** (Fase 95) «Permisos del teléfono»: cada permiso con su botón, y lo que la app hace con la pantalla apagada. */
+function grupoPermisos(con, sonar) {
+  let perm = permisos() || {};
+  const LISTA = [
+    ["notificaciones", "Notificaciones", "Para que te lleguen los avisos de tu amorcito", "notificaciones"],
+    ["ubicacion", "Ubicación", "Para el mapa de Nuestros días", "ubicacion"],
+    ["ubicacionFondo", "Ubicación todo el tiempo", "Para compartirla con la app cerrada (en Android: «Permitir todo el tiempo»)", "ubicacion-fondo"],
+    ["bateria", "Sin límite de batería", "Que Android no duerma la app: los avisos y tu ubicación llegan a tiempo", "bateria"],
+    ["camara", "Cámara", "Para tomar fotos en Mensajitos", "camara"],
+    ["microfono", "Micrófono", "Para los mensajes de voz", "microfono"],
+  ];
+  const botones = new Map();
+  const filas = LISTA.map(([k, t, d, pedir]) => {
+    const b = el("button.mp-aj-permiso", { type: "button", onClick: async () => {
+      b.disabled = true; b.textContent = "Pidiendo…";
+      const r = await pedirPermiso(pedir);
+      pintar(r);
+      if (r && !r[k]) aviso(k === "bateria" ? "Puedes quitarle el límite en Ajustes del teléfono → Batería" : "Android no lo permitió: puedes darlo en Ajustes del teléfono", 3600);
+      else sonar();
+    } });
+    botones.set(k, b);
+    return fila(t, d, b);
+  });
+  const fresco = () => { const p = permisos(); if (p && Object.keys(p).length) perm = p; };
+  const instante = con(interruptor("Avisos al instante", () => perm.instante, (on) => {
+    fresco();
+    if (on && !perm.avisos) { aviso("Primero prende «Avisos de tu amorcito» (arriba)", 3200); return; }
+    if (nativo("instante", on)) { perm.instante = on; sonar(); }
+  }));
+  const compartir = con(interruptor("Compartir mi ubicación con la app cerrada", () => perm.compartiendo, async (on) => {
+    fresco();
+    if (on && !perm.ubicacionFondo) { const r = await pedirPermiso("ubicacion-fondo"); if (r) pintar(r); }
+    if (on && !perm.ubicacion) { aviso("Sin permiso de ubicación no se puede compartir", 3200, "error"); return; }
+    if (nativo("ubicacionFondo", on)) { perm.compartiendo = on; sonar(); if (on && !perm.ubicacionFondo) aviso("Se comparte mientras la app esté abierta o en segundo plano. Para que siga al reiniciar el teléfono, permite la ubicación «todo el tiempo».", 5200); }
+  }));
+  function pintar(p) {
+    if (p && typeof p === "object" && Object.keys(p).length) perm = p;
+    for (const [k, b] of botones) { const on = !!perm[k]; b.textContent = on ? "Permitido" : "Permitir"; b.classList.toggle("on", on); b.disabled = on; }
+    instante._pintar(); compartir._pintar();
+  }
+  pintar();
+  const g = grupo(9, "candado", "Permisos del teléfono", [
+    ...filas,
+    fila("Avisos al instante", "Te avisa en cuanto te escriben (deja una notificación fija). Usa un poquito más de batería.", instante),
+    fila("Compartir mi ubicación con la app cerrada", "Para el mapa y los avisos de llegar y salir de un lugar. Deja una notificación fija.", compartir),
+    el("div.mp-aj-botones", {}, [
+      el("button.mp-aj-permiso", { type: "button", text: "Probar un aviso", onClick: () => { if (!perm.notificaciones) { aviso("Primero permite las notificaciones", 3000); return; } probarAvisoNativo(); sonar(); } }),
+      el("button.mp-aj-permiso", { type: "button", text: "Ajustes del teléfono", onClick: () => pedirPermiso("ajustes").then(pintar) }),
+    ]),
+  ]);
+  g._pintar = pintar;
+  return g;
 }

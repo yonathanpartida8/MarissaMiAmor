@@ -1,6 +1,13 @@
 package io.github.yonathanpartida8.librito;
 
 import android.app.Activity;
+import android.app.NotificationManager;
+import android.os.PowerManager;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.provider.Settings;
+import android.window.OnBackInvokedDispatcher;
+import org.json.JSONObject;
 import android.content.ActivityNotFoundException;
 import android.Manifest;
 import android.content.ContentValues;
@@ -41,12 +48,20 @@ import java.util.List;
  * vista web no: elegir fotos, vídeo a pantalla completa, guardar descargas, el
  * botón «atrás» del teléfono y (Fase 45) la cámara, el micrófono y la ubicación,
  * que se piden al teléfono sólo cuando la página los usa y sólo para tu sitio.
- * Lo que no puede una vista web: las notificaciones push (para eso, la app
- * instalada desde Chrome).
+ *
+ * (Fase 95) Y lo que una vista web no puede, ya nativo (el puente MyLovePagesNativa):
+ * notificaciones de Android (con sus canales), los permisos del teléfono pedidos
+ * desde Configuración, compartir tu ubicación con la app cerrada, avisos al
+ * instante y quitar la optimización de batería. Ver Juntitos, Avisos y Revisar.
  */
 public class MainActivity extends Activity {
-    private static final int ELEGIR = 7, PERMISOS_MEDIOS = 8, PERMISO_UBICACION = 9;
+    private static final int ELEGIR = 7, PERMISOS_MEDIOS = 8, PERMISO_UBICACION = 9, PERMISOS_NATIVOS = 10, AJUSTES_TELEFONO = 11;
+    private Ajustes aj;
+    /** Tras dar la ubicación, ¿se pide luego la de «todo el tiempo»? */
+    private boolean luegoFondo = false;
     private WebView web;
+    /** (Fase 95) El de la vista web (getWebChromeClient() sólo existe desde Android 8). */
+    private WebChromeClient cromo;
     private String host;
     private ValueCallback<Uri[]> alElegir;
     private View pantallaCompleta;
@@ -71,6 +86,8 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle guardado) {
         super.onCreate(guardado);
         host = Uri.parse(BuildConfig.URL_LIBRITO).getHost();
+        aj = new Ajustes(this);
+        Avisos.canales(this);
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG);
         web = new WebView(this);
         web.setBackgroundColor(0xFFFFF6F1);
@@ -93,6 +110,9 @@ public class MainActivity extends Activity {
         s.setGeolocationEnabled(true);
         s.setUserAgentString(s.getUserAgentString() + " LibritoApp/1");
         web.addJavascriptInterface(new Puente(), "LibritoAndroid");
+        web.addJavascriptInterface(new Nativa(), "MyLovePagesNativa");
+        // (Android 13+, y obligatorio con Android 16) El botón «atrás» con su animación nueva.
+        if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::atras);
 
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -116,7 +136,7 @@ public class MainActivity extends Activity {
             }
         });
 
-        web.setWebChromeClient(new WebChromeClient() {
+        web.setWebChromeClient(cromo = new WebChromeClient() {
             // La cámara y el micrófono (getUserMedia): sólo para tu sitio, y con el permiso del teléfono.
             @Override
             public void onPermissionRequest(PermissionRequest r) {
@@ -189,7 +209,23 @@ public class MainActivity extends Activity {
         });
 
         if (guardado != null) web.restoreState(guardado);
-        else web.loadUrl(BuildConfig.URL_LIBRITO);
+        else web.loadUrl(BuildConfig.URL_LIBRITO + parteDe(getIntent()));
+    }
+
+    /** (Fase 95) La parte de la app que pide un aviso tocado (#chat, #cositas…), o "". */
+    private static String parteDe(Intent i) {
+        String u = i == null ? null : i.getStringExtra("u");
+        return u != null && u.matches("^#[A-Za-z0-9_-]{1,40}$") ? u : "";
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        setIntent(i);
+        String u = parteDe(i);
+        if (u.isEmpty() || web == null) return;
+        if (esMio(paginaActual)) web.evaluateJavascript("location.hash=" + JSONObject.quote(u), null);
+        else web.loadUrl(BuildConfig.URL_LIBRITO + u);
     }
 
     /** Sin barras del sistema (se asoman deslizando desde el borde), como un libro de verdad. */
@@ -216,6 +252,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onActivityResult(int pedido, int resultado, Intent datos) {
+        if (pedido == AJUSTES_TELEFONO) { avisarPagina(); Juntitos.alDia(this); return; }
         if (pedido == ELEGIR && alElegir != null) {
             alElegir.onReceiveValue(elegidos(resultado, datos));
             alElegir = null;
@@ -239,6 +276,12 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int pedido, String[] permisos, int[] resultados) {
         super.onRequestPermissionsResult(pedido, permisos, resultados);
+        if (pedido == PERMISOS_NATIVOS) {
+            if (luegoFondo) { luegoFondo = false; if (Juntitos.conUbicacion(this)) { pedirPermiso("ubicacion-fondo"); return; } }
+            avisarPagina();
+            Juntitos.alDia(this);
+            return;
+        }
         if (pedido == PERMISOS_MEDIOS && pedidoMedios != null) {
             PermissionRequest r = pedidoMedios;
             pedidoMedios = null;
@@ -257,7 +300,7 @@ public class MainActivity extends Activity {
     }
 
     private boolean tiene(String permiso) {
-        return Build.VERSION.SDK_INT < 23 || checkSelfPermission(permiso) == PackageManager.PERMISSION_GRANTED;
+        return checkSelfPermission(permiso) == PackageManager.PERMISSION_GRANTED;
     }
 
     /** ¿Es una dirección de tu sitio (el mismo que abre la app, por https)? */
@@ -267,12 +310,17 @@ public class MainActivity extends Activity {
         return "https".equals(u.getScheme()) && host.equals(u.getHost());
     }
 
+    /** Android 7 a 12 (desde Android 13 lo atiende el callback de onCreate). */
     @Override
-    public void onBackPressed() {
-        if (pantallaCompleta != null) { web.getWebChromeClient().onHideCustomView(); return; }
+    @SuppressWarnings("deprecation")
+    @android.annotation.SuppressLint("GestureBackNavigation")
+    public void onBackPressed() { atras(); }
+
+    private void atras() {
+        if (pantallaCompleta != null) { cromo.onHideCustomView(); return; }
         // El libro y el editor saben qué hacer con «atrás» (cerrar un menú, preguntar antes de salir).
         if (web.canGoBack()) { web.goBack(); return; }
-        super.onBackPressed();
+        finish();
     }
 
     @Override
@@ -283,6 +331,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        Avisos.visible = false;
         web.onPause();
         super.onPause();
     }
@@ -290,7 +339,12 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        Avisos.visible = true;
         web.onResume();
+        // (Fase 95) Al volver (de los ajustes del teléfono, por ejemplo): la página se entera de cómo quedaron
+        // los permisos, y lo que prendiste sigue (Android deja prenderlo mientras la app se ve).
+        avisarPagina();
+        Juntitos.alDia(this);
     }
 
     @Override
@@ -323,6 +377,171 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 aviso("No se pudo guardar " + limpio);
             }
+        }
+    }
+
+    /* ═══ (Fase 95) Los permisos y lo nativo ═══ */
+    private boolean tienePermiso(String p) { return tiene(p); }
+
+    private boolean notisOk() {
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        boolean on = nm == null || nm.areNotificationsEnabled();
+        return on && (Build.VERSION.SDK_INT < 33 || tienePermiso(Manifest.permission.POST_NOTIFICATIONS));
+    }
+
+    private boolean sinOptimizar() {
+        PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+        return pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
+    }
+
+    /** Cómo está todo (lo que la página muestra en Configuración). */
+    private JSONObject estado() {
+        JSONObject o = new JSONObject();
+        try {
+            boolean ubic = Juntitos.conUbicacion(this);
+            o.put("notificaciones", notisOk());
+            o.put("ubicacion", ubic);
+            o.put("ubicacionFondo", Build.VERSION.SDK_INT >= 29 ? tienePermiso(Manifest.permission.ACCESS_BACKGROUND_LOCATION) : ubic);
+            o.put("camara", tienePermiso(Manifest.permission.CAMERA));
+            o.put("microfono", tienePermiso(Manifest.permission.RECORD_AUDIO));
+            o.put("bateria", sinOptimizar());
+            o.put("avisos", aj.avisos());
+            o.put("instante", aj.instante());
+            o.put("compartiendo", aj.ubicacion());
+            o.put("sesion", aj.conSesion());
+            o.put("android", Build.VERSION.SDK_INT);
+        } catch (Exception e) { /* nada */ }
+        return o;
+    }
+
+    /** Le cuenta a la página cómo quedaron los permisos (evento «nativa-permisos»). */
+    private void avisarPagina() {
+        if (web == null || !esMio(paginaActual)) return;
+        String js = "window.dispatchEvent(new CustomEvent('nativa-permisos',{detail:" + estado().toString() + "}))";
+        runOnUiThread(() -> web.evaluateJavascript(js, null));
+    }
+
+    private void abrirAjustes(String accion, boolean conPaquete) {
+        try {
+            Intent i = new Intent(accion);
+            if (conPaquete) i.setData(Uri.parse("package:" + getPackageName()));
+            if (Build.VERSION.SDK_INT >= 26 && Settings.ACTION_APP_NOTIFICATION_SETTINGS.equals(accion)) i.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+            startActivityForResult(i, AJUSTES_TELEFONO);
+        } catch (Exception e) {
+            try { startActivityForResult(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())), AJUSTES_TELEFONO); }
+            catch (Exception e2) { aviso("Ábrelo en Ajustes del teléfono → Apps → My Love Pages"); }
+        }
+    }
+
+    /** Pedir un permiso del teléfono (lo que Android deja pedir desde la app; lo demás, en sus ajustes). */
+    private void pedirPermiso(String que) {
+        switch (que == null ? "" : que) {
+            case "notificaciones":
+                if (Build.VERSION.SDK_INT >= 33 && !tienePermiso(Manifest.permission.POST_NOTIFICATIONS)) requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, PERMISOS_NATIVOS);
+                else if (!notisOk() && Build.VERSION.SDK_INT >= 26) abrirAjustes(Settings.ACTION_APP_NOTIFICATION_SETTINGS, false);
+                else avisarPagina();
+                break;
+            case "ubicacion":
+                requestPermissions(new String[] { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION }, PERMISOS_NATIVOS);
+                break;
+            case "ubicacion-fondo":
+                if (!Juntitos.conUbicacion(this)) { luegoFondo = true; requestPermissions(new String[] { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION }, PERMISOS_NATIVOS); }
+                else if (Build.VERSION.SDK_INT >= 29) requestPermissions(new String[] { Manifest.permission.ACCESS_BACKGROUND_LOCATION }, PERMISOS_NATIVOS);
+                else avisarPagina();
+                break;
+            case "camara":
+                requestPermissions(new String[] { Manifest.permission.CAMERA }, PERMISOS_NATIVOS);
+                break;
+            case "microfono":
+                requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, PERMISOS_NATIVOS);
+                break;
+            case "bateria":
+                if (sinOptimizar()) { avisarPagina(); break; }
+                abrirAjustes(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, true);
+                break;
+            default:
+                abrirAjustes(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, true);
+        }
+    }
+
+    /** Lo nativo que la página puede pedir (sólo tu sitio, nunca otra página). */
+    private class Nativa {
+        private boolean ok() { return esMio(paginaActual); }
+
+        @JavascriptInterface
+        public String capacidades() {
+            return ok() ? "[\"vibrar\",\"compartir\",\"push\",\"ubicacion-fondo\",\"permisos\",\"bateria\"]" : "[]";
+        }
+
+        @JavascriptInterface
+        public void vibrar(int ms) {
+            if (!ok()) return;
+            Vibrator v = (Vibrator) getSystemService(VIBRATOR_SERVICE);
+            if (v == null) return;
+            long d = Math.max(1, Math.min(400, ms));
+            if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createOneShot(d, VibrationEffect.DEFAULT_AMPLITUDE)); else v.vibrate(d);
+        }
+
+        @JavascriptInterface
+        public void compartir(String json) {
+            if (!ok()) return;
+            try {
+                JSONObject o = new JSONObject(json);
+                String t = (o.optString("text", "") + " " + o.optString("url", "")).trim();
+                Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t);
+                if (!o.optString("title", "").isEmpty()) i.putExtra(Intent.EXTRA_SUBJECT, o.optString("title"));
+                runOnUiThread(() -> { try { startActivity(Intent.createChooser(i, "Compartir")); } catch (Exception e) { /* nada */ } });
+            } catch (Exception e) { /* nada */ }
+        }
+
+        /** La sesión de la página (para recoger tus avisos y mandar tu ubicación con la app cerrada). */
+        @JavascriptInterface
+        public void sesion(String url, String token) {
+            if (!ok()) return;
+            if (aj.ponerSesion(url, token)) { Revisar.programar(MainActivity.this); runOnUiThread(() -> Juntitos.alDia(MainActivity.this)); }
+        }
+
+        @JavascriptInterface
+        public void olvidar() {
+            if (!ok()) return;
+            aj.olvidarSesion();
+            Revisar.programar(MainActivity.this);
+            runOnUiThread(() -> Juntitos.alDia(MainActivity.this));
+        }
+
+        @JavascriptInterface
+        public String permisos() { return ok() ? estado().toString() : "{}"; }
+
+        @JavascriptInterface
+        public void pedir(String que) { if (ok()) runOnUiThread(() -> pedirPermiso(que)); }
+
+        @JavascriptInterface
+        public void avisos(boolean on) {
+            if (!ok()) return;
+            aj.ponerAvisos(on);
+            Revisar.programar(MainActivity.this);
+            runOnUiThread(() -> { Juntitos.alDia(MainActivity.this); avisarPagina(); });
+        }
+
+        @JavascriptInterface
+        public void instante(boolean on) {
+            if (!ok()) return;
+            aj.ponerInstante(on);
+            runOnUiThread(() -> { Juntitos.alDia(MainActivity.this); avisarPagina(); });
+        }
+
+        @JavascriptInterface
+        public void ubicacionFondo(boolean on) {
+            if (!ok()) return;
+            aj.ponerUbicacion(on);
+            runOnUiThread(() -> { Juntitos.alDia(MainActivity.this); avisarPagina(); });
+        }
+
+        /** Un aviso de prueba, aquí mismo (para oír cómo suena). */
+        @JavascriptInterface
+        public void probar() {
+            if (!ok()) return;
+            Avisos.mostrar(MainActivity.this, System.currentTimeMillis(), "My Love Pages", "Así te van a llegar los avisos de tu amorcito.", "prueba", "", true);
         }
     }
 

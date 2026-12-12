@@ -53,3 +53,55 @@ export async function compartir(d) {
   if (!puede("compartir")) return false;
   try { await navigator.share(d); return true; } catch (e) { return false; }
 }
+
+/* ═══ (Fase 95) La app de Android nativa: permisos, notificaciones y ubicación con la app cerrada ═══ */
+const leerJson = (t) => { try { return JSON.parse(t || "{}") || {}; } catch (e) { return {}; } };
+
+/** Cómo están los permisos del teléfono (sólo en la app nativa; si no, null). */
+export function permisos() {
+  const n = nativa();
+  if (!n?.permisos || !caps().has("permisos")) return null;
+  return leerJson(n.permisos());
+}
+
+/** Pide un permiso («notificaciones», «ubicacion», «ubicacion-fondo», «camara», «microfono», «bateria» o
+ *  «ajustes»). Regresa cómo quedaron (cuando Android contesta o al volver de sus ajustes). */
+export function pedirPermiso(que) {
+  const n = nativa();
+  if (!n?.pedir || !caps().has("permisos")) return Promise.resolve(null);
+  return new Promise((ok) => {
+    let listo = false;
+    const fin = (e) => { if (listo) return; listo = true; removeEventListener("nativa-permisos", fin); clearTimeout(t); ok(e?.detail || permisos()); };
+    const t = setTimeout(fin, 90000);
+    addEventListener("nativa-permisos", fin);
+    try { n.pedir(String(que)); } catch (e) { fin(); }
+  });
+}
+
+/** Prender o apagar algo nativo: «avisos», «instante» (avisos al instante) o «ubicacionFondo». */
+export function nativo(que, on) {
+  const n = nativa();
+  if (!n || !caps().has("permisos") || !["avisos", "instante", "ubicacionFondo"].includes(que) || typeof n[que] !== "function") return false;
+  try { n[que](!!on); return true; } catch (e) { return false; }
+}
+
+/** Un aviso de prueba de Android (para oír cómo suena). */
+export function probarAvisoNativo() { try { nativa()?.probar?.(); return true; } catch (e) { return false; } }
+
+/** La app nativa recoge tus avisos y manda tu ubicación con tu misma sesión: se le pasa (y se le quita al salir). */
+function sesionANativa() {
+  const n = nativa();
+  if (!n?.sesion || !caps().has("permisos")) return;
+  let c = {};
+  try { c = JSON.parse(localStorage.getItem("editordev:servidor") || sessionStorage.getItem("editordev:servidor") || "null") || {}; } catch (e) { c = {}; }
+  try {
+    if (c.token && /^https:\/\//.test(c.url || "")) n.sesion(c.url, c.token);
+    else if (!c.token) n.olvidar?.();
+  } catch (e) { /* nada */ }
+}
+if (typeof window !== "undefined" && nativa()) {
+  addEventListener("ed-cuenta", sesionANativa);
+  // (La dirección del servidor puede llegar un ratito después; y al volver a la app, por si cambió.)
+  setTimeout(sesionANativa, 1500); setTimeout(sesionANativa, 9000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) sesionANativa(); });
+}

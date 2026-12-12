@@ -1120,6 +1120,12 @@ body.con-menu-principal .ed-modal-fondo, body.con-detallitos .ed-modal-fondo, bo
 .mp-aj-sw[aria-checked="true"] { background: linear-gradient(135deg, #ff9cc6, #e0558e); }
 .mp-aj-sw[aria-checked="true"] i { transform: translateX(20px); }
 .mp-aj-sw:disabled { opacity: .45; cursor: default; }
+/* (Fase 95) Los permisos del teléfono (app de Android) */
+.mp-aj-permiso { flex: none; min-height: 34px; padding: 6px 14px; border: 1.5px solid rgba(179, 36, 94, .22); border-radius: 99px; background: #fff; color: #b3245e; font: 600 13.5px/1.1 Jost, system-ui, sans-serif; cursor: pointer; transition: background-color .2s, color .2s, border-color .2s, transform .18s; }
+.mp-aj-permiso:active { transform: scale(.96); }
+.mp-aj-permiso.on, .mp-aj-permiso.on:disabled { opacity: 1; border-color: transparent; background: rgba(224, 85, 142, .12); color: #8a2a55; cursor: default; }
+.mp-aj-permiso:disabled:not(.on) { opacity: .6; }
+.mp-aj-botones { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 10px; border-top: 1px dashed rgba(179, 36, 94, .12); }
 /* Las pastillas */
 .mp-aj-seg { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 100%; }
 .mp-aj-seg button { flex: 1 1 auto; min-height: 36px; padding: 6px 12px; border: 1.5px solid rgba(179, 36, 94, .16); border-radius: 99px; background: #fff; color: var(--pp-tinta, #4a2338); font: 600 13.5px/1.1 Jost, system-ui, sans-serif; cursor: pointer; transition: background-color .2s, border-color .2s, color .2s, transform .18s; }
@@ -1133,8 +1139,8 @@ body.con-menu-principal .ed-modal-fondo, body.con-detallitos .ed-modal-fondo, bo
 .mp-aj-acerca { display: grid; gap: 3px; margin-top: 4px; padding: 10px 12px; border-radius: 14px; background: var(--pp-rosa, #ffe3eb); }
 .mp-aj-acerca b { font: 600 13.5px/1.2 Jost, system-ui, sans-serif; color: var(--pp-marca, #b3245e); }
 .mp-aj-acerca small { color: var(--pp-tinta, #4a2338); font-size: 12.5px; line-height: 1.4; }
-:root[data-tema="oscuro"] :is(.mp-aj-grupo, .mp-ajustes-b, .mp-aj-seg button) { background: var(--pp-papel); }
-@media (prefers-color-scheme: dark) { :root:not([data-tema="claro"]) :is(.mp-aj-grupo, .mp-ajustes-b, .mp-aj-seg button) { background: var(--pp-papel); } }
+:root[data-tema="oscuro"] :is(.mp-aj-grupo, .mp-ajustes-b, .mp-aj-seg button, .mp-aj-permiso:not(.on)) { background: var(--pp-papel); }
+@media (prefers-color-scheme: dark) { :root:not([data-tema="claro"]) :is(.mp-aj-grupo, .mp-ajustes-b, .mp-aj-seg button, .mp-aj-permiso:not(.on)) { background: var(--pp-papel); } }
 /* (Fase 46) El día de un cumpleaños, su cintita dorada en los días juntos. */
 .mp-mesecito.cumple { background: linear-gradient(135deg, #ffc65a, #ff8fb8); max-width: calc(100% - 24px); overflow: hidden; text-overflow: ellipsis; }
 

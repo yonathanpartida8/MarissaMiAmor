@@ -1,9 +1,17 @@
-# Construye la app de Android de My Love Pages (un APK de verdad: se instala y abre la app a
-# pantalla completa, con cámara, micrófono y ubicación). Se hace sola cuando cambia android/ o el
-# icono; también a mano: Actions → «APK de Android» → Run workflow (ahí se puede cambiar la dirección).
-# El APK queda en Releases → «apk» (MyLovePages.apk), listo para instalar.
-# Como la app abre la página publicada, NO hace falta rehacerla cuando cambia la página: sólo cuando
-# cambia lo de Android. No lleva ninguna clave ni contraseña dentro (la firma vive en Actions).
+# Construye la app de Android de My Love Pages: el APK (para instalarla tú directo) y el AAB (el paquete que
+# pide Google Play). Se hace sola cuando cambia android/ o el icono; también a mano: Actions → «APK de Android»
+# → Run workflow (ahí se puede cambiar la dirección).
+#   · El APK queda en Releases → «apk» (MyLovePages.apk), listo para instalar.
+#   · El AAB queda en el resumen de la ejecución (Artifacts → MyLovePages-PlayStore): ése se sube a Play Console.
+# Como la app abre la página publicada, NO hace falta rehacerla cuando cambia la página: sólo cuando cambia lo de
+# Android.
+#
+# (Fase 95) LA FIRMA, SÓLO CON TUS SECRETOS: la app no lleva ninguna clave ni contraseña dentro, y aquí tampoco
+# hay ninguna escrita. Pon en GitHub → Settings → Secrets and variables → Actions:
+#   ANDROID_KEYSTORE_B64   tu llave (.jks) en base64      ANDROID_KEYSTORE_PASS   su contraseña
+#   ANDROID_KEY_ALIAS      su alias (si no es «librito»)   ANDROID_KEY_PASS        (si la del alias es otra)
+# Cómo crear la llave: android/PLAY-STORE.md. Sin esos secretos se construye igual (para revisar que todo
+# compila), pero sin firmar y sin publicarse.
 name: APK de Android
 
 on:
@@ -19,10 +27,6 @@ on:
       - "!android/**/*.md"   # (la documentación de android/ no cambia el APK)
       - "icono/**"
       - ".github/workflows/apk.yml"
-  # (Una vez por semana sólo se toca la llave guardada: así no se borra de la caché —se borra a los
-  # 7 días sin usarse— y cada APK nuevo se sigue instalando ENCIMA del anterior.)
-  schedule:
-    - cron: "17 9 * * 1"
 
 permissions:
   contents: write
@@ -32,18 +36,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Los lunes: sólo tocar la llave guardada (para que no se borre de la caché).
-  llave:
-    if: github.event_name == 'schedule'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/cache/restore@v4
-        with:
-          path: android/firma.jks
-          key: firma-apk-v1
-
   apk:
-    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -62,57 +55,60 @@ jobs:
             rm -f android/app/src/main/res/drawable/icono.*
             convert "icono/$f" -auto-orient -resize 512x512^ -gravity center -extent 512x512 PNG32:android/app/src/main/res/drawable/icono.png
           fi
-      # La misma llave siempre: así cada APK nuevo se instala ENCIMA del anterior
-      # (sin perder lo guardado). Si pones el secreto ANDROID_KEYSTORE_B64 se usa
-      # ése (lo más seguro: nunca se pierde); si no, se crea una y se guarda en la caché de Actions.
-      - uses: actions/cache@v4
-        with:
-          path: android/firma.jks
-          key: firma-apk-v1
-      - name: La firma
+      - name: La firma (sólo con tus secretos)
+        id: firma
         env:
           KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
-          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS || 'librito-firma' }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
         run: |
-          if [ -n "$KS_B64" ]; then echo "$KS_B64" | base64 -d > android/firma.jks
-          elif [ ! -f android/firma.jks ]; then
-            keytool -genkeypair -keystore android/firma.jks -alias librito -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass "$KS_PASS" -keypass "$KS_PASS" -dname "CN=My Love Pages"
+          if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ]; then
+            echo "$KS_B64" | base64 -d > android/firma.jks
+            echo "firmar=si" >> "$GITHUB_OUTPUT"
+          else
+            echo "firmar=no" >> "$GITHUB_OUTPUT"
+            echo "::warning title=Sin firma::Faltan los secretos ANDROID_KEYSTORE_B64 y ANDROID_KEYSTORE_PASS. Se construye sin firmar (no se puede instalar ni subir a Play) y no se publica. Cómo crearlos: android/PLAY-STORE.md"
           fi
-      - name: Construir
+      - name: Construir (APK y AAB para Google Play)
         working-directory: android
         env:
           LIBRITO_URL: ${{ inputs.url || 'https://yonathanpartida8.github.io/MarissaMiAmor/EditorDev/' }}
-          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS || 'librito-firma' }}
-          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || 'librito' }}
-        run: gradle assembleRelease --no-daemon
-      # Que de verdad sea un APK instalable: firmado, con su nombre y lo que pide (se ve en el registro).
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KS_KEY_PASS: ${{ secrets.ANDROID_KEY_PASS }}
+        run: gradle assembleRelease bundleRelease lintRelease --no-daemon
+      - name: La llave no se queda en la máquina
+        if: always()
+        run: rm -f android/firma.jks
+      # Que de verdad sea instalable: firmado, con su nombre, lo que pide y para qué Android (se ve en el registro).
       - name: Revisar el APK
         run: |
-          # Lo que falla de verdad: la firma no sirve o falta el permiso de la cámara. Lo demás sólo se
-          # muestra (cada versión de build-tools escribe un poquito distinto; un grep no debe tumbar el paso).
           set -o pipefail
-          A=android/app/build/outputs/apk/release/app-release.apk
+          A=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          echo "build-tools: $(basename "$BT") · Tamaño: $(du -h "$A" | cut -f1)"
-          "$BT/apksigner" verify --verbose "$A" | grep -iE "verif" || true
-          "$BT/apksigner" verify "$A"
-          "$BT/apksigner" verify --print-certs "$A" | grep -iE "certificate (DN|SHA-256)" || true
+          echo "build-tools: $(basename "$BT") · Tamaño: $(du -h "$A" | cut -f1) · $(basename "$A")"
           "$BT/aapt2" dump badging "$A" > badging.txt
           grep -E "^package|application-label|uses-permission|targetSdk" badging.txt || true
           grep -q "android.permission.CAMERA" badging.txt
-      - name: Guardar el APK
+          grep -q "android.permission.POST_NOTIFICATIONS" badging.txt
+          if [ "${{ steps.firma.outputs.firmar }}" = "si" ]; then
+            "$BT/apksigner" verify "$A"
+            "$BT/apksigner" verify --print-certs "$A" | grep -iE "certificate (DN|SHA-256)" || true
+          fi
+      - name: Guardar el APK y el AAB
         uses: actions/upload-artifact@v4
         with:
-          name: MyLovePages-APK
-          path: android/app/build/outputs/apk/release/app-release.apk
+          name: ${{ steps.firma.outputs.firmar == 'si' && 'MyLovePages-PlayStore' || 'MyLovePages-sin-firmar' }}
+          path: |
+            android/app/build/outputs/apk/release/*.apk
+            android/app/build/outputs/bundle/release/*.aab
       - name: Publicarlo en Releases («apk»)
+        if: steps.firma.outputs.firmar == 'si'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp android/app/build/outputs/apk/release/app-release.apk MyLovePages.apk
-          gh release view apk >/dev/null 2>&1 || gh release create apk --title "My Love Pages para Android" --notes "La app de My Love Pages: ábrelo en el teléfono e instálalo (permite «instalar apps de fuentes desconocidas» si te lo pide). Se rehace sola cuando cambia android/ o el icono." --latest=false --target "$GITHUB_SHA"
-          gh release edit apk --title "My Love Pages para Android" --notes "La app de My Love Pages: ábrelo en el teléfono e instálalo (permite «instalar apps de fuentes desconocidas» si te lo pide). Se rehace sola cuando cambia android/ o el icono." >/dev/null 2>&1 || true
+          NOTAS="La app de My Love Pages: ábrelo en el teléfono e instálalo (permite «instalar apps de fuentes desconocidas» si te lo pide). Se rehace sola cuando cambia android/ o el icono. Para Google Play se sube el .aab (Actions → la ejecución → MyLovePages-PlayStore)."
+          gh release view apk >/dev/null 2>&1 || gh release create apk --title "My Love Pages para Android" --notes "$NOTAS" --latest=false --target "$GITHUB_SHA"
+          gh release edit apk --title "My Love Pages para Android" --notes "$NOTAS" >/dev/null 2>&1 || true
           gh release upload apk MyLovePages.apk --clobber
-          # (El de antes, con su nombre viejo, se quita para que no haya dos.)
           gh release delete-asset apk Librito.apk --yes >/dev/null 2>&1 || true

@@ -65,6 +65,9 @@ CREATE INDEX IF NOT EXISTS dibujos_de_creado ON dibujos(de, creado);
 CREATE TABLE IF NOT EXISTS push(id INTEGER PRIMARY KEY AUTOINCREMENT, usuario_id INTEGER, sesion_id TEXT, endpoint TEXT UNIQUE,
   p256dh TEXT, auth TEXT, origen TEXT, aparato TEXT, creado REAL, ultimo_ok REAL, fallos INTEGER DEFAULT 0);
 CREATE INDEX IF NOT EXISTS push_usuario ON push(usuario_id);
+CREATE TABLE IF NOT EXISTS avisos_app(id INTEGER PRIMARY KEY AUTOINCREMENT, usuario_id INTEGER, t REAL, carga TEXT);
+CREATE INDEX IF NOT EXISTS avisos_app_u ON avisos_app(usuario_id, id);
+CREATE TABLE IF NOT EXISTS app_nativa(usuario_id INTEGER PRIMARY KEY, t REAL);
 CREATE TABLE IF NOT EXISTS coleccion(id INTEGER PRIMARY KEY AUTOINCREMENT, usuario_id INTEGER, tipo TEXT, u TEXT, w INTEGER, h INTEGER,
   favorito INTEGER DEFAULT 0, usos INTEGER DEFAULT 0, ultimo REAL, creado REAL, UNIQUE(usuario_id, tipo, u));
 CREATE TABLE IF NOT EXISTS mesecitos(id INTEGER PRIMARY KEY AUTOINCREMENT, a INTEGER, b INTEGER, mes INTEGER, autor INTEGER,
@@ -358,8 +361,20 @@ export class Base extends DurableObject {
     return j;
   }
   avisar(uid, carga) {
+    // (Fase 95) La app de Android (sin Firebase ni llaves en la app): el aviso se guarda en su buzón y ella lo
+    // recoge (al instante si está esperando, o en su siguiente vuelta). Sólo para quien tiene la app (últimos 30 días).
+    this.avisarApp(uid, carga);
     const subs = this.q("SELECT * FROM push WHERE usuario_id=?", uid);
     if (subs.length) this.ctx.waitUntil(this.entregar(subs, carga).catch(() => {}));
+  }
+  avisarApp(uid, carga) {
+    try {
+      if (!this.uno("SELECT 1 FROM app_nativa WHERE usuario_id=? AND t>?", uid, ahora() - 30 * 86400)) return false;
+      this.x("INSERT INTO avisos_app(usuario_id, t, carga) VALUES(?,?,?)", uid, ahora(), JSON.stringify(carga || {}));
+      this.x("DELETE FROM avisos_app WHERE usuario_id=? AND id NOT IN (SELECT id FROM avisos_app WHERE usuario_id=? ORDER BY id DESC LIMIT 60)", uid, uid);
+      this.cambio("avisos:" + uid);
+      return true;
+    } catch (e) { return false; }   // (el aviso web sigue)
   }
   async entregar(subs, carga) {
     const jwk = await this.vapid(), codigos = [];

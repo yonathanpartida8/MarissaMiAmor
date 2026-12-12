@@ -466,11 +466,34 @@ export default [
     return h.responder(200, { ok: true, quitados: h.B.x("DELETE FROM push WHERE endpoint=? AND usuario_id=?", ep, s.usuario_id) });
   }),
 
+  // (Fase 95) La app de Android recoge aquí sus avisos (?desde=<último id>&espera=<hasta 25 s>). La primera vez
+  // (sin «desde») sólo dice en qué número va, para no repetir avisos viejos.
+  ruta("GET", "/api/avisos", "sesion", async (h, s) => {
+    const B = h.B, uid = s.usuario_id, q = h.params;
+    B.x("INSERT INTO app_nativa(usuario_id, t) VALUES(?,?) ON CONFLICT(usuario_id) DO UPDATE SET t=excluded.t", uid, ahora());
+    const ultimo = () => B.n("SELECT COALESCE(MAX(id), 0) n FROM avisos_app WHERE usuario_id=?", uid);
+    if (q.desde === undefined || !/^\d{1,15}$/.test(q.desde)) return h.responder(200, { avisos: [], ultimo: ultimo() });
+    const desde = parseInt(q.desde, 10);
+    let espera = Number(q.espera || 0);
+    espera = Number.isFinite(espera) ? Math.max(0, Math.min(25, espera)) : 0;
+    const fin = Date.now() + espera * 1000;
+    let filas = [];
+    for (;;) {
+      filas = B.q("SELECT * FROM avisos_app WHERE usuario_id=? AND id>? AND t>? ORDER BY id LIMIT 20", uid, desde, ahora() - 3 * 86400);
+      const falta = fin - Date.now();
+      if (filas.length || falta <= 0) break;
+      if (!(await B.esperar("avisos:" + uid, falta))) break;
+    }
+    const avisos = filas.map((f) => { let c = {}; try { c = JSON.parse(f.carga) || {}; } catch (e) { c = {}; } return { id: f.id, t: iso(f.t), titulo: String(c.t || "").slice(0, 120), texto: String(c.b || "").slice(0, 400), tag: String(c.tag || "").slice(0, 40), u: String(c.u || "").slice(0, 120) }; });
+    return h.responder(200, { avisos, ultimo: Math.max(desde, ...avisos.map((a) => a.id), 0) });
+  }),
+
   ruta("POST", "/api/push/probar", "sesion", async (h, s) => {
-    const subs = h.B.q("SELECT * FROM push WHERE usuario_id=?", s.usuario_id);
-    if (!subs.length) throw new Falla("Este aparato todavía no tiene las notificaciones prendidas.", 409);
-    const codigos = await h.B.entregar(subs, { t: "M.YNTHN 💗", b: "¡Listo! Así te van a llegar los avisos de tu amorcito.", tag: "prueba", u: "" });
-    return h.responder(200, { total: subs.length, enviadas: codigos.filter((c) => c >= 200 && c < 300).length, codigos });
+    const subs = h.B.q("SELECT * FROM push WHERE usuario_id=?", s.usuario_id), carga = { t: "M.YNTHN 💗", b: "¡Listo! Así te van a llegar los avisos de tu amorcito.", tag: "prueba", u: "" };
+    const app = h.B.avisarApp(s.usuario_id, carga);   // (Fase 95: también a la app de Android)
+    if (!subs.length && !app) throw new Falla("Este aparato todavía no tiene las notificaciones prendidas.", 409);
+    const codigos = subs.length ? await h.B.entregar(subs, carga) : [];
+    return h.responder(200, { total: subs.length + (app ? 1 : 0), enviadas: codigos.filter((c) => c >= 200 && c < 300).length + (app ? 1 : 0), codigos, app });
   }),
 ];
 

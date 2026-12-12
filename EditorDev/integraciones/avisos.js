@@ -11,12 +11,16 @@
  * y el sonido de notificaciones del teléfono.
  */
 import * as SRV from "./servidor.js";
+import { puede, permisos, pedirPermiso, nativo } from "./plataforma.js";
+
+/** (Fase 95) En la app de Android nativa, los avisos son de Android (sin Firebase): los recoge la app. */
+const enNativa = () => puede("permisos") && puede("push");
 
 const CLAVE = "editordev:push-clave";
 const leer = () => { try { return localStorage.getItem(CLAVE) || ""; } catch (e) { return ""; } };
 const poner = (v) => { try { localStorage.setItem(CLAVE, v); } catch (e) { /* nada */ } };
 
-export const soportado = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && isSecureContext;
+export const soportado = () => enNativa() || "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && isSecureContext;
 export const esIOS = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 export const instalada = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 
@@ -33,6 +37,7 @@ async function suscripcion() {
 }
 /** Cómo está en este aparato. */
 export async function estado() {
+  if (enNativa()) { const p = permisos() || {}; return { soportado: true, nativa: true, permiso: p.notificaciones ? "granted" : "default", prendidas: !!(p.avisos && p.notificaciones) }; }
   if (!soportado()) return { soportado: false, necesitaInstalar: esIOS() && !instalada() };
   const sub = await suscripcion();
   return { soportado: true, permiso: Notification.permission, prendidas: !!sub && Notification.permission === "granted" };
@@ -43,6 +48,13 @@ const mandarla = (sub) => SRV.pushSuscribir({ ...sub.toJSON(), origen: location.
 
 /** Prenderlas. Hay que llamarla desde un toque (el iPhone sólo pregunta así). */
 export async function prender() {
+  if (enNativa()) {
+    let p = permisos() || {};
+    if (!p.notificaciones) p = (await pedirPermiso("notificaciones")) || {};
+    if (!p.notificaciones) throw new Error("Android no dio permiso para las notificaciones: permítelas en Permisos del teléfono (aquí abajo).");
+    nativo("avisos", true);
+    return true;
+  }
   if (!soportado()) throw new Error(esIOS() && !instalada() ? "En iPhone, primero agrega el editor a tu pantalla de inicio (Compartir → Agregar a inicio) y ábrelo desde ese ícono." : "Este navegador no puede recibir notificaciones.");
   const permiso = await Notification.requestPermission();
   if (permiso !== "granted") throw new Error(permiso === "denied" ? "Las notificaciones están bloqueadas para el editor: permítelas en los ajustes del navegador (o del teléfono)." : "No diste permiso para las notificaciones.");
@@ -61,6 +73,7 @@ export async function prender() {
 
 /** Apagarlas en este aparato. */
 export async function apagar() {
+  if (enNativa()) { nativo("avisos", false); return; }
   const sub = await suscripcion();
   if (!sub) return;
   await SRV.pushQuitar(sub.endpoint).catch(() => {});
@@ -69,6 +82,7 @@ export async function apagar() {
 
 /** Al abrir el editor con tu cuenta: si ya estaban prendidas, el servidor se pone al día (por si cambió algo). */
 export async function alDia() {
+  if (enNativa()) return;   // (la app nativa recibe la sesión sola: plataforma.js)
   if (!soportado() || Notification.permission !== "granted" || !SRV.conectado()) return;
   const sub = await suscripcion();
   if (!sub) return;

@@ -27,6 +27,8 @@ function borrarCuenta(B, u, heredero) {
   borrarFoto(B, u.id);
   B.x("DELETE FROM sesiones WHERE usuario_id=?", u.id);
   B.x("DELETE FROM push WHERE usuario_id=?", u.id);
+  B.x("DELETE FROM avisos_app WHERE usuario_id=?", u.id);
+  B.x("DELETE FROM app_nativa WHERE usuario_id=?", u.id);
   B.x("DELETE FROM usuarios WHERE id=?", u.id);
 }
 

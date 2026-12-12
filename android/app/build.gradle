@@ -9,12 +9,13 @@ def NUMERO = (System.getenv("GITHUB_RUN_NUMBER") ?: "1") as Integer
 
 android {
     namespace "io.github.yonathanpartida8.librito"
-    compileSdk 34
+    // (Fase 95) Android 16: lo que Google Play pide hoy para subir apps y actualizaciones.
+    compileSdk 36
 
     defaultConfig {
         applicationId "io.github.yonathanpartida8.librito"
         minSdk 24
-        targetSdk 34
+        targetSdk 36
         versionCode NUMERO
         versionName "1.0.${NUMERO}"
         buildConfigField "String", "URL_LIBRITO", "\"${URL_LIBRITO}\""
@@ -24,19 +25,25 @@ android {
         buildConfig true
     }
 
+    // (Fase 95) La firma: SÓLO con la llave y la contraseña que le da GitHub Actions (sus secretos).
+    // Aquí no hay ninguna contraseña escrita: sin ellas, sale sin firmar (y no se puede instalar ni subir).
+    def KS = file("../firma.jks"), KS_PASS = System.getenv("KS_PASS")
+    def FIRMA = KS.exists() && KS_PASS
     signingConfigs {
-        release {
-            storeFile file("../firma.jks")
-            storePassword System.getenv("KS_PASS") ?: "librito-firma"
-            keyAlias System.getenv("KS_ALIAS") ?: "librito"
-            keyPassword System.getenv("KS_KEY_PASS") ?: (System.getenv("KS_PASS") ?: "librito-firma")
+        if (FIRMA) {
+            release {
+                storeFile KS
+                storePassword KS_PASS
+                keyAlias System.getenv("KS_ALIAS") ?: "librito"
+                keyPassword System.getenv("KS_KEY_PASS") ?: KS_PASS
+            }
         }
     }
 
     buildTypes {
         release {
             minifyEnabled false
-            signingConfig signingConfigs.release
+            if (FIRMA) signingConfig signingConfigs.release
         }
     }
 

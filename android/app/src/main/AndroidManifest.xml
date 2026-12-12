@@ -9,6 +9,22 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- (Fase 95) Lo nativo, todo opcional y pedido desde Configuración de la app:
+         · las notificaciones de Android (Android 13+ las pide) y vibrar;
+         · tu ubicación con la app cerrada (Nuestros días: el mapa y los avisos de llegar/salir de un lugar),
+           con su notificación fija (servicio en primer plano de tipo «location»);
+         · avisos al instante (servicio en primer plano de tipo «remoteMessaging»: mensajitos de tu amorcito);
+         · seguir después de reiniciar el teléfono, revisar avisos cada ratito (red) y quitar la optimización
+           de batería para que no se duerma. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:name="android.hardware.location" android:required="false" />
@@ -20,6 +36,7 @@
         android:label="@string/nombre"
         android:roundIcon="@drawable/icono"
         android:theme="@style/Tema"
+        android:enableOnBackInvokedCallback="true"
         android:usesCleartextTraffic="false">
 
         <activity
@@ -33,5 +50,27 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- (Fase 95) La ubicación con la app cerrada y los avisos al instante (con su notificación fija). -->
+        <service
+            android:name=".Juntitos"
+            android:exported="false"
+            android:foregroundServiceType="location|remoteMessaging" />
+
+        <!-- (Fase 95) Revisar avisos cada ratito, aunque la app esté cerrada. -->
+        <service
+            android:name=".Revisar"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- (Fase 95) Al prender el teléfono o actualizarse la app, todo sigue como lo dejaste. -->
+        <receiver
+            android:name=".AlEncender"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

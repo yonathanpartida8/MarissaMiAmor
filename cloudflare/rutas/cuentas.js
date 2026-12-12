@@ -125,6 +125,7 @@ export default [
     if (s) {
       h.B.x("DELETE FROM sesiones WHERE id=?", s.id);
       h.B.x("DELETE FROM push WHERE sesion_id=?", String(s.id));
+      if (!h.B.n("SELECT COUNT(*) n FROM sesiones WHERE usuario_id=?", s.usuario_id)) { h.B.x("DELETE FROM app_nativa WHERE usuario_id=?", s.usuario_id); h.B.x("DELETE FROM avisos_app WHERE usuario_id=?", s.usuario_id); }
     }
     h.galletas.push("librito_sesion=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0");
     return h.responder(200, { ok: true });

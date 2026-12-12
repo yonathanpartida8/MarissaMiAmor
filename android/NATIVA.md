@@ -34,6 +34,16 @@ La app nativa expone a la parte web (si alguna pantalla sigue siendo web, como e
 
 `plataforma.js` ya lo busca: si no está, todo sigue como en la web.
 
+## Ya hecho (Fase 95)
+
+- El puente `window.MyLovePagesNativa` existe: `capacidades()`, `vibrar`, `compartir`, `permisos()`, `pedir(permiso)`,
+  `sesion(url, token)`, `olvidar()`, `avisos(on)`, `instante(on)`, `ubicacionFondo(on)` y `probar()`. Sólo atiende a
+  tu sitio (https y el mismo host que abre la app).
+- **Notificaciones nativas** (sin Firebase): buzón en el servidor (`GET /api/avisos`), canales por tipo, al
+  instante (servicio `remoteMessaging`) o cada ~15 min (JobScheduler).
+- **Ubicación en segundo plano** con servicio en primer plano (`location`), y todo sigue al reiniciar.
+- Permisos nativos desde Configuración, AAB para Google Play y Android 16. Ver `PLAY-STORE.md`.
+
 ## Orden recomendado
 
 1. **Notificaciones nativas (FCM)** con canales y **sonidos propios** por mensajito rápido (besitos, te amo,
