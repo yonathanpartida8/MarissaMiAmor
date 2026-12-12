@@ -6,6 +6,16 @@
  * El sombreado (luz de arriba a la derecha) y el contorno oscuro de cada parte se calculan solos, así que
  * para agregar ropa o un peinado basta con dibujar su forma.
  * Mide lo mismo que antes (100 × 170, pies en y = 166): un cuadrito = 4.
+ *
+ * (Fase 96) MÁS DETALLE, SIN DEJAR DE SER PIXEL: se diseña igual en la rejilla de 25 × 41 y al final cada parte se pasa
+ * a una rejilla FINA del doble (cuadritos de 2) con un escalado de pixel art (Scale2x: las orillas en diagonal salen
+ * redonditas, nada se emborrona). Ahí van los detalles que no cabían: el contorno más delgado, los ojitos con su
+ * pupila y dos brillitos, la boquita, las cejas finas y los mechones del pelo. El cuarto en 3D sigue usando la rejilla
+ * de siempre (un cuadrito = un cubito): monitoSVG(ropa, { fino: false }).
+ * (Fase 96) EL PELO DE LOS CUATRO LADOS: cada peinado tiene su vista de lado (tres cuartos, a la derecha o reflejada a
+ * la izquierda), de frente y de espaldas dibujadas para que coincidan: la cola alta es UNA cola (atrás, al centro), la
+ * trenza UNA trenza, el chongo UN chongo arriba; de espaldas el pelo largo es una cortina entera, el afro, el bob, los
+ * picos y el chinito conservan su forma, y el rapado se ve rapado (no calvo).
  */
 export const PIELES = ["#fff0e6", "#ffe6d2", "#ffe0c8", "#f6d3b8", "#e8b896", "#c98e68", "#9a6644", "#6e4630"];
 export const COLOR_PELO = ["#3a2a35", "#5a3b2e", "#8a5a3b", "#c2603a", "#d9a05b", "#f2d27a", "#e8e1d9", "#ff86b0", "#9b6be0", "#5b8fd9", "#2f2f3a", "#6fbfa0"];
@@ -38,10 +48,13 @@ const cla = (h, t = 0.3) => { const [r, g, b] = rgb(h); return hex([r + (255 - r
 
 /* ── La rejilla ── */
 const U = 4, Y0 = 2, ANCHO = 25;
+/** (Fase 96) ¿Se dibuja fino (cuadritos de 2)? Lo decide monitoSVG mientras arma un monito. */
+let FINO = true;
 class Capa {
-  constructor() { this.m = new Map(); }
-  static k(c, r) { return (r + 8) * 64 + c; }
-  pon(c, r, col) { if (c < 0 || c >= ANCHO || r < -6 || r > 41) return this; this.m.set(Capa.k(c, r), [c, r, col]); return this; }
+  /** f = 1: cuadritos de 4 (la rejilla de diseño); f = 2: la rejilla fina (cuadritos de 2). */
+  constructor(f = 1) { this.m = new Map(); this.f = f; }
+  static k(c, r) { return (r + 20) * 128 + c + 4; }
+  pon(c, r, col) { const f = this.f; if (c < 0 || c >= ANCHO * f || r < -6 * f || r > 41 * f + 1) return this; this.m.set(Capa.k(c, r), [c, r, col]); return this; }
   hay(c, r) { return this.m.has(Capa.k(c, r)); }
   de(c, r) { return this.m.get(Capa.k(c, r))?.[2]; }
   quita(c, r) { this.m.delete(Capa.k(c, r)); return this; }
@@ -65,45 +78,115 @@ class Capa {
   }
 }
 /** El contorno de un grupo de capas: cada orilla, del color de lo que bordea pero mucho más oscuro. */
-function contorno(capas, k = 0.42) {
+function contorno(capas, k = 0.42, sin = null) {
   const todo = new Map();
   for (const L of capas) for (const [key, v] of L.m) todo.set(key, v);
-  const o = new Capa();
+  const o = new Capa(capas[0]?.f || 1);
   for (const [, [c, r, col]] of todo) for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     const k2 = Capa.k(c + dc, r + dr);
-    if (!todo.has(k2) && !o.m.has(k2)) o.pon(c + dc, r + dr, osc(col, k));
+    // (Fase 96) `sin`: lo que ya está pintado debajo (el pelo que cae no se marca encima de la nuca).
+    if (!todo.has(k2) && !o.m.has(k2) && !(sin && sin.m.has(k2))) o.pon(c + dc, r + dr, osc(col, k));
   }
   return o;
 }
-/** Una capa en SVG: cuadritos juntados por fila (pocos elementos, bordes nítidos). */
+/** Una capa en SVG: cuadritos juntados por fila y (Fase 96) un solo trazo por color (pocos elementos aunque sea fino:
+ *  el teléfono dibuja decenas de trazos en vez de miles de cuadritos), con los bordes nítidos. */
 function svgDe(L) {
-  const filas = new Map();
+  const u = U / (L.f || 1), filas = new Map(), porColor = new Map();
   for (const [c, r, col] of L.m.values()) { if (!filas.has(r)) filas.set(r, []); filas.get(r).push([c, col]); }
-  let s = "";
   for (const [r, l] of filas) {
     l.sort((a, b) => a[0] - b[0]);
     for (let i = 0; i < l.length;) {
       let j = i;
       while (j + 1 < l.length && l[j + 1][0] === l[j][0] + 1 && l[j + 1][1] === l[i][1]) j++;
-      s += `<rect x="${l[i][0] * U}" y="${Y0 + r * U}" width="${(j - i + 1) * U}" height="${U}" fill="${l[i][1]}"/>`;
+      const col = l[i][1], d = `M${l[i][0] * u} ${Y0 + r * u}h${(j - i + 1) * u}v${u}h-${(j - i + 1) * u}z`;
+      porColor.set(col, (porColor.get(col) || "") + d);
       i = j + 1;
     }
   }
+  let s = "";
+  for (const [col, d] of porColor) s += `<path fill="${col}" d="${d}"/>`;
   return s;
 }
+/**
+ * (Fase 96) A la rejilla fina con Scale2x: cada cuadrito se vuelve 2 × 2 y sus esquinas toman el color de junto cuando
+ * la orilla va en diagonal (lo vacío también cuenta como color: así la silueta se redondea sin perder lo pixel).
+ */
+const FINOS = new WeakMap();
+function fino(L) {
+  if (!FINO || !L || L.f === 2) return L;
+  if (FINOS.has(L)) return FINOS.get(L);
+  const n = new Capa(2), de = (c, r) => L.de(c, r) ?? null, vistos = new Set();
+  for (const [c0, r0] of L.m.values()) for (const [dc, dr] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const c = c0 + dc, r = r0 + dr, k = Capa.k(c, r);
+    if (vistos.has(k)) continue;
+    vistos.add(k);
+    const P = de(c, r), A = de(c, r - 1), B = de(c + 1, r), C2 = de(c - 1, r), D = de(c, r + 1);
+    let e1 = P, e2 = P, e3 = P, e4 = P;
+    if (C2 === A && C2 !== D && A !== B) e1 = A;
+    if (A === B && A !== C2 && B !== D) e2 = B;
+    if (D === C2 && D !== B && C2 !== A) e3 = C2;
+    if (B === D && B !== A && D !== C2) e4 = D;
+    const x = c * 2, y = r * 2;
+    if (e1) n.pon(x, y, e1);
+    if (e2) n.pon(x + 1, y, e2);
+    if (e3) n.pon(x, y + 1, e3);
+    if (e4) n.pon(x + 1, y + 1, e4);
+  }
+  FINOS.set(L, n);
+  return n;
+}
+/** (Fase 96) Los mechones (en la rejilla fina): rayitas más oscuras y destellos en lo que cae (y en la nuca, de la
+ *  coronilla para abajo). Sólo por dentro (las orillas se quedan con su sombra). */
+function mechones(L2, P, modo = "cae") {
+  if (!FINO || L2.f !== 2) return L2;
+  const n = new Capa(2), os = osc(P, 0.84), cl = cla(P, 0.22);
+  for (const [c, r, col] of L2.m.values()) n.pon(c, r, col);
+  for (const [c, r, col] of L2.m.values()) {
+    if (col !== P || !(L2.hay(c - 1, r) && L2.hay(c + 1, r) && L2.hay(c, r - 1) && L2.hay(c, r + 1))) continue;
+    if (modo === "cae" || (modo === "nuca" && r >= 8)) { if (c % 4 === 1 && r % 9 !== 0) n.pon(c, r, os); else if (c % 4 === 3 && r % 14 < 3) n.pon(c, r, cl); }
+  }
+  return n;
+}
+/**
+ * (Fase 96) Detallitos de la ropa (en la rejilla fina): pliegues en la cintura y la costura del dobladillo de la
+ * playera, los pliegues de la falda, la raya del pantalón y las agujetas de los tenis.
+ */
+function telaFina(L, col, { pliegues = false, dobladillo = false, falda = null, raya = null, agujetas = null } = {}) {
+  if (!FINO) return L;
+  const L2 = fino(L), n = new Capa(2), os = osc(col, 0.88), cl = cla(col, 0.32);
+  for (const [c, r, x] of L2.m.values()) n.pon(c, r, x);
+  for (const [c, r, x] of L2.m.values()) {
+    if (x !== col) continue;
+    const dentro = L2.de(c - 1, r) === col && L2.de(c + 1, r) === col;
+    if (pliegues && dentro && r >= 41 && r <= 47 && (c + r) % 7 === 0) n.pon(c, r, os);
+    if (dobladillo && dentro && c % 2 === 0) { const ab = L2.de(c, r + 2); if (ab !== undefined && ab !== col && L2.de(c, r + 1) === col) n.pon(c, r, cl); }
+    if (falda && dentro && r >= falda[0] && r <= falda[1] && c % 4 === 0) n.pon(c, r, os);
+    if (raya != null && c === raya && r >= 55 && r <= 70) n.pon(c, r, cl);
+  }
+  if (agujetas != null) for (const [dc, rr] of [[1, 74], [3, 74], [2, 75]]) if (L2.hay(agujetas + dc, rr)) n.pon(agujetas + dc, rr, "#ffffff");
+  return n;
+}
+/** (Fase 96) Lo que se pinta: fino (si toca) y en SVG; y el contorno de varias capas, también fino. */
+const S = (L) => svgDe(fino(L));
+const Bd = (capas, sin = null) => svgDe(contorno(capas.map(fino), 0.42, sin && fino(sin)));
+const SP = (L, P, modo) => svgDe(mechones(fino(L), P, modo));
+
 /** (Fase 58) Una pierna en dos partes (muslo y canilla) para doblarla de verdad al sentarse. */
 function piernaSVG(clase, capas, corte = 31) {
-  const borde = contorno(capas), parte = (L, f) => { const n = new Capa(); for (const [c, r, col] of L.m.values()) if (f(r)) n.pon(c, r, col); return n; };
-  const arriba = (r) => r <= corte, abajo = (r) => r > corte;
+  capas = capas.map(fino);
+  const borde = contorno(capas), parte = (L, f) => { const n = new Capa(L.f), l2 = (corte + 1) * L.f - 1; for (const [c, r, col] of L.m.values()) if (f(r, l2)) n.pon(c, r, col); return n; };
+  const arriba = (r, l) => r <= l, abajo = (r, l) => r > l;
   return `<g class="${clase}"><g class="ca-muslo">${svgDe(parte(borde, arriba))}${capas.map((L) => svgDe(parte(L, arriba))).join("")}</g><g class="ca-canilla">${svgDe(parte(borde, abajo))}${capas.map((L) => svgDe(parte(L, abajo))).join("")}</g></g>`;
 }
 /** (Fase 69) El bracito en dos: el brazo y el antebrazo (con la mano y lo que carga), para que se doble el codo. */
 function brazoSVG(clase, capas, extra = "", { attrs = "", antes = "", corte = 20 } = {}) {
-  const borde = contorno(capas), parte = (L, f) => { const n = new Capa(); for (const [c, r, col] of L.m.values()) if (f(r)) n.pon(c, r, col); return n; };
-  const arriba = (r) => r <= corte, abajo = (r) => r > corte;
+  capas = capas.map(fino);
+  const borde = contorno(capas), parte = (L, f) => { const n = new Capa(L.f), l2 = (corte + 1) * L.f - 1; for (const [c, r, col] of L.m.values()) if (f(r, l2)) n.pon(c, r, col); return n; };
+  const arriba = (r, l) => r <= l, abajo = (r, l) => r > l;
   return `<g class="${clase}"${attrs}>${antes}<g class="ca-brazo-a">${svgDe(parte(borde, arriba))}${capas.map((L) => svgDe(parte(L, arriba))).join("")}</g><g class="ca-antebrazo">${svgDe(parte(borde, abajo))}${capas.map((L) => svgDe(parte(L, abajo))).join("")}${extra}</g></g>`;
 }
-const grupo = (clase, capas, extra = "", { borde = true, attrs = "", antes = "" } = {}) => `<g${clase ? ` class="${clase}"` : ""}${attrs}>${antes}${borde ? svgDe(contorno(capas)) : ""}${capas.map(svgDe).join("")}${extra}</g>`;
+const grupo = (clase, capas, extra = "", { borde = true, attrs = "", antes = "" } = {}) => `<g${clase ? ` class="${clase}"` : ""}${attrs}>${antes}${borde ? Bd(capas) : ""}${capas.map(S).join("")}${extra}</g>`;
 
 /* ── La cara (filas 3–13) ── */
 const CARA = [[3, 9, 15], [4, 8, 16], [5, 7, 17], [6, 7, 17], [7, 7, 17], [8, 7, 17], [9, 7, 17], [10, 7, 17], [11, 8, 17], [12, 9, 16], [13, 10, 15]];
@@ -160,6 +243,68 @@ function pelo(estilo, P) {
   return { frente, atras };
 }
 
+/** (Fase 96) Sin lo rosita (ligas y moños): para el chongo de frente, que lleva su liga al centro. */
+function sinRosa(L) { const n = new Capa(L.f); for (const [c, r, col] of L.m.values()) if (col !== "#ff86b0" && col !== "#c2336b") n.pon(c, r, col); return n; }
+/** (Fase 96) El pelo DE FRENTE: lo de enfrente reflejado (es parejo) y lo de atrás según el peinado; lo que de lado
+ *  cuelga atrás (la trenza, la cola) de frente no se ve, y el chongo es uno solo, arriba al centro. */
+function peloFrente(estilo, P, pf) {
+  let frente = espejo(pf.frente, true), atras = espejo(pf.atras, false);
+  if (estilo === "trenza") atras = new Capa();
+  else if (estilo === "cola") { atras = new Capa(); frente.filas([[-1, 11, 13], [-2, 12, 13]], P); frente.sombrea(P); }
+  else if (estilo === "chongo") {
+    atras = new Capa();
+    frente = espejo(sinRosa(pf.frente), true);
+    frente.ovalo(12, -1.8, 2.6, 2.1, P); frente.sombrea(P);
+    frente.fila(0, 10, 14, "#ff86b0").pon(12, -1, cla(P, 0.32)).pon(11, -2, cla(P, 0.32));
+  }
+  return { frente, atras };
+}
+/** (Fase 96) El pelo DE ESPALDAS: la nuca con el volumen del peinado y lo que cae sobre la espalda (entre los hombros).
+ *  Coincide con el de lado: la cola y la trenza al centro, las coletas a los dos lados, el chongo arriba. */
+function peloEspalda(estilo, P, piel) {
+  const nuca = new Capa(), cae = new Capa(), PI = sombraPiel(piel, 0.1), ROSA = "#ff86b0";
+  const base = estilo === "rapado" ? cla(P, 0.12) : P;
+  // La cabeza de pelo corto: redondita, con su nuca de piel abajo (y la puntita del corte).
+  const corta = (col = P) => {
+    nuca.filas([[0, 9, 15], [1, 7, 17], [2, 6, 18], [3, 6, 18], [4, 6, 18], [5, 6, 18], [6, 6, 18], [7, 7, 17], [8, 7, 17], [9, 7, 17], [10, 7, 17], [11, 8, 16]], col);
+    nuca.fila(12, 9, 15, PI).fila(13, 10, 14, PI).fila(12, 11, 13, col);
+  };
+  // El pelo largo: alrededor de la cabeza (más ancho que ella, sobre los hombros) y luego por la espalda.
+  const cortina = (hasta, onda = false) => {
+    nuca.filas([[0, 9, 15], [1, 7, 17], [2, 6, 18], [3, 5, 19], [4, 5, 19]], P);
+    for (let r = 5; r <= 14; r++) { const o = onda && r % 4 >= 2 ? 1 : 0; nuca.fila(r, 5 + o, 19 - o, P); }
+    for (let r = 15; r <= hasta; r++) { const o = onda && r % 4 >= 2 ? 1 : 0; cae.fila(r, 8 - o, 16 + o, P); }
+  };
+  switch (estilo) {
+    case "lacio": cortina(25); cae.fila(26, 8, 16, P); break;
+    case "ondulado": cortina(21, true); cae.fila(22, 9, 15, P); for (const c of [10, 11, 13, 14]) cae.pon(c, 23, P); break;
+    case "bob": nuca.filas([[0, 9, 15], [1, 7, 17], [2, 6, 18], [3, 5, 19], [4, 5, 19]], P); for (let r = 5; r <= 13; r++) nuca.fila(r, 5, 19, P); nuca.fila(14, 6, 18, P); break;
+    case "afro": nuca.ovalo(12, 3, 9.4, 7, P).filas([[10, 7, 17], [11, 8, 16]], P); nuca.fila(12, 9, 15, PI).fila(13, 10, 14, PI); break;
+    case "trenza": corta(); cae.fila(11, 11, 13, P);
+      for (let r = 12; r <= 24; r++) { if (r % 2) cae.pon(11, r, osc(P, 0.84)).pon(12, r, P).pon(13, r, P); else cae.pon(11, r, P).pon(12, r, P).pon(13, r, osc(P, 0.84)); }
+      cae.fila(25, 11, 13, ROSA).fila(26, 11, 13, P).pon(12, 27, P); break;
+    case "coletas": corta();
+      for (const sx of [1, -1]) { const X = (c) => (sx > 0 ? c : 24 - c); const L = new Capa().ovalo(4, 8, 2.2, 3.4, P).caja(3, 10, 5, 16, P).fila(17, 4, 4, P); for (const [c, r, col] of L.m.values()) cae.pon(X(c), r, col); cae.pon(X(6), 5, ROSA).pon(X(6), 6, ROSA); }
+      break;
+    case "chongo": corta(); nuca.ovalo(12, -1.6, 3, 2.3, P).fila(0, 10, 14, ROSA); break;
+    case "cola": corta(); nuca.fila(1, 11, 13, "#c2336b");
+      // La cola baja desde la coronilla por en medio (con su orilla marcada sobre la cabeza) y se adelgaza.
+      for (let r = 2; r <= 11; r++) cae.pon(11, r, osc(P, 0.8)).pon(12, r, P).pon(13, r, osc(P, 0.8));
+      for (let r = 12; r <= 14; r++) cae.fila(r, 11, 13, P);
+      cae.fila(15, 12, 13, P).fila(16, 12, 13, P).pon(12, 17, P); break;
+    case "picos": corta(); nuca.filas([[-1, 8, 9], [-2, 8, 8], [-1, 11, 13], [-2, 12, 12], [-1, 15, 16], [-2, 16, 16], [2, 5, 5], [3, 4, 5], [2, 19, 19], [3, 19, 20]], P); break;
+    case "copete": corta(); nuca.filas([[-1, 10, 14], [-2, 11, 13]], P); break;
+    case "chino": corta(); for (const [x, y] of [[7, 2], [10, 0], [14, 0], [17, 2], [6, 5], [18, 5], [6, 8], [18, 8], [12, -1]]) nuca.ovalo(x, y, 2.2, 2.2, P, (c, r) => r <= 11); break;
+    case "rapado": corta(base); break;
+    case "corto": corta(); break;
+    default: cortina(21); cae.fila(22, 9, 15, P); for (const c of [10, 12, 14]) cae.pon(c, 23, P);   // largo
+  }
+  nuca.sombrea(base); cae.sombrea(P, { luz: false });
+  if (estilo !== "rapado") for (const [c, r] of [[10, 1], [11, 1], [12, 1], [13, 1], [14, 1], [9, 2], [15, 2]]) if (nuca.de(c, r) === P) nuca.pon(c, r, cla(P, 0.3));
+  if (estilo === "chino") nuca.cada((c, r, col) => { if (col === P && (c + r * 2) % 4 === 0) nuca.pon(c, r, osc(P, 0.86)); });
+  return { nuca, cae };
+}
+
 /* ── Los ojitos (con color) y las caritas ── */
 const NEGRO = "#2a1d2b", BLANCO = "#ffffff", BOCA = "#b8325f";
 function ojitos(estilo, I) {
@@ -172,20 +317,50 @@ function ojitos(estilo, I) {
   }
   return n;
 }
-const C = (lista, col) => { const L = new Capa(); for (const [c, r] of lista) L.pon(c, r, col); return L; };
+const C = (lista, col, f = 1) => { const L = new Capa(f); for (const [c, r] of lista) L.pon(c, r, col); return L; };
+/**
+ * (Fase 96) Un ojito en la rejilla fina: el párpado oscuro, el iris (más hondo arriba y con luz abajo), la pupila y dos
+ * brillitos (el grande arriba y uno chiquito abajo). `ancho` 4 (de frente, o el de cerca de lado) o 2 (el de lejos).
+ */
+function ojoFino(n, x, y, I, ancho, estilo) {
+  const os = osc(I, 0.66), K = osc(I, 0.36), cl = cla(I, 0.42), mini = cla(I, 0.82);
+  if (estilo === "puntitos") { const x0 = x + (ancho > 2 ? 1 : 0); n.caja(x0, y + 1, x0 + 1, y + 4, NEGRO).pon(x0, y + 1, "#6a5470"); return n; }
+  const alto = estilo === "grandes" ? 8 : 6, y0 = y + 6 - alto, x1 = x + ancho - 1, yb = y0 + alto - 1;
+  n.fila(y0, x, x1, NEGRO);
+  for (let r = y0 + 1; r <= yb; r++) n.fila(r, x, x1, I);
+  n.fila(y0 + 1, x, x1, os);
+  if (ancho >= 4) { n.caja(x + 1, y0 + 2, x + 2, yb - 2, K); n.quita(x, yb).quita(x1, yb).fila(yb, x + 1, x + 2, cl); n.pon(x, y0 + 1, BLANCO).pon(x + 1, y0 + 1, BLANCO).pon(x, y0 + 2, BLANCO).pon(x1, yb - 1, mini); }
+  else { n.caja(x + 1, y0 + 2, x + 1, yb - 2, K); n.quita(x1, yb).pon(x, yb, cl); n.pon(x, y0 + 1, BLANCO).pon(x1, yb - 1, mini); }
+  return n;
+}
+/** (Fase 96) Los ojitos finos, de frente y de lado (con sus pestañitas si las lleva). */
+function ojosFinosF(estilo, I) {
+  const n = new Capa(2);
+  ojoFino(n, 18, 16, I, 4, estilo); ojoFino(n, 28, 16, I, 4, estilo);
+  if (estilo === "pestanas") n.pon(17, 16, NEGRO).pon(16, 15, NEGRO).pon(32, 16, NEGRO).pon(33, 15, NEGRO);
+  return n;
+}
+function ojosFinosL(estilo, I) {
+  const n = new Capa(2);
+  ojoFino(n, 26, 16, I, 4, estilo); ojoFino(n, 32, 16, I, 2, estilo);
+  if (estilo === "pestanas") n.pon(25, 16, NEGRO).pon(24, 15, NEGRO).pon(34, 16, NEGRO).pon(35, 15, NEGRO);
+  return n;
+}
 function caritas(r, P, I, piel) {
   const ceja = osc(P, 0.8);
-  const g = (cls, ...capas) => `<g class="${cls}">${capas.map(svgDe).join("")}</g>`;
+  const g = (cls, ...capas) => `<g class="${cls}">${capas.map(S).join("")}</g>`;
+  // (Fase 96) Fino: cejas delgaditas, los ojitos con pupila y brillitos y una boquita sonriente.
+  const F = FINO;
   return [
-    g("ca-cejas", C([[13, 7], [14, 7], [16, 7]], ceja)),
+    g("ca-cejas", F ? C([[26, 14], [27, 13], [28, 13], [29, 13], [32, 13], [33, 13]], ceja, 2) : C([[13, 7], [14, 7], [16, 7]], ceja)),
     g("ca-cejas-e", C([[13, 6], [14, 7], [16, 7], [17, 6]], ceja)),
-    g("ca-ojos ojo-n", ojitos(r.ojos, I)),
+    g("ca-ojos ojo-n", F ? ojosFinosL(r.ojos, I) : ojitos(r.ojos, I)),
     g("ojo-f", C([[13, 9], [14, 8], [15, 9], [16, 8], [17, 9]], NEGRO)),
     g("ojo-z", C([[13, 9], [14, 9], [16, 9]], NEGRO)),
     g("ojo-c", C([[12, 8], [14, 8], [12, 9], [13, 9], [14, 9], [13, 10], [16, 8], [16, 9]], "#ff4d8d"), C([[12, 8]], "#ffc2d6")),
     g("ojo-g", C([[13, 9], [14, 9]], NEGRO), C([[16, 8]], NEGRO), C([[16, 9]], I)),
     g("ojo-s", C([[13, 8], [14, 8], [13, 9], [13, 10], [14, 10], [16, 8], [16, 10]], BLANCO), C([[14, 9], [16, 9]], NEGRO)),
-    g("bo-n", C([[15, 12], [16, 12]], BOCA), C([[14, 11]], sombraPiel(piel, 0.3))),
+    F ? g("bo-n", C([[30, 24], [33, 24], [31, 25], [32, 25]], BOCA, 2), C([[28, 22], [29, 23]], sombraPiel(piel, 0.26), 2)) : g("bo-n", C([[15, 12], [16, 12]], BOCA), C([[14, 11]], sombraPiel(piel, 0.3))),
     g("bo-a", C([[15, 12], [16, 12]], "#7d1f42"), C([[15, 13]], "#ff6f9c")),
     g("bo-o", C([[15, 12], [15, 13]], "#7d1f42")),
     g("bo-t", C([[14, 13], [15, 12], [16, 12]], BOCA)),
@@ -210,17 +385,18 @@ function ojitosF(estilo, I) {
 }
 function caritasF(r, P, I, piel) {
   const ceja = osc(P, 0.8);
-  const g = (cls, ...capas) => `<g class="${cls}">${capas.map(svgDe).join("")}</g>`;
+  const g = (cls, ...capas) => `<g class="${cls}">${capas.map(S).join("")}</g>`;
+  const F = FINO;
   return [
-    g("ca-cejas", C([[9, 7], [10, 6], [14, 6], [15, 7]], ceja)),
+    g("ca-cejas", F ? C([[18, 14], [19, 13], [20, 13], [21, 13], [28, 13], [29, 13], [30, 13], [31, 14]], ceja, 2) : C([[9, 7], [10, 6], [14, 6], [15, 7]], ceja)),
     g("ca-cejas-e", C([[9, 6], [10, 7], [14, 7], [15, 6]], ceja)),
-    g("ca-ojos ojo-n", ojitosF(r.ojos, I)),
+    g("ca-ojos ojo-n", F ? ojosFinosF(r.ojos, I) : ojitosF(r.ojos, I)),
     g("ojo-f", C([[8, 9], [9, 8], [10, 8], [11, 9], [13, 9], [14, 8], [15, 8], [16, 9]], NEGRO)),
     g("ojo-z", C([[9, 9], [10, 9], [14, 9], [15, 9]], NEGRO), C([[9, 10], [15, 10]], sombraPiel(piel, 0.3))),
     g("ojo-c", C([[8, 8], [10, 8], [8, 9], [9, 9], [10, 9], [9, 10], [14, 8], [16, 8], [14, 9], [15, 9], [16, 9], [15, 10]], "#ff4d8d"), C([[8, 8], [14, 8]], "#ffc2d6")),
     g("ojo-g", C([[9, 9], [10, 9]], NEGRO), C([[14, 8], [15, 8]], NEGRO), C([[14, 9]], BLANCO), C([[15, 9]], I)),
     g("ojo-s", C([[9, 8], [10, 8], [9, 10], [10, 10], [8, 9], [14, 8], [15, 8], [14, 10], [15, 10], [16, 9]], BLANCO), C([[10, 9], [14, 9]], NEGRO)),
-    g("bo-n", C([[11, 12], [13, 12]], BOCA), C([[12, 13]], BOCA)),
+    F ? g("bo-n", C([[22, 24], [27, 24], [23, 25], [24, 25], [25, 25], [26, 25]], BOCA, 2), C([[24, 26], [25, 26]], "#ff8fae", 2)) : g("bo-n", C([[11, 12], [13, 12]], BOCA), C([[12, 13]], BOCA)),
     g("bo-a", C([[11, 12], [12, 12], [13, 12]], "#7d1f42"), C([[12, 13]], "#ff6f9c")),
     g("bo-o", C([[12, 12], [12, 13]], "#7d1f42")),
     g("bo-t", C([[11, 13], [12, 12], [13, 13]], BOCA)),
@@ -234,6 +410,15 @@ function accesorioF(k, P) {
   if (k === "aretes") return a.pon(6, 11, ORO).pon(18, 11, ORO);
   if (k === "audifonos") return a.filas([[-1, 9, 15], [0, 7, 8], [0, 16, 17], [1, 6, 6], [1, 18, 18]], ROSA).caja(5, 7, 7, 11, "#c39bff").caja(17, 7, 19, 11, "#c39bff").pon(7, 8, cla("#c39bff", 0.4)).pon(17, 8, cla("#c39bff", 0.4));
   return espejo(accesorio(k, P), !["mono", "orejitas"].includes(k));
+}
+/** (Fase 96) Los lentes en la rejilla fina: el armazón delgadito (no tapa los ojitos), el puente, las patitas y un
+ *  brillito en cada mica. De frente, o de tres cuartos (la mica de lejos, angostita). */
+function lentesFinos(deFrente) {
+  const a = new Capa(2), M = "#3a2a40", BR = "rgba(255,255,255,.6)";
+  const mica = (x0, x1) => { a.fila(14, x0, x1, M).fila(22, x0, x1, M); for (let y = 15; y <= 21; y++) a.pon(x0, y, M).pon(x1, y, M); };
+  if (deFrente) { mica(16, 23); mica(26, 33); a.pon(24, 16, M).pon(25, 16, M).pon(15, 16, M).pon(14, 16, M).pon(34, 16, M).pon(35, 16, M); a.pon(21, 15, BR).pon(22, 16, BR).pon(31, 15, BR).pon(32, 16, BR); }
+  else { mica(24, 31); mica(32, 35); for (let x = 18; x <= 23; x++) a.pon(x, 16, M); a.pon(29, 15, BR).pon(30, 16, BR).pon(34, 15, BR); }
+  return a;
 }
 /** Refleja la mitad de una capa (la derecha o la izquierda) para que quede igualita de los dos lados. */
 function espejo(L, der = true) {
@@ -261,8 +446,13 @@ function accesorio(k, P) {
   return a;
 }
 
-/** El monito en SVG (100 × 170; los pies en y = 166). */
-export function monitoSVG(r0) {
+/** El monito en SVG (100 × 170; los pies en y = 166). (Fase 96) `{ fino: false }`: en la rejilla de siempre (el 3D). */
+export function monitoSVG(r0, op = {}) {
+  const antes = FINO;
+  FINO = op.fino !== false;
+  try { return armarMonito(r0); } finally { FINO = antes; }
+}
+function armarMonito(r0) {
   const r = { ...ropaDe(""), ...r0 };
   const piel = seguro(r.piel, PIELES[2]), P = seguro(r.peloColor, "#5a3b2e"), I = seguro(r.ojosColor, "#5a3b2e");
   const A = seguro(r.arribaColor, "#ff8fb8"), B = seguro(r.abajoColor, "#7aa7ff"), Z = seguro(r.zapatos, "#3a2a35");
@@ -284,8 +474,10 @@ export function monitoSVG(r0) {
     else if (r.calzado === "flats") { zap.fila(38, c0, c0 + 3, Z).fila(39, c0, c0 + 3, Z).fila(40, c0, c0 + 3, osc(Z, 0.7)).pon(c0 + 2, 38, cla(Z, 0.45)); }
     else { zap.fila(37, c0, c0 + 2, Z).fila(38, c0, c0 + 3, Z).fila(39, c0, c0 + 3, Z).fila(40, c0, c0 + 3, "#f4f1f6").pon(c0 + 2, 37, BLANCO).pon(c0 + 3, 39, cla(Z, 0.3)); }
     L.sombrea(piel, { o: piel2, luz: false }); ropa.sombrea(B, { luz: false }); zap.sombrea(Z);
-    return [L, ropa, zap];
+    // (Fase 96) La raya del pantalón y las agujetas de los tenis (en fino).
+    return [L, telaFina(ropa, B, { raya: tela0 ? c0 * 2 + 3 : null }), telaFina(zap, Z, { agujetas: r.calzado === "tenis" || !r.calzado ? c0 * 2 : null })];
   };
+  const tela0 = ["pantalon", "deportivo"].includes(abajo);
   const pi = pierna(9), pd = pierna(13);
 
   /* (Fase 59) Sentado de frente, como en Toca: el regazo (los muslos hacia ti), las rodillas, las canillas que
@@ -366,32 +558,49 @@ export function monitoSVG(r0) {
   };
   const bi = brazo(6), bd = brazo(17, true);
 
-  /* El torso con su ropa (y cadera, falda o vestido). */
-  const T = new Capa(), D = new Capa();
-  const torsoF = [[15, 9, 15], ...[16, 17, 18, 19, 20, 21, 22, 23].map((rr) => [rr, 8, 16]), [24, 9, 15]];
-  T.filas(torsoF, A);
-  // Cadera.
-  if (abajo && abajo !== "falda") T.filas([[25, 9, 15], [26, 9, 15]], B).fila(25, 9, 15, osc(B, 0.82));
-  if (abajo === "falda") T.filas([[25, 9, 15], [26, 8, 16], [27, 8, 16], [28, 7, 17], [29, 7, 17]], B).fila(29, 7, 17, cla(B, 0.3));
-  if (abajo === "short") T.pon(12, 26, osc(B, 0.8));
-  if (abajo === "jeans") T.pon(12, 25, "#ffd36e");
-  if (vestido) { T.filas([[25, 8, 16], [26, 8, 16], [27, 7, 17], [28, 7, 17], [29, 6, 18], [30, 6, 18], [31, 6, 18]], A); T.fila(24, 9, 15, osc(A, 0.8)); T.fila(31, 6, 18, cla(A, 0.35)); }
-  const piel3 = (c, rr) => T.pon(c, rr, piel);
-  switch (r.arriba) {
-    case "tirantes": T.fila(15, 9, 15, piel); for (const c of [9, 10, 14, 15]) piel3(c, 16); T.pon(10, 15, A).pon(14, 15, A); break;
-    case "blusita": T.fila(15, 9, 15, piel); T.fila(16, 9, 15, piel); T.pon(10, 16, A).pon(14, 16, A); for (let c = 9; c <= 15; c += 2) T.pon(c, 24, cla(A, 0.5)); break;
-    case "playera": case "rayas": case "pijama": case "sueter": T.pon(12, 15, piel).pon(11, 15, osc(A, 0.85)).pon(13, 15, osc(A, 0.85)); break;
-    case "vestido": T.pon(12, 15, piel); T.pon(11, 15, BLANCO).pon(13, 15, BLANCO); break;
-    case "camisa": T.pon(11, 15, BLANCO).pon(13, 15, BLANCO).pon(12, 15, piel).pon(10, 16, BLANCO).pon(14, 16, BLANCO); for (let rr = 17; rr <= 23; rr++) T.pon(12, rr, osc(A, 0.85)); for (const rr of [18, 20, 22]) T.pon(12, rr, BLANCO); break;
-    case "sudadera": T.fila(15, 9, 10, osc(A, 0.8)).pon(12, 15, piel); T.pon(11, 16, BLANCO).pon(13, 16, BLANCO).pon(11, 17, BLANCO).pon(13, 17, BLANCO); T.caja(10, 20, 14, 22, osc(A, 0.88)); T.fila(24, 9, 15, osc(A, 0.82)); break;
-    case "chamarra": T.caja(11, 15, 13, 24, "#f4f1f6"); T.pon(12, 15, piel); for (let rr = 16; rr <= 24; rr++) { T.pon(10, rr, osc(A, 0.82)); T.pon(14, rr, osc(A, 0.82)); } T.pon(12, 19, "#ff86b0"); break;
-    case "overol": T.pon(12, 15, piel); T.caja(9, 19, 15, 24, B); T.caja(9, 15, 9, 18, B); T.caja(15, 15, 15, 18, B); T.pon(9, 19, "#ffd36e").pon(15, 19, "#ffd36e"); T.caja(11, 20, 13, 21, osc(B, 0.86)); break;
-  }
-  if (r.arriba === "rayas") for (const rr of [17, 19, 21, 23]) T.fila(rr, 8, 16, cla(A, 0.7));
-  if (r.arriba === "sueter") { T.fila(24, 9, 15, osc(A, 0.82)); for (const [c, rr] of [[11, 18], [13, 18], [11, 19], [12, 19], [13, 19], [12, 20]]) T.pon(c, rr, BLANCO); }
-  if (r.arriba === "pijama") for (const [c, rr] of [[10, 17], [14, 19], [11, 22], [15, 23], [9, 20]]) T.pon(c, rr, BLANCO);
-  if (r.arriba === "playera") for (const [c, rr] of [[11, 19], [13, 19], [11, 20], [12, 20], [13, 20], [12, 21]]) T.pon(c, rr, cla(A, 0.55));
-  T.sombrea(A); if (abajo) T.sombrea(B, { luz: false });
+  /* El torso con su ropa (y cadera, falda o vestido). (Fase 96) También de espaldas: sin lo que va enfrente (el
+     dibujito de la playera, los botones, el cierre, el escote), con su capucha o el cuello de la camisa. */
+  const D = new Capa();
+  const torso = (espalda) => {
+    const T = new Capa();
+    const torsoF = [[15, 9, 15], ...[16, 17, 18, 19, 20, 21, 22, 23].map((rr) => [rr, 8, 16]), [24, 9, 15]];
+    T.filas(torsoF, A);
+    // Cadera.
+    if (abajo && abajo !== "falda") T.filas([[25, 9, 15], [26, 9, 15]], B).fila(25, 9, 15, osc(B, 0.82));
+    if (abajo === "falda") T.filas([[25, 9, 15], [26, 8, 16], [27, 8, 16], [28, 7, 17], [29, 7, 17]], B).fila(29, 7, 17, cla(B, 0.3));
+    if (abajo === "short") T.pon(12, 26, osc(B, 0.8));
+    if (abajo === "jeans" && !espalda) T.pon(12, 25, "#ffd36e");
+    if (vestido) { T.filas([[25, 8, 16], [26, 8, 16], [27, 7, 17], [28, 7, 17], [29, 6, 18], [30, 6, 18], [31, 6, 18]], A); T.fila(24, 9, 15, osc(A, 0.8)); T.fila(31, 6, 18, cla(A, 0.35)); }
+    const piel3 = (c, rr) => T.pon(c, rr, piel);
+    if (espalda) {
+      switch (r.arriba) {
+        case "tirantes": T.fila(15, 9, 15, piel); for (const c of [9, 10, 14, 15]) piel3(c, 16); T.pon(10, 15, A).pon(14, 15, A); break;
+        case "blusita": T.fila(15, 9, 15, piel); T.fila(16, 9, 15, piel); T.pon(10, 16, A).pon(14, 16, A); break;
+        case "camisa": T.fila(15, 10, 14, BLANCO); break;
+        case "sudadera": T.caja(9, 15, 15, 17, osc(A, 0.86)).fila(15, 10, 14, osc(A, 0.74)); T.fila(24, 9, 15, osc(A, 0.82)); break;
+        case "overol": T.caja(9, 19, 15, 24, B); T.caja(9, 15, 9, 18, B); T.caja(15, 15, 15, 18, B); break;
+      }
+    } else switch (r.arriba) {
+      case "tirantes": T.fila(15, 9, 15, piel); for (const c of [9, 10, 14, 15]) piel3(c, 16); T.pon(10, 15, A).pon(14, 15, A); break;
+      case "blusita": T.fila(15, 9, 15, piel); T.fila(16, 9, 15, piel); T.pon(10, 16, A).pon(14, 16, A); for (let c = 9; c <= 15; c += 2) T.pon(c, 24, cla(A, 0.5)); break;
+      case "playera": case "rayas": case "pijama": case "sueter": T.pon(12, 15, piel).pon(11, 15, osc(A, 0.85)).pon(13, 15, osc(A, 0.85)); break;
+      case "vestido": T.pon(12, 15, piel); T.pon(11, 15, BLANCO).pon(13, 15, BLANCO); break;
+      case "camisa": T.pon(11, 15, BLANCO).pon(13, 15, BLANCO).pon(12, 15, piel).pon(10, 16, BLANCO).pon(14, 16, BLANCO); for (let rr = 17; rr <= 23; rr++) T.pon(12, rr, osc(A, 0.85)); for (const rr of [18, 20, 22]) T.pon(12, rr, BLANCO); break;
+      case "sudadera": T.fila(15, 9, 10, osc(A, 0.8)).pon(12, 15, piel); T.pon(11, 16, BLANCO).pon(13, 16, BLANCO).pon(11, 17, BLANCO).pon(13, 17, BLANCO); T.caja(10, 20, 14, 22, osc(A, 0.88)); T.fila(24, 9, 15, osc(A, 0.82)); break;
+      case "chamarra": T.caja(11, 15, 13, 24, "#f4f1f6"); T.pon(12, 15, piel); for (let rr = 16; rr <= 24; rr++) { T.pon(10, rr, osc(A, 0.82)); T.pon(14, rr, osc(A, 0.82)); } T.pon(12, 19, "#ff86b0"); break;
+      case "overol": T.pon(12, 15, piel); T.caja(9, 19, 15, 24, B); T.caja(9, 15, 9, 18, B); T.caja(15, 15, 15, 18, B); T.pon(9, 19, "#ffd36e").pon(15, 19, "#ffd36e"); T.caja(11, 20, 13, 21, osc(B, 0.86)); break;
+    }
+    if (r.arriba === "rayas") for (const rr of [17, 19, 21, 23]) T.fila(rr, 8, 16, cla(A, 0.7));
+    if (r.arriba === "sueter") { T.fila(24, 9, 15, osc(A, 0.82)); if (!espalda) for (const [c, rr] of [[11, 18], [13, 18], [11, 19], [12, 19], [13, 19], [12, 20]]) T.pon(c, rr, BLANCO); }
+    if (r.arriba === "pijama") for (const [c, rr] of [[10, 17], [14, 19], [11, 22], [15, 23], [9, 20]]) T.pon(espalda ? 24 - c : c, rr, BLANCO);
+    if (r.arriba === "playera" && !espalda) for (const [c, rr] of [[11, 19], [13, 19], [11, 20], [12, 20], [13, 20], [12, 21]]) T.pon(c, rr, cla(A, 0.55));
+    T.sombrea(A); if (abajo) T.sombrea(B, { luz: false });
+    // (Fase 96) La tela en fino: pliegues en la cintura, la costura del dobladillo y los pliegues de la falda.
+    let T2 = telaFina(T, A, { dobladillo: !vestido, falda: vestido ? [54, 62] : null });
+    if (abajo === "falda") T2 = telaFina(T2, B, { falda: [52, 58] });
+    return T2;
+  };
+  const T2 = torso(false), TA = torso(true);
   // El cuello y, si hay, la bufanda.
   D.caja(11, 14, 13, 14, piel2);
   if (r.accesorio === "bufanda") { D.filas([[14, 9, 15], [15, 9, 15]], "#ff5c93").caja(14, 16, 15, 20, "#ff5c93"); for (const c of [10, 12, 14]) D.pon(c, 15, "#ff9cbf"); D.pon(14, 20, "#ff9cbf"); }
@@ -414,15 +623,16 @@ export function monitoSVG(r0) {
   caraF.pon(11, 4, cla(piel, 0.22)).pon(12, 4, cla(piel, 0.22));
   if (r.pecas === "si") for (const [c, rr] of [[9, 12], [11, 11], [13, 11], [15, 12]]) caraF.pon(c, rr, sombraPiel(piel, 0.42));
   const orejaF = new Capa().caja(6, 8, 6, 10, piel).pon(6, 9, piel2).caja(18, 8, 18, 10, piel).pon(18, 9, piel2);
-  const pf = pelo(r.pelo, P), frenteF = espejo(pf.frente, true), atrasF = espejo(pf.atras, false);
+  const pf = pelo(r.pelo, P), PF = peloFrente(r.pelo, P, pf), frenteF = PF.frente, atrasF = PF.atras;
   if (!["rapado", "afro", "chino"].includes(r.pelo)) { const L2 = new Capa().filas([[5, 6, 7], [6, 6, 7], [7, 6, 7], [8, 6, 6]], P); L2.sombrea(P); for (const [c, rr, col] of L2.m.values()) frenteF.pon(c, rr, col).pon(24 - c, rr, col); }
   for (const c of [9, 10, 14, 15]) for (let rr = 8; rr <= 10; rr++) frenteF.quita(c, rr);
   for (const c of [11, 12, 13]) frenteF.quita(c, 12).quita(c, 13);
   const accF = r.accesorio === "bufanda" ? new Capa() : accesorioF(r.accesorio, P);
-  // (Fase 63) De espaldas: la nuca (todo pelo, o piel si va rapado), sus orejitas, el pelo largo por encima de la
-  // espalda y lo que traiga en la cabeza (moño, gorrito…). Sin carita.
-  const rapado = r.pelo === "rapado", caraA = new Capa().filas(CARA_F, rapado ? sombraPiel(piel, 0.1) : P);
-  if (!rapado) { caraA.sombrea(P); for (const c of [11, 12, 13]) caraA.pon(c, 3, cla(P, 0.18)); for (const c of [9, 15]) caraA.pon(c, 11, osc(P, 0.85)); }
+  // (Fase 63) De espaldas: la nuca, sus orejitas, lo que cae por la espalda y lo que traiga en la cabeza (moño,
+  // gorrito…). Sin carita. (Fase 96) Con la forma de su peinado (antes era una bolita igual para todos) y sin lentes.
+  const PE = peloEspalda(r.pelo, P, piel), accA = r.accesorio === "lentes" ? new Capa() : accF;
+  // (Fase 96) Fino, los lentes van delgaditos (y sin contorno, que los haría gruesos otra vez).
+  const lentes = FINO && r.accesorio === "lentes", accL = lentes ? lentesFinos(false) : acc, accFL = lentes ? lentesFinos(true) : accF;
   const sombra = new Capa();
   for (let c = 6; c <= 18; c++) sombra.pon(c, 41, "rgba(60,30,50,.16)");
   for (let c = 8; c <= 16; c++) sombra.pon(c, 41, "rgba(60,30,50,.24)");
@@ -432,11 +642,11 @@ export function monitoSVG(r0) {
 
   return `<svg viewBox="0 0 100 170" class="ca-mono-svg pixel-mono" shape-rendering="crispEdges" aria-hidden="true">
     <g class="ca-sombra">${svgDe(sombra)}</g><g class="ca-contacto">${svgDe(contacto)}</g>
-    <g class="ca-pelo-tras">${atras.m.size ? grupo("ca-pelo-atras ca-lado-solo", [atras]) : ""}${atrasF.m.size ? grupo("ca-pelo-atras ca-frente-solo", [atrasF]) : ""}</g>
+    <g class="ca-pelo-tras">${atras.m.size ? `<g class="ca-pelo-atras ca-lado-solo">${Bd([atras])}${SP(atras, P, "cae")}</g>` : ""}${atrasF.m.size ? `<g class="ca-pelo-atras ca-frente-solo">${Bd([atrasF])}${SP(atrasF, P, "cae")}</g>` : ""}</g>
     ${piernaSVG("ca-pi", pi)}${piernaSVG("ca-pd", pd)}${sienta}${sientaLado}
-    ${grupo("", [T, D])}
+    ${grupo("ca-torso-f", [T2, D])}${grupo("ca-atras-solo ca-torso-a", [TA, D])}
     ${brazoSVG("ca-bi", bi.slice(0, 2), bi[2], { attrs: ' style="transform-origin:28px 64px"' })}
     ${brazoSVG("ca-bd", bd.slice(0, 2), bd[2] + '<g class="ca-mano-cosa"></g>', { attrs: ' style="transform-origin:72px 64px"', antes: '<g class="ca-mano-larga"></g>' })}
-    <g class="ca-cabeza"><g class="ca-lado-solo">${svgDe(contorno([cara, frente, oreja, acc]))}${svgDe(cara)}${svgDe(oreja)}${caritas(r, P, I, piel)}${svgDe(frente)}${svgDe(acc)}</g><g class="ca-atras-solo">${svgDe(contorno([caraA, orejaF, accF, atrasF]))}${svgDe(atrasF)}${svgDe(orejaF)}${svgDe(caraA)}${svgDe(accF)}</g><g class="ca-frente-solo ca-cara-f">${svgDe(contorno([caraF, frenteF, orejaF, accF]))}${svgDe(caraF)}${svgDe(orejaF)}${caritasF(r, P, I, piel)}${svgDe(frenteF)}${svgDe(accF)}</g></g>
+    <g class="ca-cabeza"><g class="ca-lado-solo">${Bd(lentes ? [cara, frente, oreja] : [cara, frente, oreja, acc])}${S(cara)}${S(oreja)}${caritas(r, P, I, piel)}${SP(frente, P, "tapa")}${S(accL)}</g><g class="ca-atras-solo">${Bd([PE.nuca, orejaF, accA])}${S(orejaF)}${SP(PE.nuca, P, r.pelo === "chino" || r.pelo === "afro" ? "tapa" : "nuca")}${PE.cae.m.size ? `<g class="ca-pelo-cae">${Bd([PE.cae], PE.nuca)}${SP(PE.cae, P, "cae")}</g>` : ""}${S(accA)}</g><g class="ca-frente-solo ca-cara-f">${Bd(lentes ? [caraF, frenteF, orejaF] : [caraF, frenteF, orejaF, accF])}${S(caraF)}${S(orejaF)}${caritasF(r, P, I, piel)}${SP(frenteF, P, "tapa")}${S(accFL)}</g></g>
   </svg>`;
 }

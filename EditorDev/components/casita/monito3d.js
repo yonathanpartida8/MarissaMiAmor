@@ -18,6 +18,9 @@ import { monitoSVG, ropaDe, PIELES } from "./monito.js";
 import { rasterizar, ELEV_GIRO as E } from "./girar.js";
 
 const CW = 25, R0 = -6, FILAS = 47, CEL = 3.52;   // (un cuadrito del monito mide 3.52 en el mundo: 100 → 88)
+// (Fase 96) La cabeza va en la rejilla FINA (cuadritos de la mitad: con los ojitos, la boquita y el pelo detallados)
+// y el monito entero se pinta al doble de resolución (el contorno, delgadito como en la casita).
+const F = 2, CWF = CW * F, FILASF = FILAS * F;
 const MODELOS = new Map(), CUADROS = new Map();
 const OCULTO = ".ca-sombra,.ca-contacto,.ca-sienta,.ca-sienta-lado,.ca-mano-cosa,.ca-mano-larga,.ojo-f,.ojo-z,.ojo-c,.ojo-s,.ojo-g,.bo-a,.bo-o,.bo-b,.bo-t,.ca-cejas-e,.ca-cuchara";
 const CARAS = { normal: "", dormido: ".ojo-n{display:none!important}.ojo-z{display:inline!important}", feliz: ".ojo-n{display:none!important}.ojo-f{display:inline!important}.bo-n{display:none!important}.bo-a{display:inline!important}",
@@ -56,29 +59,44 @@ async function celdas(svg, vista, parte, cara = "normal", sinBorde = true) {
   return col;
 }
 
+/** (Fase 96) Los cuadritos FINOS de la cabeza (con su contorno): [fila][columna] en la rejilla del doble. */
+async function celdasFinas(svg, vista, cara = "normal") {
+  const css = `${OCULTO}{display:none!important}${VISTAS[vista]}{display:none!important}${PARTES.cabeza}{display:none!important}${CARAS[cara] || ""}`;
+  const s = svg.replace('viewBox="0 0 100 170"', 'viewBox="0 -32 100 202"').replace(/^(<svg[^>]*>)/, `$1<style>${css}</style>`);
+  const px = await rasterizar(s, 100, 202), col = new Array(FILASF * CWF).fill(null);
+  for (let r = 0; r < FILASF; r++) for (let c = 0; c < CWF; c++) {
+    const y = r * 2 + 11, x = c * 2 + 1;
+    if (y < 0 || y >= 202) continue;
+    const i = (y * 100 + x) * 4;
+    if (px[i + 3] > 128) col[r * CWF + c] = [px[i], px[i + 1], px[i + 2]];
+  }
+  return col;
+}
+
 /** El modelo de bulto de un monito con esa ropa (se hace una vez por ropa). */
 export function modelo(ropa) {
   const clave = JSON.stringify(ropa || {});
   if (MODELOS.has(clave)) return MODELOS.get(clave);
   const p = (async () => {
-    const svg = monitoSVG(ropa || {}), R = { ...ropaDe(""), ...(ropa || {}) };
+    const svg = monitoSVG(ropa || {}, { fino: false }), svgF = monitoSVG(ropa || {}), R = { ...ropaDe(""), ...(ropa || {}) };
     // (Fase 67) La cabeza ya no es de cubitos: son los dibujos pixel de la cabeza (de frente, de tres cuartos y de
     // espaldas, con su carita y su peinado tal cual), y se escoge el que toca según hacia dónde ve el monito.
     const [hF, hFz, hFf, hL, hLz, hLf, hA, cu, bi, bd, pi, pd, hFc, hLc] = await Promise.all([
-      celdas(svg, "frente", "cabeza", "normal", false), celdas(svg, "frente", "cabeza", "dormido", false), celdas(svg, "frente", "cabeza", "feliz", false),
-      celdas(svg, "lado", "cabeza", "normal", false), celdas(svg, "lado", "cabeza", "dormido", false), celdas(svg, "lado", "cabeza", "feliz", false),
-      celdas(svg, "atras", "cabeza", "normal", false),
+      celdasFinas(svgF, "frente", "normal"), celdasFinas(svgF, "frente", "dormido"), celdasFinas(svgF, "frente", "feliz"),
+      celdasFinas(svgF, "lado", "normal"), celdasFinas(svgF, "lado", "dormido"), celdasFinas(svgF, "lado", "feliz"),
+      celdasFinas(svgF, "atras", "normal"),
       celdas(svg, "frente", "cuerpo"), celdas(svg, "frente", "bi"), celdas(svg, "frente", "bd"), celdas(svg, "frente", "pi"), celdas(svg, "frente", "pd"),
-      celdas(svg, "frente", "cabeza", "come", false), celdas(svg, "lado", "cabeza", "come", false),
+      celdasFinas(svgF, "frente", "come"), celdasFinas(svgF, "lado", "come"),
     ]);
     const en = (L, c, r) => (c < 0 || r < 0 || c >= CW || r >= FILAS ? null : L[r * CW + c]);
+    const enF = (L, c, r) => (c < 0 || r < 0 || c >= CWF || r >= FILASF ? null : L[r * CWF + c]);
     // De tres cuartos por detrás: la nuca de espaldas, con la orilla del cachete y la orejita del lado que se asoma.
     const pielH = /^#[0-9a-f]{6}$/i.test(R.piel || "") ? R.piel : PIELES[2], pp = [1, 3, 5].map((i) => parseInt(pielH.slice(i, i + 2), 16));
     const esPiel = (c) => !!c && Math.abs(c[0] - pp[0]) + Math.abs(c[1] - pp[1]) + Math.abs(c[2] - pp[2]) < 90;
     const a34 = hA.slice();
-    for (let r = 12; r <= 20; r++) {
-      for (let c = 16; c <= 19; c++) { const f = en(hF, c, r); if (f && (esPiel(f) || !en(hA, c, r))) a34[r * CW + c] = f; }
-      for (let c = 4; c <= 7; c++) { const a = en(hA, c, r); if (esPiel(a)) a34[r * CW + c] = en(hA, c + 1, r) && !esPiel(en(hA, c + 1, r)) ? en(hA, c + 1, r) : en(hA, c + 2, r) || a; }
+    for (let r = 12 * F; r <= 20 * F + 1; r++) {
+      for (let c = 16 * F; c <= 19 * F + 1; c++) { const f = enF(hF, c, r); if (f && (esPiel(f) || !enF(hA, c, r))) a34[r * CWF + c] = f; }
+      for (let c = 4 * F; c <= 7 * F + 1; c++) { const a = enF(hA, c, r); if (esPiel(a)) a34[r * CWF + c] = enF(hA, c + F, r) && !esPiel(enF(hA, c + F, r)) ? enF(hA, c + F, r) : enF(hA, c + 2 * F, r) || a; }
     }
     const cabezas = { frente: { normal: hF, dormido: hFz, feliz: hFf, come: hFc }, tres: { normal: hL, dormido: hLz, feliz: hLf, come: hLc }, espalda34: { normal: a34 }, espalda: { normal: hA } };
     const vox = [];   // { x, y, z, h (hueso), c: [frente, atrás, izq, der, arriba, abajo] }
@@ -191,7 +209,10 @@ export function pintar(M, pose, o) {
   };
   // Las caras de cada cubito: normal y dos ejes sobre la cara.
   const CARA = [[[0, 0, -1], [1, 0, 0], [0, 1, 0]], [[0, 0, 1], [1, 0, 0], [0, 1, 0]], [[-1, 0, 0], [0, 0, 1], [0, 1, 0]], [[1, 0, 0], [0, 0, 1], [0, 1, 0]], [[0, -1, 0], [1, 0, 0], [0, 0, 1]], [[0, 1, 0], [1, 0, 0], [0, 0, 1]]];
-  const L = [0.42, -0.78, -0.46], pts = [];
+  const L = [0.42, -0.78, -0.46], pts = [], cp = cel / F;
+  // (Fase 96) Al doble de resolución: 3 × 3 muestras por cara (así ninguna cara inclinada deja huequitos).
+  const MUESTRAS = [];
+  for (const a of [1 / 6, 0.5, 5 / 6]) for (const b of [1 / 6, 0.5, 5 / 6]) MUESTRAS.push([a, b]);
   let X0 = 1e9, Y0 = 1e9, X1 = -1e9, Y1 = -1e9;
   for (const v of M.vox) {
     const cols = v.c;
@@ -205,7 +226,7 @@ export function pintar(M, pose, o) {
       const w0 = alMundo(c0), w1 = alMundo(c1), nx = w1[0] - w0[0], ny = w1[1] - w0[1] + (w1[2] - w0[2]) * E, nz = w1[2] - w0[2], nl = Math.hypot(nx, ny, nz) || 1;
       if (-E * ny - nz <= 0.02 * nl) continue;
       const luz = Math.max(0, (nx * L[0] + ny * L[1] + nz * L[2]) / nl), k = Math.max(0.74, Math.min(1.12, 1 + 0.6 * (luz - 0.46)));
-      for (const [a, b] of [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]]) {
+      for (const [a, b] of MUESTRAS) {
         const p = [0, 1, 2].map((q) => c0b[q] + n[q] * 0.5 + (a - 0.5) * t1[q] + (b - 0.5) * t2[q]);
         xr(p, v.h);
         const [X, Y, Z] = alMundo(p);
@@ -222,15 +243,15 @@ export function pintar(M, pose, o) {
   const n0 = [12.5, M.cuello, M.zc + 0.5]; xr(n0, "t");
   const [Xn, Yn0, Zn] = alMundo(n0), Yn = Yn0 + (pose.cabezaY || 0) * cel, rr = (Math.round((pose.rodar || 0) / 90) * 90 * Math.PI) / 180, rc = Math.round(Math.cos(rr)), rs = Math.round(Math.sin(rr));
   const celdasCab = [];
-  for (let r = 0; r < FILAS; r++) for (let c = 0; c < CW; c++) {
-    const col = cab[r * CW + c];
+  for (let r = 0; r < FILASF; r++) for (let c = 0; c < CWF; c++) {
+    const col = cab[r * CWF + c];
     if (!col) continue;
-    const dc = (espejo ? -1 : 1) * (c + 0.5 - 12.5), dr = r - M.cuello, X = Xn + (dc * rc - dr * rs) * cel, Y = Yn + (dc * rs + dr * rc) * cel;
+    const dc = (espejo ? -1 : 1) * ((c + 0.5) / F - 12.5), dr = (r + 0.5) / F - M.cuello, X = Xn + (dc * rc - dr * rs) * cel, Y = Yn + (dc * rs + dr * rc) * cel;
     celdasCab.push(X, Y, col);
     if (X - cel < X0) X0 = X - cel; if (X + cel > X1) X1 = X + cel; if (Y - cel < Y0) Y0 = Y - cel; if (Y + cel > Y1) Y1 = Y + cel;
   }
-  // La imagen, en cuadritos del monito.
-  const OX = Math.floor(X0 / cel) * cel - cel, OY = Math.floor(Y0 / cel) * cel - cel, W = Math.ceil((X1 - OX) / cel) + 2, H = Math.ceil((Y1 - OY) / cel) + 2;
+  // La imagen, en cuadritos finos (la mitad de un cuadrito del monito).
+  const OX = Math.floor(X0 / cel) * cel - cel, OY = Math.floor(Y0 / cel) * cel - cel, W = Math.ceil((X1 - OX) / cp) + 2, H = Math.ceil((Y1 - OY) / cp) + 2;
   const zb = new Float32Array(W * H).fill(1e9), out = new Uint8ClampedArray(W * H * 4), vg = o.vg;
   // ¿Lo tapa el mueble aquí? (lo hondo del mueble en ese punto, en el mundo)
   const tapa = (X, Y, Z) => {
@@ -241,7 +262,7 @@ export function pintar(M, pose, o) {
     return zm < 1e8 && zm * 4 < Z - 2.5;
   };
   for (let q = 0; q < pts.length; q += 6) {
-    const X = pts[q], Y = pts[q + 1], Z = pts[q + 2], i = Math.floor((X - OX) / cel), j = Math.floor((Y - OY) / cel), k = j * W + i;
+    const X = pts[q], Y = pts[q + 1], Z = pts[q + 2], i = Math.floor((X - OX) / cp), j = Math.floor((Y - OY) / cp), k = j * W + i;
     if (i < 0 || j < 0 || i >= W || j >= H || Z >= zb[k]) continue;
     zb[k] = Z;
     if (tapa(X, Y, Z)) { out[k * 4 + 3] = 1; continue; }   // (tapado: no se pinta, pero ya no se ve lo de atrás)
@@ -263,20 +284,20 @@ export function pintar(M, pose, o) {
     const vec = [[i - 1, j], [i + 1, j], [i, j - 1], [i, j + 1]].find(([a, b]) => a >= 0 && b >= 0 && a < W && b < H && out[(b * W + a) * 4 + 3] === 255);
     if (!vec) continue;
     const q = vec[1] * W + vec[0];
-    if (tapa(OX + (i + 0.5) * cel, OY + (j + 0.5) * cel, zb[q])) continue;
+    if (tapa(OX + (i + 0.5) * cp, OY + (j + 0.5) * cp, zb[q])) continue;
     borde.push([k, osc([out[q * 4], out[q * 4 + 1], out[q * 4 + 2]])]);
   }
   for (const [k, c] of borde) { out[k * 4] = c[0]; out[k * 4 + 1] = c[1]; out[k * 4 + 2] = c[2]; out[k * 4 + 3] = 255; }
   // La cabeza encima del cuerpo (con su propio contorno), y el mueble la tapa donde tiene algo más cerca.
   for (let q = 0; q < celdasCab.length; q += 3) {
-    const X = celdasCab[q], Y = celdasCab[q + 1], col = celdasCab[q + 2], i = Math.floor((X - OX) / cel), j = Math.floor((Y - OY) / cel), k = j * W + i;
+    const X = celdasCab[q], Y = celdasCab[q + 1], col = celdasCab[q + 2], i = Math.floor((X - OX) / cp), j = Math.floor((Y - OY) / cp), k = j * W + i;
     if (i < 0 || j < 0 || i >= W || j >= H || tapa(X, Y, Zn)) continue;
     out[k * 4] = col[0]; out[k * 4 + 1] = col[1]; out[k * 4 + 2] = col[2]; out[k * 4 + 3] = 255; zb[k] = Zn - 2 * cel;
   }
   const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
   cv.getContext("2d").putImageData(new ImageData(out, W, H), 0, 0);
   // (Fase 80) También el lienzo (el cuarto en 3D lo pinta directo, sin esperar a que se lea la imagen).
-  const r = { url: o.sinUrl ? "" : cv.toDataURL(), cv, x: OX, y: OY, w: W * cel, h: H * cel };
+  const r = { url: o.sinUrl ? "" : cv.toDataURL(), cv, x: OX, y: OY, w: W * cp, h: H * cp };
   CUADROS.set(clave, r);
   if (CUADROS.size > 420) CUADROS.delete(CUADROS.keys().next().value);
   return r;

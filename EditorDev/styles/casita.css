@@ -224,7 +224,7 @@ body.ca-en-completa { overflow: hidden; }
 .ca-globo.zzz::after { display: none; }
 /* Caritas. */
 .ca-mono-svg .ojo-f, .ca-mono-svg .ojo-z, .ca-mono-svg .bo-a, .ca-mono-svg .bo-o, .ca-mono-svg .bo-b { display: none; }
-.ca-mono-svg .ca-ojos { transform-origin: 58px 37px; animation: caParpadeo 4.6s infinite; }
+.ca-mono-svg .ca-ojos { transform-origin: 58px 37px; animation: caParpadeo 9.2s infinite; }
 .ca-monito.dormido .ojo-n { display: none; } .ca-monito.dormido .ojo-z { display: inline; }
 .ca-monito:is(.g-rie, .g-baila, .g-abrazo, .g-aplaude, .g-choca, .banando, .columpio) .ojo-n { display: none; }
 .ca-monito:is(.g-rie, .g-baila, .g-abrazo, .g-aplaude, .g-choca, .banando, .columpio) .ojo-f { display: inline; }
@@ -445,7 +445,8 @@ body.ca-en-completa { overflow: hidden; }
 @keyframes caAgua { to { stroke-dashoffset: -14; } }
 @keyframes caFoco { to { opacity: .45; } }
 @keyframes caCola { to { transform: rotate(18deg); } }
-@keyframes caParpadeo { 0%, 94%, 100% { transform: none; } 97% { transform: scaleY(.1); } }
+/* (Fase 96) Parpadea natural: una vez, y al rato dos seguiditas. */
+@keyframes caParpadeo { 0%, 46.5%, 49.5%, 93.5%, 95.6%, 97%, 100% { transform: none; } 48% { transform: scaleY(.1); } 94.6% { transform: scaleY(.1); } 98.4% { transform: scaleY(.1); } }
 @keyframes caOrejas { 0%, 90%, 100% { transform: none; } 94% { transform: rotate(-8deg); } }
 @keyframes caCopa { to { transform: rotate(1.2deg); } }
 @keyframes caMecer { 0%, 100% { transform: rotate(-12deg); } 50% { transform: rotate(12deg); } }
@@ -1358,6 +1359,15 @@ body.ca-escribiendo .jt-nav { display: none; }
 .ca-atras-solo { display: none; }
 .ca-monito.atras:not(.lado) .ca-atras-solo { display: inline; }
 .ca-monito.atras:not(.lado) .ca-frente-solo { display: none; }
+/* (Fase 96) De espaldas, la espalda de su ropa (sin el dibujito de enfrente, ni botones ni escote). */
+.ca-monito.atras:not(.lado) .ca-torso-f { display: none; }
+/* (Fase 96) Más vida: quietecito respira (el pecho sube tantito) y el pelo que cae por la espalda se mece al caminar
+   (y con el airecito, parado). */
+.ca.fx1 .ca-monito:not(.camina):not(.corre):not(.sentado):not(.dormido):not(.banando):not(.columpio):not(.cargado):not(.duchando) :is(.ca-torso-f, .ca-torso-a) { animation: caPecho 3.6s ease-in-out infinite; transform-origin: 50px 106px; }
+@keyframes caPecho { 0%, 100% { transform: none; } 45% { transform: scale(1.012, 1.022); } }
+.ca.fx1 .ca-monito.camina .ca-pelo-cae { animation: caPeloSigue .4s linear .1s infinite; transform-origin: 50px 58px; }
+.ca.fx1 .ca-monito:not(.camina):not(.dormido) .ca-pelo-cae { animation: caPeloAire 3.8s ease-in-out infinite; transform-origin: 50px 58px; }
+.ca:not(.fx1) :is(.ca-pelo-cae, .ca-torso-f, .ca-torso-a) { animation: none !important; }
 /* Pies en el piso: la sombra de contacto (fija debajo de los pies) y la de la luz, más suavecita. */
 .ca-monito:is(.sentado, .dormido, .banando, .columpio, .cargado, .duchando) .ca-contacto { display: none; }
 .ca-mono-svg .ca-sombra { opacity: calc(var(--so, .85) * .7); }
