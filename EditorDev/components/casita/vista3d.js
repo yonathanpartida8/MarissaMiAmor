@@ -2,6 +2,11 @@
  * EL CUARTO EN 3D (Fase 80): darle la vuelta al cuarto para ver sus cuatro paredes, como una casita de muñecas que
  * giras en la mano.
  *
+ *   (Fase 97) CON LOS GRÁFICOS DE SIEMPRE: tu monito y el de tu amorcito (de pie o caminando) son los MISMOS de la
+ *   casita (su dibujo en pixel con todas sus animaciones), y tus objetos de código corren de verdad (su HTML vivo, con
+ *   sus funciones: la tele se prende, la lavadora lava, el lavabo abre el agua), vistos desde el lado de la cámara. Para
+ *   que lo de enfrente los tape bien, el cuarto se pinta en capas (lienzos uno encima de otro, ordenados por lo hondo)
+ *   y cada monito u objeto vivo va entre sus dos capas.
  *   (Fase 94) El 3D de CUATRO DIRECCIONES: siempre se mira de frente, con la misma cámara de la casita de siempre, y
  *   sólo se cambia de pared (0, 90, 180 y 270 grados exactos), con un fundido suavecito; nunca en diagonal. Así cada
  *   mueble y cada objeto de código se ve exactamente de uno de sus cuatro lados. El 3D que se abría en diagonal y se
@@ -129,7 +134,7 @@ export class Vista3D {
         if (!this.cerrando) return;
         this.abierta = false; this.cerrando = false; this.tw = null;
         cancelAnimationFrame(this.raf); this.raf = 0;
-        this._ro?.disconnect(); this.n?.remove(); this.cola.clear();
+        this._ro?.disconnect(); this.n?.remove(); this.cola.clear(); this._quitarDoms();
         j.raiz?.classList.remove("vista3d", "vista3d-quieta");
       }, rapido ? 0 : 250);
     };
@@ -138,7 +143,9 @@ export class Vista3D {
     fin();
     if (!rapido) j.sonar?.("whoosh", { volumen: 0.35 });
   }
-  destruir() { this.cerrando = true; this.abierta = false; cancelAnimationFrame(this.raf); this._ro?.disconnect(); this.n?.remove(); this.cola.clear(); this.vistas.clear(); }
+  destruir() { this.cerrando = true; this.abierta = false; cancelAnimationFrame(this.raf); this._ro?.disconnect(); this.n?.remove(); this.cola.clear(); this.vistas.clear(); this._quitarDoms(); }
+  /** (Fase 97) Fuera los monitos y los objetos vivos del 3D. */
+  _quitarDoms() { for (const D of this.doms.values()) D.n.remove(); this.doms.clear(); this._codsDom.clear(); try { this.j.codigo?.quitarTodo3d?.(); } catch (e) { /* nada */ } }
   /** (Fase 94) Mirar la pared de al lado: un cuarto de vuelta exacto, con un fundido (sin pasar por la diagonal). */
   girarPaso(dir) {
     if (!this.abierta || this.cerrando) return;
@@ -159,7 +166,8 @@ export class Vista3D {
     if (!a || reducido()) return;
     try {
       a.width = this.cv.width; a.height = this.cv.height;
-      a.getContext("2d").drawImage(this.cv, 0, 0);
+      const ac = a.getContext("2d");
+      for (const c of this.capasCv) if (!c.hidden) ac.drawImage(c, 0, 0);
       a.style.setProperty("--dir", String(dir));
       a.classList.remove("va"); void a.offsetWidth; a.classList.add("va");
     } catch (e) { /* nada */ }
@@ -169,12 +177,16 @@ export class Vista3D {
   _armar() {
     const b = (cls, t, al) => el("button.ca-3d-b." + cls, { type: "button", "aria-label": t, title: t, onClick: al }, [el("i", { html: ICO.girar })]);
     this.cv = el("canvas.ca-3d-lienzo", { "aria-hidden": "true" });
+    // (Fase 97) La pila de capas: el lienzo de siempre abajo, y encima (por lo hondo) más lienzos con los monitos y los
+    // objetos vivos entre ellos.
+    this.pila = el("div.ca-3d-pila", {}, [this.cv]);
+    this.capasCv = [this.cv]; this.doms = new Map(); this._codsDom = new Set();
     this.antes = el("canvas.ca-3d-antes", { "aria-hidden": "true" });
     this.espacio = new Espacio3d();
     this.tituloN = el("b", { text: "" });
     this.cargaN = el("small.ca-3d-ayuda", { role: "status", "aria-live": "polite", text: "Toca para caminar · las flechas cambian de pared" });
     this.n = el("div.ca-3d", { role: "dialog", "aria-label": "El cuarto en 3D", tabindex: "-1" }, [
-      this.espacio.cv, this.cv, this.antes,
+      this.espacio.cv, this.pila, this.antes,
       el("div.ca-3d-arriba", {}, [
         el("div.ca-3d-t", {}, [this.tituloN, this.cargaN]),
         el("button.ca-3d-listo", { type: "button", onClick: () => this.cerrar() }, [el("span", { text: "Listo" })]),
@@ -198,7 +210,7 @@ export class Vista3D {
         b("der", "Girar hacia la derecha", () => this.girarPaso(1)),
       ]),
     ]);
-    this.ctx = this.cv.getContext("2d");
+    this.ctx = this.ctx0 = this.cv.getContext("2d");
     const cv = this.cv;
     cv.addEventListener("pointerdown", (e) => this._abajo(e));
     cv.addEventListener("pointermove", (e) => this._mover(e));
@@ -222,7 +234,7 @@ export class Vista3D {
     const dpr = Math.min(2, window.devicePixelRatio || 1) * (nivel(this.j.gfx) < 1 ? 0.75 : 1);
     this.dpr = dpr;
     const W = Math.max(1, Math.round(this.vw * dpr)), Hc = Math.max(1, Math.round(this.vh * dpr));
-    if (this.cv.width !== W || this.cv.height !== Hc) { this.cv.width = W; this.cv.height = Hc; }
+    for (const c of this.capasCv) if (c.width !== W || c.height !== Hc) { c.width = W; c.height = Hc; }
     this.espacio?.medir(this.vw, this.vh, dpr, nivel(this.j.gfx) < 1);
     const ar = this.n.querySelector(".ca-3d-arriba"), ab = this.n.querySelector(".ca-3d-abajo");
     this.arriba = ar ? Math.max(40, ar.getBoundingClientRect().bottom - r.top) : 60;
@@ -589,7 +601,7 @@ export class Vista3D {
     if (!j.vivo || !j.vistaCuarto || cuarto(j.vistaCuarto).afuera) { this.cerrar(true); return; }
     if (j.vistaCuarto !== this.c) {
       // (Fase 83) Cambiaste de cuarto (cruzaste una puerta): la cámara va contigo al otro cuarto.
-      this.c = j.vistaCuarto; this.cola.clear(); this._titulo(); this._preparar([this.th]); this.sucio = true;
+      this.c = j.vistaCuarto; this.cola.clear(); this._titulo(); this._preparar([this.th]); this.sucio = true; this._quitarDoms();
       this.libre = false; this._marca = null; this.foco = this._dondeYo() || [cuarto(this.c).w / 2, DZ * 0.55];
     }
     const mueve = this._avanzar(ahora, dt);
@@ -649,7 +661,7 @@ export class Vista3D {
     let mejor = null, pm = 0;
     for (const r of j.objs.values()) {
       const d = r.d;
-      if (r.o.c !== this.c || d.codigo?.tipo !== "html" || r.n?.hidden) continue;
+      if (r.o.c !== this.c || d.codigo?.tipo !== "html" || r.n?.hidden || this._codsDom.has(r.o.id)) continue;
       const id = r.o.id, g = this._gCod(r), v = this.vivas.get(id), it = this._intentos.get(id), desde = ahora - (it?.t || 0);
       const toque = this._tocado?.id === id ? ahora - this._tocado.t : 1e9;
       let p = 0;
@@ -686,7 +698,10 @@ export class Vista3D {
     return p;
   }
   _dibujar(ahora) {
-    const j = this.j, ctx = this.ctx, cv = this.cv, c = j.vistaCuarto, cu = cuarto(c), cfg = j.cfgCuarto(c) || {}, w = cu.w, x0 = inicioDe(c);
+    const j = this.j, cv = this.cv, c = j.vistaCuarto, cu = cuarto(c), cfg = j.cfgCuarto(c) || {}, w = cu.w, x0 = inicioDe(c);
+    // (Fase 97) Se empieza en la capa de abajo; cada monito u objeto vivo abre la siguiente.
+    let ctx = this.ctx = this.ctx0;
+    this._nCapa = 0; this._usados = new Set(); this._capasOk = nivel(j.gfx) >= 1 && !!this.pila;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, cv.width, cv.height);
     const { Rd, libre } = this._escala(w), dpr = this.dpr, k = this._kJuego(w) * this.zoom * dpr;
@@ -856,7 +871,12 @@ export class Vista3D {
     // ── Lo de adentro, de lo más lejano a lo más cercano ──
     const cosas = this._cosas(c, x0, P, TQ, ahora);
     cosas.sort((p, q) => q.z - p.z);
-    for (const it of cosas) { try { it.pintar(ctx, base); } catch (e) { /* nada */ } }
+    for (const it of cosas) {
+      try {
+        if (it.dom) { it.antes?.(ctx, base); ctx = this._ponerDom(it, TQ, ahora); }
+        else it.pintar(ctx, base);
+      } catch (e) { /* nada */ }
+    }
 
     // ── Las paredes de tu lado (bajitas, con el hueco de sus puertas) ──
     pilares(false);
@@ -896,6 +916,7 @@ export class Vista3D {
     let oscuro = noche ? (apagado ? 0.72 : 0.5) : tarde ? 0.2 : apagado ? 0.36 : 0;
     oscuro = Math.min(0.8, oscuro + ll * 0.1);
     if (oscuro > 0.01) this._noche(ctx, oscuro, noche ? "18,12,46" : tarde ? "120,58,46" : "40,26,60", this._luces(c, P), k, ox, oy);
+    this._limpiarCapas();
   }
 
   /** Lo colgado en la pared de atrás (cuadros, repisas, ventanas…), del tamaño de verdad. Ya está puesta la cara. */
@@ -982,7 +1003,12 @@ export class Vista3D {
           this._vivo(ctx, r, v, true);
           for (const m of monos.sort((x, y) => (y._3dUlt?.[1]?.[2] ?? 0) - (x._3dUlt?.[1]?.[2] ?? 0))) this._sentado(ctx, m, v, gv, null);
         } });
-      } else lista.push({ z, pintar: (ctx, base) => this._cartel(ctx, base, r, p, false, monos) });
+      } else {
+        // (Fase 97) Un objeto de código: vivo (su HTML corriendo) entre sus capas, visto desde el lado de la cámara.
+        const v3 = this._capasOk && !a && d.codigo?.tipo === "html" && !monos.length ? j.codigo?.marco3d?.(o.id, d, this._gCod(r) ?? 0) : null;
+        if (v3) { this._codsDom.add(o.id); lista.push({ z, dom: { tipo: "cod", el: v3.caja, r, p }, antes: (ctx, base) => this._codDom(ctx, base, r, p, v3) }); }
+        else lista.push({ z, pintar: (ctx, base) => this._cartel(ctx, base, r, p, false, monos) });
+      }
     }
     this._vol = vol;
     // Los monitos (de pie o caminando; los sentados van con su mueble).
@@ -990,10 +1016,12 @@ export class Vista3D {
       if (!m || m._3d || m.n?.hidden || !m.ropa) continue;
       const pos = this._donde(m, ahora);
       if (enCuarto(pos.gx).c !== c) continue;
-      const M = this._modelo(m);
-      if (!M) continue;
       const x = pos.gx - x0, z = hondo(pos.y), p = P(x, z, 0);
       if (pos.mov) this._caminan = true;
+      // (Fase 97) El monito de siempre (su dibujo con sus animaciones), entre sus capas.
+      if (this._capasOk) { const al = m.alto || 1; lista.push({ z: p[2], dom: { tipo: "mono", m, pos, p }, antes: (ctx, base) => { base(); this._hit("mono", m, p[0] - 20 * al, p[1] - 140 * al, 40 * al, 140 * al); } }); continue; }
+      const M = this._modelo(m);
+      if (!M) continue;
       lista.push({ z: p[2], pintar: (ctx, base) => this._monito(ctx, base, m, M, pos, p, TQ, ahora) });
     }
     return lista;
@@ -1120,6 +1148,69 @@ export class Vista3D {
     else if (v?.H) { ctx.drawImage(im.cv, im.x, im.y - v.H * 4, im.w, im.h); this._hit("mono", m, im.x, im.y - v.H * 4, im.w, im.h, im.cv); }
   }
   /** Dónde va ahorita un monito (a medio paso, sin tocar lo suyo) y si va caminando. */
+  /* ═══ (Fase 97) Las capas: los monitos de siempre y los objetos vivos, a su hondura ═══ */
+  /** La capa `n` (un lienzo más arriba); se hace la primera vez. */
+  _capa(n) {
+    let cv = this.capasCv[n];
+    if (!cv) { cv = el("canvas.ca-3d-lienzo.capa", { "aria-hidden": "true" }); this.pila.append(cv); this.capasCv[n] = cv; }
+    if (cv.width !== this.cv.width || cv.height !== this.cv.height) { cv.width = this.cv.width; cv.height = this.cv.height; }
+    cv.hidden = false; cv.style.zIndex = String(2 * n);
+    return cv;
+  }
+  /** Pone el monito u objeto vivo encima de lo pintado hasta ahora y sigue en la capa de arriba. */
+  _ponerDom(it, TQ, ahora) {
+    const n = ++this._nCapa;
+    const elD = it.dom.tipo === "mono" ? this._monoDom(it.dom.m, it.dom.pos, it.dom.p, TQ) : it.dom.el;
+    if (elD) { if (elD.parentNode !== this.pila) this.pila.append(elD); elD.style.zIndex = String(2 * n - 1); elD.style.display = ""; this._usados.add(elD); }
+    const ctx = this._capa(n).getContext("2d");
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, this.cv.width, this.cv.height);
+    ctx.imageSmoothingEnabled = this.ctx0.imageSmoothingEnabled;
+    this.ctx = ctx;
+    void ahora;
+    return ctx;
+  }
+  /** Lo que sobra (capas y monitos u objetos que ya no tocan) se esconde. */
+  _limpiarCapas() {
+    for (let i = this._nCapa + 1; i < this.capasCv.length; i++) this.capasCv[i].hidden = true;
+    for (const D of this.doms.values()) if (!this._usados.has(D.n)) D.n.style.display = "none";
+    for (const elD of this.pila.querySelectorAll(":scope > .ca-3d-cod")) if (!this._usados.has(elD)) elD.style.display = "none";
+  }
+  /** El monito de siempre en el 3D: su mismo dibujo (con sus clases: camina, corre, sus gestos…), volteado según hacia
+   *  dónde va visto desde la cámara (de frente, de lado o de espaldas), parado en su lugar y de su tamaño. */
+  _monoDom(m, pos, p, TQ) {
+    let D = this.doms.get(m);
+    if (!D) {
+      const cuerpo = el("div.ca-mono-cuerpo"), flip = el("div.ca-mono-flip", {}, [cuerpo]), caja = el("div.ca-mono-caja", {}, [flip]);
+      const n = el("div.ca-monito.m3d", { "aria-hidden": "true" }, [caja]);
+      D = { n, cuerpo, clave: "", cls: "" };
+      this.doms.set(m, D);
+    }
+    const clave = JSON.stringify(m.ropa || {}) + "|" + (m.lleva || "");
+    if (D.clave !== clave) { D.cuerpo.innerHTML = m.cuerpo?.innerHTML || ""; D.clave = clave; }
+    // Hacia dónde ve (en el mundo) y cómo se ve desde la cámara.
+    let yaw;
+    if (pos.mov && Math.hypot(pos.dx, pos.dz) > 1) yaw = (Math.atan2(pos.dx, -pos.dz) * 180) / Math.PI;
+    else if (m.n?.classList.contains("atras")) yaw = 180;
+    else if (m.n?.classList.contains("lado")) yaw = (m.mira || 1) * 90;
+    else yaw = 0;
+    const psi = norm(yaw + TQ), dir = psi < 45 || psi >= 315 ? "" : psi < 135 ? " lado" : psi < 225 ? " atras" : " lado izq";
+    const cls = (m.n?.className || "ca-monito").replace(/\b(lado|izq|atras|entra|sel)\b/g, " ").replace(/\s+/g, " ").trim() + " m3d" + dir;
+    if (cls !== D.cls) { D.n.className = cls; D.cls = cls; }
+    const C = this._cam, kc = C.k / this.dpr;
+    D.n.style.left = ((C.ox + p[0] * C.k) / this.dpr).toFixed(1) + "px";
+    D.n.style.top = ((C.oy + p[1] * C.k) / this.dpr).toFixed(1) + "px";
+    D.n.style.setProperty("--prof", kc.toFixed(4));
+    D.n.style.setProperty("--alto", m.n?.style.getPropertyValue("--alto") || "1");
+    return D.n;
+  }
+  /** Un objeto de código vivo: se toca donde se ve y su cajita va exactamente donde iba su foto. */
+  _codDom(ctx, base, r, p, v3) {
+    const d = r.d, o = r.o, bajo = (hondura(d) * E) / 2, ax = d.w / 2, ay = d.h - bajo;
+    base(); ctx.translate(p[0], p[1]); if (o.f) ctx.scale(-1, 1);
+    this._hit("obj", r, -ax, -ay, d.w, d.h);
+    const C = this._cam, kc = C.k / this.dpr, X = (C.ox + p[0] * C.k) / this.dpr, Y = (C.oy + p[1] * C.k) / this.dpr, L = X - ax * kc, T = Y - ay * kc;
+    v3.caja.style.transform = o.f ? `translate(${(L + d.w * kc).toFixed(1)}px, ${T.toFixed(1)}px) scale(${(-kc).toFixed(4)}, ${kc.toFixed(4)})` : `translate(${L.toFixed(1)}px, ${T.toFixed(1)}px) scale(${kc.toFixed(4)})`;
+  }
   _donde(m, ahora) {
     const Q = m._paso;
     if (Q && Q.ms > 0) {

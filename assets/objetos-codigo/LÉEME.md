@@ -73,12 +73,12 @@ Si tu archivo trae un objeto global con sus botones —`hideUI`, `setSmooth`, `o
 
 | Lugar | Nombre | Material | Tamaño | Archivo |
 | --- | --- | --- | --- | --- |
-| bano | Lavadora Pixel Art 3D | mueble | 94×110 | `bano/Lavadora.Mueble.html` |
-| bano | Lavadero Cute Pixel Art | mueble | 94×110 | `bano/lavamanos.Mueble.html` |
+| bano | Lavadora Pixel Art 3D | mueble | 105×124 | `bano/Lavadora.Mueble.html` |
+| bano | Lavadero Cute Pixel Art | mueble | 109×128 | `bano/lavamanos.Mueble.html` |
 | pared | Corazón de neón | decoracion · brilla · pared | 150×110 | `pared/corazon-neon.decoracion.brilla.html` |
 | recamara | Ropero de estrellitas | mueble | 120×170 | `recamara/ropero-de-estrellitas@170.mueble.svg` |
 | sala | Lámpara de lava | vidrio · brilla | 70×150 | `sala/lampara-de-lava.vidrio.brilla.html` |
-| sala | Televisor 3D | mueble | 102×120 | `sala/TV.Mueble.html` |
+| sala | Televisor 3D | mueble | 119×140 | `sala/TV.Mueble.html` |
 
 La lista (`indice.json`) la rehace `node herramientas/objetos-codigo.mjs` (y la acción de GitHub «Objetos de la
 casita», sola, cada vez que subes algo aquí).

@@ -113,6 +113,9 @@ function aprender(d, m, ruta = null) {
   if (ruta && d.codigo.vistas && d.codigo.lienzo) { const cv = cajaDe(m); if (cv) (d.codigo.cajas ||= {})[ruta] = cv; }
   if (d.codigo.lienzo && m.caja && m.caja.w > 4 && m.caja.h > 4 && !d.codigo.caja && (!ruta || !d.codigo.vistas || ruta === d.codigo.ruta)) {
     d.codigo.caja = cajaDe(m);
+    // (Fase 97) Si su dibujo es alto y delgado (un lavabo con su espejo encima), mide lo de todo junto.
+    const cj = d.codigo.caja;
+    if (d.codigo.altoConTodo && cj.h > cj.w * 1.2 && d.h < d.codigo.altoConTodo) { d.h = d.codigo.altoConTodo; if (d.brilla) d.brilla.y = Math.round(d.h * 0.45); d.codigo.otroTam = true; }
     // Su ancho, el de su forma de verdad (el alto se queda: el de su lugar o el que dijiste con @alto).
     const w = Math.max(16, Math.min(420, Math.round(d.h * (d.codigo.caja.w / d.codigo.caja.h))));
     if (w !== d.w) { d.w = w; if (d.brilla) d.brilla.x = w / 2; d.codigo.otroTam = true; }
@@ -351,16 +354,72 @@ function mandar(id, toque) {
   try { v.f.contentWindow.postMessage({ casita: "estado", ...estadoDe(id), toque: !!toque }, "*"); } catch (e) { /* nada */ }
 }
 
+/* ── (Fase 97) Lo vivo EN EL 3D: el mismo objeto corriendo de verdad (su HTML, sus animaciones, sus funciones), en su
+   propio marco encima del cuarto en 3D, visto desde el lado de la cámara (su archivo de ese lado, o setRotation). Se
+   entera de lo mismo que el de la casita (prendido, noche, toques, acciones). ── */
+const VIVOS3D = new Map();   // id → { caja, f, d, ruta, espejo, g, listo }
+const MAX_3D = 3;
+function estado3d(id, toque = false) {
+  const v = VIVOS3D.get(id);
+  if (!v?.listo) return;
+  const e = { ...estadoDe(id), toque: !!toque };
+  if (v.d.codigo.juego && !v.d.noGira && !v.d.codigo.vistas) e.giro = v.g;
+  else e.giro = undefined;
+  try { v.f.contentWindow.postMessage({ casita: "estado", ...e }, "*"); } catch (er) { /* nada */ }
+}
+async function encender3d(id, d, g) {
+  const vi = vistaEn(d, g), caja = document.createElement("div");
+  caja.className = "ca-3d-cod";
+  caja.style.cssText = `position:absolute;left:0;top:0;width:${d.w}px;height:${d.h}px;transform-origin:0 0;pointer-events:none;overflow:visible`;
+  const v = { caja, f: null, d, ruta: vi.ruta, espejo: vi.espejo, g, listo: false };
+  VIVOS3D.set(id, v);
+  const texto = await textoDe(vi.ruta);
+  if (VIVOS3D.get(id) !== v || !texto) return;
+  if (sinTamano(texto)) d.codigo.lienzo = LIENZO;
+  oir();
+  const f = marco(d, paginaDe(texto, vi.ruta), "ca-codigo-vivo");
+  f._ruta = vi.ruta; f._espejo = vi.espejo;
+  if (d.codigo.caja) encajar(f, d);
+  v.f = f;
+  caja.append(f);
+  DE_MARCO.set(f.contentWindow, { listo: (m) => { v.listo = true; aprender(d, m, vi.ruta); encajar(f, d); estado3d(id); } });
+}
+function quitar3d(id) {
+  const v = VIVOS3D.get(id);
+  if (!v) return;
+  VIVOS3D.delete(id);
+  if (v.f) DE_MARCO.delete(v.f.contentWindow);
+  v.caja.remove();
+}
+
 /** La casita le avisa: cómo saber el estado de un objeto y si los gráficos van bajos. Regresa lo que se le puede pedir. */
 export function conectarCodigo({ estado, graficosBajos, foto }) {
   if (estado) estadoDe = estado;
   if (graficosBajos) bajos = graficosBajos;
   if (foto) alFoto = foto;
   return {
-    /** Lo tocaron (o cambió de estado): que se entere. */
-    avisar: (id, toque = false) => mandar(id, toque),
+    /** Lo tocaron (o cambió de estado): que se entere (el de la casita y, si está, el del 3D). */
+    avisar: (id, toque = false) => { mandar(id, toque); estado3d(id, toque); },
     /** (Fase 93) Que haga lo suyo (start/stop de una lavadora). */
-    accion: (id) => { const v = VIVOS.get(id); if (v?.listo) try { v.f.contentWindow.postMessage({ casita: "accion" }, "*"); } catch (e) { /* nada */ } },
+    accion: (id) => { for (const v of [VIVOS.get(id), VIVOS3D.get(id)]) if (v?.listo) try { v.f.contentWindow.postMessage({ casita: "accion" }, "*"); } catch (e) { /* nada */ } },
+    /**
+     * (Fase 97) El objeto vivo para el 3D, visto desde el lado `g` (0, 90, 180, 270): su cajita (del tamaño del objeto,
+     * para ponerla con transform). Si cambió de lado, se ajusta (otro archivo, o setRotation). null si ya hay muchos
+     * o los gráficos van bajos.
+     */
+    marco3d: (id, d, g) => {
+      if (bajos() || d?.codigo?.tipo !== "html") return null;
+      g = ((Math.round((+g || 0) / 90) * 90) % 360 + 360) % 360;
+      let v = VIVOS3D.get(id);
+      if (v && v.d.codigo.vistas) { const vi = vistaEn(v.d, g); if (vi.ruta !== v.ruta || vi.espejo !== v.espejo) { quitar3d(id); v = null; } }
+      if (!v) { if (VIVOS3D.size >= MAX_3D) return null; encender3d(id, d, g); v = VIVOS3D.get(id); }
+      if (v.g !== g) { v.g = g; estado3d(id); }
+      if (v.f && v.d.codigo.caja && v.caja.style.width !== d.w + "px") { v.caja.style.width = d.w + "px"; v.caja.style.height = d.h + "px"; encajar(v.f, d); }
+      return v;
+    },
+    quitar3d,
+    /** (Fase 97) Al cerrar el 3D (o los que ya no se ven): fuera sus marcos. */
+    quitarTodo3d: (menos = null) => { for (const id of [...VIVOS3D.keys()]) if (!menos || !menos.has(id)) quitar3d(id); },
     /** (Fase 94) Para el 3D: la foto de ahorita del objeto vivo (desde el lado `g`, si gira). Al acabar, `avisarTodos`
      *  lo regresa a su giro de siempre. */
     fotoViva: async (id, g) => {
@@ -424,7 +483,7 @@ function registrar(o) {
   const tipo = /\.svg$/i.test(o.ruta) ? "svg" : "html";
   const d = {
     k, n: String(o.nombre || "Mi objeto").slice(0, 40), cat: C.cat, capa, w, h, propio: true, ya34: true,
-    codigo: { ruta: o.ruta, tipo, material, brillo: o.brillo || null, vistas: vistasOk(o.vistas, tipo) },
+    codigo: { ruta: o.ruta, tipo, material, brillo: o.brillo || null, vistas: vistasOk(o.vistas, tipo), altoConTodo: o.altoConTodo > 0 && o.altoConTodo <= 320 ? +o.altoConTodo : null },
     y: capa === "pared" ? 300 : 505, al: "codigo", noGira: true,
   };
   // (Fase 96) Con sus vistas en varios archivos: gira como los muebles (de 90 en 90), cada lado con su archivo.

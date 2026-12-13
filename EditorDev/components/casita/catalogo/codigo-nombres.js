@@ -124,12 +124,65 @@ export function claveCorta(prefijo, id) {
   return `${prefijo}_${nombre}_${huella}`.slice(0, 24);
 }
 
-/** El tamaño en el mundo (ancho, alto): lo que diga el archivo; si no, el alto de su categoría. Ni gigante ni diminuto. */
+/**
+ * (Fase 97) EL ALTO DE VERDAD SEGÚN LO QUE ES: si el archivo no dice su tamaño (ni @alto en el nombre), se busca qué es
+ * por su nombre y su título («Lavadero», «Refri», «Tele»…) y toma el alto que tiene esa cosa en la casita (las mismas
+ * medidas de los muebles de siempre: el monito mide ~170). `alto`: el alto normal; `conTodo`: si el dibujo es alto y
+ * delgado (por ejemplo un lavabo CON su espejo encima), el alto con todo y eso.
+ */
+export const ALTOS = [
+  [/lampara\s*de\s*lava|lava\s*lamp/, 96],
+  [/lampara\s*de\s*pie|lampara\s*de\s*piso|floor\s*lamp|lampara\s*de\s*arco/, 190],
+  [/lavadora|secadora|washer|dryer/, 124],
+  [/lavadero|lavamanos|lavabo|lavatorio|tocador|vanity|\bsink\b/, 128, 188],
+  [/inodoro|excusado|retrete|toilet|\bwc\b/, 116],
+  [/\btina\b|banera|jacuzzi|bathtub/, 124],
+  [/regadera|ducha|shower/, 230],
+  [/refri|refrigerador|nevera|heladera|fridge/, 216],
+  [/microondas|microwave/, 48],
+  [/cafetera|tostador|licuadora|batidora|toaster|blender/, 44],
+  [/estufa|horno|\bstove\b|\boven\b|chimenea|fireplace/, 136],
+  [/television|televisor|\btele\b|\btv\b|pantalla/, 140],
+  [/sillon|\bsofa\b|couch/, 124],
+  [/\bcama\b|\bbed\b|litera/, 136],
+  [/ropero|closet|armario|guardarropa|wardrobe/, 216],
+  [/librero|estante|bookshelf|repisa\s*alta/, 204],
+  [/escritorio|\bdesk\b/, 116],
+  [/mesita|\bburo\b|mesa\s*de\s*noche|nightstand/, 84],
+  [/\bmesa\b|\btable\b/, 104],
+  [/\bsilla\b|\bchair\b|banco|taburete/, 112],
+  [/\bpiano\b/, 152],
+  [/guitarra|guitar/, 100],
+  [/pecera|acuario|aquarium/, 90],
+  [/espejo|mirror/, 124],
+  [/ventana|window/, 120],
+  [/\bpuerta\b|\bdoor\b/, 200],
+  [/computadora|\blaptop\b|monitor|\bpc\b/, 56],
+  [/consola|videojuego|gamepad/, 40],
+  [/peluche|osito|teddy/, 52],
+  [/florero|jarron|\bvase\b/, 52],
+  [/\bvela\b|candle/, 28],
+  [/\breloj\b|\bclock\b/, 48],
+  [/cuadro|poster|pintura|retrato/, 70],
+  [/arbol|\btree\b/, 300],
+  [/arbusto|\bbush\b/, 90],
+  [/planta|maceta|\bplant\b|cactus/, 110],
+  [/lampara|\blamp\b/, 60],
+];
+/** (Fase 97) El alto típico de lo que dice el texto (su nombre, su título): { alto, conTodo } o null si no se sabe. */
+export function altoTipico(...textos) {
+  const t = plano(textos.filter(Boolean).join(" ")).replace(/[_\-.]+/g, " ");
+  for (const [re, alto, conTodo] of ALTOS) if (re.test(t)) return { alto, conTodo: conTodo || null };
+  return null;
+}
+
+/** El tamaño en el mundo (ancho, alto): lo que diga el archivo; si no, el alto de lo que es (Fase 97) o el de su
+ *  categoría. Ni gigante ni diminuto. */
 export function medidaCodigo(o) {
   const C = CARPETAS[o.carpeta] || { alto: 100 };
   let w = o.ancho, h = o.alto;
   if (o.pixel && !w && !h) { w = o.pixel[0] * 4; h = o.pixel[1] * 4; }
-  if (!h && !w) h = C.alto || 100;
+  if (!h && !w) h = o.tipico?.alto || C.alto || 100;
   if (h && !w) w = Math.round(h * (o.proporcion || 0.85));
   if (w && !h) h = Math.round(w / (o.proporcion || 0.85));
   const k = Math.min(1, 420 / w, 320 / h), k2 = Math.max(1, 16 / w, 16 / h), q = k < 1 ? k : k2;
@@ -162,12 +215,15 @@ export function armarCodigo(archivos) {
     vistos.set(id, o);
     if (L.vista) { o.vistas = { [ang]: a.ruta }; const viejo = `${c}/${slug(L.crudo || a.archivo)}-${L.tipo}`; if (viejo !== id) o.alias = [viejo]; }
     if (M.ancho) o.ancho = M.ancho;
-    if (L.alto || M.alto) o.alto = L.alto || M.alto;
+    if (L.alto || M.alto) { o.alto = L.alto || M.alto; o.altoDado = true; }
+    // (Fase 97) Si no dice su tamaño, el de lo que es (un lavadero mide lo de un lavadero).
+    const tip = !o.altoDado && !M.ancho ? altoTipico(L.nombre, M.nombre, a.archivo) : null;
+    if (tip) { o.tipico = tip; if (tip.conTodo) o.altoConTodo = tip.conTodo; }
     if (M.proporcion) o.proporcion = +M.proporcion.toFixed(4);
     if (M.pixel) o.pixel = M.pixel;
     const [w, h] = medidaCodigo(o);
     o.ancho = w; o.alto = h;
-    delete o.proporcion; delete o.pixel;
+    delete o.proporcion; delete o.pixel; delete o.tipico;
     if (L.brilla || M.brillo) o.brillo = M.brillo || (o.material === "vidrio" ? "#bfe6ff" : "#ff9ec7");
     if (M.encima != null) o.encima = M.encima;
     if (L.pared || c === "pared") o.capa = "pared";

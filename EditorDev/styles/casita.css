@@ -731,7 +731,7 @@ body.ca-en-completa { overflow: hidden; }
 .ca-monito.duchando .ojo-n { display: none; } .ca-monito.duchando .ojo-f { display: inline; }
 .ca-monito.duchando .ca-bi { animation: caBrazoArriba .5s ease-in-out infinite alternate; }
 .ca-monito.duchando .ca-bd { animation: caBrazoArriba2 .5s ease-in-out infinite alternate; }
-.ca-monito:not(.camina):not(.corre):not(.cargado):not(.dormido):not(.banando):not(.g-besito):not(.g-abrazo):not(.g-baila) .ca-mono-cuerpo { animation: caRespiro 3.6s ease-in-out infinite; transform-origin: 50% 100%; }
+/* (Fase 97) Quieto ya no «respira» creciendo y encogiendo (parecía que flotaba). */
 .ca-monito.pareja .ca-mono-cuerpo { animation-delay: -1.7s; }
 
 @keyframes caPolvito { from { transform: translateY(0); } to { transform: translateY(-60px); } }
@@ -997,7 +997,7 @@ body.ca-escribiendo .jt-nav { display: none; }
 .ca-monito.corre .ca-pelo-atras { animation-duration: .3s; }
 .ca.fx1 .ca-monito:not(.camina):not(.dormido) .ca-pelo-atras { animation: caPeloAire 3.8s ease-in-out infinite; transform-origin: 30px 30px; }
 @keyframes caPeloMece { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
-@keyframes caPeloAire { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(1.6deg); } }
+@keyframes caPeloAire { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(.7deg); } }
 .ca-vest-vista svg { image-rendering: pixelated; }
 /* La interfaz también en pixel: letra pixel, esquinas cuadraditas y bordes de dos cuadritos. */
 .ca.pixel { --ca-px-letra: "Jersey 10", "Nunito", sans-serif; }
@@ -1161,8 +1161,9 @@ body.ca-escribiendo .jt-nav { display: none; }
 .ca-mono-svg .ca-cabeza { translate: var(--hx, 0px) 0; rotate: var(--hr, 0deg); transform-origin: 50px 60px; transition: translate .45s cubic-bezier(.3, 1.4, .5, 1), rotate .45s cubic-bezier(.3, 1.4, .5, 1); }
 .ca-mono-svg .ca-cara-f :is(.ca-ojos, .ojo-f, .ojo-z, .ojo-c, .ojo-g, .ojo-s) { translate: var(--ox, 0px) var(--oy, 0px); transition: translate .25s ease-out; }
 /* Quieto: de vez en cuando mira a un ladito y al otro (además de respirar y parpadear). */
-.ca.fx1 .ca-monito:not(.camina):not(.siguiendo):not(.dormido):not(.banando) .ca-cara-f { animation: caMiraQuieto 11s ease-in-out infinite; }
-@keyframes caMiraQuieto { 0%, 30%, 52%, 60%, 82%, 100% { transform: none; } 36%, 46% { transform: translateX(-4px); } 66%, 76% { transform: translateX(4px); } }
+/* (Fase 97) Quieto, de vez en cuando mira a un ladito y al otro: SÓLO los ojitos (antes se deslizaba toda la cabeza). */
+.ca.fx1 .ca-monito:not(.camina):not(.siguiendo):not(.dormido):not(.banando) .ca-cara-f .ca-ojos { animation: caParpadeo 9.2s infinite, caMiraOjos 11s steps(1, end) infinite; }
+@keyframes caMiraOjos { 0%, 30%, 52%, 60%, 82%, 100% { translate: 0 0; } 34%, 48% { translate: -1px 0; } 64%, 78% { translate: 1px 0; } }
 /* Caminar de lado: zancada y brazos que se balancean (de perfil se ve natural). */
 .ca-monito.lado.camina .ca-pi { animation: caPiernaL .4s ease-in-out infinite alternate; }
 .ca-monito.lado.camina .ca-pd { animation: caPiernaL .4s ease-in-out infinite alternate-reverse; }
@@ -1370,8 +1371,6 @@ body.ca-escribiendo .jt-nav { display: none; }
 .ca-monito.atras:not(.lado) .ca-torso-f { display: none; }
 /* (Fase 96) Más vida: quietecito respira (el pecho sube tantito) y el pelo que cae por la espalda se mece al caminar
    (y con el airecito, parado). */
-.ca.fx1 .ca-monito:not(.camina):not(.corre):not(.sentado):not(.dormido):not(.banando):not(.columpio):not(.cargado):not(.duchando) :is(.ca-torso-f, .ca-torso-a) { animation: caPecho 3.6s ease-in-out infinite; transform-origin: 50px 106px; }
-@keyframes caPecho { 0%, 100% { transform: none; } 45% { transform: scale(1.012, 1.022); } }
 .ca.fx1 .ca-monito.camina .ca-pelo-cae { animation: caPeloSigue .4s linear .1s infinite; transform-origin: 50px 58px; }
 .ca.fx1 .ca-monito:not(.camina):not(.dormido) .ca-pelo-cae { animation: caPeloAire 3.8s ease-in-out infinite; transform-origin: 50px 58px; }
 .ca:not(.fx1) :is(.ca-pelo-cae, .ca-torso-f, .ca-torso-a) { animation: none !important; }
@@ -1476,7 +1475,7 @@ body.ca-escribiendo .jt-nav { display: none; }
 .ca.fx1 .ca-monito.camina .ca-cabeza { animation: caCabeceo .4s ease-in-out .06s infinite; }
 @keyframes caCabeceo { 50% { translate: 0 1.2px; } }
 .ca-monito.lado.camina:not(.corre) .ca-mono-cuerpo { rotate: 2.2deg; transform-origin: 50% 100%; transition: rotate .2s; }
-.ca.fx1 .ca-monito:not(.camina):not(.corre):not(.cargado):not(.sentado):not(.dormido):not(.banando):not(.columpio):not(.limpiando):not(.duchando):not([class*=" g-"]):not(.n-bano) .ca-mono-caja { animation: caPeso 6.4s ease-in-out infinite; transform-origin: 50% 100%; }
+/* (Fase 97) Sin balancearse de lado a lado estando quieto (parecía flotar). */
 @keyframes caPeso { 0%, 100% { rotate: 0deg; } 30% { rotate: .9deg; } 70% { rotate: -.7deg; } }
 /* (Fase 65) Girado: las partes animadas siguen vivas encima del cuerpo girado, con la misma transformación del frente. */
 .ca-obj.girado > .ca-obj-arte > .ca-vivo { position: absolute; left: 0; top: 0; z-index: 2; transform-origin: 0 0; pointer-events: none; }
@@ -2223,6 +2222,12 @@ html.ca-abierta .jt-capa, html.ca-abierta .jt-capa > .jt-secpanel { background: 
 .ca-3d-b.izq svg { transform: scaleX(-1); }
 /* (Fase 96) Acomodar en el 3D: el botón (prendido se ve rosa), el aro en el piso y la barrita de lo elegido. */
 .ca-3d-medio { display: flex; gap: 12px; pointer-events: none; }
+/* (Fase 97) Las capas del 3D: lienzos uno encima de otro y, entre ellos, los monitos de siempre y los objetos vivos. */
+.ca-3d-pila { position: absolute; inset: 0; overflow: hidden; }
+.ca-3d-pila > .ca-3d-lienzo.capa { pointer-events: none; }
+.ca-3d-pila > .ca-3d-lienzo[hidden] { display: none; }
+.ca-3d-pila > .ca-monito.m3d, .ca-3d-pila > .ca-3d-cod { pointer-events: none; }
+.ca-3d-pila > .ca-monito.m3d { transition: none !important; }
 .ca-3d-b.acomodar[aria-pressed="true"] { background: linear-gradient(135deg, #ff9cc6, #e0558e); color: #fff; box-shadow: 0 6px 18px rgba(224, 85, 142, .38); }
 .ca-3d.acomoda .ca-3d-lienzo { cursor: pointer; }
 .ca-3d-sel { position: absolute; left: 50%; bottom: calc(80px + env(safe-area-inset-bottom, 0px)); translate: -50% 0; z-index: 3; display: grid; gap: 6px; justify-items: center; width: min(92%, 420px); padding: 8px 10px 10px; border-radius: 20px; background: rgba(255, 255, 255, .94); color: #6d3d5e; box-shadow: 0 10px 26px rgba(110, 50, 90, .22); animation: ca3dSel .22s cubic-bezier(.3, 1.4, .5, 1); }

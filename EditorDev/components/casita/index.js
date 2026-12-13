@@ -193,7 +193,7 @@ export class Casita {
           if (r.d.k !== k) continue;
           this._codigoClases(r);
           // (Fase 91) Si ya se supo su forma de verdad, toma su tamaño.
-          if (parseFloat(r.n.style.width) !== r.d.w) { r.n.style.width = r.d.w + "px"; r.n.style.height = r.d.h + "px"; reencajar(r.n); this._colocar(r); }
+          if (parseFloat(r.n.style.width) !== r.d.w || parseFloat(r.n.style.height) !== r.d.h) { r.n.style.width = r.d.w + "px"; r.n.style.height = r.d.h + "px"; reencajar(r.n); this._colocar(r); }
           this._dibujarObj(r, r.o);
         }
         if (this.vista3d) this.vista3d.sucio = true;

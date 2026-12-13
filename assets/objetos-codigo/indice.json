@@ -8,8 +8,8 @@
    "tipo": "html",
    "nombre": "Lavadora Pixel Art 3D",
    "material": "mueble",
-   "ancho": 94,
-   "alto": 110
+   "ancho": 105,
+   "alto": 124
   },
   {
    "id": "bano/lavamanos-html",
@@ -18,8 +18,9 @@
    "tipo": "html",
    "nombre": "Lavadero Cute Pixel Art",
    "material": "mueble",
-   "ancho": 94,
-   "alto": 110,
+   "altoConTodo": 188,
+   "ancho": 109,
+   "alto": 128,
    "vistas": {
     "0": "assets/objetos-codigo/bano/lavamanos.Mueble.html",
     "90": "assets/objetos-codigo/bano/lavamanosVistaLateralIzquierda.Mueble.html",
@@ -41,6 +42,7 @@
    "material": "decoracion",
    "ancho": 150,
    "alto": 110,
+   "altoDado": true,
    "brillo": "#ff4fa3",
    "capa": "pared"
   },
@@ -52,6 +54,7 @@
    "nombre": "Ropero de estrellitas",
    "material": "mueble",
    "alto": 170,
+   "altoDado": true,
    "ancho": 120
   },
   {
@@ -63,6 +66,7 @@
    "material": "vidrio",
    "ancho": 70,
    "alto": 150,
+   "altoDado": true,
    "brillo": "#ff8fc8"
   },
   {
@@ -72,8 +76,8 @@
    "tipo": "html",
    "nombre": "Televisor 3D",
    "material": "mueble",
-   "ancho": 102,
-   "alto": 120
+   "ancho": 119,
+   "alto": 140
   }
  ]
 }
