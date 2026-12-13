@@ -24,6 +24,66 @@ const copia = (o) => JSON.parse(JSON.stringify(o));
 /** Lo chiquito y ligero que se patea al pasar. */
 const ligero = (d) => d.capa === "piso" && !d.mascota && !d.larga && d.w <= 90 && (d.portatil || d.h <= 70);
 
+/**
+ * (Fase 96) LA CAÍDA Y EL VUELO, SIMULADOS DE VERDAD: gravedad, rebotes que pierden fuerza según el material (lo pesado
+ * casi no rebota, lo blandito rebota y se aplasta), el golpe le quita velocidad de lado, fricción en el piso, lo redondo
+ * rueda (gira según lo que avanza y su tamaño) y lo demás da una vueltita en el aire y se asienta tambaleándose. Se
+ * calcula entero al soltarlo (en pasitos de 1/240 s) y se anima con keyframes: corre igual en cualquier teléfono y no
+ * cuesta nada mientras se ve. Regresa los cuadros (cada 1/40 s), cuánto dura y cuándo pegó en el piso (para el sonido).
+ */
+export function trayecto({ alto = 0, vx = 0, toss = 0, material = "normal", redondo = false, ancho = 60, giro = null } = {}) {
+  const G = 2300, e = { pesado: 0.1, blando: 0.5, vidrio: 0.26, normal: 0.33 }[material] ?? 0.33;
+  const roce = redondo ? 0.14 : material === "blando" ? 0.7 : 0.5, radio = Math.max(8, ancho / 2);
+  const blandura = material === "blando" ? 1 : material === "pesado" ? 0.32 : 0.6;
+  const dt = 1 / 240, cuadros = [], golpes = [];
+  let t = 0, x = 0, y = -Math.max(0, alto), vy = -toss, v = vx, rot = 0, vr = redondo ? 0 : giro ?? lim(vx * 0.4, -260, 260), enPiso = false;
+  let sy = 1, vsy = 0, sig = 0;
+  for (let paso = 0; paso < 240 * 3; paso++) {
+    if (!enPiso) vy += G * dt;
+    x += v * dt; y += vy * dt;
+    if (y >= 0 && !enPiso) {
+      y = 0;
+      const imp = vy;
+      golpes.push({ t, fuerza: imp });
+      vsy -= Math.min(7.5, imp / 170) * blandura;          // se aplasta según el golpe y lo blandito
+      v *= redondo ? 0.9 : 0.55;                             // el golpe le quita velocidad de lado
+      if (!redondo) vr = vr * -0.5 - rot * 6;                // lo que venía girando se tambalea al asentarse
+      vy = -imp * e;
+      if (vy > -70) { vy = 0; enPiso = true; }
+    }
+    if (enPiso) { y = 0; v -= Math.sign(v) * Math.min(Math.abs(v), roce * G * dt); }
+    // El giro: lo redondo rueda; lo demás gira poquito en el aire y luego un resorte lo regresa derechito.
+    if (redondo) rot += ((v * dt) / radio) * 57.2958;
+    else if (!golpes.length) rot = lim(rot + vr * dt, -24, 24);
+    else { vr += (-300 * rot - 16 * vr) * dt; rot += vr * dt; }
+    // El aplastado (un resorte que regresa a 1 con su rebotito).
+    vsy += (-900 * (sy - 1) - 24 * vsy) * dt; sy = lim(sy + vsy * dt, 0.72, 1.18);
+    t += dt;
+    if (t >= sig) { cuadros.push({ t, x, y, rot: redondo ? rot : rot, sy, sx: 1 + (1 - sy) * 0.62 }); sig += 1 / 40; }
+    const quieto = enPiso && Math.abs(v) < 4 && Math.abs(sy - 1) < 0.004 && Math.abs(vsy) < 0.06 && (redondo || (Math.abs(rot) < 0.4 && Math.abs(vr) < 2));
+    if (quieto && golpes.length && t > golpes[0].t + 0.12) break;
+  }
+  cuadros.push({ t, x, y: 0, rot: redondo ? rot : 0, sy: 1, sx: 1 });
+  return { dur: t, cuadros, golpes };
+}
+/**
+ * (Fase 96) Los cuadros de un trayecto como keyframes: `mov` (lo que se mueve y se aplasta: el objeto entero, desde
+ * su base) y `giro` (lo que gira: su dibujo; lo redondo sobre su centro, lo demás sobre su base). Empieza en (x0, y0)
+ * —donde lo soltaste, relativo a donde se queda— y siempre termina en su lugar (0, 0).
+ */
+export function cuadrosDe(tr, { x0 = 0, y0 = 0, redondo = false } = {}) {
+  const T = tr.dur || 1, xf = tr.cuadros[tr.cuadros.length - 1]?.x || 0, t1 = Math.max(0.01, tr.golpes[0]?.t || T);
+  const mov = [], giro = [];
+  tr.cuadros.forEach((c, i) => {
+    const offset = i === tr.cuadros.length - 1 ? 1 : Math.min(0.9999, c.t / T);
+    const avance = Math.abs(xf) > 1 ? lim(c.x / xf, 0, 1) : Math.min(1, c.t / t1);
+    const xx = Math.abs(xf) > 1 ? x0 + c.x * (-x0 / xf) : x0 * (1 - avance), yy = c.y + y0 * (1 - avance);
+    mov.push({ offset, transformOrigin: "50% 100%", translate: `${xx.toFixed(1)}px ${yy.toFixed(1)}px`, scale: `${c.sx.toFixed(3)} ${c.sy.toFixed(3)}` });
+    giro.push({ offset, transformOrigin: redondo ? "50% 55%" : "50% 100%", rotate: `${c.rot.toFixed(1)}deg` });
+  });
+  return { mov, giro };
+}
+
 export class Fisica {
   constructor(j) { this.j = j; this.patadas = new Map(); this.avisos = new Set(); }
   apagar() { for (const t of this.patadas.values()) clearTimeout(t); this.patadas.clear(); }

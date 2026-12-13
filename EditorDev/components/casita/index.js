@@ -35,7 +35,7 @@ import { Suciedad } from "./suciedad.js";
 import { Viento } from "./viento.js";
 import { Recolectar, FORRAJE, imagenForraje } from "./recolectar.js";
 import { Vida } from "./vida.js";
-import { Fisica } from "./fisica.js";
+import { Fisica, trayecto, cuadrosDe } from "./fisica.js";
 /** (Fase 68) El paso de los monitos (del mundo por segundo): caminando, trotando (viajes de más de TROTE_DESDE). */
 const VEL_PASO = 168, VEL_TROTE = 246, TROTE_DESDE = 640;
 import { guisoDe } from "./catalogo/cocina75.js";
@@ -62,7 +62,7 @@ import { LasTraes, VEL_TRAES } from "./traes.js";
 import { VozEnVivo, puedeVoz } from "./voz.js";
 import { Espacio3d } from "./espacio3d.js";
 import { CieloVivo } from "./cielo.js";
-import { texPared, texPiso, texLambrin, texLluvia, texCharcos, pintarFrente, texAuto, texSol, texLuna, texRayos, pintarCaja, claveTapiz, clavePiso, claveLambrin, sombraPx, conoLuzPx, texSubsuelo, texTierra3d } from "./texturas.js";
+import { texPared, texPiso, texLambrin, texLluvia, texCharcos, pintarFrente, texAuto, texSol, texLuna, texRayos, pintarCaja, claveTapiz, clavePiso, claveLambrin, sombraPx, conoLuzPx, texSubsuelo, texTierra3d, rayoVentana } from "./texturas.js";
 import { Luces } from "./luces.js";
 import { Puertas, hondoPuerta } from "./puertas.js";
 import { Navegacion } from "./ruta.js";
@@ -1309,10 +1309,24 @@ export class Casita {
       if (s < 0.999) n.style.setProperty("--s3", s.toFixed(3)); else n.style.removeProperty("--s3");
       n.classList.toggle("f", !!o.f);
     }
+    // (Fase 96) El sol de la ventana, en pixel: el charco cae donde de verdad empieza el piso.
+    if (d.rayo) this._rayo(r, s);
     if (r.glow) {
       const b = d.brilla, x = P.x + ((o.f ? d.w - b.x : b.x) - d.w / 2) * s, yy = yv - (d.h - b.y) * s;
       r.glow.style.left = (x - b.r).toFixed(1) + "px"; r.glow.style.top = (yy - b.r).toFixed(1) + "px";
     }
+  }
+  /** (Fase 96) La luz de una ventana (de día, de tarde y de luna), hecha a su medida y a su altura en la pared. */
+  _rayo(r, s = 0.75) {
+    const n = r.n?.querySelector(":scope > .ca-rayo");
+    if (!n) return;
+    const d = r.d, yf = 0.28 * d.h + Math.max(0, PISO - r.o.y) / Math.max(0.3, s), k = Math.round(d.w) + "|" + Math.round(yf / 4);
+    if (n._k === k) return;
+    n._k = k;
+    const R = rayoVentana(d.w, yf);
+    n.style.setProperty("--rayo-dia", R.dia); n.style.setProperty("--rayo-tarde", R.tarde); n.style.setProperty("--rayo-noche", R.noche);
+    n.style.clipPath = R.forma;
+    n.classList.add("px");
   }
   /** La superficie de un mueble justo debajo de (gx, y): para que lo que sueltas se quede encima. */
   /** ¿Está encima de un mueble (sobre su tablero)? Con el piso hondo, una mesa de adelante tiene su tablero más abajo que el fondo. */
@@ -1358,34 +1372,37 @@ export class Casita {
     }
     return mejor;
   }
-  /** Física de juguete: cae desde `alto` (con su rebotito, polvito y sonido al tocar). */
+  /** Cae desde `alto` (con sus rebotes, su polvito y su sonido al tocar). (Fase 96) Con la física simulada de
+   *  fisica.js: rebota según su material, se aplasta al pegar y se asienta tambaleándose. */
   _caer(r, alto, golpe = 0, luego = null) {
     if (reducido() || Math.abs(alto) < 6) { luego?.(); return; }
-    const t = Math.min(760, 260 + Math.sqrt(Math.abs(alto)) * 26);
-    // (Fase 64) Al pegar en el piso: si se dañó, tiembla, suena y suelta astillitas.
-    if (golpe) setTimeout(() => { if (!this.vivo) return; r.n.classList.remove("crac"); void r.n.offsetWidth; r.n.classList.add("crac"); setTimeout(() => r.n.classList.remove("crac"), 420); this.particulas("migaja", { gx: r.gx, y: r.o.y - 8 }, 0, 0, 3 + golpe * 2); this.sonar(golpe >= 2 ? "poof" : "nop", { volumen: 0.8 }); vibrar(golpe * 12); if (golpe === 1) aviso("Se despostilló un poquito", 1800); else if (golpe === 2) aviso("Se rompió: se queda de adorno (lo puedes arreglar)", 2600); }, t * 0.62);
-    if (luego) setTimeout(() => this.vivo && luego(), t * 0.66);
-    // (Fase 90) Cae según lo que es: lo pesado (un mueble) casi no rebota y retumba; lo blandito rebota más.
     const d = r.d, pesado = !!d.pesado || (d.capa === "piso" && !d.portatil && !d.mascota && !blando(d) && d.w * d.h > 11000);
-    const rebota = pesado ? Math.min(7, alto * 0.05) : blando(d) ? Math.min(34, alto * 0.3) : Math.min(26, alto * 0.22);
-    r.n.animate([
-      { transform: `translateY(${-alto}px)`, easing: "cubic-bezier(.55,0,1,.45)" },
-      { transform: `translateY(0) scale(${pesado ? "1.04,.95" : "1.08,.9"})`, offset: 0.62, easing: "ease-out" },
-      { transform: `translateY(${-rebota}px)`, offset: 0.8, easing: "ease-in" },
-      { transform: "translateY(0)" },
-    ], { duration: t });
-    setTimeout(() => {
+    const material = pesado ? "pesado" : blando(d) ? "blando" : d.fragil === "vidrio" ? "vidrio" : "normal";
+    const redondo = !!d.torno || /pelota|bola|naranja|globo|dona|rueda|manzana|balon/.test(d.k);
+    const tr = trayecto({ alto, material, redondo, ancho: d.w, giro: pesado ? (Math.random() - 0.5) * 30 : (Math.random() - 0.5) * 90 });
+    const t1 = (tr.golpes[0]?.t || tr.dur * 0.6) * 1000, dur = Math.max(t1 + 40, tr.dur * 1000);
+    // (Fase 64) Al pegar en el piso: si se dañó, tiembla, suena y suelta astillitas.
+    if (golpe) setTimeout(() => { if (!this.vivo) return; r.n.classList.remove("crac"); void r.n.offsetWidth; r.n.classList.add("crac"); setTimeout(() => r.n.classList.remove("crac"), 420); this.particulas("migaja", { gx: r.gx, y: r.o.y - 8 }, 0, 0, 3 + golpe * 2); this.sonar(golpe >= 2 ? "poof" : "nop", { volumen: 0.8 }); vibrar(golpe * 12); if (golpe === 1) aviso("Se despostilló un poquito", 1800); else if (golpe === 2) aviso("Se rompió: se queda de adorno (lo puedes arreglar)", 2600); }, t1);
+    if (luego) setTimeout(() => this.vivo && luego(), t1 + 12);
+    const K = cuadrosDe(tr, { y0: 0, redondo });
+    try {
+      r.n.animate(K.mov, { duration: dur, easing: "linear" });
+      r.n.querySelector(":scope > .ca-obj-arte")?.animate(K.giro, { duration: dur, easing: "linear", composite: "add" });
+    } catch (e) { /* sin animación: ya quedó en su lugar */ }
+    // Cada rebote suena (más quedito cada vez); el primero levanta polvito (y lo pesado retumba).
+    tr.golpes.forEach((g, i) => setTimeout(() => {
       if (!this.vivo) return;
-      if (pesado) {
+      const f = Math.min(1, g.fuerza / 900);
+      if (i === 0 && pesado) {
         this.particulas("polvo", { gx: r.gx, y: r.o.y }, 0, 0, 5);
         this.sonar("pum", { volumen: Math.min(0.75, 0.35 + alto / 600) });
         if (r.o.c === enCuarto(this.yo.gx).c) vibrar(16);
         if (!reducido() && alto > 40) this.mundo.animate([{ translate: "0 0" }, { translate: "0 2px" }, { translate: "0 -1px" }, { translate: "0 0" }], { duration: 220, easing: "ease-out", composite: "add" });
-      } else {
-        this.particulas("polvo", { gx: r.gx, y: r.o.y }, 0, 0, 2);
-        this.sonar(blando(d) ? "boing" : d.fragil === "vidrio" ? "campanita" : "tok", { volumen: 0.45 });
+      } else if (f > 0.12) {
+        if (i === 0) this.particulas("polvo", { gx: r.gx, y: r.o.y }, 0, 0, 2);
+        this.sonar(blando(d) ? "boing" : d.fragil === "vidrio" ? "campanita" : "tok", { volumen: Math.max(0.12, 0.45 * f) });
       }
-    }, t * 0.62);
+    }, g.t * 1000));
   }
   _estadoClases(r) {
     const e = r.o.e || {}, n = r.n;
@@ -3060,23 +3077,21 @@ export class Casita {
    *  guardado donde cae (así los dos teléfonos lo ven igual). */
   _vuelo(r, desde, vx, redondo, suave) {
     const v = r.v; if (!v || !r.n?.animate) return;
-    const dx = desde.x - v.x, dy = desde.y - v.y, alto = 30 + Math.min(70, Math.abs(vx) * 6), t = Math.min(1300, 620 + Math.abs(dx) * 1.6);
-    const b1 = suave ? 7 : 16, b2 = suave ? 0 : 5;
+    // (Fase 96) Con la física simulada: sube según qué tan fuerte lo aventaste, cae con su peso, rebota según su material
+    // (lo blandito se aplasta), y lo redondo rueda girando hasta quedarse donde ya quedó guardado.
+    const dx = desde.x - v.x, dy = desde.y - v.y, d = r.d;
+    const tr = trayecto({ vx: (dx > 0 ? -1 : 1) * (260 + Math.min(520, Math.abs(vx) * 34)), toss: 360 + Math.min(440, Math.abs(vx) * 22), material: suave ? "blando" : d.fragil === "vidrio" ? "vidrio" : "normal", redondo, ancho: d.w });
+    const K = cuadrosDe(tr, { x0: dx, y0: dy, redondo }), dur = tr.dur * 1000;
     try {
-      r.n.animate([
-        { translate: `${dx}px ${dy}px`, offset: 0 },
-        { translate: `${dx * 0.45}px ${Math.min(dy, 0) * 0.5 - alto}px`, offset: 0.34, easing: "ease-in" },
-        { translate: "0px 0px", offset: 0.6, easing: "ease-out" },
-        { translate: `0px ${-b1}px`, offset: 0.74, easing: "ease-in" },
-        { translate: "0px 0px", offset: 0.86, easing: "ease-out" },
-        { translate: `0px ${-b2}px`, offset: 0.93, easing: "ease-in" },
-        { translate: "0px 0px", offset: 1 },
-      ], { duration: t, easing: "linear" });
-      if (suave) r.n.animate([{ scale: "1 1", offset: 0 }, { scale: "1 1", offset: 0.57 }, { scale: "1.14 0.84", offset: 0.62 }, { scale: "0.96 1.05", offset: 0.7 }, { scale: "1 1", offset: 0.8 }], { duration: t });
-      const arte = r.n.querySelector(".ca-obj-arte");
-      if (redondo && arte) arte.animate([{ rotate: "0deg" }, { rotate: `${(-dx / Math.max(20, r.d.w * 3.1)) * 360}deg` }], { duration: t, easing: "cubic-bezier(.2,.7,.3,1)" });
-      setTimeout(() => { if (this.vivo) { this.sonar(suave ? "boing" : "tok", { volumen: 0.5 }); this.particulas("polvo", { gx: r.gx, y: r.o.y }, 0, 0, 2); this.fisica?.aterrizo(r); } }, t * 0.6);
+      r.n.animate(K.mov, { duration: dur, easing: "linear" });
+      r.n.querySelector(":scope > .ca-obj-arte")?.animate(K.giro, { duration: dur, easing: "linear", composite: "add" });
     } catch (e) { /* sin animación: ya quedó en su lugar */ }
+    tr.golpes.forEach((g, i) => setTimeout(() => {
+      if (!this.vivo) return;
+      const f = Math.min(1, g.fuerza / 900);
+      if (f > 0.1) this.sonar(suave ? "boing" : "tok", { volumen: Math.max(0.12, 0.5 * f) });
+      if (i === 0) { this.particulas("polvo", { gx: r.gx, y: r.o.y }, 0, 0, 2); this.fisica?.aterrizo(r); }
+    }, g.t * 1000));
   }
   /** (Fase 64) ¿Se puede acomodar algo del piso aquí? (en el patio, sólo en el pasto libre; adentro, no en lo de enfrente) */
   _editableEn(c, gx, y) { return cuarto(c).mapa ? editableMapa(gx - inicioDe(c), y) : y <= frenteDe(c) - 4; }

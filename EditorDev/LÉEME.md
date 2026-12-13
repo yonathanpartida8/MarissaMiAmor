@@ -1684,6 +1684,32 @@ están el librito, el editor (`/EditorDev/`), la casita y el servidor (`/api/…
 - **Atrás** con la animación de Android 16, y un error viejo arreglado (salir de un video a pantalla completa con
   «atrás» tronaba en Android 7).
 
+### Fase 96: monitos más detallados, pelo de los cuatro lados, física de verdad, acomodar en 3D y el sol en pixel
+
+- **Objetos con sus vistas en varios archivos**: `lavamanos.mueble.html`, `lavamanosVistaLateralIzquierda…`,
+  `…VistaTrasera…` y `…VistaLateralDerecha…` (o `-vista-izquierda`, `.vista-atras`…) se juntan en UN objeto: al girarlo
+  (y en el 3D, desde cada pared) se usa el archivo de ese lado; si falta un lado, se usa el otro reflejado. Lo que ya
+  estaba puesto con el nombre de una vista sigue funcionando (alias). Tocar un objeto que no trae control (como el
+  lavamanos) lo «toca» de verdad (le abre el agua).
+- **Acomodar dentro del 3D**: el botón nuevo (lápiz) prende «Acomodar»: tocas algo para elegirlo, lo arrastras por el
+  piso (no se mete en otro mueble: si no cabe se ve en rojo), y su barrita lo gira, lo voltea o lo quita. Jugando,
+  dejar el dedo encima de una cosa la agarra de una vez. Se guarda y se deshace como en «Acomodar» de siempre.
+- **Monitos más detallados, sin dejar de ser pixel**: se siguen diseñando en la rejilla de 25 × 41 y al final se pasan
+  a una rejilla fina del doble con Scale2x (orillas redonditas), con el contorno delgado, ojitos con pupila y dos
+  brillitos, cejas finas, boquita sonriente, mechones en el pelo, lentes delgaditos, costuras, pliegues de la falda,
+  raya del pantalón y agujetas. La espalda de la ropa ya no lleva el dibujito de enfrente. Cada parte es un solo
+  trazo por color (de ~2500 cuadritos a ~300 elementos: más ligero que antes).
+- **El pelo coincide de los cuatro lados**: de lado (derecha e izquierda), de frente y de espaldas. La cola alta y la
+  trenza son una sola (al centro, atrás), el chongo uno solo arriba, el pelo largo es una cortina entera de espaldas,
+  y el afro, el bob, los picos, el copete y el chinito conservan su forma; el rapado se ve rapado.
+- **En el 3D**, el monito se pinta al doble de resolución con la cabeza fina (los mismos ojitos y el mismo pelo).
+- **Animaciones**: respira quietecito, el pelo de la espalda se mece al caminar, y parpadea natural (a veces dos veces).
+- **Física de verdad** (`trayecto` en fisica.js): lo que cae o avientas se simula (gravedad, rebotes según el material,
+  el golpe le quita velocidad, fricción, lo redondo rueda según su tamaño y lo demás se asienta tambaleándose) y se
+  anima con keyframes; cada rebote suena más quedito.
+- **El sol de la ventana en pixel**: un haz tenue sobre la pared y el charco de luz en el piso con la sombrita de la
+  cruz, en escalones y tramado; naranja en la tarde y luz de luna de noche.
+
 ## Cómo está hecho
 
 ```

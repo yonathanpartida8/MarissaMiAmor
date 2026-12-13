@@ -904,3 +904,46 @@ export function texPuerta(color = "#f2b1c6") {
   });
   return { marco: marco.url, hoja: hoja.url, marcoCv: marco.cv, hojaCv: hoja.cv };
 }
+
+/**
+ * (Fase 96) EL SOL QUE ENTRA POR LA VENTANA, EN PIXEL: un haz tenue en el aire (sobre la pared) y, donde pega en el
+ * piso, el charco de luz con la sombrita de la cruz de la ventana; en escalones y con su orilla tramada (como lo demás
+ * de la casita), cayendo en diagonal (el sol viene de arriba a la izquierda). De día cálido, en la tarde naranja y de
+ * noche la luz de la luna (azulita y suave). `w`: el ancho de la ventana; `yf`: dónde empieza el piso (desde arriba del
+ * rayo, en pixeles del mundo). Regresa las tres imágenes y la forma del haz (para que el polvito flote sólo ahí).
+ */
+const RAYOS = new Map();
+export function rayoVentana(w, yf) {
+  const W = Math.max(8, Math.round((w * 2) / 4)), Hh = 75, f = Math.max(2, Math.min(70, Math.round(yf / 4))), k = W + "|" + f;
+  if (RAYOS.has(k)) return RAYOS.get(k);
+  const gl = (w * 0.06) / 4, gr = (w * 0.86) / 4, pend = 0.36, largo = Math.max(8, Math.round((w * 0.55) / 4));
+  const hacer = (col, fuerza) => {
+    const cv = document.createElement("canvas");
+    cv.width = W; cv.height = Hh;
+    const ctx = cv.getContext("2d"), img = ctx.createImageData(W, Hh), d = img.data;
+    for (let j = 0; j < Hh; j++) for (let i = 0; i < W; i++) {
+      const xl = gl + j * pend, xr = gr + j * pend, x = i + 0.5;
+      if (x < xl || x > xr) continue;
+      let a;
+      if (j < f) { const t = j / f; a = 0.26 - t * 0.12; if (t > 0.55 && (i + j) % 2) a *= 0.6; }
+      else if (j < f + largo) {
+        const t = (j - f) / largo, mx = (xl + xr) / 2, my = f + largo / 2;
+        a = 0.62 - t * 0.26;
+        if (Math.abs(x - mx) < 0.9 || Math.abs(j + 0.5 - my) < 0.7) a *= 0.5;    // la cruz de la ventana
+        if (j >= f + largo - 2 && (i + j) % 2) a *= 0.45;                          // la orilla de abajo, tramada
+      } else continue;
+      if (x - xl < 1 || xr - x < 1) a *= 0.55;
+      a = Math.round(a * fuerza * 20) / 20;
+      const o = (j * W + i) * 4;
+      d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = Math.round(255 * a);
+    }
+    ctx.putImageData(img, 0, 0);
+    return `url("${cv.toDataURL()}")`;
+  };
+  const pc = (v) => ((v / W) * 100).toFixed(1) + "%";
+  const r = { dia: hacer([255, 250, 222], 1), tarde: hacer([255, 186, 126], 1.0), noche: hacer([176, 196, 255], 0.55),
+    forma: `polygon(${pc(gl)} 0, ${pc(gr)} 0, ${pc(gr + Hh * pend)} 100%, ${pc(gl + Hh * pend)} 100%)` };
+  RAYOS.set(k, r);
+  if (RAYOS.size > 40) RAYOS.delete(RAYOS.keys().next().value);
+  return r;
+}

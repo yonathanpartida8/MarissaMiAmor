@@ -1246,6 +1246,13 @@ body.ca-escribiendo .jt-nav { display: none; }
 /* (La zona que se quedaba iluminada de noche: el tinte cálido de la noche y el rayo de la ventana. Ya no.) */
 .ca-mundo.noche .ca-ambiente:not(.jardin):not(.terraza) { background-color: rgba(120, 110, 200, .12); }
 .ca-mundo.noche .ca-rayo { display: none; }
+/* (Fase 96) El sol de la ventana en pixel (el haz y su charco con la cruz), y de noche la luz de la luna. */
+.ca-rayo.px { width: 200%; background: var(--rayo-dia) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; }
+.ca-mundo.tarde .ca-rayo.px { background-image: var(--rayo-tarde); }
+.ca-mundo.noche .ca-rayo.px { display: block; opacity: 1; background-image: var(--rayo-noche); }
+.ca-mundo.noche .ca-rayo.px .ca-polvito { opacity: .35; }
+.ca-mundo.lluvia .ca-rayo.px { opacity: .25; }
+.ca-obj.ventana.e-cerrada .ca-rayo.px { opacity: .16; }
 /* Sombras de los muebles: hacia el lado contrario de la luz más cercana, en escalones de pixel. */
 .ca.fx1 .ca-obj.capa-piso::after { translate: var(--osx, 0px) 0; scale: var(--oss, 1) 1; transition: translate .8s, scale .8s;
   background: radial-gradient(closest-side, rgba(70, 34, 60, .3) 0 45%, rgba(70, 34, 60, .18) 45% 72%, rgba(70, 34, 60, .08) 72% 100%, transparent 100%); }
