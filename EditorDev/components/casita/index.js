@@ -87,6 +87,8 @@ const zMascota = (y) => Math.round(y) + 1;   // (Fase 61: por hondura, como todo
 const hondoTapa = (r) => (r.n?.classList.contains("v34") ? Math.max(0, (r.tapa34 || hondura(r.d) * ELEV_GIRO) - 6) : 0);
 const puedeSubir = (d) => d.capa === "piso" && d.h <= 120 && d.tope == null && !d.topes && !d.superficie;
 // (Fase 64) Lo que no se rompe al caer (es suavecito o está vivo) y qué tanto se daña según de qué tan alto cayó.
+/** (Fase 97) Lo que tiene vidrio (y dónde está su vidrio en el dibujo: arriba, a los lados, abajo). */
+const VIDRIOS = { ventana: "27% 30% 32%", espejo: "10% 14% 16%", espejo_redondo: "16%", espejo_sol: "26%", tele: "12% 10% 36%", pecera: "20% 10% 14%" };
 const blando = (d) => !!d.mascota || d.capa === "alfombra" || /cojin|peluche|puff|osito|almohada|globo|cobija|fuerte|flores|arbusto|arbol|tapete|hamaca|cama|pasto/.test(d.k);
 const danoPor = (alto) => (alto > 400 ? 3 : alto > 210 ? 2 : alto > 90 ? 1 : 0);
 const enPared = (o, d) => d.capa === "pared" && !o.e?.tirado;
@@ -1159,6 +1161,8 @@ export class Casita {
     if (d.codigo) queueMicrotask(() => this._codigoClases(r));
     // La luz del sol que entra por la ventana (con su polvito) y el brillo de las lámparas de noche.
     if (d.rayo) n.prepend(el("i.ca-rayo", {}, [el("i.ca-polvito")]));
+    // (Fase 97) Los reflejos del vidrio: un destello que cruza de vez en cuando (ventana, espejos, tele, pecera).
+    if (VIDRIOS[d.k]) n.append(el("i.ca-vidrio", { style: { "--vi": VIDRIOS[d.k], "--vd": (-Math.random() * 9).toFixed(2) + "s", "--vt": (8 + Math.random() * 5).toFixed(1) + "s" } }));
     if (d.brilla) { r.glow = el("i.ca-brillo", { style: { width: d.brilla.r * 2 + "px", height: d.brilla.r * 2 + "px", "--c": d.brilla.c || "#ffd68c" } }); this.mundo.append(r.glow); }
     this.mundo.append(n);
     if (d.k === "reloj") this._ponerReloj(n);
@@ -1605,16 +1609,20 @@ export class Casita {
   _monito(quien, ropa, nombre, gx) {
     const cuerpo = el("div.ca-mono-cuerpo", { html: monitoSVG(ropa) });
     const llevaN = el("i.ca-lleva", { hidden: "" });
-    const flip = el("div.ca-mono-flip", {}, [cuerpo, llevaN]);
+    // (Fase 97) Su reflejo en el piso brillante (madera, mosaico): el mismo dibujo de cabeza, con sus mismas animaciones.
+    const reflejo = el("div.ca-mono-reflejo", { "aria-hidden": "true", html: cuerpo.innerHTML });
+    const flip = el("div.ca-mono-flip", {}, [reflejo, cuerpo, llevaN]);
     const caja = el("div.ca-mono-caja", {}, [flip]);
     const globo = el("div.ca-globo", { hidden: "" });
     const globos = el("div.ca-globos", { "aria-live": "polite" });
     const nombreN = el("span.ca-mono-nombre", { text: nombre });
     const n = el("div.ca-monito." + quien, { role: "img", "aria-label": nombre, style: { left: gx + "px", top: SUELO + "px", zIndex: zMono(SUELO) } }, [caja, globo, globos, nombreN]);
     n.style.left = proyectar(gx, SUELO).x.toFixed(1) + "px";
-    return { quien, n, caja, cuerpo, llevaN, globo, globos, nombreN, gx, y: SUELO, prof: SUELO, ropa: { ...ropa }, accion: "", mueble: "", lleva: "", mira: 1, orden: 0, t: 0, evAt: 0, dt: 0 };
+    return { quien, n, caja, cuerpo, reflejo, llevaN, globo, globos, nombreN, gx, y: SUELO, prof: SUELO, ropa: { ...ropa }, accion: "", mueble: "", lleva: "", mira: 1, orden: 0, t: 0, evAt: 0, dt: 0 };
   }
-  _vestirMono(m, ropa) { m.ropa = { ...m.ropa, ...ropa }; m.cuerpo.innerHTML = monitoSVG(m.ropa); if (m.lleva) this._ponerLleva(m, m.lleva); if (m._3d) this._sentar3d(m, m._3d.r, m._3d.jx, true); }
+  _vestirMono(m, ropa) { m.ropa = { ...m.ropa, ...ropa }; m.cuerpo.innerHTML = monitoSVG(m.ropa); if (m.lleva) this._ponerLleva(m, m.lleva); this._reflejar(m); if (m._3d) this._sentar3d(m, m._3d.r, m._3d.jx, true); }
+  /** (Fase 97) El reflejo se pone al día (ropa nueva o lo que trae en la mano). */
+  _reflejar(m) { if (m?.reflejo && m.cuerpo) m.reflejo.innerHTML = m.cuerpo.innerHTML; }
   /** 2.5D: más atrás (y chica) se ve un poquito más chiquito; adelante, normal. */
   _prof(m, y = m.y, gx = m.gx) {
     const c = enCuarto(gx).c;
@@ -1625,6 +1633,9 @@ export class Casita {
     const v = this._vista(gx, y, lim(prof, PISO, H));
     m.n.style.left = v.x.toFixed(1) + "px"; m.n.style.top = v.y.toFixed(1) + "px";
     m.prof = prof; this._prof(m, prof, gx);
+    // (Fase 97) En piso brillante (madera, mosaico, duela) se refleja.
+    const cR = enCuarto(gx).c, cuR = cuarto(cR), pisoR = this.cfgCuarto?.(cR)?.piso || cuR.piso || "";
+    m.n.classList.toggle("refleja", !cuR.afuera && /madera|clara|mosaico|duela/.test(pisoR));
   }
   /** Voltear: al instante, con un saltito (antes giraba como hoja de papel). */
   _mirar(m, lado) {
@@ -2075,6 +2086,7 @@ export class Casita {
   }
   /** (Fase 58) Lo que carga va dentro de su mano (en el brazo del dibujo), así se mueve con él. */
   _ponerLleva(m, cosa) {
+    queueMicrotask(() => this._reflejar(m));
     m.lleva = COSAS_MANO[cosa] ? cosa : "";
     m.llevaN.hidden = true;
     const mano = m.cuerpo.querySelector(".ca-mano-cosa"), largo = m.cuerpo.querySelector(".ca-mano-larga"), L = COSAS_MANO[m.lleva]?.larga, dL = CATALOGO[L];

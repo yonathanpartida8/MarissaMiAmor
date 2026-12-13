@@ -82,10 +82,12 @@ function contorno(capas, k = 0.42, sin = null) {
   const todo = new Map();
   for (const L of capas) for (const [key, v] of L.m) todo.set(key, v);
   const o = new Capa(capas[0]?.f || 1);
+  // (Fase 97) Contorno con luz («selout»): arriba y a la izquierda (de donde viene la luz) un poco más clarito; abajo y
+  // a la derecha, más hondo. Así la orilla también tiene volumen, como en el pixel art hecho a mano.
   for (const [, [c, r, col]] of todo) for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     const k2 = Capa.k(c + dc, r + dr);
     // (Fase 96) `sin`: lo que ya está pintado debajo (el pelo que cae no se marca encima de la nuca).
-    if (!todo.has(k2) && !o.m.has(k2) && !(sin && sin.m.has(k2))) o.pon(c + dc, r + dr, osc(col, k));
+    if (!todo.has(k2) && !o.m.has(k2) && !(sin && sin.m.has(k2))) o.pon(c + dc, r + dr, osc(col, dr < 0 || dc < 0 ? Math.min(0.62, k + 0.16) : Math.max(0.3, k - 0.06)));
   }
   return o;
 }

@@ -1710,6 +1710,34 @@ están el librito, el editor (`/EditorDev/`), la casita y el servidor (`/api/…
 - **El sol de la ventana en pixel**: un haz tenue sobre la pared y el charco de luz en el piso con la sombrita de la
   cruz, en escalones y tramado; naranja en la tarde y luz de luna de noche.
 
+### Fase 97: tamaño real de los objetos de código, sin flotado, 3D con los gráficos de siempre y más resolución
+
+- **Sin flotado**: el monito ya no se desliza de lado ni se mece cuando está quieto (se quitaron el «respiro», el
+  vaivén del peso y el del pecho). Quieto sólo parpadea y mueve los ojitos un pixel de vez en cuando; el pelo se
+  mueve apenas al caminar.
+- **Cada objeto de código mide lo que debe**: la tabla `ALTOS` de `codigo-nombres.js` dice qué tan alto es cada cosa
+  según su nombre (un lavadero o lavamanos ~128 px y con su llave y espejo ~188, una lavadora 124, un refri 216, una
+  tele 140, una cama 136, una taza o florecita chiquitas…) y el ancho sale de su dibujo. `herramientas/objetos-codigo.mjs`
+  la aplica al armar el índice (`altoDado`, `altoConTodo`); si el dibujo resulta más alto que ancho se usa el alto
+  completo.
+- **El 3D es la misma casita con otra cámara**: el monito en el 3D es su mismo dibujo (el SVG animado: camina,
+  parpadea, se viste igual), visto de frente, de lado o de espaldas según hacia dónde camine y hacia dónde mire la
+  cámara; y los objetos de código siguen vivos (su página aislada corre adentro: tocar la lavadora la prende, tocar
+  el lavamanos le abre el agua, y al girar la cámara se usa la vista de ese lado). Por dentro el 3D se pinta en capas
+  (canvas) y lo vivo va entre ellas, así lo de adelante tapa lo de atrás. Hasta 3 objetos vivos a la vez.
+- **Más resolución en los muebles**: el dibujo final de cada mueble se pasa al doble con Scale2x (orillas redondas,
+  sin perder el pixel) y con un contorno más delgado. Las vistas guardadas se rehacen solas (versión de vistas 97).
+- **Contorno con luz** (monitos y muebles): la orilla de arriba/izquierda es más clara y la de abajo/derecha más
+  oscura, como en el pixel art a mano.
+- **Reflejos**: en piso de madera, madera clara, mosaico o duela el monito se refleja de cabeza y se apaga en
+  escalones (desde «Equilibrado»; en Ultra ya no sale el reflejo viejo encima). La ventana, la tele, los espejos y
+  la pecera tienen un destello que cruza su vidrio de vez en cuando.
+- **Rayos de sol más bonitos**: el haz entra por los dos vidrios (con la sombra del marco), trae dos rayitas más
+  brillantes, se apaga tramado y en el piso deja los cuatro vidrios con la cruz y el centro más calientito; dorado de
+  día, naranja en la tarde y luz de luna de noche. Se corrigió que de tarde/noche la imagen se repetía por la pared.
+- **Posprocesado de color** (desde «Calidad»): una capa de color suave sobre el mundo (cálida de día, dorada en la
+  tarde, azulada de noche; más suave mientras acomodas).
+
 ## Cómo está hecho
 
 ```

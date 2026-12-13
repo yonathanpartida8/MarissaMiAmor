@@ -1248,12 +1248,37 @@ body.ca-escribiendo .jt-nav { display: none; }
 .ca-mundo.noche .ca-ambiente:not(.jardin):not(.terraza) { background-color: rgba(120, 110, 200, .12); }
 .ca-mundo.noche .ca-rayo { display: none; }
 /* (Fase 96) El sol de la ventana en pixel (el haz y su charco con la cruz), y de noche la luz de la luna. */
-.ca-rayo.px { width: 200%; background: var(--rayo-dia) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; }
-.ca-mundo.tarde .ca-rayo.px { background-image: var(--rayo-tarde); }
-.ca-mundo.noche .ca-rayo.px { display: block; opacity: 1; background-image: var(--rayo-noche); }
+/* (El «background» completo en cada hora: el de la tarde/noche de arriba reiniciaba el tamaño y la imagen se repetía.) */
+.ca-mundo .ca-rayo.px { width: 200%; background: var(--rayo-dia) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; }
+.ca-mundo.tarde .ca-rayo.px { background: var(--rayo-tarde) 0 0 / 100% 100% no-repeat; }
+.ca-mundo.noche .ca-rayo.px { display: block; opacity: 1; background: var(--rayo-noche) 0 0 / 100% 100% no-repeat; }
 .ca-mundo.noche .ca-rayo.px .ca-polvito { opacity: .35; }
 .ca-mundo.lluvia .ca-rayo.px { opacity: .25; }
 .ca-obj.ventana.e-cerrada .ca-rayo.px { opacity: .16; }
+/* (Fase 97) El sol respira despacito (como cuando pasa una nubecita). */
+.ca.fx2 .ca-rayo.px { animation: caRayoVive 11s ease-in-out infinite; }
+@keyframes caRayoVive { 0%, 100% { opacity: 1; } 40% { opacity: .82; } 55% { opacity: .9; } }
+/* (Fase 97) El reflejo del monito en el piso brillante (madera, mosaico, duela): de cabeza, tenue, y se apaga en
+   escalones (pixel). Sólo parado o caminando, y desde «Equilibrado». */
+.ca-mono-reflejo { display: none; position: absolute; inset: 0; pointer-events: none; transform: scaleY(-1); transform-origin: 50% 97.6%; opacity: .46;
+  filter: saturate(.8) brightness(1.06);
+  -webkit-mask-image: linear-gradient(to top, #000 0 12%, rgba(0, 0, 0, .74) 12% 21%, rgba(0, 0, 0, .5) 21% 30%, rgba(0, 0, 0, .28) 30% 39%, rgba(0, 0, 0, .12) 39% 46%, transparent 46%);
+  mask-image: linear-gradient(to top, #000 0 12%, rgba(0, 0, 0, .74) 12% 21%, rgba(0, 0, 0, .5) 21% 30%, rgba(0, 0, 0, .28) 30% 39%, rgba(0, 0, 0, .12) 39% 46%, transparent 46%); }
+.ca-mono-reflejo svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.ca-mono-reflejo :is(.ca-sombra, .ca-contacto) { display: none; }
+.ca.fx2 .ca-monito.refleja .ca-mono-reflejo { display: block; }
+.ca-monito:is(.sentado, .dormido, .banando, .columpio, .cargado, .duchando, .entra) .ca-mono-reflejo { display: none !important; }
+.ca-mundo.noche .ca-mono-reflejo { opacity: .3; }
+/* En Ultra ya no se usa el reflejo viejo (box-reflect) cuando está este: si no, salían dos. */
+.ca.fx4 .ca-monito.refleja .ca-mono-flip { -webkit-box-reflect: unset; }
+/* (Fase 97) Los reflejos del vidrio: un destello en dos rayitas que cruza de vez en cuando. */
+.ca-obj .ca-vidrio { position: absolute; inset: var(--vi, 14%); overflow: hidden; pointer-events: none; z-index: 3; }
+.ca-obj .ca-vidrio::before { content: ""; position: absolute; top: -30%; bottom: -30%; left: -70%; width: 34%; transform: skewX(-24deg);
+  background: linear-gradient(90deg, transparent 0 18%, rgba(255, 255, 255, .58) 18% 34%, transparent 34% 52%, rgba(255, 255, 255, .34) 52% 62%, transparent 62%);
+  animation: caDestelloVidrio var(--vt, 9s) steps(18, end) var(--vd, 0s) infinite; }
+@keyframes caDestelloVidrio { 0%, 76% { translate: 0 0; opacity: 0; } 78% { opacity: 1; } 96% { translate: 560% 0; opacity: 1; } 100% { translate: 600% 0; opacity: 0; } }
+.ca:not(.fx2) .ca-obj .ca-vidrio, .ca-obj.girado .ca-vidrio, .ca-obj.e-cerrada .ca-vidrio { display: none; }
+.ca-mundo.noche .ca-obj .ca-vidrio { opacity: .45; }
 /* Sombras de los muebles: hacia el lado contrario de la luz más cercana, en escalones de pixel. */
 .ca.fx1 .ca-obj.capa-piso::after { translate: var(--osx, 0px) 0; scale: var(--oss, 1) 1; transition: translate .8s, scale .8s;
   background: radial-gradient(closest-side, rgba(70, 34, 60, .3) 0 45%, rgba(70, 34, 60, .18) 45% 72%, rgba(70, 34, 60, .08) 72% 100%, transparent 100%); }
@@ -2315,3 +2340,12 @@ html.ca-abierta .jt-capa, html.ca-abierta .jt-capa > .jt-secpanel { background: 
 .ca-ver-b:active { transform: scale(.96); }
 @keyframes caVerEntra { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .ca-ver-cod { animation: none; } }
+
+/* ═══ (Fase 97) POSPROCESADO: la «corrección de color» del cuarto según la hora (como en una película): de día un poquito
+   más cálido y con más contraste, en la tarde dorado y de noche azulito. Una sola capa con mezcla suave (soft-light),
+   debajo de la luz y de lo que arrastras; sólo en «Calidad» y «Ultra calidad». ═══ */
+.ca.fx3 .ca-mundo::after { content: ""; position: absolute; left: 0; right: 0; top: -420px; bottom: -240px; z-index: 4999; pointer-events: none; mix-blend-mode: soft-light; transition: background 1.6s ease;
+  background: linear-gradient(180deg, rgba(255, 238, 214, .26), rgba(255, 214, 196, .14)); }
+.ca.fx3 .ca-mundo.tarde::after { background: linear-gradient(180deg, rgba(255, 150, 70, .36), rgba(255, 112, 92, .2)); }
+.ca.fx3 .ca-mundo.noche::after { background: linear-gradient(180deg, rgba(70, 84, 196, .32), rgba(36, 36, 120, .22)); }
+.ca.fx3.editando .ca-mundo::after { opacity: .5; }

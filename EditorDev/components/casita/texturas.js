@@ -914,34 +914,44 @@ export function texPuerta(color = "#f2b1c6") {
  */
 const RAYOS = new Map();
 export function rayoVentana(w, yf) {
-  const W = Math.max(8, Math.round((w * 2) / 4)), Hh = 75, f = Math.max(2, Math.min(70, Math.round(yf / 4))), k = W + "|" + f;
+  const W = Math.max(8, Math.round((w * 2) / 4)), Hh = 75, f = Math.max(2, Math.min(70, Math.round(yf / 4))), k = W + "|" + f + "|97b";
   if (RAYOS.has(k)) return RAYOS.get(k);
   const gl = (w * 0.06) / 4, gr = (w * 0.86) / 4, pend = 0.36, largo = Math.max(8, Math.round((w * 0.55) / 4));
-  const hacer = (col, fuerza) => {
+  // (Fase 97) Más bonito: el haz entra por los dos vidrios (con la sombra del marco de en medio), con dos rayitas más
+  // brillantes a lo largo, se apaga tramado hacia abajo; en el piso, los cuatro vidrios con la cruz, un centro más
+  // caliente y la orilla tramada.
+  const hacer = (col, fuerza, centro) => {
     const cv = document.createElement("canvas");
     cv.width = W; cv.height = Hh;
     const ctx = cv.getContext("2d"), img = ctx.createImageData(W, Hh), d = img.data;
     for (let j = 0; j < Hh; j++) for (let i = 0; i < W; i++) {
       const xl = gl + j * pend, xr = gr + j * pend, x = i + 0.5;
       if (x < xl || x > xr) continue;
-      let a;
-      if (j < f) { const t = j / f; a = 0.26 - t * 0.12; if (t > 0.55 && (i + j) % 2) a *= 0.6; }
-      else if (j < f + largo) {
-        const t = (j - f) / largo, mx = (xl + xr) / 2, my = f + largo / 2;
-        a = 0.62 - t * 0.26;
-        if (Math.abs(x - mx) < 0.9 || Math.abs(j + 0.5 - my) < 0.7) a *= 0.5;    // la cruz de la ventana
-        if (j >= f + largo - 2 && (i + j) % 2) a *= 0.45;                          // la orilla de abajo, tramada
+      const u = (x - xl) / Math.max(1, xr - xl), tablero = (i + j) % 2;
+      let a, c = col;
+      if (j < f) {
+        const t = j / f;
+        a = 0.34 - t * 0.16;
+        if (Math.abs(u - 0.5) < 0.05) a *= 0.4;                                   // el marco de en medio
+        else if (Math.abs(u - 0.22) < 0.035 || Math.abs(u - 0.74) < 0.035) a += 0.07; // las rayitas de luz
+        if (t > 0.5 && tablero) a *= 0.55;                                       // se apaga tramado
+      } else if (j < f + largo) {
+        const t = (j - f) / largo, v = t;
+        a = 0.72 - t * 0.26;
+        if (Math.abs(u - 0.5) < 0.05 || Math.abs(v - 0.5) < 0.06) a *= 0.46;   // la cruz de la ventana
+        else if (u > 0.2 && u < 0.8 && v > 0.15 && v < 0.85) { a += 0.06; c = centro; }   // el centro, más calientito
+        if ((u < 0.07 || u > 0.93 || v > 0.9) && tablero) a *= 0.4;              // la orilla tramada
       } else continue;
-      if (x - xl < 1 || xr - x < 1) a *= 0.55;
-      a = Math.round(a * fuerza * 20) / 20;
+      if (x - xl < 1 || xr - x < 1) a *= 0.6;
+      a = Math.round(Math.max(0, a) * fuerza * 20) / 20;
       const o = (j * W + i) * 4;
-      d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = Math.round(255 * a);
+      d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = Math.round(255 * Math.min(1, a));
     }
     ctx.putImageData(img, 0, 0);
     return `url("${cv.toDataURL()}")`;
   };
   const pc = (v) => ((v / W) * 100).toFixed(1) + "%";
-  const r = { dia: hacer([255, 250, 222], 1), tarde: hacer([255, 186, 126], 1.0), noche: hacer([176, 196, 255], 0.55),
+  const r = { dia: hacer([255, 242, 196], 1, [255, 232, 164]), tarde: hacer([255, 186, 126], 1.0, [255, 160, 96]), noche: hacer([176, 196, 255], 0.55, [200, 214, 255]),
     forma: `polygon(${pc(gl)} 0, ${pc(gr)} 0, ${pc(gr + Hh * pend)} 100%, ${pc(gl + Hh * pend)} 100%)` };
   RAYOS.set(k, r);
   if (RAYOS.size > 40) RAYOS.delete(RAYOS.keys().next().value);

@@ -1194,7 +1194,7 @@ export class Vista3D {
     else if (m.n?.classList.contains("lado")) yaw = (m.mira || 1) * 90;
     else yaw = 0;
     const psi = norm(yaw + TQ), dir = psi < 45 || psi >= 315 ? "" : psi < 135 ? " lado" : psi < 225 ? " atras" : " lado izq";
-    const cls = (m.n?.className || "ca-monito").replace(/\b(lado|izq|atras|entra|sel)\b/g, " ").replace(/\s+/g, " ").trim() + " m3d" + dir;
+    const cls = (m.n?.className || "ca-monito").replace(/\b(lado|izq|atras|entra|sel|refleja)\b/g, " ").replace(/\s+/g, " ").trim() + " m3d" + dir;
     if (cls !== D.cls) { D.n.className = cls; D.cls = cls; }
     const C = this._cam, kc = C.k / this.dpr;
     D.n.style.left = ((C.ox + p[0] * C.k) / this.dpr).toFixed(1) + "px";

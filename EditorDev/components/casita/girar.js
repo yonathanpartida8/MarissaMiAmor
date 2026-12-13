@@ -25,7 +25,7 @@ const PX = 4, ELEV = 0.36, CACHE = new Map(), PEND = new Map(), PODADO = new Map
  * (IndexedDB). La siguiente vez que abres el juego (y las miniaturas de «Acomodar») salen al instante, sin pasar por el
  * dibujo liso ni aparecer de a poquito. Si cambia la forma de dibujar, cambia VER_VISTAS y se hacen de nuevo.
  */
-const VER_VISTAS = "78", BD_VISTAS = "casita-vistas";
+const VER_VISTAS = "97", BD_VISTAS = "casita-vistas";
 let BD = null;
 const abrirBD = () => new Promise((ok) => {
   try {
@@ -194,16 +194,62 @@ function paleta(out, n) {
 }
 /** El contorno pixel por fuera (del color de junto, mucho más oscuro), igual de frente y girado. */
 function contornar(src, cw, ch, sinContorno) {
-  const OW2 = cw + 2, OH2 = ch + 2, o2 = new Uint8ClampedArray(OW2 * OH2 * 4), en = (i, j) => i >= 0 && j >= 0 && i < cw && j < ch && src[(j * cw + i) * 4 + 3] === 255;
+  const OW2 = cw + 2, OH2 = ch + 2, o2 = new Uint8ClampedArray(OW2 * OH2 * 4), marca = new Uint8Array(OW2 * OH2), en = (i, j) => i >= 0 && j >= 0 && i < cw && j < ch && src[(j * cw + i) * 4 + 3] === 255;
   for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) { const a = (j * cw + i) * 4, b = ((j + 1) * OW2 + i + 1) * 4; for (let q = 0; q < 4; q++) o2[b + q] = src[a + q]; }
   if (!sinContorno) for (let j = -1; j <= ch; j++) for (let i = -1; i <= cw; i++) {
     if (en(i, j)) continue;
-    const v = [[i - 1, j], [i + 1, j], [i, j - 1], [i, j + 1]].find(([a, b]) => en(a, b));
+    const v = [[i, j + 1], [i + 1, j], [i - 1, j], [i, j - 1]].find(([a, b]) => en(a, b));
     if (!v) continue;
-    const a = (v[1] * cw + v[0]) * 4, b = ((j + 1) * OW2 + i + 1) * 4;
-    o2[b] = src[a] * 0.42; o2[b + 1] = src[a + 1] * 0.41; o2[b + 2] = src[a + 2] * 0.42 + 23; o2[b + 3] = 255;
+    // (Fase 97) Contorno con luz: arriba y a la izquierda (lo que mira a la luz) más clarito; abajo y a la derecha, hondo.
+    const a = (v[1] * cw + v[0]) * 4, b = ((j + 1) * OW2 + i + 1) * 4, luz = v[1] > j || v[0] > i, kk = luz ? 0.55 : 0.38;
+    o2[b] = src[a] * kk; o2[b + 1] = src[a + 1] * (kk - 0.01); o2[b + 2] = src[a + 2] * kk + 23; o2[b + 3] = 255;
+    marca[(j + 1) * OW2 + i + 1] = 1;
   }
-  return { o2, OW2, OH2 };
+  return { o2, OW2, OH2, marca };
+}
+
+/**
+ * (Fase 97) MÁS RESOLUCIÓN, SIN DEJAR DE SER PIXEL: la imagen ya terminada (con su contorno y su sombrita) pasa a la
+ * rejilla fina del doble con Scale2x (las orillas en diagonal salen redonditas, nada se emborrona) y el contorno queda
+ * delgadito (donde toca lo de adentro, se vuelve del color de lo de adentro). Mide lo mismo en el mundo: sólo tiene el
+ * doble de cuadritos (como los monitos).
+ */
+function afinar(o2, W, H, marca) {
+  const W2 = W * 2, H2 = H * 2, px = new Uint32Array(o2.buffer.slice(0)), out = new Uint32Array(W2 * H2), m2 = new Uint8Array(W2 * H2);
+  const en = (i, j) => (i < 0 || j < 0 || i >= W || j >= H ? 0 : px[j * W + i]);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const P = en(i, j), A = en(i, j - 1), B = en(i + 1, j), C = en(i - 1, j), D = en(i, j + 1);
+    let e1 = P, e2 = P, e3 = P, e4 = P;
+    if (C === A && C !== D && A !== B) e1 = A;
+    if (A === B && A !== C && B !== D) e2 = B;
+    if (D === C && D !== B && C !== A) e3 = C;
+    if (B === D && B !== A && D !== C) e4 = D;
+    const q = j * 2 * W2 + i * 2, mk = marca ? marca[j * W + i] : 0;
+    out[q] = e1; out[q + 1] = e2; out[q + W2] = e3; out[q + W2 + 1] = e4;
+    if (mk) { m2[q] = m2[q + 1] = m2[q + W2] = m2[q + W2 + 1] = 1; }
+  }
+  // El contorno, delgadito: lo que de él toca lo de adentro (y no lo de afuera) toma el color de adentro.
+  if (marca) {
+    const a = (v) => v >>> 24, sal = new Uint32Array(out);
+    for (let j = 0; j < H2; j++) for (let i = 0; i < W2; i++) {
+      const q = j * W2 + i;
+      if (!m2[q] || a(out[q]) !== 255) continue;
+      let dentro = 0, fuera = false;
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const x = i + di, y = j + dj;
+        if (x < 0 || y < 0 || x >= W2 || y >= H2) { fuera = true; continue; }
+        const r = y * W2 + x, v = out[r];
+        if (a(v) < 255 && !m2[r]) fuera = true;
+        else if (!m2[r] && a(v) === 255 && !dentro) dentro = v;
+      }
+      if (dentro && !fuera) sal[q] = dentro;
+    }
+    out.set(sal);
+  }
+  const cv = document.createElement("canvas");
+  cv.width = W2; cv.height = H2;
+  cv.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(out.buffer), W2, H2), 0, 0);
+  return cv;
 }
 
 /** La vista girada: { url, w, h, ax, ay, vivo, matriz, frente } en el mundo (ax, ay = el centro de su base), o
@@ -458,7 +504,7 @@ export function vistaGirada(d, e, C, g) {
         if ((arriba && arriba !== f && arriba === 5 && f !== 5) || (!torno && izqF && izqF !== f && f !== 5 && izqF !== 5 && Math.abs(zb[q] - zb[q - 1]) < 3)) { out[q * 4] *= 0.86; out[q * 4 + 1] *= 0.84; out[q * 4 + 2] = out[q * 4 + 2] * 0.88 + 6; }
       }
       // El contorno (el mismo de frente).
-      const { o2, OW2, OH2 } = contornar(out, OW, OH, d.sinContorno);
+      const { o2, OW2, OH2, marca } = contornar(out, OW, OH, d.sinContorno);
       // La sombrita en el piso, con la forma de su base girada (pixel, con la orilla tramada), debajo de todo.
       {
         let ub0 = W, ub1 = -1; const banda = Math.max(1, Math.round(H * 0.14));
@@ -487,8 +533,8 @@ export function vistaGirada(d, e, C, g) {
           }
         }
       }
-      const oc = document.createElement("canvas"); oc.width = OW2; oc.height = OH2;
-      oc.getContext("2d").putImageData(new ImageData(o2, OW2, OH2), 0, 0);
+      // (Fase 97) Al doble de resolución (mide lo mismo en el mundo).
+      const oc = afinar(o2, OW2, OH2, marca);
       // (Con el contorno la imagen creció un cuadrito por lado: todo se recorre uno.)
       const X0 = x0 - 1, Y0 = y0 - 1;
       const [AX, AY] = P(cu, H, cz);
@@ -590,9 +636,8 @@ export function vistaPlana(d, e, C) {
     try {
       const { cw, ch, out } = await rejilla(d, partes.quieto);
       // (Fase 69) Lo delicado (un cable, una guirnalda) no lleva contorno: se vería gordo.
-      const { o2, OW2, OH2 } = contornar(out, cw, ch, d.sinContorno);
-      const cv = document.createElement("canvas"); cv.width = OW2; cv.height = OH2;
-      cv.getContext("2d").putImageData(new ImageData(o2, OW2, OH2), 0, 0);
+      const { o2, OW2, OH2, marca } = contornar(out, cw, ch, d.sinContorno);
+      const cv = afinar(o2, OW2, OH2, marca);   // (Fase 97: al doble de resolución)
       const r = { url: cv.toDataURL(), w: OW2 * PX, h: OH2 * PX };
       CACHE.set(clave, r); recordar(clave, r);
       if (CACHE.size > 700) CACHE.delete(CACHE.keys().next().value);
