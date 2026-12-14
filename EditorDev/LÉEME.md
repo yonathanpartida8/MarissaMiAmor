@@ -1760,6 +1760,25 @@ están el librito, el editor (`/EditorDev/`), la casita y el servidor (`/api/…
 - **Sofá Chesterfield** (243 × 124, 3 plazas) y **Aire acondicionado** (en la pared, 120 × 40, por su nombre: la
   tabla `ALTOS` ya sabe de «aire acondicionado / minisplit» y lo cuelga). Los nombres ya no dicen «Pixel Art 4D».
 
+### Fase 99: todo se ve bien al sentarte y al cambiar de vista, y muebles más bonitos
+
+- **Sentado en un objeto de código (el sofá) desde cualquier lado**: en el 3D el monito sentado ya no sale «parado» a un
+  lado del sofá: se ve desde donde está la cámara (de frente, de perfil o de espaldas), su lugar gira con el mueble, y
+  de lado o por detrás el sofá va enfrente (el respaldo y el descansabrazos lo tapan; sólo asoma la cabeza). En la
+  casita igual: con el sofá girado, el monito queda detrás de su respaldo; de frente, encima del asiento.
+- **Lo de atrás de un objeto vivo ya no desaparece**: un filtro de color (el tono de la tarde o de la noche, el brillo,
+  la sombra al cargarlo) sobre el marco de un objeto de código hacía que el navegador lo dibujara como si tapara todo
+  lo de atrás (el tocadiscos, el monito detrás del sofá). Ya no se le pone filtro al marco: su tono de tarde y de noche
+  va adentro de su página (`data-hora`), y lo que está prendido y alumbra no se oscurece.
+- **Gabinetes cerrados en el 3D**: el fregadero y las barras salían en el 3D con lo de adentro (todo oscuro, como
+  abiertos); ahora se ven con sus puertas verdes, y lo de adentro sólo si los abres.
+- **Tina nueva**: borde enrollado con brillo, panza con volumen y reflejo, franja con corazón, patas de garra de latón
+  y un patito de hule en la orilla.
+- **Silla del comedor con fondo de verdad** (58 en vez de 32): de lado ya no es una tira, se ve el respaldo atrás, el
+  asiento y las patas. En una casita nueva, las sillas ya nacen viendo a la mesa (y el monito se sienta viendo a la
+  mesa). En tu casita puedes girarlas en «Acomodar».
+- Las vistas guardadas se rehacen solas (versión de vistas 99).
+
 ## Cómo está hecho
 
 ```

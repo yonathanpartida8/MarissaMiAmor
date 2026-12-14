@@ -379,6 +379,7 @@ export const MUEBLES81 = {
   bote_basura: () => pix({ filas: bote(), capas: TAPA_BOTE, torno: true }),
   consola: (viejo) => conVivo({ filas: consola(), hondo: 64, forma: "caja", perfil: [[0, 84, 0.2, 0.8]] }, viejo.arte),
   puff: () => pix({ filas: puff(), tapa: tapaPuff, torno: true, hondo: 84 }),
-  silla: () => pix({ filas: silla() }),
+  // (Fase 99) Con fondo de silla de verdad (antes 32: de lado se veía como una tira).
+  silla: () => pix({ filas: silla(), hondo: 58 }),
   inodoro: () => pix({ filas: excusado(), perfil: [[0, 48, 0.62, 1], [48, 68, 0, 1]] }),
 };
