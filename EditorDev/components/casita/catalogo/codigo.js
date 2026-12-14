@@ -72,7 +72,7 @@ addEventListener("message",function(ev){var m=ev.data||{};if(ev.source!==P)retur
 if(m.casita==="foto")foto(m.id,m.giro);
 else if(m.casita==="puntero")puntero(m);
 else if(m.casita==="accion"){var ac=api();if(ac&&ciclo(ac)){try{(typeof ac.isRunning==="function"&&ac.isRunning())?ac.stop():ac.start()}catch(e){}}}
-else if(m.casita==="estado"){H.setAttribute("data-on",m.on?"si":"no");H.setAttribute("data-noche",m.noche?"si":"no");if(m.toque){H.setAttribute("data-toque","");clearTimeout(t0);t0=setTimeout(function(){H.removeAttribute("data-toque")},450);if(!api())tocar();}
+else if(m.casita==="estado"){H.setAttribute("data-on",m.on?"si":"no");H.setAttribute("data-noche",m.noche?"si":"no");H.setAttribute("data-hora",m.hora==="noche"||m.hora==="tarde"?m.hora:"dia");if(m.toque){H.setAttribute("data-toque","");clearTimeout(t0);t0=setTimeout(function(){H.removeAttribute("data-toque")},450);if(!api())tocar();}
 var a=api();if(a){
 try{if(typeof m.on==="boolean"&&m.on!==prendido){if(fn(a,"setPower")&&!fn(a,"on")&&!fn(a,"toggle")){a.setPower(m.on)}else{var ya=typeof a.isOn==="function"?!!a.isOn():prendido;if(ya!==m.on){if(m.on&&typeof a.on==="function")a.on();else if(!m.on&&typeof a.off==="function")a.off();else if(typeof a.toggle==="function")a.toggle();}}prendido=m.on}}catch(e){}
 try{if(typeof m.color==="string"&&/^#[0-9a-f]{6}$/i.test(m.color)&&m.color!==color&&fn(a,"setColor")){a.setColor(m.color);color=m.color}}catch(e){}
@@ -96,7 +96,7 @@ if(document.readyState==="complete")listo();else addEventListener("load",listo);
 /** El .html del objeto, listo para su marco: con su <base> (para sus imágenes), fondo transparente y el ayudante. */
 function paginaDe(texto, ruta) {
   const base = new URL(rutaAUrl(ruta.replace(/[^/]+$/, "")), location.href).href;
-  const cabeza = `<base href="${base.replace(/"/g, "%22")}"><meta name="color-scheme" content="light"><style>html,body{background:transparent;margin:0;width:100%;height:100%;overflow:hidden}</style>${AYUDANTE}`;
+  const cabeza = `<base href="${base.replace(/"/g, "%22")}"><meta name="color-scheme" content="light"><style>html,body{background:transparent;margin:0;width:100%;height:100%;overflow:hidden}html[data-hora="tarde"] body{filter:sepia(.12) saturate(1.06) brightness(.98)}html[data-hora="noche"] body{filter:brightness(.8) saturate(.88)}html[data-hora="noche"][data-on="no"] body{filter:brightness(.7) saturate(.8)}</style>${AYUDANTE}`;
   let t = String(texto || "");
   // (Fase 93) Lo que venga fuera de la página (una explicación pegada antes de <!DOCTYPE>, unas ``` al final) no se ve.
   const i0 = t.search(/<!doctype\b|<html\b/i), i1 = t.search(/<\/html>\s*[^]*$/i);

@@ -193,7 +193,11 @@ export class Casita {
         // (Fase 98) Lo que su API entiende: su color (el que escogiste al acomodar), quién está sentado en cada plaza,
         // dónde quedaron sus almohadas y su modo (frío, calor, ventilador).
         const e = r.o.e || {}, asientos = r.d.codigo?.asientos ? this._plazasDe(r) : undefined;
-        return { on: !e.apagado, noche: this.esNoche(), giro: giroDe(r.o), color: r.d.colores ? colorDe(r.d, e) : undefined, asientos, alm: e.alm || undefined, modo: e.modo || undefined };
+        // (Fase 99) La hora (su tono de tarde o de noche va adentro de su página: un filtro afuera lo dejaba opaco). Lo
+        // que alumbra y está prendido no se oscurece.
+        const mu = this.mundo?.classList, luz = r.d.codigo?.enciende && !e.apagado && !r.d.codigo?.modos;
+        const hora = luz ? "dia" : mu?.contains("noche") ? "noche" : mu?.contains("tarde") ? "tarde" : "dia";
+        return { on: !e.apagado, noche: this.esNoche(), hora, giro: giroDe(r.o), color: r.d.colores ? colorDe(r.d, e) : undefined, asientos, alm: e.alm || undefined, modo: e.modo || undefined };
       },
       almohadas: (id, vista, lista) => {
         const r = this.objs.get(id);
@@ -1604,10 +1608,10 @@ export class Casita {
   _tiempo() {
     const modo = this.casa?.cuartos?.jardin?.hora || "real", h = new Date().getHours();
     const noche = modo === "noche" || (modo === "real" && (h >= 20 || h < 7)), tarde = modo === "tarde" || (modo === "real" && h >= 18 && h < 20);
-    const eraNoche = this.mundo.classList.contains("noche");
+    const eraNoche = this.mundo.classList.contains("noche"), eraTarde = this.mundo.classList.contains("tarde");
     this.mundo.classList.toggle("noche", noche);
     this.mundo.classList.toggle("tarde", !noche && tarde);
-    if (eraNoche !== noche) this.codigo?.avisarTodos();   // (Fase 90: tus objetos de código saben que ya es de noche)
+    if (eraNoche !== noche || eraTarde !== this.mundo.classList.contains("tarde")) this.codigo?.avisarTodos();   // (Fase 90: tus objetos de código saben que ya es de noche)
     for (const mm of [this.yo, this.suyo]) this._sombra(mm);
     this.raiz?.classList.toggle("es-noche", noche);
     for (const r of this.objs.values()) if (r.d.k === "reloj") this._ponerReloj(r.n);
@@ -1915,6 +1919,9 @@ export class Casita {
     let n = m._img3d;
     if (!n) n = m._img3d = el("img.ca-mono-3d", { alt: "", draggable: "false", "aria-hidden": "true" });
     if (n.parentNode !== arte) arte.append(n);
+    // (Fase 99) En un mueble de código vivo (el sofá): de frente el monito va encima de su marco; girado (de lado o de
+    // espaldas), el marco va enfrente y su respaldo y descansabrazos lo tapan.
+    if (d.codigo) r.n.classList.toggle("mono-enfrente", (((Math.round((g || 0) / 90) * 90) % 360) + 360) % 360 === 0);
     // De la vista del mueble (girada, o el dibujo de siempre) a la cajita del dibujo.
     const left = r.vg ? im.x + r.vg.ax : im.x + d.w / 2, top = r.vg ? im.y - r.vg.H * 4 + r.vg.ay : im.y - (v ? v.H * 4 : d.h) + d.h - (hondura(d) * ELEV_GIRO) / 2;
     n.src = im.url;

@@ -293,21 +293,44 @@ function tapaPiano(u, z, W, D, v) {
 /* ═════════════ LA TINA (58 × 31, 19 de hondo): su borde, el agua adentro (vista desde arriba), su llave de metal, el
    corazón al frente y sus patitas de latón. ═════════════ */
 function tina() {
+  // (Fase 99) Más bonita: borde enrollado con su brillo, la panza con volumen (luz a la izquierda, sombra a la derecha y
+  // abajo, un reflejo largo), una franja con corazón, patas de garra de latón y un patito de hule en la orilla.
   const L = lienzo(58, 31);
-  // La llave: el tubo que sube, la curva y la boquilla, y su placa sobre el borde.
-  L.caja(50, 1, 51, 9, "i"); L.caja(51, 2, 51, 9, "h"); L.caja(50, 1, 53, 1, "j"); L.pon(54, 1, "i"); L.pon(54, 2, "h"); L.pon(54, 3, "g");
-  L.caja(47, 9, 53, 9, "j"); L.pon(47, 9, "k"); L.pon(53, 9, "h"); L.caja(46, 6, 47, 7, "j"); L.pon(46, 6, "k");
-  // El borde y la panza (redondita abajo).
-  L.caja(2, 10, 55, 10, "]"); L.caja(1, 11, 56, 11, ")");
-  L.caja(1, 12, 56, 23, "["); L.caja(2, 24, 55, 24, "["); L.caja(4, 25, 53, 25, "["); L.caja(7, 26, 50, 26, "[");
-  for (let y = 12; y <= 23; y++) { L.pon(1, y, "]"); L.pon(56, y, ")"); L.pon(55, y, ")"); }
-  L.caja(7, 26, 50, 26, ")"); for (const [x, y] of [[2, 24], [55, 24], [3, 24], [4, 25], [5, 25], [53, 25], [52, 25], [54, 24], [6, 26], [51, 26]]) L.pon(x, y, ")");
-  corazon(L, 26, 17, "I");
-  // Las patitas de latón (como garritas).
-  L.caja(7, 27, 9, 29, "n"); L.caja(9, 27, 9, 29, "m"); L.caja(7, 30, 9, 30, "l"); L.caja(48, 27, 50, 29, "n"); L.caja(50, 27, 50, 29, "m"); L.caja(48, 30, 50, 30, "l");
+  // La llave: el tubo que sube, la curva y la boquilla (con su brillito), y sus dos perillas.
+  L.caja(50, 1, 51, 9, "i"); L.caja(51, 2, 51, 9, "h"); L.caja(50, 1, 53, 1, "j"); L.pon(50, 1, "k"); L.pon(54, 1, "i"); L.pon(54, 2, "h"); L.pon(54, 3, "g");
+  L.caja(47, 9, 53, 9, "j"); L.pon(47, 9, "k"); L.pon(53, 9, "h");
+  L.caja(45, 6, 46, 7, "I"); L.pon(45, 6, "J"); L.caja(55, 6, 56, 7, "A"); L.pon(55, 6, "B");
+  // El patito de hule en la orilla (mirando a la izquierda).
+  L.caja(6, 6, 10, 9, "!"); L.caja(5, 7, 5, 9, "!"); L.caja(7, 3, 9, 6, "!"); L.pon(10, 4, "!"); L.pon(10, 5, "!");
+  L.pon(7, 3, "?"); L.pon(8, 3, "?"); L.pon(6, 6, "?"); L.pon(7, 7, "?"); L.caja(10, 8, 10, 9, "9"); L.caja(6, 9, 9, 9, "9");
+  L.pon(8, 4, "0"); L.caja(5, 5, 6, 5, "U"); L.pon(5, 5, "V");
+  // El borde enrollado: brillo arriba, el tubo y su sombrita.
+  L.caja(2, 10, 55, 10, "{"); L.pon(2, 10, "]"); L.pon(55, 10, "]");
+  L.caja(1, 11, 56, 11, "]"); L.pon(1, 11, "["); L.pon(56, 11, ")");
+  L.caja(1, 12, 56, 12, ")");
+  // La panza (redondita abajo).
+  L.caja(1, 13, 56, 23, "["); L.caja(2, 24, 55, 24, "["); L.caja(4, 25, 53, 25, "["); L.caja(7, 26, 50, 26, "[");
+  // Volumen: la orilla de la izquierda con luz, la de la derecha y lo de abajo en sombra (tramado en la orilla).
+  for (let y = 13; y <= 24; y++) { L.pon(1, y, "]"); L.pon(2, y, y % 2 ? "]" : "["); for (let x = 51; x <= 56; x++) { if (x >= 53 || (x === 52 && y % 2)) L.pon(x, y, ")", "[]"); } L.pon(56, y, "("); }
+  for (let x = 2; x <= 55; x++) L.pon(x, 24, ")", "[");
+  for (let x = 4; x <= 53; x++) L.pon(x, 25, ")", "[");
+  L.caja(7, 26, 50, 26, "("); for (const [x, y] of [[2, 24], [55, 24], [3, 24], [4, 25], [5, 25], [53, 25], [52, 25], [54, 24], [6, 26], [51, 26]]) L.pon(x, y, "(");
+  // El reflejo largo (como de porcelana) y uno chiquito.
+  for (let y = 14; y <= 21; y++) L.pon(6, y, "{"); L.pon(7, 14, "{"); L.pon(7, 15, "{"); L.pon(10, 14, "{");
+  // La franja con su corazón al centro.
+  for (let x = 4; x <= 53; x++) { L.pon(x, 16, x % 4 === 1 ? "J" : "I", "[])"); L.pon(x, 17, "H", "[])"); }
+  L.caja(24, 15, 32, 18, "[");
+  [".HH.HH.", "HIIHIIH", "HIJIIIH", ".HIIIH.", "..HIH..", "...H..."].forEach((f, j) => [...f].forEach((ch, i) => ch !== "." && L.pon(25 + i, 14 + j, ch)));
+  // Las patas de garra (latón): la pierna, la garra que se abre y sus deditos.
+  for (const x0 of [7, 46]) {
+    L.caja(x0 + 1, 27, x0 + 3, 28, "n"); L.pon(x0 + 1, 27, "o"); L.pon(x0 + 3, 28, "m");
+    L.caja(x0, 29, x0 + 4, 29, "n"); L.pon(x0, 29, "o"); L.pon(x0 + 4, 29, "m");
+    L.pon(x0, 30, "l"); L.pon(x0 + 2, 30, "l"); L.pon(x0 + 4, 30, "l"); L.pon(x0 + 1, 30, "m"); L.pon(x0 + 3, 30, "m");
+  }
   return L.filas();
 }
 function tapaTina(u, z, W, D, v) {
+  if (v < 10 && u <= 11) return v <= 4 ? "?" : "!";   // (Fase 99) el patito, amarillo también por arriba
   if (v < 10) return v === 9 ? "j" : v === 1 ? "j" : "i";
   const esquina = (u <= 5 || u >= 52) && (z <= 2 || z >= D - 3), dentro = u >= 4 && u <= 53 && z >= 2 && z <= D - 3 && !esquina;
   if (!dentro) return z === D - 1 ? ")" : (u >= 4 && u <= 53 && (z === 1 || z === D - 2)) || ((u === 3 || u === 54) && z >= 2 && z <= D - 3) ? "k" : "]";

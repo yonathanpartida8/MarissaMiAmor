@@ -2288,13 +2288,13 @@ html.ca-abierta .jt-capa, html.ca-abierta .jt-capa > .jt-secpanel { background: 
 .ca-obj.recargada.tumbado > .ca-codigo { transform-origin: 100% 100%; translate: 0 0; }
 .ca-obj.recargada.tumbado.hacia-izq > .ca-codigo { transform-origin: 0% 100%; }
 .ca-obj.capa-pared > .ca-codigo { rotate: var(--chueco, 0deg); transform-origin: 50% 6%; transition: rotate .35s cubic-bezier(.3, 1.6, .5, 1); }
-.ca-obj[data-dano="2"] > .ca-codigo { rotate: -5deg; transform-origin: 30% 100%; filter: saturate(.7) brightness(.9); }
+.ca-obj[data-dano="2"] > .ca-codigo { rotate: -5deg; transform-origin: 30% 100%; }
 /* Mientras sale su foto: un cartelito que respira. */
 .ca-obj.codigo .cod-espera { animation: caCodEspera 1.6s ease-in-out infinite; }
 @keyframes caCodEspera { 50% { opacity: .55; } }
 /* Brilla (con su color); de noche, más. Apagado (tocándolo), no. */
-.ca.fx2 .ca-obj.cod-brilla:not(.e-apagado) > :is(.ca-obj-arte, .ca-codigo) { filter: drop-shadow(0 0 3px var(--cod-brillo)) drop-shadow(0 0 10px color-mix(in srgb, var(--cod-brillo) 55%, transparent)); }
-.ca.fx2 .ca-mundo.noche .ca-obj.cod-brilla:not(.e-apagado) > :is(.ca-obj-arte, .ca-codigo) { filter: drop-shadow(0 0 4px var(--cod-brillo)) drop-shadow(0 0 16px var(--cod-brillo)) drop-shadow(0 0 30px color-mix(in srgb, var(--cod-brillo) 50%, transparent)); }
+.ca.fx2 .ca-obj.cod-brilla:not(.e-apagado) > .ca-obj-arte { filter: drop-shadow(0 0 3px var(--cod-brillo)) drop-shadow(0 0 10px color-mix(in srgb, var(--cod-brillo) 55%, transparent)); }
+.ca.fx2 .ca-mundo.noche .ca-obj.cod-brilla:not(.e-apagado) > .ca-obj-arte { filter: drop-shadow(0 0 4px var(--cod-brillo)) drop-shadow(0 0 16px var(--cod-brillo)) drop-shadow(0 0 30px color-mix(in srgb, var(--cod-brillo) 50%, transparent)); }
 /* El vidrio: un destellito de cristal que se prende de vez en cuando. */
 .ca-codigo > .cod-destello { position: absolute; right: 20%; top: 16%; width: 14px; height: 14px; pointer-events: none; opacity: 0; }
 .ca-codigo > .cod-destello::before, .ca-codigo > .cod-destello::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle, #fff 0 22%, rgba(255, 255, 255, .85) 30%, transparent 62%); clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); }
@@ -2310,11 +2310,11 @@ html.ca-abierta .jt-capa, html.ca-abierta .jt-capa > .jt-secpanel { background: 
 /* ── Fase 92: la luz de los objetos de código ───────────────────────────────────────────────────────────
    Toman la luz del cuarto (de tarde, tibios; de noche y con la luz apagada, más oscuros, como lo demás), y lo que se
    prende (la tele) tiene su halo de luz mientras está prendido, un destello al prenderse, y de noche alumbra. */
-.ca-mundo.tarde .ca-obj.codigo > :is(.ca-obj-arte, .ca-codigo) { filter: sepia(.12) saturate(1.06) brightness(.98); }
-.ca-mundo.noche .ca-obj.codigo > :is(.ca-obj-arte, .ca-codigo) { filter: brightness(.8) saturate(.88); }
-.ca-mundo.noche .ca-obj.codigo.e-apagado > :is(.ca-obj-arte, .ca-codigo) { filter: brightness(.7) saturate(.8); }
+.ca-mundo.tarde .ca-obj.codigo > .ca-obj-arte { filter: sepia(.12) saturate(1.06) brightness(.98); }
+.ca-mundo.noche .ca-obj.codigo > .ca-obj-arte { filter: brightness(.8) saturate(.88); }
+.ca-mundo.noche .ca-obj.codigo.e-apagado > .ca-obj-arte { filter: brightness(.7) saturate(.8); }
 /* Prendido, lo que alumbra no se oscurece (es luz). */
-.ca-mundo.noche .ca-obj.cod-enciende:not(.e-apagado) > :is(.ca-obj-arte, .ca-codigo) { filter: brightness(1.05) saturate(1.05) drop-shadow(0 0 6px var(--cod-luz, #9fd8ff)); }
+.ca-mundo.noche .ca-obj.cod-enciende:not(.e-apagado) > .ca-obj-arte { filter: brightness(1.05) saturate(1.05) drop-shadow(0 0 6px var(--cod-luz, #9fd8ff)); }
 .ca-obj.cod-enciende > .ca-codigo::before { content: ""; position: absolute; left: -35%; right: -35%; top: -25%; bottom: -10%; z-index: -1; border-radius: 50%; pointer-events: none; background: radial-gradient(closest-side, color-mix(in srgb, var(--cod-luz, #9fd8ff) 42%, transparent), transparent); opacity: 0; transition: opacity .5s ease; }
 .ca.fx1 .ca-obj.cod-enciende:not(.e-apagado) > .ca-codigo::before { opacity: .55; animation: caCodLuz 3.2s ease-in-out infinite; }
 .ca.fx1 .ca-mundo.noche .ca-obj.cod-enciende:not(.e-apagado) > .ca-codigo::before { opacity: 1; }
@@ -2351,4 +2351,8 @@ html.ca-abierta .jt-capa, html.ca-abierta .jt-capa > .jt-secpanel { background: 
 .ca.fx3.editando .ca-mundo::after { opacity: .5; }
 .ca-ver-colores { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 2px 0 10px; }
 /* (Fase 98) Sentado en un mueble de código vivo (el sofá): el monito va encima de su marco (si no, el sofá lo tapaba). */
-.ca-obj.codigo-vivo > .ca-obj-arte:has(> .ca-mono-3d) { position: relative; z-index: 3; }
+.ca-obj.codigo-vivo.mono-enfrente > .ca-obj-arte:has(> .ca-mono-3d) { position: relative; z-index: 3; }
+/* (Fase 99) NUNCA un filtro (color, sombra) sobre lo que lleva un objeto de código vivo: el navegador dibuja su marco
+   aislado como si tapara lo de atrás (desaparecían el tocadiscos y el monito detrás del sofá, de noche o de tarde).
+   Su tono de tarde/noche se pone adentro de su página (el ayudante); al cargarlo, sin sombra. */
+.ca-obj.codigo-vivo.levantado, .ca-obj.codigo-vivo.levantado.posado { filter: none; }

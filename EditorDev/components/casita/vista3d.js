@@ -56,6 +56,14 @@ const DZ = hondo(PISO);
 const yDeHondo = (z) => PISO + ((FRENTE_3D / Math.exp(z / KZ) - FONDO_3D) / B3) * (H - PISO);
 const COL = { tapa: "#fff7f3", filo: "#cfa9bb", muro: "#f3e1e6", muroO: "#e5c9d3", base: "#e8cdd8", baseO: "#cfa7b9", umbral: "#d8ae8a", hueco: "#4b3047" };
 
+/** (Fase 99) Sin «lo de adentro» de los gabinetes (se ve sólo con las puertas abiertas). */
+const SIN_ADENTRO = new Map();
+function sinAdentro(svg) {
+  if (!svg.includes('class="adentro"')) return svg;
+  let r = SIN_ADENTRO.get(svg);
+  if (r == null) { r = svg.replace(/<g class="adentro">(?:(?!<g[ >])[\s\S])*?<\/g>/g, ""); SIN_ADENTRO.set(svg, r); if (SIN_ADENTRO.size > 80) SIN_ADENTRO.delete(SIN_ADENTRO.keys().next().value); }
+  return r;
+}
 /* ── Imágenes: las vistas traen su lienzo; lo demás (dibujos y vistas guardadas) se lee una vez ── */
 const IMGS = new Map(), VIVOS = new Map();
 function imagen(url, listo) {
@@ -1031,12 +1039,13 @@ export class Vista3D {
   _cartel(ctx, base, r, p, colgado, monos = []) {
     const d = r.d, o = r.o, e = o.e || {}, C = colorDe(d, e), bajo = colgado ? 0 : (hondura(d) * E) / 2;
     // (ax, ay): el punto de la imagen que va en su lugar; (bx, by): dónde empieza el dibujo de siempre en la imagen.
-    let v = null, ax = 0, ay = 0, bx = 0, by = 0, img = null, girada = false;
+    let v = null, ax = 0, ay = 0, bx = 0, by = 0, img = null, girada = false, gCam = null;
     // (Fase 92) Un objeto de juego que gira: el lado que se ve desde la cámara (su giro más el del cuarto).
     if (d.propio) {
       // (Fase 94) Un objeto de código vivo: su foto de ahorita (prendido, apagado, lavando…) del lado que se ve.
       const TQ = Math.round(this.th / PASO) * PASO, g0 = this.j._giro(d, o), vv = this.vivas.get(o.id);
-      v = vv && vv.g === this._gCod(r) ? { cv: vv.im, w: d.w, h: d.h } : (d.vistaEn && d.vistaEn(norm(o.f ? g0 - TQ : g0 + TQ))) || d.vista?.();
+      gCam = norm(o.f ? g0 - TQ : g0 + TQ);
+      v = vv && vv.g === this._gCod(r) ? { cv: vv.im, w: d.w, h: d.h } : (d.vistaEn && d.vistaEn(gCam)) || d.vista?.();
       if (v) { ax = v.w / 2; ay = v.h - bajo; by = v.h - d.h; bx = (v.w - d.w) / 2; }
     }
     else if (r.vg && !colgado) { v = r.vg; ax = v.ax; ay = v.ay; girada = true; }
@@ -1052,6 +1061,12 @@ export class Vista3D {
     base(); ctx.translate(p[0], p[1]);
     if (colgado) ctx.translate(0, d.h);   // (cuelga: lo de arriba del dibujo queda en el techo)
     if (o.f) ctx.scale(-1, 1);
+    // (Fase 99) Sentado en un objeto de código (el sofá): se ve desde donde está la cámara (de lado, de espaldas) y su
+    // lugar gira con el mueble. Visto de lado o por detrás, el mueble va ENFRENTE (el respaldo y el descansabrazos lo
+    // tapan); de frente, el monito va encima del asiento.
+    const codSent = gCam != null && monos.length ? monos.filter((m) => m._3d) : [];
+    const atras = codSent.length && gCam !== 0;
+    if (atras) for (const m of codSent) this._sentado(ctx, m, m._3d.v?.H ? { H: m._3d.v.H } : null, gCam, { x: -d.w / 2, y: -ay + (h - d.h) });
     ctx.drawImage(img, -ax, -ay, w, h);
     this._hit("obj", r, -ax, -ay, w, h, img);
     // Sus partes vivas encima (la flamita, la pantalla, las hojas…): con la vista girada, en su plano; con la de frente,
@@ -1060,6 +1075,7 @@ export class Vista3D {
     else if (v && !d.propio) this._vivoPlano(ctx, r, bx - ax, by - ay);
     // Si alguien está sentado aquí (una silla chiquita, la hamaca, o mientras se prepara la vista de este ángulo), con
     // la vista de siempre de ese mueble, igualito que en la cajita.
+    if (codSent.length) { if (!atras) for (const m of codSent) this._sentado(ctx, m, m._3d.v?.H ? { H: m._3d.v.H } : null, gCam, { x: -d.w / 2, y: -ay + (h - d.h) }); return; }
     for (const m of monos) {
       const S = m._3d;
       if (!S) continue;
@@ -1133,7 +1149,10 @@ export class Vista3D {
   /** Las partes vivas de un mueble girado (la pantalla, la flamita…): quietas aquí, en su lugar. */
   _vivo(ctx, r, v, enfrente) {
     if (!v.vivo || !v.matriz || !!v.frente !== enfrente) return;
-    const img = imagen(svgUrl(v.vivo, r.d.w, r.d.h), () => (this.sucio = true));
+    // (Fase 99) Lo de adentro de un gabinete (el hueco oscuro y su repisa) sólo se ve abierto, como en la cajita: antes
+    // en el 3D el fregadero y las barras salían con las puertas «abiertas» (todo oscuro).
+    const vivo = r.o.e?.abierto ? v.vivo : sinAdentro(v.vivo);
+    const img = imagen(svgUrl(vivo, r.d.w, r.d.h), () => (this.sucio = true));
     if (!img) return;
     ctx.save(); ctx.translate(-v.ax, -v.ay); ctx.transform(...v.matriz); ctx.drawImage(img, 0, 0, r.d.w, r.d.h); ctx.restore();
   }
