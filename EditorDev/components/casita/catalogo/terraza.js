@@ -8,7 +8,7 @@ export const ITEMS = {
   alberca: {
     n: "Alberca inflable", cat: "terraza", w: 224, h: 92, y: 536, al: "alberca", colores: ["#8fd0ff", "#ff9cbf", "#c9a7ff", "#94dfbd", "#ffd36e"],
     // Como la tina: el monito va entre el agua de atrás y la orilla de enfrente.
-    lugares: [{ dx: -46, dy: -24, pose: "banando", z: 1 }, { dx: 46, dy: -24, pose: "banando", z: 1 }],
+    lugares: [{ dx: -46, dy: -4, pose: "banando", z: 1 }, { dx: 46, dy: -4, pose: "banando", z: 1 }],
     arte: (e, C) => svg(224, 92, `
       <ellipse cx="112" cy="42" rx="108" ry="27" fill="${C}" ${OL}/><ellipse cx="112" cy="46" rx="94" ry="17" fill="#8fd8ff"/>
       <path class="ola" d="M36 46q12-6 24 0t24 0 24 0 24 0 24 0 24 0" stroke="#fff" stroke-opacity=".65" stroke-width="2.5" fill="none"/>

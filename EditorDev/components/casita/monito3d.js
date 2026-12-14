@@ -33,6 +33,7 @@ const PARTES = {
   bi: "svg>:not(.ca-bi)", bd: "svg>:not(.ca-bd)", pi: "svg>:not(.ca-pi)", pd: "svg>:not(.ca-pd)",
 };
 const osc = (c, k = 0.42) => [c[0] * k, c[1] * k * 0.97, c[2] * k + (1 - k) * 40];
+const TONOS_CONTORNO = [0.42, 0.58, 0.36];
 const cerca = (a, b, t = 4) => Math.abs(a[0] - b[0]) <= t && Math.abs(a[1] - b[1]) <= t && Math.abs(a[2] - b[2]) <= t;
 
 /** Los cuadritos de una parte del monito (sin su contorno): [fila][columna] → [r, g, b] o null. */
@@ -53,7 +54,9 @@ async function celdas(svg, vista, parte, cara = "normal", sinBorde = true) {
     if (!v) continue;
     const vec = [[c + 1, r], [c - 1, r], [c, r + 1], [c, r - 1]].map(([cc, rr]) => (cc < 0 || rr < 0 || cc >= CW || rr >= FILAS ? null : col[rr * CW + cc]));
     if (!vec.some((x) => !x)) continue;
-    if (vec.some((x) => x && cerca(v, osc(x)))) quita.push(k);
+    // (Fase 98) El contorno ya no es de un solo tono (Fase 97: más clarito arriba/izquierda y más hondo abajo/derecha):
+    // si no se reconocía, los costados de brazos y piernas salían del color del contorno (como tubos oscuros).
+    if (vec.some((x) => x && TONOS_CONTORNO.some((t) => cerca(v, osc(x, t))))) quita.push(k);
   }
   for (const k of quita) col[k] = null;
   return col;
@@ -124,10 +127,12 @@ export function modelo(ropa) {
     const filasDe = (L) => { let a = FILAS, b = -1; for (let r = 0; r < FILAS; r++) for (let c = 0; c < CW; c++) if (L[r * CW + c]) { a = Math.min(a, r); b = Math.max(b, r); } return [a, b]; };
     const [pa, pb] = filasDe(pi.map((v, i) => v || pd[i])), [ba] = filasDe(bi.map((v, i) => v || bd[i]));
     const cadera = pa - 0.5, rodilla = pa + Math.round((pb - pa) * 0.48) - 0.5, hombro = ba + 0.5;
+    // (Fase 98) El codo: a la mitad del brazo (de ahí para abajo es el antebrazo, que se dobla aparte).
+    const [, bb] = filasDe(bi.map((v, i) => v || bd[i])), codoF = ba + Math.round((bb - ba + 1) / 2), codo = codoF;
     const zt = zc;
     bloque(cu, "t", zt - 2, zt + 2, null, true);
-    bloque(bi, "bi", zt - 1, zt);
-    bloque(bd, "bd", zt - 1, zt);
+    bloque(bi, (r) => (r < codoF ? "bi" : "ai"), zt - 1, zt);
+    bloque(bd, (r) => (r < codoF ? "bd" : "ad"), zt - 1, zt);
     // Las piernas: el zapato con su puntita al frente.
     const punta = (L) => (x, r, z) => z === zt - 2 && r >= pb - 1 && !!en(L, x, r);
     bloque(pi, (r) => (r < rodilla ? "mi" : "ci"), zt - 1, zt + 1, punta(pi), true);
@@ -135,7 +140,8 @@ export function modelo(ropa) {
     const [cuello] = filasDe(cu);
     // (Lo ancho del cuerpo desde el centro: acostado de ladito, eso queda para arriba y para abajo.)
     let medio = 0; for (const v of vox) if (v.h !== "t" || v.y > cadera - 14) medio = Math.max(medio, Math.abs(v.x + 0.5 - 12.5));
-    return { vox, cabezas, cuello, cadera, rodilla, hombro, pie: pb + 0.5, zc: zt, centro: (FILAS - 1) / 2 + 2, medio };
+    const hx = (h) => { let y0 = 1e9, sx = 0, n = 0; for (const v of vox) if (v.h === h && v.y < y0) y0 = v.y; for (const v of vox) if (v.h === h && v.y <= y0 + 1) { sx += v.x; n++; } return n ? sx / n + 0.5 : h === "bi" ? 6.5 : 18.5; };
+    return { vox, cabezas, cuello, cadera, rodilla, hombro, codo, hxI: hx("bi"), hxD: hx("bd"), pie: pb + 0.5, zc: zt, centro: (FILAS - 1) / 2 + 2, medio };
   })();
   MODELOS.set(clave, p);
   if (MODELOS.size > 12) MODELOS.delete(MODELOS.keys().next().value);
@@ -143,15 +149,19 @@ export function modelo(ropa) {
 }
 
 /* ── Las poses: cuánto se dobla cada hueso (grados) ── */
+/* (Fase 98) Con codo (`codo`: cuánto se dobla el antebrazo) y `junta` (los brazos hacia adentro, hacia el regazo):
+   sentado ya no queda tieso con los brazos colgando, sino con las manitas en las piernas; en la tina, recargado hacia
+   atrás y relajado; en el columpio, agarrado de las cuerdas; acostado, acurrucadito con las manos al pecho. */
 export const POSES = {
-  parado: { muslo: 0, rodilla: 0, brazo: 0, tronco: 0, rodar: 0 },
-  agachado: { muslo: 50, rodilla: 58, brazo: 18, tronco: -12, rodar: 0 },
-  sentado: { muslo: 88, rodilla: 86, brazo: 26, tronco: 5, rodar: 0 },
-  tina: { muslo: 86, rodilla: 4, brazo: 58, tronco: 14, rodar: 0 },
-  medio: { muslo: 60, rodilla: 50, brazo: 20, tronco: 20, rodar: -45 },
-  acostado: { muslo: 28, rodilla: 40, brazo: 24, tronco: 0, rodar: -90 },
+  parado: { muslo: 0, rodilla: 0, brazo: 0, codo: 0, junta: 0, tronco: 0, rodar: 0 },
+  agachado: { muslo: 50, rodilla: 58, brazo: 16, codo: 30, junta: 5, tronco: -12, rodar: 0 },
+  sentado: { muslo: 88, rodilla: 86, brazo: 16, codo: 40, junta: 13, tronco: 5, rodar: 0 },
+  tina: { muslo: 84, rodilla: 6, brazo: 10, codo: 30, junta: 0, tronco: 22, rodar: 0 },
+  columpio: { muslo: 84, rodilla: 72, brazo: 30, codo: 116, junta: 0, tronco: 2, rodar: 0 },
+  medio: { muslo: 60, rodilla: 50, brazo: 20, codo: 40, junta: 6, tronco: 20, rodar: -45 },
+  acostado: { muslo: 30, rodilla: 46, brazo: 28, codo: 66, junta: 8, tronco: 0, rodar: -90 },
 };
-const mezclaPose = (a, b, t) => Object.fromEntries(Object.keys(a).map((k) => [k, a[k] + (b[k] - a[k]) * t]));
+const mezclaPose = (a, b, t) => Object.fromEntries(Object.keys(a).map((k) => [k, a[k] + ((b[k] ?? 0) - a[k]) * t]));
 export { mezclaPose };
 
 const rad = (g) => (g * Math.PI) / 180;
@@ -173,8 +183,16 @@ function hombroX(M) {
   for (const v of M.vox) if (v.h === "bd" && v.y <= y0 + 1) { sx += v.x; n++; }
   return n ? sx / n + 0.5 : 8;
 }
+/** (Fase 98) La mitad de lo ancho de la cabeza (en cuadritos del monito). */
+function mitadCabeza(M) {
+  if (M._mitadCab != null) return M._mitadCab;
+  const L = M.cabezas.frente.normal;
+  let a = 1e9, b = -1;
+  for (let r = 0; r < FILASF; r++) for (let c = 0; c < CWF; c++) if (L[r * CWF + c]) { if (c < a) a = c; if (c > b) b = c; }
+  return (M._mitadCab = b < 0 ? M.medio : (b - a + 1) / 2 / F);
+}
 export function pintar(M, pose, o) {
-  const clave = [o.clave, pose.muslo, pose.rodilla, pose.brazo, pose.brazoD ?? "", pose.brazoDz ?? 0, pose.cabezaY ?? 0, pose.tronco, pose.rodar, pose.zancada || 0, o.g, o.yaw, o.ancla.map((v) => v.toFixed(1)).join(","), o.ancla3d, o.cel.toFixed(2), o.cara, o.vg?.g ?? "-", o.vg ? o.vg.OW + "x" + o.vg.OH : ""].join("|");
+  const clave = [o.clave, pose.muslo, pose.rodilla, pose.brazo, pose.codo || 0, pose.junta || 0, pose.codoD ?? "", pose.brazoD ?? "", pose.brazoDz ?? 0, pose.cabezaY ?? 0, pose.tronco, pose.rodar, pose.zancada || 0, o.g, o.yaw, o.ancla.map((v) => v.toFixed(1)).join(","), o.ancla3d, o.cel.toFixed(2), o.cara, o.vg?.g ?? "-", o.vg ? o.vg.OW + "x" + o.vg.OH : ""].join("|");
   if (CUADROS.has(clave)) { const r = CUADROS.get(clave); if (!r.url && !o.sinUrl) r.url = r.cv.toDataURL(); return r; }
   const cel = o.cel, co = Math.cos(rad(o.g)), si = Math.sin(rad(o.g)), cy = Math.cos(rad(o.yaw || 0)), sy = Math.sin(rad(o.yaw || 0));
   const ax = 12, ay = o.ancla3d === "centro" ? M.centro : M.cadera, az = M.zc;
@@ -185,9 +203,14 @@ export function pintar(M, pose, o) {
     // (Fase 80) Caminando: cada pierna va a su lado (una adelante y otra atrás) y los brazos al revés de las piernas.
     const z = pose.zancada || 0;
     if (h[0] === "m" || h[0] === "c") doblar(p, hy, hz, pose.muslo + (h[1] === "i" ? z : -z));
+    const izq = h === "bi" || h === "ai", der = h === "bd" || h === "ad";
+    // (Fase 98) Primero el codo (el antebrazo se dobla hacia el frente). El derecho, mientras come (cuando lo lleva a la
+    // boca de lado), va derechito como antes; si no, con el mismo codo.
+    if (h === "ai") doblar(p, M.codo ?? sh, hz, pose.codo || 0);
+    if (h === "ad") doblar(p, M.codo ?? sh, hz, pose.codoD ?? (pose.brazoDz ? 0 : pose.codo || 0));
     // (Fase 73) El brazo derecho se puede mover aparte (para comer: baja al plato y sube a la boca).
-    if (h === "bi") doblar(p, sh, hz, pose.brazo - z * 0.7);
-    if (h === "bd") {
+    if (izq) doblar(p, sh, hz, pose.brazo - z * 0.7);
+    if (der) {
       doblar(p, sh, hz, (pose.brazoD ?? pose.brazo) + z * 0.7);
       // (Fase 73) …y girar de lado (hacia la cara): así de frente se ve que la mano sube a la boca.
       if (pose.brazoDz) {
@@ -195,7 +218,12 @@ export function pintar(M, pose, o) {
         p[0] = hx + dx * c - dy * s; p[1] = sh + dx * s + dy * c;
       }
     }
-    if (h === "t" || h === "bi" || h === "bd") doblar(p, hy, hz, pose.tronco);
+    // (Fase 98) Los brazos hacia adentro (hacia el regazo), cada uno desde su hombro.
+    if ((izq || der) && pose.junta && !(der && pose.brazoDz)) {
+      const hx = izq ? M.hxI ?? 6.5 : M.hxD ?? 18.5, a = rad(pose.junta * (izq ? -1 : 1)), c = Math.cos(a), s = Math.sin(a), dx = p[0] - hx, dy = p[1] - sh;
+      p[0] = hx + dx * c - dy * s; p[1] = sh + dx * s + dy * c;
+    }
+    if (h === "t" || izq || der) doblar(p, hy, hz, pose.tronco);
     // Acostarse de ladito: rueda sobre su centro (la cabeza hacia la izquierda con -90).
     if (pose.rodar) { const c = Math.cos(rad(pose.rodar)), s = Math.sin(rad(pose.rodar)), dx = p[0] - 12, dy = p[1] - M.centro; p[0] = 12 + dx * c - dy * s; p[1] = M.centro + dx * s + dy * c; }
   };
@@ -241,7 +269,11 @@ export function pintar(M, pose, o) {
   const [vista, espejo] = phi <= 22.5 || phi > 337.5 ? ["frente", false] : phi <= 112.5 ? ["tres", false] : phi <= 157.5 ? ["espalda34", false] : phi <= 202.5 ? ["espalda", false] : phi <= 247.5 ? ["espalda34", true] : ["tres", true];
   const caras = M.cabezas[vista], cab = caras[o.cara] || caras.normal;
   const n0 = [12.5, M.cuello, M.zc + 0.5]; xr(n0, "t");
-  const [Xn, Yn0, Zn] = alMundo(n0), Yn = Yn0 + (pose.cabezaY || 0) * cel, rr = (Math.round((pose.rodar || 0) / 90) * 90 * Math.PI) / 180, rc = Math.round(Math.cos(rr)), rs = Math.round(Math.sin(rr));
+  const [Xn, Yn1, Zn] = alMundo(n0), rr = (Math.round((pose.rodar || 0) / 90) * 90 * Math.PI) / 180, rc = Math.round(Math.cos(rr)), rs = Math.round(Math.sin(rr));
+  // (Fase 98) Acostado de ladito, la cabeza (más ancha que el cuerpo) descansa SOBRE la almohada: su orilla de abajo va
+  // con la del cuerpo. Antes quedaba centrada y la mitad se hundía en la almohada (sólo se veía el pelo).
+  const alza = rs ? Math.max(0, mitadCabeza(M) - M.medio) * cel : 0;
+  const Yn0 = Yn1 - alza, Yn = Yn0 + (pose.cabezaY || 0) * cel;
   const celdasCab = [];
   for (let r = 0; r < FILASF; r++) for (let c = 0; c < CWF; c++) {
     const col = cab[r * CWF + c];
@@ -281,11 +313,12 @@ export function pintar(M, pose, o) {
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const k = j * W + i;
     if (out[k * 4 + 3]) continue;
-    const vec = [[i - 1, j], [i + 1, j], [i, j - 1], [i, j + 1]].find(([a, b]) => a >= 0 && b >= 0 && a < W && b < H && out[(b * W + a) * 4 + 3] === 255);
+    const vec = [[i + 1, j], [i, j + 1], [i - 1, j], [i, j - 1]].find(([a, b]) => a >= 0 && b >= 0 && a < W && b < H && out[(b * W + a) * 4 + 3] === 255);
     if (!vec) continue;
     const q = vec[1] * W + vec[0];
     if (tapa(OX + (i + 0.5) * cp, OY + (j + 0.5) * cp, zb[q])) continue;
-    borde.push([k, osc([out[q * 4], out[q * 4 + 1], out[q * 4 + 2]])]);
+    // (Fase 98) Con luz, como el monito de siempre: la orilla de arriba/izquierda más clarita, la de abajo/derecha más honda.
+    borde.push([k, osc([out[q * 4], out[q * 4 + 1], out[q * 4 + 2]], vec[0] > i || vec[1] > j ? 0.56 : 0.37)]);
   }
   for (const [k, c] of borde) { out[k * 4] = c[0]; out[k * 4 + 1] = c[1]; out[k * 4 + 2] = c[2]; out[k * 4 + 3] = 255; }
   // La cabeza encima del cuerpo (con su propio contorno), y el mueble la tapa donde tiene algo más cerca.
@@ -354,6 +387,6 @@ export function lugarEn(M, d, l, jx, vg, cel) {
   // (Fase 82) Sin respaldo (un puff, un banquito): se sienta hacia la orilla de enfrente, con las piernas colgando por
   // fuera (antes quedaba en medio y, si el asiento era hondo, las piernas se metían dentro del asiento).
   const orilla = Math.min(0, -(D * PX) / 2 + 3.4 * cel);
-  return { ancla: [l.dx || 0, y, l.mira ? 0 : zRes >= D ? orilla : atras], ancla3d: "cadera", yaw, pose: POSES.sentado };
+  return { ancla: [l.dx || 0, y, l.mira ? 0 : zRes >= D ? orilla : atras], ancla3d: "cadera", yaw, pose: l.pose === "columpio" ? POSES.columpio : POSES.sentado };
 }
 export { CEL };
