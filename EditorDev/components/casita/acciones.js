@@ -6,6 +6,7 @@
  */
 import * as P from "./paneles.js";
 import { tocarMesa } from "./mesa.js";
+import { cuarto } from "./cuartos.js";
 
 const azar = (xs) => xs[Math.floor(Math.random() * xs.length)];
 // (Un poquito de «rebote» en el objeto que tocaste.)
@@ -159,6 +160,43 @@ export const ACCIONES = {
   },
   async lavadora(j, o) { if (!(await j.irJunto(o))) return; j.mientras(o, "lava", 3200); j.sonar("lavadora"); j.particulas("burbuja", o, 0, -70, 4); },
   lava(j, o) { alternar(j, o, "on", "interruptor", "interruptor"); },
+  /* ── (Fase 101) Lo útil (muebles101.js) ── */
+  // La despensa: vas y sacas algo de comer (lo de sus repisas); al comértelo te baja el hambre.
+  async despensa(j, o, n) {
+    if (!(await j.irJunto(o))) return;
+    rebote(n); j.sonar("abrir");
+    const cosa = ["manzana", "platano", "galleta", "cuernito", "dona", "uvas"][Math.floor(Math.random() * 6)];
+    setTimeout(() => { if (j.vivo) j.dar(cosa, o); }, 380);
+  },
+  // El garrafón: te sirves un vaso (el chorrito y las burbujas que suben) y te lo tomas: se te quita la sed.
+  async garrafon(j, o) {
+    if (!(await j.irJunto(o))) return;
+    j.mientras(o, "sirve", 1700); j.sonar("agua", { volumen: 0.7 });
+    setTimeout(() => j.vivo && j.sonar("burbujas", { volumen: 0.5 }), 500);
+    setTimeout(() => { if (!j.vivo) return; j.sonar("bebida"); j.necesidades?.bebio("agua"); j.particulas("burbuja", { gx: j.yo.gx, y: j.yo.y - 90 }, 0, 0, 3); j._globo(j.yo, "¡Agüita fresquita!", 1600); }, 1800);
+  },
+  // El robot aspiradora: recorre el cuarto (va y viene) y se lleva el polvito de todo el cuarto.
+  robot(j, o) {
+    const r = j.objs.get(o.id);
+    if (!r || r.n.classList.contains("limpiando")) return;
+    if (cuarto(o.c)?.afuera) { j._globo(j.yo, "El robot es para adentro de la casa", 2000); j.sonar("nop"); return; }
+    j.mientras(o, "limpiando", 8200); j.sonar("interruptor");
+    let k = 0;
+    const t = setInterval(() => {
+      if (!j.vivo || k++ > 4) return clearInterval(t);
+      j.sonar("viento", { volumen: 0.35 });
+      j.particulas("polvo", o, (k % 2 ? -1 : 1) * 80, 0, 2);
+    }, 1600);
+    setTimeout(() => {
+      if (!j.vivo) return;
+      let n = 0;
+      for (let dx = -420; dx <= 420; dx += 70) for (const dy of [-70, 0, 70]) n += j.suciedad?.limpiar(o.c, r.gx + dx, r.o.y + dy, 120) || 0;
+      j.sonar("ding", { volumen: 0.6 });
+      j.particulas("brillo", o, 0, -20, 5);
+      j._globo(j.yo, n ? "¡El robot dejó el cuarto rechinando de limpio!" : "El robot no encontró polvito", 2400);
+      if (n) j.necesidades?.sumar("diversion", 2);
+    }, 8000);
+  },
   /* ── (Fase 100) Los muebles nuevos (muebles100.js) ── */
   // La máquina de chicles: vas, le das vuelta a la manija (gira) y cae un chicle a tu mano.
   async chicles(j, o, n) {

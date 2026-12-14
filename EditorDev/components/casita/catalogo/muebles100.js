@@ -353,11 +353,12 @@ const FASES = [
 const COLORES_BRILLANTES = ["#e8505b", "#ef8bb4", "#5a83c2", "#58b4a0", "#e9c23c", "#937ac8"];
 const COLORES_SUAVES = ["#ffc6dc", "#c8b6ef", "#bfe6ff", "#bfe6d4", "#ffe2a8"];
 
-/** Los muebles nuevos (se suman al catálogo en index.js). */
+/** Los muebles nuevos (se suman al catálogo en index.js). (Fase 101: el carrito de palomitas y el tipi ya no salen en
+ *  Acomodar —«oculto»—; los que ya estaban puestos siguen funcionando.) */
 export const MUEBLES100 = {
   maquina_chicles: pix({ n: "Máquina de chicles", cat: "cocina", al: "chicles", colores: COLORES_BRILLANTES, torno: true, filas: chicles(), capas: MANIJA }),
   palomitas: pix({
-    n: "Carrito de palomitas", cat: "cocina", al: "palomitas", colores: ["#e8505b", "#ef8bb4", "#5a83c2", "#58b4a0"], hondo: 64, forma: "caja",
+    n: "Carrito de palomitas", cat: "oculto", al: "palomitas", colores: ["#e8505b", "#ef8bb4", "#5a83c2", "#58b4a0"], hondo: 64, forma: "caja",
     brilla: { x: 52, y: 52, r: 130, c: "#ffe9a8", propio: "on" },
     filas: palomitas(), capas: [{ clase: "px-on", p: recolor(palomitas(), "P", (x, y) => ((x + y) % 5 ? "?" : "Q")) }, ...BRINCAN],
   }),
@@ -374,7 +375,7 @@ export const MUEBLES100 = {
     filas: proyector(), capas: ESTRELLITAS,
   }),
   tipi: pix({
-    n: "Tipi", cat: "recamara", al: "tipi", colores: COLORES_BRILLANTES, hondo: 120, torno: true,
+    n: "Tipi", cat: "oculto", al: "tipi", colores: COLORES_BRILLANTES, hondo: 120, torno: true,
     // (Es un cono: redondo por todos lados. Se sienta en su cojín del suelo, en la entrada; no encima de la lona.)
     lugares: [{ ...sentado(0, -16), suelo: true }],
     brilla: { x: 68, y: 120, r: 170, c: "#ffd9a0", propio: "on" },

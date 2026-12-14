@@ -1802,6 +1802,21 @@ En `catalogo/muebles100.js`, dibujados cuadrito por cuadrito en el mismo pixel c
   asiento arriba de él.
 - El cielo de estrellas del proyector es su propia capa por cuarto (`.ca-estrellas-cuarto`).
 
+### Fase 101: pocas cosas, útiles y con mucho detalle
+
+En `catalogo/muebles101.js`, más grandes que los muebles de antes para que se vean sus detalles (en pixel con volumen:
+se ven en la casita, girados y en el 3D), y cada una sirve para algo:
+
+| Cosa | Dónde | Para qué sirve |
+|---|---|---|
+| Despensa | Cocina | Repisas llenas (frascos de pasta, frijoles y galletas, cereal, latas, pan, aceite, frutero, huevos, miel y canastas de mimbre) con su tira de luz. Tocándola, tu monito saca algo de comer (manzana, plátano, galleta, cuernito, dona o uvas): baja el hambre al comérselo. 5 colores. |
+| Garrafón de agua | Cocina | Garrafón con burbujas que suben, llave fría y caliente, charolita, conitos de papel y lucecitas. Tu monito se sirve (sale el chorrito) y se lo toma: sube la sed (+34). |
+| Robot aspiradora | Limpieza | Tocándolo va y viene por el cuarto con sus cepillos girando y su luz verde, y se lleva el polvito de todo el cuarto (como barrer, pero solito). 5 colores. |
+| Sillón reclinable con masaje | Sala | Respaldo de tres rollos acolchonados, brazos, control remoto. Sentado, sube el reposapiés y vibra con sus ondas: sube el sueño (a la mitad que la cama) y la diversión. 6 colores. |
+
+- El carrito de palomitas y el tipi ya no salen en Acomodar (`cat: "oculto"`); si ya estaban puestos, siguen funcionando.
+- El sillón dice `descansa: true` y `necesidades.js` lo cuenta como descanso.
+
 ## Cómo está hecho
 
 ```

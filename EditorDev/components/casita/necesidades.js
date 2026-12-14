@@ -125,14 +125,17 @@ export class Necesidades {
   /** Cada segundo: bajan, o suben si estás haciendo la acción (un minuto del 0 al 100). */
   tic(dt = 1) {
     const j = this.j, m = j.yo, mueble = j.objs.get(String(m.mueble || "").split(":")[0])?.d.k || "";
-    const llena = m.accion === "dormido" ? "sueno" : m.accion === "duchando" || m.accion === "banando" ? "ducha" : m.accion === "sentado" && mueble === "inodoro" ? "bano" : "";
+    // (Fase 101) En el sillón reclinable con masaje se descansa (sube el sueño, a la mitad que en la cama) y se relaja.
+    const masaje = m.accion === "sentado" && !!j.objs.get(String(m.mueble || "").split(":")[0])?.d.descansa;
+    const llena = m.accion === "dormido" || masaje ? "sueno" : m.accion === "duchando" || m.accion === "banando" ? "ducha" : m.accion === "sentado" && mueble === "inodoro" ? "bano" : "";
     this.llenando = llena;
     for (const [k] of NECESIDADES) {
-      if (k === llena) this.v[k] = lim(this.v[k] + (100 / 60) * dt);
+      if (k === llena) this.v[k] = lim(this.v[k] + (100 / 60) * dt * (masaje ? 0.5 : 1));
       else this.v[k] = lim(this.v[k] - (100 / (VACIA_MIN[k] * 60)) * dt * (m.accion === "dormido" && k === "diversion" ? 0.3 : 1));
     }
     // Jugar quita el aburrimiento solito: columpio, trampolín y las traes.
     if (m.accion === "columpio" || j.traes?.activo) this.v.diversion = lim(this.v.diversion + 1.6 * dt);
+    if (masaje) this.v.diversion = lim(this.v.diversion + 0.7 * dt);
     if (llena && this.v[llena] >= 99.5 && this._avisoLleno !== llena) { this._avisoLleno = llena; this.j.sonar("necesidad", { volumen: 0.6 }); }
     if (!llena) this._avisoLleno = "";
     this.pintar();

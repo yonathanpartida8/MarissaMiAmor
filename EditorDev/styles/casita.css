@@ -2405,3 +2405,21 @@ html.ca-abierta .jt-capa, html.ca-abierta .jt-capa > .jt-secpanel { background: 
 @keyframes caTitila { 50% { opacity: .25; } }
 .ca.editando .ca-estrellas-cuarto { opacity: 0 !important; }
 @media (prefers-reduced-motion: reduce) { .ca-estrellas-cuarto.on, .ca-obj.mecedora > .ca-obj-arte, .ca-obj.ventilador_pie > .ca-obj-arte { animation: none !important; } }
+
+/* ═══════════ FASE 101: lo útil (muebles101.js) ═══════════ */
+/* El garrafón: el chorrito sólo mientras te sirves (y las burbujas suben más rápido). */
+.ca-obj.garrafon:not(.sirve) .chorro { display: none !important; }
+.ca-obj.garrafon.sirve :is(.px3-1, .px3-2, .px3-3) { --pxt: .5s; }
+/* El robot aspiradora: con su luz verde y sus cepillos girando, va y viene por el cuarto. */
+.ca-obj.robot_aspiradora:not(.limpiando) :is(.cepillo, .luz-limpia) { display: none !important; }
+.ca-obj.robot_aspiradora.limpiando > .ca-obj-arte { animation: caRobot 8s ease-in-out 1; }
+@keyframes caRobot {
+  0% { translate: 0 0; } 14% { translate: -170px 6px; } 16% { translate: -170px 6px; scale: -1 1; } 34% { translate: 120px 24px; scale: -1 1; }
+  36% { translate: 120px 24px; scale: 1 1; } 54% { translate: -110px 40px; } 56% { translate: -110px 40px; scale: -1 1; } 76% { translate: 160px 12px; scale: -1 1; }
+  78% { translate: 160px 12px; scale: 1 1; } 100% { translate: 0 0; } }
+.ca.fx1 .ca-obj.robot_aspiradora.limpiando > .ca-obj-arte { filter: drop-shadow(0 0 3px rgba(120, 230, 170, .6)); }
+/* El sillón con masaje: con alguien sentado sube el reposapiés, vibra suavecito y salen sus ondas. */
+.ca-obj.sillon_masaje:not(.ocupado) :is(.reposapies, .masaje) { display: none !important; }
+.ca.fx1 .ca-obj.sillon_masaje.ocupado > .ca-obj-arte { animation: caMasaje .18s steps(2, end) infinite; }
+@keyframes caMasaje { 50% { translate: .5px 0; } }
+@media (prefers-reduced-motion: reduce) { .ca-obj.robot_aspiradora.limpiando > .ca-obj-arte, .ca-obj.sillon_masaje.ocupado > .ca-obj-arte { animation: none !important; } }
