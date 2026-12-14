@@ -1779,6 +1779,29 @@ están el librito, el editor (`/EditorDev/`), la casita y el servidor (`/api/…
   mesa). En tu casita puedes girarlas en «Acomodar».
 - Las vistas guardadas se rehacen solas (versión de vistas 99).
 
+### Fase 100: diez muebles nuevos, detallados, animados e interactivos
+
+En `catalogo/muebles100.js`, dibujados cuadrito por cuadrito en el mismo pixel con volumen de los muebles de siempre
+(se ven bien en la casita, girados y en el 3D), con lo que se mueve en cuadros y su etiqueta de «nuevo» en Acomodar:
+
+| Mueble | Dónde | Qué hace al tocarlo |
+|---|---|---|
+| Máquina de chicles | Cocina | Vas, giras la manija y cae un chicle a tu mano. Colores para su cuerpo. |
+| Carrito de palomitas | Cocina | Se prende: la vitrina se ilumina, las palomitas brincan («pop pop») y te da tu bolsita. |
+| Mecedora | Sala | Te sientas y se mece contigo (con su mantita tejida en el respaldo). |
+| Acuario de medusas | Sala | Medusas que laten y suben, burbujitas; siempre alumbra azulito de noche. Tocándolo, brillan más. |
+| Ventilador de pie | Sala | Apagado → 1 → 2 → 3: las aspas giran más rápido y sale el airecito. |
+| Proyector de estrellas | Recámara | Prendido, su cúpula brilla y el cuarto se llena de estrellitas que titilan y giran. |
+| Tipi | Recámara | Se prenden sus foquitos y te sientas en su cojín de la entrada (es un cono: redondo desde todos lados). |
+| Futbolito | Estudio | Juegas una partida: la pelotita vuela, «tok tok», ¡gol! (o casi) y suma diversión. |
+| Fuente de chocolate | Cocina | Se prende y corre el chocolate; luego te da una fresa con chocolate; el siguiente toque la apaga. |
+| Lámpara de luna | Recámara | Apagada → luna llena → media luna → creciente. |
+
+- Cosas nuevas para la mano (se comen): palomitas, chicle y fresa con chocolate (`bocaditos.js`, `comida.js`).
+- Un lugar «en el suelo» (`suelo: true`): el monito se sienta enfrente del mueble (el cojín del tipi) sin medir un
+  asiento arriba de él.
+- El cielo de estrellas del proyector es su propia capa por cuarto (`.ca-estrellas-cuarto`).
+
 ## Cómo está hecho
 
 ```

@@ -13,6 +13,8 @@ const COMIDA = [
   // (Fase 73) Lo nuevo del refri y la hielera.
   ["dona", "Donita"], ["cuernito", "Cuernito"], ["refresco", "Refresco"], ["leche_fresa", "Leche de fresa"],
   ["leche_platano", "Leche de plátano"], ["leche_choco", "Leche de chocolate"], ["leche", "Lechita"],
+  // (Fase 100) Del carrito de palomitas, la máquina de chicles y la fuente de chocolate.
+  ["palomitas", "Palomitas"], ["chicle", "Chicle"], ["fresa_choco", "Fresa con chocolate"],
 ];
 const COSAS = [["libro", "Libro"], ["flor", "Ramito de flores"], ["carta", "Cartita de amor"], ["estrellita", "Estrellita"], ["pelotita", "Pelotita"], ["osito", "Ositito"]];
 

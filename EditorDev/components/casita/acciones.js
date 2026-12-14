@@ -159,6 +159,65 @@ export const ACCIONES = {
   },
   async lavadora(j, o) { if (!(await j.irJunto(o))) return; j.mientras(o, "lava", 3200); j.sonar("lavadora"); j.particulas("burbuja", o, 0, -70, 4); },
   lava(j, o) { alternar(j, o, "on", "interruptor", "interruptor"); },
+  /* ── (Fase 100) Los muebles nuevos (muebles100.js) ── */
+  // La máquina de chicles: vas, le das vuelta a la manija (gira) y cae un chicle a tu mano.
+  async chicles(j, o, n) {
+    if (!(await j.irJunto(o))) return;
+    j.mientras(o, "gira", 900); j.sonar("clic");
+    setTimeout(() => { if (!j.vivo) return; rebote(j.objs.get(o.id)?.n); j.sonar("pop"); j.particulas("estrella", o, 0, -30, 3); j.dar("chicle", o); }, 650);
+  },
+  // El carrito de palomitas: se prende (las palomitas brincan adentro, «pop pop») y al ratito te da tu bolsita.
+  palomitas(j, o) {
+    const on = alternar(j, o, "on", "interruptor", "interruptor");
+    if (!on) return;
+    let k = 0;
+    const t = setInterval(() => { if (!j.vivo || k++ > 6 || !j.objs.get(o.id)?.o.e?.on) return clearInterval(t); j.sonar("pop", { volumen: 0.3 + Math.random() * 0.2 }); }, 330);
+    setTimeout(async () => { if (!j.vivo || !j.objs.get(o.id)?.o.e?.on) return; if (await j.irJunto(o)) j.dar("palomitas", o); }, 2500);
+  },
+  // El acuario de medusas: tocándolo, las medusas brillan y suben burbujitas.
+  medusas(j, o, n) { rebote(n); j.mientras(o, "brillan", 2600); j.sonar("burbujas"); j.particulas("burbuja", o, 0, -110, 5); },
+  // El ventilador: apagado → 1 → 2 → 3 → apagado (las aspas giran más rápido y sale el airecito).
+  ventilador(j, o) {
+    const v = ((o.e?.vel | 0) + 1) % 4;
+    j.estado(o, { vel: v, on: v > 0 }); j.sonar(v ? "interruptor" : "clic");
+    if (v) j.particulas("polvo", o, 30, -140, 2 + v);
+    j.decir(v ? `Ventilador: ${"●".repeat(v)}` : "Ventilador apagado", false);
+  },
+  // El proyector: prendido, el cuarto se llena de estrellitas.
+  estrellas(j, o) { if (alternar(j, o, "on", "interruptor", "clic")) j.particulas("estrella", o, 0, -30, 6); },
+  // El tipi: se prenden sus foquitos y te sientas en su cojín de la entrada.
+  async tipi(j, o) {
+    if (!o.e?.on) { j.estado(o, { on: true }); j.sonar("interruptor"); j.particulas("estrella", o, 0, -130, 4); }
+    await j.usarLugar(o, 0);
+  },
+  // El futbolito: vas y juegas una partida (la pelotita vuela, «tok tok»): ¡gol! (o casi).
+  async futbolito(j, o) {
+    if (!(await j.irJunto(o))) return;
+    j.mientras(o, "juega", 3200);
+    let k = 0;
+    const t = setInterval(() => { if (!j.vivo || k++ > 6) return clearInterval(t); j.sonar("tok", { volumen: 0.55 }); }, 420);
+    setTimeout(() => {
+      if (!j.vivo) return;
+      const gol = Math.random() < 0.65;
+      j.decir(gol ? "¡Gooool!" : "¡Uy, casi!", false);
+      if (gol) { j.particulas("estrella", o, 0, -90, 6); j.sonar("aplauso"); j.emote("baila"); }
+      j.necesidades?.sumar("diversion", 8);
+    }, 3100);
+  },
+  // La fuente de chocolate: se prende; prendida te da una fresa con chocolate; el siguiente toque la apaga.
+  async chocolate(j, o) {
+    const e = o.e || {};
+    if (!e.on) { j.estado(o, { on: true, dio: false }); j.sonar("agua"); return; }
+    if (!e.dio) { if (!(await j.irJunto(o))) return; j.dar("fresa_choco", o); j.estado(o, { dio: true }); return; }
+    j.estado(o, { on: false, dio: false }); j.sonar("clic");
+  },
+  // La lámpara de luna: apagada → llena → media → creciente → apagada.
+  luna(j, o) {
+    const f = ((o.e?.fase | 0) + 1) % 4;
+    j.estado(o, { fase: f, on: f > 0 }); j.sonar(f ? "interruptor" : "clic");
+    j.decir(["Lámpara apagada", "Luna llena", "Media luna", "Luna creciente"][f], false);
+    if (f === 1) j.particulas("estrella", o, 0, -70, 4);
+  },
   // (Fase 76) Tus objetos (assets/objetos-casita): se abren y se cierran, o se ponen a funcionar (su animación en
   // bucle) hasta que los vuelvas a tocar. Con los dos: cerrado → abierto → funcionando → cerrado.
   propio(j, o, n) {

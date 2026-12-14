@@ -32,12 +32,13 @@ import { COCINA75 } from "./cocina75.js";
 import { VISTAS } from "./vistas.js";
 import { MUEBLES78 } from "./muebles78.js";
 import { MUEBLES81 } from "./muebles81.js";
+import { MUEBLES100 } from "./muebles100.js";
 import { COSAS_MANO } from "./comida.js";
 import { RECETAS, arteReceta } from "./recetas.js";
 export { COSAS_MANO };
 export { RECETAS, recetasDe, arteReceta, baseDe } from "./recetas.js";
 
-export const CATALOGO = { ...SALA, ...COCINA, ...RECAMARA, ...BANO, ...JARDIN, ...DECO, ...MASCOTAS, ...ESTUDIO, ...TERRAZA, ...COSITAS, ...LINDAS, ...LIMPIEZA, ...FINOS, ...FINOS2, ...TECHO, ...JARDIN2, ...COCINITA };
+export const CATALOGO = { ...SALA, ...COCINA, ...RECAMARA, ...BANO, ...JARDIN, ...DECO, ...MASCOTAS, ...ESTUDIO, ...TERRAZA, ...COSITAS, ...LINDAS, ...LIMPIEZA, ...FINOS, ...FINOS2, ...TECHO, ...JARDIN2, ...COCINITA, ...MUEBLES100 };
 // (Fase 64) Las herramientas de limpieza y la naranja también se traen en la mano; el árbol del columpio suelta hojitas.
 Object.assign(COSAS_MANO, MANO_LIMPIEZA);
 CATALOGO.arbol.hojas = "#7fd29b";
@@ -68,7 +69,7 @@ for (const [k, f] of Object.entries(MUEBLES78)) if (CATALOGO[k]) { const nuevo =
 for (const [k, f] of Object.entries(MUEBLES81)) if (CATALOGO[k]) { const nuevo = f({ ...CATALOGO[k] }); delete CATALOGO[k].frente; delete CATALOGO[k].vistas; Object.assign(CATALOGO[k], nuevo); }
 for (const [k, d] of Object.entries(CATALOGO)) {
   d.k = k;
-  if (FINOS2[k]) d.nuevo = true;
+  if (MUEBLES100[k]) d.nuevo = true;   // (Fase 100: lo más nuevo lleva su etiqueta)
   // (Fase 70) Lo redondo por todos lados (botes, cubetas, jaulitas, canastas, la lámpara de pie): girado sigue redondo.
   if (d.torno == null && d.forma == null && /^(bote|cubeta|pajarito|canasta|barril|tambor|cesto|olla|paraguero|lampara)(_|$)/.test(k) && !/arco|colgante|pared|mesa|nube|lava/.test(k)) d.torno = true;
   d.capa ||= "piso";

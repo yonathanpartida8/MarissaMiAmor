@@ -388,7 +388,7 @@ export class Casita {
 
   _armarCuartos() {
     this.cuartosN = new Map();
-    this.oscuroN = new Map();
+    this.oscuroN = new Map(); this.cieloN = new Map();
     for (const c of CUARTOS) {
       const n = el("div.ca-cuarto." + c.k + (c.afuera ? ".afuera" : ""), { dataset: { k: c.k }, style: { left: inicioDe(c.k) + "px", width: c.w + "px" } }, [
         el("div.ca-pared"), el("div.ca-lambrin"), el("div.ca-zoclo"), el("div.ca-piso"),
@@ -418,6 +418,8 @@ export class Casita {
       if (!c.afuera) { n._techo = el("i.ca-techo-corte", { "aria-hidden": "true", style: { left: inicioDe(c.k) + "px", width: c.w + "px" } }); this.mundo.append(n._techo); }
       const o = el("i.ca-oscuro." + c.k, { style: { left: inicioDe(c.k) + "px", width: c.w + "px" } });
       this.oscuroN.set(c.k, o);
+      // (Fase 100) El cielo de estrellas del proyector (adentro: paredes y techo del cuarto).
+      if (!c.afuera) { const ci = el("i.ca-estrellas-cuarto", { "aria-hidden": "true", style: { left: inicioDe(c.k) + "px", width: c.w + "px" } }); this.cieloN.set(c.k, ci); this.mundo.append(ci); }
       // (Fase 60) La luz ambiental de cada cuarto (cálida en la cocina, lila en la recámara, fresca en el baño…).
       // (Fase 79: se guardan para no pintarlas en los cuartos que no se ven.)
       n._amb = el("i.ca-ambiente." + c.k, { "aria-hidden": "true", style: { left: inicioDe(c.k) + "px", width: c.w + "px" } });
@@ -1496,6 +1498,10 @@ export class Casita {
       if (!quiere && r.o.c === this.cuartoActual && !this.editando && this.son.pref.musica !== false) quiere = r;
     }
     for (const [k, o] of this.oscuroN) o.classList.toggle("fiesta", fiesta.has(k));
+    // (Fase 100) Con el proyector de estrellas prendido, su cuarto se llena de estrellitas.
+    const cielo = new Set();
+    for (const r of this.objs.values()) if (r.d.cielo && r.o.e?.on && !(r.o.e?.dano >= 2)) cielo.add(r.o.c);
+    for (const [k, ci] of this.cieloN) ci.classList.toggle("on", cielo.has(k));
     for (const [id, parar] of this.musicas) if (id !== quiere?.o.id) { parar(); this.musicas.delete(id); }
     if (quiere && !this.musicas.has(quiere.o.id)) this.musicas.set(quiere.o.id, this.son.musica(quiere.d.musica));
   }

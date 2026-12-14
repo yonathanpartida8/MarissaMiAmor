@@ -372,6 +372,8 @@ export function lugarEn(M, d, l, jx, vg, cel) {
     return { ancla: [xc, colchon - (M.medio - 3.8) * cel + subida, dz], ancla3d: "centro", yaw: 0, pose: { ...POSES.acostado, rodar: cabeza < 0 ? -90 : 90 }, cabeza };
   }
   const yaw = l.mira ? (l.mira > 0 ? 90 : -90) : 0;
+  // (Fase 100) Sentado en el suelo, enfrente del mueble (el cojín de la entrada del tipi): no se mide su asiento.
+  if (l.suelo) return { ancla: [l.dx || 0, cadera2d, Math.min(0, -(D * PX) / 2 - 1.2 * cel)], ancla3d: "cadera", yaw, pose: POSES.sentado };
   // En la tina: sentado con las piernas estiradas al frente (adentro del agua) y los brazos en la orilla.
   // (A lo largo de la tina: el de la izquierda ve a la derecha y el de la derecha a la izquierda, frente a frente.)
   if (l.pose === "banando") return { ancla: [l.dx || 0, cadera2d + 2, 0], ancla3d: "cadera", yaw: (l.dx || 0) <= 0 ? 90 : -90, pose: POSES.tina };

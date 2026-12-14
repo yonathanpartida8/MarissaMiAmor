@@ -2356,3 +2356,52 @@ html.ca-abierta .jt-capa, html.ca-abierta .jt-capa > .jt-secpanel { background: 
    aislado como si tapara lo de atrás (desaparecían el tocadiscos y el monito detrás del sofá, de noche o de tarde).
    Su tono de tarde/noche se pone adentro de su página (el ayudante); al cargarlo, sin sombra. */
 .ca-obj.codigo-vivo.levantado, .ca-obj.codigo-vivo.levantado.posado { filter: none; }
+
+/* ═══════════ FASE 100: los muebles nuevos (muebles100.js) ═══════════ */
+/* La máquina de chicles: la manija gira mientras sale tu chicle. */
+.ca-obj.maquina_chicles .manija-b { display: none; }
+.ca-obj.maquina_chicles.gira .manija-a { animation: caManija .3s steps(1, end) 3; }
+.ca-obj.maquina_chicles.gira .manija-b { display: inline; animation: caManija .3s steps(1, end) -.15s 3; }
+@keyframes caManija { 0% { visibility: visible; } 50% { visibility: hidden; } }
+/* La mecedora: con alguien sentado, se mece (con todo y monito). */
+.ca.fx1 .ca-obj.mecedora.ocupado > .ca-obj-arte { animation: caMecedora 2.8s ease-in-out infinite; transform-origin: 50% 97%; }
+@keyframes caMecedora { 0%, 100% { rotate: -2.6deg; } 50% { rotate: 2.6deg; } }
+.ca-obj.mecedora.toque > .ca-obj-arte { animation: caMecedora 1.1s ease-in-out 1; transform-origin: 50% 97%; }
+/* El acuario de medusas: tocándolo, las medusas brillan. */
+.ca-obj.acuario_medusas.brillan .medusa { filter: brightness(1.45) saturate(1.2); }
+.ca.fx2 .ca-obj.acuario_medusas .medusa { filter: drop-shadow(0 0 2px rgba(255, 190, 230, .55)); }
+.ca.fx2 .ca-obj.acuario_medusas.brillan .medusa { filter: brightness(1.45) saturate(1.2) drop-shadow(0 0 4px rgba(255, 210, 240, .9)); }
+/* El ventilador: cada velocidad, las aspas más rápido (y apagado no giran). */
+.ca-obj.ventilador_pie[data-vel="1"] .aspa { --pxt: .44s; }
+.ca-obj.ventilador_pie[data-vel="2"] .aspa { --pxt: .24s; }
+.ca-obj.ventilador_pie[data-vel="3"] .aspa { --pxt: .12s; }
+.ca.fx1 .ca-obj.ventilador_pie.e-on > .ca-obj-arte { animation: caVentila 5s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes caVentila { 0%, 100% { translate: 0 0; } 50% { translate: 0 -.6px; } }
+/* El futbolito: la pelotita sólo vuela mientras juegas. */
+.ca-obj.futbolito:not(.juega) .balon { display: none !important; }
+.ca-obj.futbolito.juega > .ca-obj-arte { animation: caFutbolito .21s steps(2, end) 15; }
+@keyframes caFutbolito { 50% { translate: .6px 0; } }
+/* La lámpara de luna: sus fases (la sombra encima de la luna prendida). */
+.ca-obj.lampara_luna :is(.fase-2, .fase-3) { display: none; }
+.ca-obj.lampara_luna[data-fase="2"] .fase-2, .ca-obj.lampara_luna[data-fase="3"] .fase-3 { display: inline; }
+.ca.fx1 .ca-obj.lampara_luna.e-on > .ca-obj-arte { animation: caLuna 4.5s ease-in-out infinite; }
+@keyframes caLuna { 50% { filter: brightness(1.08); } }
+/* El cielo de estrellas del proyector: estrellitas en paredes y techo, que titilan y giran despacito. */
+.ca-estrellas-cuarto { position: absolute; top: 30px; height: 560px; z-index: 4990; pointer-events: none; opacity: 0; transition: opacity 1.2s ease;
+  background-color: rgba(48, 26, 110, .18);
+  background-image:
+    radial-gradient(circle at 23px 31px, #fff 0 2.6px, transparent 3.2px), radial-gradient(circle at 97px 61px, #fff6b8 0 2.2px, transparent 2.8px),
+    radial-gradient(circle at 41px 131px, #d9c8ff 0 2.8px, transparent 3.4px), radial-gradient(circle at 63px 17px, #fff 0 1.6px, transparent 2.2px),
+    radial-gradient(circle at 151px 97px, #ffd9f0 0 2px, transparent 2.6px), radial-gradient(circle at 121px 171px, #fff 0 1.8px, transparent 2.4px);
+  background-size: 137px 113px, 211px 167px, 173px 241px, 89px 97px, 197px 139px, 157px 199px; }
+.ca-estrellas-cuarto::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .9;
+  background-image: radial-gradient(circle at 50px 40px, #fff 0 1.2px, transparent 1.8px), radial-gradient(circle at 10px 70px, #fff6b8 0 1.2px, transparent 1.8px);
+  background-size: 71px 83px, 109px 101px; }
+.ca-estrellas-cuarto.on { opacity: 1; }
+.ca.fx1 .ca-estrellas-cuarto.on { animation: caCielo 90s linear infinite; }
+.ca.fx1 .ca-estrellas-cuarto.on::after { animation: caTitila 2.6s steps(2, end) infinite; }
+.ca.fx2 .ca-estrellas-cuarto.on { mix-blend-mode: screen; background-color: rgba(70, 40, 150, .24); }
+@keyframes caCielo { to { background-position: 137px 0, -211px 0, 173px 0, 89px 0, -197px 0, 157px 0; } }
+@keyframes caTitila { 50% { opacity: .25; } }
+.ca.editando .ca-estrellas-cuarto { opacity: 0 !important; }
+@media (prefers-reduced-motion: reduce) { .ca-estrellas-cuarto.on, .ca-obj.mecedora > .ca-obj-arte, .ca-obj.ventilador_pie > .ca-obj-arte { animation: none !important; } }
