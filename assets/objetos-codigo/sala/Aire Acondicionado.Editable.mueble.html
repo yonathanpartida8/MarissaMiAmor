@@ -1,0 +1,1554 @@
+```html
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Aire Acondicionado Split Pixel Art 4D — Objeto para Videojuego</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: transparent;
+      font-family: 'Inter', sans-serif;
+    }
+
+    /* Fondo de tablero de ajedrez oscuro para verificar transparencia */
+    body.checker-bg {
+      background-color: #13161b;
+      background-image:
+        linear-gradient(45deg, #1d2129 25%, transparent 25%),
+        linear-gradient(-45deg, #1d2129 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #1d2129 75%),
+        linear-gradient(-45deg, transparent 75%, #1d2129 75%);
+      background-size: 28px 28px;
+      background-position: 0 0, 0 14px, 14px -14px, -14px 0;
+    }
+
+    canvas#acCanvas {
+      image-rendering: -moz-crisp-edges;
+      image-rendering: -webkit-crisp-edges;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      touch-action: none;
+      cursor: pointer;
+      background: transparent;
+    }
+  </style>
+</head>
+<body class="checker-bg flex items-center justify-center relative">
+
+  <!-- Escenario central con fondo 100% transparente -->
+  <main id="stage" class="w-full h-full flex items-center justify-center p-4 pb-48 sm:pb-40">
+    <canvas id="acCanvas" width="184" height="128" aria-label="Aire Acondicionado Split en Pixel Art"></canvas>
+  </main>
+
+  <!-- Botón flotante discreto cuando la UI está oculta -->
+  <button id="showUiBtn"
+    title="Mostrar controles (Tecla H)"
+    class="hidden fixed top-3 right-3 z-40 px-3 py-1.5 rounded-xl bg-zinc-900/80 hover:bg-zinc-900 text-zinc-200 border border-white/15 backdrop-blur-md text-xs font-medium shadow-lg transition">
+    Mostrar UI (H)
+  </button>
+
+  <!-- Barra superior minimalista -->
+  <header id="topHud" class="fixed top-3 left-3 right-3 z-20 flex items-center justify-between gap-2 pointer-events-none">
+    <div class="pointer-events-auto flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-zinc-900/90 border border-white/10 backdrop-blur-md shadow-xl text-zinc-100">
+      <span id="statusDot" class="w-2.5 h-2.5 rounded-full bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.8)] transition-colors"></span>
+      <span class="text-xs sm:text-sm font-semibold tracking-tight">Split AC Pixel Art 4D</span>
+      <span id="viewBadge" class="hidden sm:inline-block text-[11px] font-mono px-2 py-0.5 rounded-md bg-white/10 text-sky-300">FRONT · 184×128</span>
+    </div>
+
+    <div class="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
+      <button id="apiModalBtn"
+        title="Ver API window.ACObject para videojuego o Claude"
+        class="px-3 py-2 rounded-xl bg-zinc-900/90 hover:bg-zinc-800 text-amber-300 border border-amber-400/25 backdrop-blur-md text-xs font-semibold shadow-lg transition flex items-center gap-1.5">
+        <span>{ }</span>
+        <span>API Juego</span>
+      </button>
+
+      <button id="toggleBgBtn"
+        title="Alternar cuadrícula y transparencia pura"
+        class="px-3 py-2 rounded-xl bg-zinc-900/90 hover:bg-zinc-800 text-zinc-200 border border-white/10 backdrop-blur-md text-xs font-medium shadow-lg transition">
+        Fondo: Cuadrícula
+      </button>
+
+      <button id="hideUiBtn"
+        title="Ocultar interfaz (Tecla H)"
+        class="px-3 py-2 rounded-xl bg-zinc-900/90 hover:bg-zinc-800 text-zinc-200 border border-white/10 backdrop-blur-md text-xs font-medium shadow-lg transition">
+        Ocultar UI
+      </button>
+    </div>
+  </header>
+
+  <!-- Notificación Toast -->
+  <div id="toastMsg"
+    class="pointer-events-none fixed top-16 left-1/2 -translate-x-1/2 z-30 opacity-0 transition-opacity duration-200 px-3.5 py-1.5 rounded-xl bg-zinc-900/95 text-zinc-100 border border-white/15 text-xs font-medium shadow-xl">
+  </div>
+
+  <!-- Modal de API window.ACObject -->
+  <div id="apiModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="w-full max-w-2xl rounded-2xl bg-zinc-900 border border-white/15 shadow-2xl overflow-hidden text-zinc-100">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-white/10 bg-zinc-950/70">
+        <div class="flex items-center gap-2">
+          <span class="text-amber-400 font-mono font-bold text-sm">{ }</span>
+          <h2 class="text-sm font-semibold">API del Objeto <code class="text-sky-400">window.ACObject</code></h2>
+        </div>
+        <button id="closeApiModalBtn" class="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-medium">
+          Cerrar
+        </button>
+      </div>
+
+      <div class="p-5 space-y-3 text-xs text-zinc-300 max-h-[75vh] overflow-y-auto">
+        <p class="leading-relaxed text-zinc-400">
+          El aire acondicionado está encapsulado en <code class="text-zinc-200">PixelAirConditioner</code> y expuesto en <code class="text-sky-400">window.ACObject</code>. Controla orientación, encendido, modo, velocidad del ventilador, color, sonido y flujo de aire desde tu juego o desde Claude.
+        </p>
+
+        <div class="relative">
+          <button id="copyApiCodeBtn"
+            class="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-semibold shadow transition active:scale-95">
+            Copiar snippet
+          </button>
+          <pre id="apiSnippetBox" class="p-4 rounded-xl bg-zinc-950 border border-white/10 font-mono text-[11px] text-sky-300 overflow-x-auto select-all">// 1. Orientación ('front' | 'right' | 'left' | 'back')
+window.ACObject.setView('front');
+window.ACObject.rotate(1); // Rota 90° horario
+
+// 2. Encendido, modo ('cool' | 'heat' | 'fan') y velocidad (1..3)
+window.ACObject.setPower(true);
+window.ACObject.setMode('cool'); // 'cool' (azul), 'heat' (ámbar), 'fan' (verde)
+window.ACObject.setFanSpeed(2);  // 1 = Baja, 2 = Media, 3 = Turbo
+
+// 3. Color de la carcasa y preset
+window.ACObject.setColor('#e6ebf2');
+window.ACObject.setPreset('Grafito Matte');
+
+// 4. Sonido sintetizado con Web Audio API
+window.ACObject.setSound(true);
+window.ACObject.setVolume(0.35); // 0.0 a 1.0
+
+// 5. Puntos de salida/entrada de aire y estado actual
+const anchors = window.ACObject.getAirAnchors();
+const state = window.ACObject.getState();
+
+// 6. Dibujar directamente en el &lt;canvas&gt; de tu videojuego
+function gameLoop(ctx) {
+  window.ACObject.update(1 / 60);
+  window.ACObject.drawToContext(ctx, 120, 80, 3);
+}
+
+// 7. Modo embebido sin UI: ?ui=0&amp;view=front&amp;mode=cool&amp;power=1</pre>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-[11px]">
+          <div class="p-2.5 rounded-xl bg-zinc-800/60 border border-white/5">
+            <span class="font-semibold text-zinc-100 block mb-0.5">Parámetros URL</span>
+            Usa <code class="text-amber-300">?ui=0</code>, <code class="text-amber-300">?view=right</code>, <code class="text-amber-300">?mode=heat</code> o <code class="text-amber-300">?power=0</code>.
+          </div>
+          <div class="p-2.5 rounded-xl bg-zinc-800/60 border border-white/5">
+            <span class="font-semibold text-zinc-100 block mb-0.5">Eventos postMessage</span>
+            Acepta <code>{ type: 'setPower', power: true }</code>, <code>{ type: 'setMode', mode: 'cool' }</code>, <code>{ type: 'setFanSpeed', speed: 3 }</code> o <code>{ type: 'setView', view: 'back' }</code>.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Panel de Control Flotante Inferior -->
+  <aside id="controlPanel"
+    class="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 w-[96vw] max-w-5xl rounded-2xl bg-zinc-900/92 border border-white/10 backdrop-blur-xl shadow-2xl p-3 sm:p-3.5 text-zinc-100 transition-all duration-300">
+
+    <div class="flex flex-col gap-2.5">
+      <!-- Fila 1: 4 Vistas + Encendido + Modo + Velocidad + Sonido -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/10">
+        <!-- Vistas direccionales -->
+        <div class="flex items-center gap-1 flex-wrap">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mr-1">Vista:</span>
+          <button data-view="front" class="view-btn px-2.5 py-1 rounded-xl bg-sky-500 text-zinc-950 font-bold border border-sky-300 text-xs transition active:scale-95">Frontal</button>
+          <button data-view="right" class="view-btn px-2.5 py-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-white/10 text-xs font-medium transition active:scale-95">Derecha</button>
+          <button data-view="left" class="view-btn px-2.5 py-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-white/10 text-xs font-medium transition active:scale-95">Izquierda</button>
+          <button data-view="back" class="view-btn px-2.5 py-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-white/10 text-xs font-medium transition active:scale-95">Trasera</button>
+          <button id="rotateBtn" title="Rotar 90° (Flechas ← / →)" class="ml-0.5 px-2 py-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-amber-300 border border-white/10 text-xs font-semibold transition active:scale-95">⟳ 90°</button>
+        </div>
+
+        <!-- Encendido, Modo y Velocidad -->
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button id="powerBtn"
+            class="px-3 py-1 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold border border-emerald-300 text-xs transition active:scale-95 flex items-center gap-1.5">
+            <span>⏻</span>
+            <span id="powerLabel">Encendido</span>
+          </button>
+
+          <div class="flex items-center gap-1 bg-zinc-950/70 p-0.5 rounded-xl border border-white/10">
+            <button data-mode="cool" class="mode-btn px-2 py-1 rounded-lg bg-sky-500 text-zinc-950 font-bold text-xs transition">❄️ Frío</button>
+            <button data-mode="heat" class="mode-btn px-2 py-1 rounded-lg text-zinc-300 hover:text-white text-xs font-medium transition">🔥 Calor</button>
+            <button data-mode="fan" class="mode-btn px-2 py-1 rounded-lg text-zinc-300 hover:text-white text-xs font-medium transition">💨 Aire</button>
+          </div>
+
+          <div class="flex items-center gap-1 bg-zinc-950/70 p-0.5 rounded-xl border border-white/10">
+            <span class="text-[10px] uppercase tracking-wider text-zinc-400 pl-1.5 pr-0.5">Vel:</span>
+            <button data-speed="1" class="speed-btn px-2 py-0.5 rounded-lg text-zinc-300 hover:text-white text-xs font-semibold transition">1</button>
+            <button data-speed="2" class="speed-btn px-2 py-0.5 rounded-lg bg-amber-400 text-zinc-950 font-bold text-xs transition">2</button>
+            <button data-speed="3" class="speed-btn px-2 py-0.5 rounded-lg text-zinc-300 hover:text-white text-xs font-semibold transition">3</button>
+          </div>
+        </div>
+
+        <!-- Audio Web Audio API -->
+        <div class="flex items-center gap-1.5">
+          <button id="soundToggleBtn"
+            class="px-2.5 py-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-emerald-300 border border-emerald-500/30 text-xs font-semibold transition active:scale-95 flex items-center gap-1">
+            <span id="soundIcon">🔊</span>
+            <span id="soundLabel">Sonido ON</span>
+          </button>
+          <input id="volumeSlider" type="range" min="0" max="100" value="35" title="Volumen del sintetizador"
+            class="w-16 sm:w-20 accent-sky-400 cursor-pointer" />
+        </div>
+      </div>
+
+      <!-- Fila 2: Paleta de color de la carcasa + Exportación PNG / Sprite Sheet 4D -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mr-1">Carcasa:</span>
+          <div id="acPalette" class="flex items-center gap-1.5 flex-wrap"></div>
+          <label title="Color personalizado"
+            class="relative w-6 h-6 rounded-lg overflow-hidden border border-white/25 cursor-pointer hover:scale-105 transition flex items-center justify-center bg-gradient-to-tr from-sky-400 via-emerald-300 to-amber-300">
+            <input type="color" id="customAcColor" value="#e6ebf2" class="opacity-0 absolute inset-0 w-full h-full cursor-pointer" />
+            <span class="text-[10px] font-bold text-zinc-950">+</span>
+          </label>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="exportSheetBtn" title="Exportar las 4 vistas en un PNG transparente"
+            class="px-3 py-1 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-lg shadow-indigo-950/50 transition active:scale-95">
+            Sprite Sheet 4D
+          </button>
+          <button id="exportPngBtn"
+            class="px-3 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-lg shadow-emerald-950/50 flex items-center gap-1 transition active:scale-95">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span>PNG Vista</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Pie de ayuda compacto -->
+      <div class="text-[11px] text-zinc-400 flex items-center justify-between">
+        <span>💡 Clic en el equipo para <strong class="text-zinc-200">Encender/Apagar</strong> · Teclas <kbd class="px-1 py-0.5 rounded bg-zinc-800 text-zinc-200 font-mono">1-4</kbd> / <kbd class="px-1 py-0.5 rounded bg-zinc-800 text-zinc-200 font-mono">← →</kbd> rotan · <kbd class="px-1 py-0.5 rounded bg-zinc-800 text-zinc-200 font-mono">H</kbd> oculta UI.</span>
+        <span id="resTag" class="hidden sm:inline font-mono text-zinc-500">184×128 px (front)</span>
+      </div>
+    </div>
+  </aside>
+
+  <script>
+    /**
+     * =========================================================================
+     * OBJETO PIXEL ART PARA VIDEOJUEGO — AIRE ACONDICIONADO SPLIT 4D
+     * =========================================================================
+     * Renderiza en buffer RGBA 32-bit con fondo 100% transparente e iluminación
+     * direccional desde arriba-izquierda en 4 vistas: 'front', 'right', 'left'
+     * y 'back'. Incluye lamas motorizadas articuladas, LED de estado, partículas
+     * de aire animadas y sintetizador de audio por Web Audio API.
+     */
+
+    const AC_VIEWS = ['front', 'right', 'left', 'back'];
+
+    const AC_PRESETS = [
+      { name: 'Blanco Ártico', hex: '#e6ebf2' },
+      { name: 'Plata Titanio', hex: '#adb7c4' },
+      { name: 'Grafito Matte', hex: '#3e4552' },
+      { name: 'Crema Retro', hex: '#e8dec8' },
+      { name: 'Azul Glaciar', hex: '#8fb4d9' },
+      { name: 'Salvia Suave', hex: '#9ab8a8' }
+    ];
+
+    const MODE_CONFIG = {
+      cool: {
+        label: 'Frío',
+        ledMain: 0xff38bdf8,    // Cian/Azul brillante (RGBA little-endian)
+        ledDim: 0xff0369a1,
+        wavePrimary: 0xffe0f2fe,
+        waveSecondary: 0xff7dd3fc,
+        particleCore: 0xffffffff,
+        particleTint: 0xff38bdf8,
+        baseFreq: 66
+      },
+      heat: {
+        label: 'Calor',
+        ledMain: 0xfffbbf24,    // Ámbar cálido
+        ledDim: 0xffb45309,
+        wavePrimary: 0xfffef3c7,
+        waveSecondary: 0xfffb923c,
+        particleCore: 0xffffedd5,
+        particleTint: 0xfff97316,
+        baseFreq: 58
+      },
+      fan: {
+        label: 'Ventilador',
+        ledMain: 0xff34d399,    // Verde eco/ventilación
+        ledDim: 0xff047857,
+        wavePrimary: 0xffd1fae5,
+        waveSecondary: 0xff6ee7b7,
+        particleCore: 0xffffffff,
+        particleTint: 0xff34d399,
+        baseFreq: 52
+      }
+    };
+
+    // =========================================================================
+    // UTILIDADES DE COLOR Y RAMPA DE ILUMINACIÓN
+    // =========================================================================
+
+    function hexToRgb(hex) {
+      const clean = String(hex || '#e6ebf2').replace('#', '').trim();
+      const full = clean.length === 3
+        ? clean.split('').map(c => c + c).join('')
+        : clean.padEnd(6, '0').slice(0, 6);
+      const num = parseInt(full, 16) || 0xe6ebf2;
+      return {
+        r: (num >> 16) & 255,
+        g: (num >> 8) & 255,
+        b: num & 255
+      };
+    }
+
+    function rgbToHsl(r, g, b) {
+      r /= 255; g /= 255; b /= 255;
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      let h = 0;
+      let s = 0;
+      const l = (max + min) / 2;
+
+      if (max !== min) {
+        const d = max - min;
+        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+        switch (max) {
+          case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+          case g: h = (b - r) / d + 2; break;
+          case b: h = (r - g) / d + 4; break;
+        }
+        h /= 6;
+      }
+      return { h: h * 360, s, l };
+    }
+
+    function hslToRgb(h, s, l) {
+      h = ((h % 360) + 360) % 360;
+      s = Math.max(0, Math.min(1, s));
+      l = Math.max(0, Math.min(1, l));
+      const c = (1 - Math.abs(2 * l - 1)) * s;
+      const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+      const m = l - c / 2;
+      let r1 = 0, g1 = 0, b1 = 0;
+      if (h < 60) { r1 = c; g1 = x; b1 = 0; }
+      else if (h < 120) { r1 = x; g1 = c; b1 = 0; }
+      else if (h < 180) { r1 = 0; g1 = c; b1 = x; }
+      else if (h < 240) { r1 = 0; g1 = x; b1 = c; }
+      else if (h < 300) { r1 = x; g1 = 0; b1 = c; }
+      else { r1 = c; g1 = 0; b1 = x; }
+      return {
+        r: Math.round((r1 + m) * 255),
+        g: Math.round((g1 + m) * 255),
+        b: Math.round((b1 + m) * 255)
+      };
+    }
+
+    function packColor(r, g, b, a = 255) {
+      return ((a & 255) << 24) | ((b & 255) << 16) | ((g & 255) << 8) | (r & 255);
+    }
+
+    /**
+     * Rampa de 7 tonos con desplazamiento de matiz (hue-shift):
+     * sombras frías y luces cálidas para pixel art nítido.
+     */
+    function buildColorRamp(baseHex) {
+      const { r, g, b } = hexToRgb(baseHex);
+      const { h, s, l } = rgbToHsl(r, g, b);
+
+      const shiftWarm = (deg) => (h > 45 && h < 210) ? h - deg : h + deg;
+      const shiftCool = (deg) => (h > 45 && h < 230) ? h + deg : h - deg;
+
+      const cOutline    = hslToRgb(shiftCool(16), Math.min(1, s * 0.8 + 0.14), Math.max(0.06, l * 0.24));
+      const cDeepShadow = hslToRgb(shiftCool(12), Math.min(1, s * 0.9 + 0.10), Math.max(0.12, l * 0.48));
+      const cShadow     = hslToRgb(shiftCool(7),  Math.min(1, s * 0.95 + 0.05), Math.max(0.20, l * 0.74));
+      const cBase       = { r, g, b };
+      const cLight      = hslToRgb(shiftWarm(5),  Math.max(0.04, s * 0.88),    Math.min(0.88, l * 1.12 + 0.03));
+      const cHighlight  = hslToRgb(shiftWarm(10), Math.max(0.04, s * 0.75),    Math.min(0.95, l * 1.24 + 0.05));
+      const cSpecular   = hslToRgb(shiftWarm(14), Math.max(0.02, s * 0.55),    Math.min(0.99, l * 1.38 + 0.07));
+
+      return {
+        outline:    packColor(cOutline.r, cOutline.g, cOutline.b, 255),
+        deepShadow: packColor(cDeepShadow.r, cDeepShadow.g, cDeepShadow.b, 255),
+        shadow:     packColor(cShadow.r, cShadow.g, cShadow.b, 255),
+        base:       packColor(cBase.r, cBase.g, cBase.b, 255),
+        light:      packColor(cLight.r, cLight.g, cLight.b, 255),
+        highlight:  packColor(cHighlight.r, cHighlight.g, cHighlight.b, 255),
+        specular:   packColor(cSpecular.r, cSpecular.g, cSpecular.b, 255)
+      };
+    }
+
+    // =========================================================================
+    // SINTETIZADOR DE SONIDO WEB AUDIO API (SIN ARCHIVOS EXTERNOS)
+    // =========================================================================
+
+    class ACSoundSynthesizer {
+      constructor() {
+        this.ctx = null;
+        this.enabled = true;
+        this.volume = 0.35;
+        this.isRunning = false;
+
+        this.masterGain = null;
+        this.blowerGain = null;
+        this.blowerFilter = null;
+        this.humGain = null;
+        this.humOsc = null;
+        this.humOsc2 = null;
+      }
+
+      _ensureContext() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return null;
+          this.ctx = new AudioCtx();
+
+          this.masterGain = this.ctx.createGain();
+          this.masterGain.gain.value = this.enabled ? this.volume : 0;
+          this.masterGain.connect(this.ctx.destination);
+
+          // 1. Ruido rosa/blanco filtrado para flujo de aire de ventilador
+          const bufferSize = this.ctx.sampleRate * 2;
+          const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+          const data = noiseBuffer.getChannelData(0);
+          let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+          for (let i = 0; i < bufferSize; i++) {
+            const white = Math.random() * 2 - 1;
+            b0 = 0.99886 * b0 + white * 0.0555179;
+            b1 = 0.99332 * b1 + white * 0.0750759;
+            b2 = 0.96900 * b2 + white * 0.1538520;
+            b3 = 0.86650 * b3 + white * 0.3104856;
+            b4 = 0.55000 * b4 + white * 0.5329522;
+            b5 = -0.7616 * b5 - white * 0.0168980;
+            data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.04;
+            b6 = white * 0.115926;
+          }
+
+          const noiseSource = this.ctx.createBufferSource();
+          noiseSource.buffer = noiseBuffer;
+          noiseSource.loop = true;
+
+          this.blowerFilter = this.ctx.createBiquadFilter();
+          this.blowerFilter.type = 'bandpass';
+          this.blowerFilter.frequency.value = 420;
+          this.blowerFilter.Q.value = 0.7;
+
+          this.blowerGain = this.ctx.createGain();
+          this.blowerGain.gain.value = 0.0001;
+
+          noiseSource.connect(this.blowerFilter);
+          this.blowerFilter.connect(this.blowerGain);
+          this.blowerGain.connect(this.masterGain);
+          noiseSource.start();
+
+          // 2. Zumbido suave armónico de motor / compresor
+          this.humOsc = this.ctx.createOscillator();
+          this.humOsc.type = 'triangle';
+          this.humOsc.frequency.value = 60;
+
+          this.humOsc2 = this.ctx.createOscillator();
+          this.humOsc2.type = 'sine';
+          this.humOsc2.frequency.value = 120;
+
+          const humFilter = this.ctx.createBiquadFilter();
+          humFilter.type = 'lowpass';
+          humFilter.frequency.value = 210;
+
+          this.humGain = this.ctx.createGain();
+          this.humGain.gain.value = 0.0001;
+
+          this.humOsc.connect(humFilter);
+          this.humOsc2.connect(humFilter);
+          humFilter.connect(this.humGain);
+          this.humGain.connect(this.masterGain);
+
+          this.humOsc.start();
+          this.humOsc2.start();
+        }
+
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        return this.ctx;
+      }
+
+      /** Clic mecánico sutil al pulsar botones, cambiar modo o girar lamas */
+      playClick(pitch = 740, duration = 0.032) {
+        if (!this.enabled) return;
+        const ctx = this._ensureContext();
+        if (!ctx || !this.masterGain) return;
+
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(pitch, now);
+        osc.frequency.exponentialRampToValueAtTime(pitch * 0.45, now + duration);
+
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+
+        osc.start(now);
+        osc.stop(now + duration + 0.005);
+      }
+
+      /** Bip suave tipo control remoto al encender o apagar */
+      playPowerChime(isOn) {
+        if (!this.enabled) return;
+        const ctx = this._ensureContext();
+        if (!ctx || !this.masterGain) return;
+
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        osc.type = 'sine';
+        if (isOn) {
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.setValueAtTime(780, now + 0.055);
+        } else {
+          osc.frequency.setValueAtTime(680, now);
+          osc.frequency.setValueAtTime(420, now + 0.055);
+        }
+
+        gain.gain.setValueAtTime(0.11, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+
+        osc.start(now);
+        osc.stop(now + 0.15);
+      }
+
+      /** Actualiza el sonido continuo de ventilador y compresor según estado */
+      syncState(power, mode, fanSpeed) {
+        this.isRunning = Boolean(power);
+        if (!this.ctx && !this.isRunning) return;
+        const ctx = this._ensureContext();
+        if (!ctx) return;
+
+        const now = ctx.currentTime;
+        const modeCfg = MODE_CONFIG[mode] || MODE_CONFIG.cool;
+
+        if (!this.isRunning || !this.enabled) {
+          this.blowerGain.gain.setTargetAtTime(0.0001, now, 0.08);
+          this.humGain.gain.setTargetAtTime(0.0001, now, 0.08);
+          return;
+        }
+
+        const speedFactor = fanSpeed === 1 ? 0.55 : fanSpeed === 3 ? 1.35 : 0.92;
+        const targetFreq = (mode === 'fan' ? 340 : 410) + fanSpeed * 130;
+        const targetBlowerGain = Math.min(0.45, 0.14 * speedFactor);
+        const targetHumGain = mode === 'fan' ? 0.025 : 0.065;
+
+        this.blowerFilter.frequency.setTargetAtTime(targetFreq, now, 0.12);
+        this.blowerGain.gain.setTargetAtTime(targetBlowerGain, now, 0.14);
+
+        this.humOsc.frequency.setTargetAtTime(modeCfg.baseFreq, now, 0.15);
+        this.humOsc2.frequency.setTargetAtTime(modeCfg.baseFreq * 2, now, 0.15);
+        this.humGain.gain.setTargetAtTime(targetHumGain, now, 0.15);
+      }
+
+      setEnabled(flag) {
+        this.enabled = Boolean(flag);
+        if (this.ctx && this.masterGain) {
+          this.masterGain.gain.setTargetAtTime(this.enabled ? this.volume : 0, this.ctx.currentTime, 0.05);
+        }
+        if (this.enabled) {
+          this._ensureContext();
+          this.playClick(820, 0.03);
+        }
+      }
+
+      setVolume(vol01) {
+        this.volume = Math.max(0, Math.min(1, Number(vol01) || 0));
+        if (this.ctx && this.masterGain) {
+          this.masterGain.gain.setTargetAtTime(this.enabled ? this.volume : 0, this.ctx.currentTime, 0.04);
+        }
+      }
+    }
+
+    // =========================================================================
+    // CLASE PRINCIPAL DEL OBJETO: PixelAirConditioner
+    // =========================================================================
+
+    class PixelAirConditioner {
+      constructor(canvasElement, soundSynth) {
+        this.view = 'front';
+        this.width = 184;
+        this.height = 128;
+        this.canvas = canvasElement;
+        this.ctx = canvasElement.getContext('2d', { alpha: true });
+        this.ctx.imageSmoothingEnabled = false;
+
+        this.imgData = this.ctx.createImageData(this.width, this.height);
+        this.pixels = new Uint32Array(this.imgData.data.buffer);
+
+        this.sound = soundSynth;
+
+        // Estado funcional del aire acondicionado
+        this.power = true;
+        this.mode = 'cool';       // 'cool' | 'heat' | 'fan'
+        this.fanSpeed = 2;      // 1 | 2 | 3
+        this.colorHex = '#e6ebf2';
+        this.acRamp = buildColorRamp(this.colorHex);
+        this.metalRamp = buildColorRamp('#6c7787');
+        this.pipeRamp = buildColorRamp('#4a5568');
+
+        // Ángulo de apertura/oscilación de la lama motorizada (0 = cerrada, ~1 = abierta oscilando)
+        this.louverOpen = 1.0;
+        this.louverSwing = 0;
+        this.time = 0;
+
+        // Partículas de aire en pixel art
+        this.particles = [];
+        this._initParticles();
+
+        this._listeners = new Set();
+      }
+
+      _initParticles() {
+        this.particles = [];
+        for (let i = 0; i < 28; i++) {
+          this.particles.push(this._createParticle(true));
+        }
+      }
+
+      _createParticle(randomY = false) {
+        const spreadX = (Math.random() - 0.5) * 92;
+        return {
+          offsetX: spreadX,
+          yProgress: randomY ? Math.random() : Math.random() * 0.25,
+          speed: 0.45 + Math.random() * 0.45,
+          phase: Math.random() * Math.PI * 2,
+          size: Math.random() > 0.72 ? 2 : 1,
+          kind: Math.random() > 0.45 ? 'dot' : 'streak'
+        };
+      }
+
+      // -----------------------------------------------------------------------
+      // API PÚBLICA PARA EL VIDEOJUEGO Y CLAUDE (window.ACObject)
+      // -----------------------------------------------------------------------
+
+      setView(viewName) {
+        const v = String(viewName || '').toLowerCase();
+        if (!AC_VIEWS.includes(v)) return this;
+        if (this.view === v) return this;
+
+        this.view = v;
+        this.width = (v === 'left' || v === 'right') ? 128 : 184;
+        this.height = 128;
+
+        this.canvas.width = this.width;
+        this.canvas.height = this.height;
+        this.ctx.imageSmoothingEnabled = false;
+        this.imgData = this.ctx.createImageData(this.width, this.height);
+        this.pixels = new Uint32Array(this.imgData.data.buffer);
+
+        this.sound.playClick(660, 0.025);
+        this._emitChange('view', { view: this.view, width: this.width, height: this.height });
+        return this;
+      }
+
+      getView() {
+        return this.view;
+      }
+
+      rotate(dir = 1) {
+        const order = ['front', 'right', 'back', 'left'];
+        const idx = order.indexOf(this.view);
+        const nextIdx = (idx + (dir >= 0 ? 1 : -1) + order.length) % order.length;
+        return this.setView(order[nextIdx]);
+      }
+
+      setPower(isOn) {
+        const next = Boolean(isOn);
+        if (this.power === next) return this;
+        this.power = next;
+        this.sound.playPowerChime(this.power);
+        this.sound.syncState(this.power, this.mode, this.fanSpeed);
+        this._emitChange('power', { power: this.power });
+        return this;
+      }
+
+      togglePower() {
+        return this.setPower(!this.power);
+      }
+
+      setMode(newMode) {
+        const m = String(newMode || '').toLowerCase();
+        if (!MODE_CONFIG[m]) return this;
+        this.mode = m;
+        this.sound.playClick(m === 'cool' ? 840 : m === 'heat' ? 540 : 680, 0.035);
+        this.sound.syncState(this.power, this.mode, this.fanSpeed);
+        this._emitChange('mode', { mode: this.mode });
+        return this;
+      }
+
+      setFanSpeed(speed) {
+        const s = Math.max(1, Math.min(3, Math.round(Number(speed) || 2)));
+        this.fanSpeed = s;
+        this.sound.playClick(580 + s * 110, 0.028);
+        this.sound.syncState(this.power, this.mode, this.fanSpeed);
+        this._emitChange('fanSpeed', { fanSpeed: this.fanSpeed });
+        return this;
+      }
+
+      setColor(hex) {
+        if (!hex || typeof hex !== 'string') return this;
+        const normalized = hex.startsWith('#') ? hex : `#${hex}`;
+        this.colorHex = normalized;
+        this.acRamp = buildColorRamp(normalized);
+        this._emitChange('color', { hex: this.colorHex });
+        return this;
+      }
+
+      setPreset(name) {
+        const found = AC_PRESETS.find(
+          p => p.name.toLowerCase() === String(name).toLowerCase()
+        );
+        if (found) this.setColor(found.hex);
+        return this;
+      }
+
+      setSound(enabled) {
+        this.sound.setEnabled(Boolean(enabled));
+        this.sound.syncState(this.power, this.mode, this.fanSpeed);
+        this._emitChange('sound', { sound: this.sound.enabled });
+        return this;
+      }
+
+      setVolume(vol01) {
+        this.sound.setVolume(vol01);
+        this._emitChange('volume', { volume: this.sound.volume });
+        return this;
+      }
+
+      getAirAnchors() {
+        if (this.view === 'right') {
+          return [
+            { name: 'side_intake', x: 52, y: 31, direction: 'top', active: this.power },
+            { name: 'side_outlet', x: 84, y: 74, direction: 'down_right', active: this.power }
+          ];
+        }
+        if (this.view === 'left') {
+          return [
+            { name: 'side_intake', x: 75, y: 31, direction: 'top', active: this.power },
+            { name: 'side_outlet', x: 43, y: 74, direction: 'down_left', active: this.power }
+          ];
+        }
+        if (this.view === 'back') {
+          return [
+            { name: 'rear_vent_left', x: 54, y: 46, direction: 'back', active: this.power },
+            { name: 'rear_vent_right', x: 126, y: 46, direction: 'back', active: this.power }
+          ];
+        }
+        return [
+          { name: 'top_intake', x: 92, y: 28, direction: 'top', active: this.power },
+          { name: 'louver_left', x: 56, y: 74, direction: 'down', active: this.power },
+          { name: 'louver_center', x: 92, y: 74, direction: 'down', active: this.power },
+          { name: 'louver_right', x: 128, y: 74, direction: 'down', active: this.power }
+        ];
+      }
+
+      getState() {
+        return {
+          view: this.view,
+          width: this.width,
+          height: this.height,
+          power: this.power,
+          mode: this.mode,
+          fanSpeed: this.fanSpeed,
+          colorHex: this.colorHex,
+          sound: this.sound.enabled,
+          volume: this.sound.volume,
+          louverOpen: Number(this.louverOpen.toFixed(2))
+        };
+      }
+
+      drawToContext(targetCtx, destX = 0, destY = 0, scale = 1) {
+        this.render();
+        targetCtx.save();
+        targetCtx.imageSmoothingEnabled = false;
+        targetCtx.drawImage(
+          this.canvas,
+          Math.round(destX),
+          Math.round(destY),
+          Math.round(this.width * scale),
+          Math.round(this.height * scale)
+        );
+        targetCtx.restore();
+      }
+
+      setUIHidden(hidden) {
+        setUIVisibility(!hidden);
+        return this;
+      }
+
+      onChange(fn) {
+        if (typeof fn === 'function') this._listeners.add(fn);
+        return () => this._listeners.delete(fn);
+      }
+
+      _emitChange(event, payload) {
+        this._listeners.forEach(fn => {
+          try { fn(event, payload, this); } catch (_) {}
+        });
+      }
+
+      // -----------------------------------------------------------------------
+      // PRIMITIVAS DE PÍXELES
+      // -----------------------------------------------------------------------
+
+      _setPixel(x, y, col) {
+        x = Math.round(x);
+        y = Math.round(y);
+        if (x < 0 || x >= this.width || y < 0 || y >= this.height) return;
+        this.pixels[y * this.width + x] = col;
+      }
+
+      _fillRect(x, y, w, h, col) {
+        const x0 = Math.max(0, Math.round(x));
+        const y0 = Math.max(0, Math.round(y));
+        const x1 = Math.min(this.width, Math.round(x + w));
+        const y1 = Math.min(this.height, Math.round(y + h));
+        for (let py = y0; py < y1; py++) {
+          const row = py * this.width;
+          for (let px = x0; px < x1; px++) {
+            this.pixels[row + px] = col;
+          }
+        }
+      }
+
+      _fillDitherRect(x, y, w, h, colA, colB) {
+        const x0 = Math.max(0, Math.round(x));
+        const y0 = Math.max(0, Math.round(y));
+        const x1 = Math.min(this.width, Math.round(x + w));
+        const y1 = Math.min(this.height, Math.round(y + h));
+        for (let py = y0; py < y1; py++) {
+          const row = py * this.width;
+          for (let px = x0; px < x1; px++) {
+            this.pixels[row + px] = (((px + py) & 1) === 0) ? colA : colB;
+          }
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // ACTUALIZACIÓN DE LAMAS Y PARTÍCULAS DE AIRE
+      // -----------------------------------------------------------------------
+
+      update(dt = 1 / 60) {
+        const step = Math.min(0.05, Math.max(0.004, dt));
+        this.time += step;
+
+        // Apertura / cierre motorizado suave de la lama deflactora
+        const targetOpen = this.power ? 1.0 : 0.0;
+        this.louverOpen += (targetOpen - this.louverOpen) * Math.min(1, step * 7.5);
+
+        // Oscilación de la lama cuando está encendido
+        if (this.power && this.louverOpen > 0.6) {
+          const swingRate = 1.6 + this.fanSpeed * 0.65;
+          this.louverSwing = Math.sin(this.time * swingRate) * 0.85;
+        } else {
+          this.louverSwing *= 0.88;
+        }
+
+        // Actualización de partículas de flujo de aire
+        const speedMult = this.power ? (0.65 + this.fanSpeed * 0.45) : 0;
+        for (let i = 0; i < this.particles.length; i++) {
+          const p = this.particles[i];
+          if (speedMult > 0) {
+            p.yProgress += p.speed * speedMult * step * 1.15;
+            if (p.yProgress > 1) {
+              this.particles[i] = this._createParticle(false);
+            }
+          }
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // VISTA FRONTAL ('front' — 184x128)
+      // -----------------------------------------------------------------------
+
+      _drawFrontView() {
+        const R = this.acRamp;
+        const modeCfg = MODE_CONFIG[this.mode] || MODE_CONFIG.cool;
+
+        // Carcasa Split horizontal (X: 22..161, Y: 28..72) con esquinas redondeadas
+        const x0 = 22, y0 = 28, w = 140, h = 44;
+        for (let y = y0; y < y0 + h; y++) {
+          for (let x = x0; x < x0 + w; x++) {
+            const dx = x - x0;
+            const dy = y - y0;
+
+            // Esquinas redondeadas de 4px
+            const inTopLeft = (dx < 4 && dy < 4) && ((3 - dx) * (3 - dx) + (3 - dy) * (3 - dy) > 10);
+            const inTopRight = (dx >= w - 4 && dy < 4) && ((dx - (w - 4)) * (dx - (w - 4)) + (3 - dy) * (3 - dy) > 10);
+            const inBotLeft = (dx < 4 && dy >= h - 4) && ((3 - dx) * (3 - dx) + (dy - (h - 4)) * (dy - (h - 4)) > 10);
+            const inBotRight = (dx >= w - 4 && dy >= h - 4) && ((dx - (w - 4)) * (dx - (w - 4)) + (dy - (h - 4)) * (dy - (h - 4)) > 10);
+            if (inTopLeft || inTopRight || inBotLeft || inBotRight) continue;
+
+            const isOuterEdge = (dx === 0 || dx === w - 1 || dy === 0 || dy === h - 1);
+            if (isOuterEdge) {
+              this._setPixel(x, y, R.outline);
+            } else if (dy === 1) {
+              this._setPixel(x, y, dx < 70 ? R.specular : R.highlight);
+            } else if (dy === 2) {
+              this._setPixel(x, y, R.highlight);
+            } else if (dx <= 2 && dy < h - 3) {
+              this._setPixel(x, y, R.light);
+            } else if (dx >= w - 3) {
+              this._setPixel(x, y, R.shadow);
+            } else if (dy >= h - 4) {
+              this._setPixel(x, y, ((x + y) & 1) ? R.shadow : R.deepShadow);
+            } else if (dy >= h - 7) {
+              this._fillDitherRect(x, y, 1, 1, R.base, R.shadow);
+            } else {
+              // Micro-textura sutil de polímero moldeado
+              const grain = ((x * 7 + y * 13) % 23) === 0;
+              this._setPixel(x, y, grain ? R.light : R.base);
+            }
+          }
+        }
+
+        // Bisel superior y rejilla de entrada de aire superior (X: 30..153, Y: 31..35)
+        this._fillRect(30, 31, 124, 5, R.deepShadow);
+        for (let x = 31; x <= 152; x += 2) {
+          this._fillRect(x, 32, 1, 3, R.outline);
+          this._setPixel(x, 31, R.light);
+        }
+
+        // División de panel frontal superior/inferior con bisel sutil (Y: 54..55)
+        this._fillRect(26, 54, 132, 1, R.shadow);
+        this._fillRect(26, 55, 132, 1, R.light);
+
+        // Franja de acento frontal y Display / Indicador LED de estado (derecha)
+        const ledX = 141, ledY = 59;
+        this._fillRect(ledX - 1, ledY - 1, 12, 5, R.deepShadow);
+
+        let ledColor = 0xff3f3f46; // Apagado gris oscuro
+        if (this.power) {
+          const blink = (this.mode === 'heat' && Math.sin(this.time * 5) < -0.65) ? 0.45 : 1.0;
+          ledColor = blink > 0.7 ? modeCfg.ledMain : modeCfg.ledDim;
+        }
+        this._fillRect(ledX, ledY, 10, 3, ledColor);
+        if (this.power) {
+          this._setPixel(ledX + 1, ledY, 0xffffffff);
+          this._setPixel(ledX + 8, ledY + 1, modeCfg.ledMain);
+        }
+
+        // Pequeño panel de temperatura digital pixelado a la izquierda del LED
+        this._fillRect(126, 58, 12, 6, R.deepShadow);
+        if (this.power) {
+          this._fillRect(128, 60, 2, 2, modeCfg.ledMain);
+          this._fillRect(132, 60, 4, 2, modeCfg.wavePrimary);
+        }
+
+        // Cavidad de salida inferior y Lama Motorizada Articulada (X: 28..155, Y: 66..71)
+        this._fillRect(28, 66, 128, 4, R.outline);
+        this._fillRect(29, 67, 126, 2, R.deepShadow);
+
+        const openShift = Math.round(this.louverOpen * 5);
+        const swingOffset = Math.round(this.louverSwing * 1.5);
+        const louverY = 68 + openShift;
+
+        // Aletas internas verticales dentro de la boca
+        for (let ax = 34; ax <= 150; ax += 8) {
+          this._fillRect(ax, 67, 1, 2 + Math.min(2, openShift), R.shadow);
+        }
+
+        // Lama principal articulada que gira hacia adelante y abajo al encender
+        for (let lx = 28; lx <= 155; lx++) {
+          const localSwing = Math.round(Math.sin((lx - 28) * 0.06 + this.time * 3) * (this.power ? 0.6 : 0));
+          const ly = louverY + localSwing;
+          this._setPixel(lx, ly, R.outline);
+          this._setPixel(lx, ly + 1, lx < 92 ? R.light : R.base);
+          if (openShift >= 2) {
+            this._setPixel(lx, ly + 2, R.shadow);
+          }
+        }
+
+        // Corriente de aire animada saliendo hacia abajo frente al equipo
+        this._drawFrontAirStream(louverY + 3, modeCfg);
+      }
+
+      _drawFrontAirStream(startY, modeCfg) {
+        if (!this.power || this.louverOpen < 0.25) return;
+
+        // Ondas de flujo en pixel art
+        for (let wIdx = 0; wIdx < 3; wIdx++) {
+          const wavePhase = ((this.time * (0.9 + this.fanSpeed * 0.45)) + wIdx * 0.34) % 1;
+          const wy = Math.round(startY + 3 + wavePhase * 34);
+          const expand = Math.round(wavePhase * 8);
+          const wx0 = 38 - expand;
+          const wx1 = 145 + expand;
+
+          for (let x = wx0; x <= wx1; x += 3) {
+            const arcY = wy + Math.round(Math.sin((x - 92) * 0.055 + this.time * 5) * 2);
+            const col = ((x + wy) % 6 === 0) ? modeCfg.wavePrimary : modeCfg.waveSecondary;
+            this._setPixel(x, arcY, col);
+          }
+        }
+
+        // Partículas individuales descendiendo
+        for (const p of this.particles) {
+          const py = Math.round(startY + p.yProgress * 44);
+          const sway = Math.sin(this.time * (2.5 + this.fanSpeed) + p.phase) * (2.2 + p.yProgress * 3.5);
+          const px = Math.round(92 + p.offsetX * (0.85 + p.yProgress * 0.25) + sway);
+
+          if (p.kind === 'streak') {
+            this._setPixel(px, py, modeCfg.particleTint);
+            this._setPixel(px, py + 1, modeCfg.particleCore);
+            this._setPixel(px, py + 2, modeCfg.particleTint);
+          } else {
+            this._fillRect(px, py, p.size, p.size, modeCfg.particleCore);
+            if (p.size === 1) {
+              this._setPixel(px + 1, py, modeCfg.particleTint);
+            }
+          }
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // VISTAS LATERALES ('right' y 'left' — 128x128)
+      // -----------------------------------------------------------------------
+
+      _drawSideProfile(side) {
+        const R = this.acRamp;
+        const M = this.metalRamp;
+        const modeCfg = MODE_CONFIG[this.mode] || MODE_CONFIG.cool;
+        const isRight = (side === 'right');
+
+        // En vista 'right', el frente del aparato mira hacia la derecha (rx: 36..86).
+        // En vista 'left', se refleja horizontalmente para que mire hacia la izquierda.
+        const mapX = (rx) => (isRight ? rx : (127 - rx));
+        const fillM = (rx, y, w, h, col) => {
+          const x0 = isRight ? rx : (128 - rx - w);
+          this._fillRect(x0, y, w, h, col);
+        };
+
+        // Carcasa lateral con profundidad (rx: 36..86, Y: 28..72)
+        const rx0 = 36, ry0 = 28, rw = 50, rh = 44;
+        for (let y = ry0; y < ry0 + rh; y++) {
+          for (let dx = 0; dx < rw; dx++) {
+            const rx = rx0 + dx;
+            const px = mapX(rx);
+            const dy = y - ry0;
+
+            const cornerCut = ((dx < 3 || dx >= rw - 3) && (dy < 3 || dy >= rh - 3));
+            if (cornerCut) continue;
+
+            const isEdge = (dx === 0 || dx === rw - 1 || dy === 0 || dy === rh - 1);
+            if (isEdge) {
+              this._setPixel(px, y, R.outline);
+            } else if (dy === 1) {
+              this._setPixel(px, y, R.specular);
+            } else if (dy === 2) {
+              this._setPixel(px, y, R.highlight);
+            } else {
+              // Iluminación consistente desde arriba-izquierda en pantalla
+              const isScreenLeft = isRight ? (dx <= 2) : (dx >= rw - 3);
+              const isScreenRight = isRight ? (dx >= rw - 3) : (dx <= 2);
+              if (isScreenLeft) {
+                this._setPixel(px, y, R.light);
+              } else if (isScreenRight) {
+                this._setPixel(px, y, R.shadow);
+              } else if (dy >= rh - 4) {
+                this._setPixel(px, y, ((rx + y) & 1) ? R.shadow : R.deepShadow);
+              } else {
+                const grain = ((rx * 5 + y * 9) % 19) === 0;
+                this._setPixel(px, y, grain ? R.light : R.base);
+              }
+            }
+          }
+        }
+
+        // Rejilla lateral superior de entrada de aire
+        fillM(44, 31, 34, 4, R.deepShadow);
+        for (let dx = 1; dx < 33; dx += 3) {
+          fillM(44 + dx, 32, 1, 2, R.outline);
+        }
+
+        // LED lateral en el borde frontal del perfil
+        const frontLedRx = isRight ? 83 : 42;
+        fillM(frontLedRx, 56, 2, 4, this.power ? modeCfg.ledMain : 0xff3f3f46);
+
+        // Apertura inferior donde asoma la lama motorizada
+        const openDrop = Math.round(this.louverOpen * 5);
+        fillM(42, 66, 42, 3 + openDrop, R.deepShadow);
+
+        // Lama motorizada inclinada hacia el frente y abajo
+        const tilt = Math.round(this.louverOpen * 4 + this.louverSwing);
+        for (let step = 0; step <= 10; step++) {
+          const lx = isRight ? (74 + step) : (53 - step);
+          const ly = 67 + Math.round((step / 10) * (3 + tilt));
+          this._setPixel(lx, ly, R.outline);
+          this._setPixel(lx, ly + 1, R.light);
+        }
+
+        // Tubería de condensado / desagüe asomando en la parte trasera inferior del perfil
+        const drainRx = isRight ? 34 : 91;
+        fillM(drainRx, 61, 3, 18, M.outline);
+        fillM(drainRx + 1, 61, 1, 18, M.light);
+
+        // Corriente de aire saliendo en perspectiva lateral hacia adelante y abajo
+        if (this.power && this.louverOpen > 0.25) {
+          const dirSign = isRight ? 1 : -1;
+          const originX = isRight ? 82 : 45;
+          const originY = 71 + openDrop;
+
+          for (let i = 0; i < 3; i++) {
+            const prog = ((this.time * (0.9 + this.fanSpeed * 0.45)) + i * 0.33) % 1;
+            const px = Math.round(originX + dirSign * (4 + prog * 24) + Math.sin(this.time * 6 + i) * 2);
+            const py = Math.round(originY + prog * 34);
+            this._fillRect(px, py, 2, 1, modeCfg.wavePrimary);
+            this._setPixel(px + dirSign * 2, py + 1, modeCfg.waveSecondary);
+          }
+
+          for (const p of this.particles) {
+            const px = Math.round(originX + dirSign * (3 + p.yProgress * 26) + Math.sin(this.time * 5 + p.phase) * 2.5);
+            const py = Math.round(originY + p.yProgress * 38);
+            this._setPixel(px, py, modeCfg.particleCore);
+            this._setPixel(px + dirSign, py + 1, modeCfg.particleTint);
+          }
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // VISTA TRASERA ('back' — 184x128)
+      // -----------------------------------------------------------------------
+
+      _drawBackView() {
+        const R = this.acRamp;
+        const M = this.metalRamp;
+        const P = this.pipeRamp;
+        const modeCfg = MODE_CONFIG[this.mode] || MODE_CONFIG.cool;
+
+        // Carcasa trasera (X: 22..161, Y: 28..72)
+        const x0 = 22, y0 = 28, w = 140, h = 44;
+        for (let y = y0; y < y0 + h; y++) {
+          for (let x = x0; x < x0 + w; x++) {
+            const dx = x - x0;
+            const dy = y - y0;
+            const isEdge = (dx === 0 || dx === w - 1 || dy === 0 || dy === h - 1);
+            if (isEdge) {
+              this._setPixel(x, y, R.outline);
+            } else if (dy <= 2) {
+              this._setPixel(x, y, dy === 1 ? R.highlight : R.light);
+            } else if (dx <= 2) {
+              this._setPixel(x, y, R.light);
+            } else if (dx >= w - 3 || dy >= h - 3) {
+              this._setPixel(x, y, R.shadow);
+            } else {
+              const grain = ((x * 11 + y * 7) % 21) === 0;
+              this._setPixel(x, y, grain ? R.light : R.base);
+            }
+          }
+        }
+
+        // Placa metálica de montaje mural centrada (X: 44..139, Y: 33..66)
+        this._fillRect(44, 33, 96, 34, M.outline);
+        this._fillRect(45, 34, 94, 32, M.base);
+        this._fillRect(45, 34, 94, 1, M.highlight);
+        this._fillRect(45, 34, 1, 32, M.light);
+        this._fillDitherRect(46, 62, 92, 3, M.shadow, M.deepShadow);
+
+        // Tornillos de anclaje en la placa metálica
+        [[49, 37], [134, 37], [49, 61], [134, 61]].forEach(([sx, sy]) => {
+          this._fillRect(sx - 1, sy - 1, 3, 3, M.outline);
+          this._setPixel(sx, sy, M.specular);
+        });
+
+        // Ranuras de disipación y ventilación trasera
+        for (let ry = 38; ry <= 58; ry += 4) {
+          this._fillRect(56, ry, 24, 2, M.deepShadow);
+          this._fillRect(104, ry, 24, 2, M.deepShadow);
+          if (this.power) {
+            const pulse = Math.sin(this.time * (3 + this.fanSpeed) + ry * 0.4) > 0.35;
+            if (pulse) {
+              this._setPixel(58 + ((Math.floor(this.time * 12) + ry) % 20), ry, modeCfg.waveSecondary);
+              this._setPixel(106 + ((Math.floor(this.time * 12) + ry) % 20), ry, modeCfg.waveSecondary);
+            }
+          }
+        }
+
+        // Salida de tubería frigorífica aislada + tubo de condensado + cableado
+        // Tubería aislada gruesa (X: 84..94, Y: 67..102)
+        this._fillRect(84, 67, 11, 35, P.outline);
+        this._fillRect(85, 67, 9, 34, P.base);
+        this._fillRect(86, 67, 2, 34, P.light);
+        for (let py = 70; py <= 98; py += 5) {
+          this._fillRect(85, py, 9, 1, P.shadow);
+        }
+
+        // Tubo fino de condensado / desagüe (X: 97..101, Y: 67..106)
+        this._fillRect(97, 67, 5, 39, R.outline);
+        this._fillRect(98, 67, 3, 38, R.light);
+        this._fillRect(100, 67, 1, 38, R.shadow);
+
+        // Cable de alimentación / señal (X: 77..81, Y: 67..96)
+        this._fillRect(77, 67, 5, 29, R.outline);
+        this._fillRect(78, 67, 3, 28, R.deepShadow);
+        this._setPixel(79, 68, R.light);
+      }
+
+      render() {
+        this.pixels.fill(0);
+
+        if (this.view === 'right' || this.view === 'left') {
+          this._drawSideProfile(this.view);
+        } else if (this.view === 'back') {
+          this._drawBackView();
+        } else {
+          this._drawFrontView();
+        }
+
+        this.ctx.putImageData(this.imgData, 0, 0);
+      }
+    }
+
+    // =========================================================================
+    // INICIALIZACIÓN, UI Y CONTROLES
+    // =========================================================================
+
+    const canvas = document.getElementById('acCanvas');
+    const soundSynth = new ACSoundSynthesizer();
+    const ac = new PixelAirConditioner(canvas, soundSynth);
+
+    window.ACObject = ac;
+    window.PixelAirConditioner = PixelAirConditioner;
+
+    const params = new URLSearchParams(window.location.search);
+    const startEmbedded = params.get('ui') === '0' || params.get('embed') === '1';
+
+    if (params.has('color')) ac.setColor(params.get('color'));
+    if (params.has('view')) ac.setView(params.get('view'));
+    if (params.has('mode')) ac.setMode(params.get('mode'));
+    if (params.has('power')) ac.setPower(params.get('power') !== '0' && params.get('power') !== 'false');
+
+    const uiState = {
+      visible: !startEmbedded,
+      checkerBg: !startEmbedded
+    };
+
+    const toastEl = document.getElementById('toastMsg');
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.style.opacity = '1';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { toastEl.style.opacity = '0'; }, 2100);
+    }
+
+    // Clic sobre el canvas alterna encendido/apagado e inicia el contexto de audio
+    canvas.addEventListener('click', () => {
+      ac.togglePower();
+      showToast(ac.power ? `Encendido (${MODE_CONFIG[ac.mode].label})` : 'Aire acondicionado apagado');
+    });
+
+    // Paleta de colores de carcasa
+    const acPaletteEl = document.getElementById('acPalette');
+    AC_PRESETS.forEach((preset) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.title = preset.name;
+      btn.dataset.hex = preset.hex.toLowerCase();
+      btn.className = 'ac-swatch w-6 h-6 rounded-lg border-2 border-white/20 transition transform hover:scale-110 active:scale-95 shadow';
+      btn.style.backgroundColor = preset.hex;
+      btn.addEventListener('click', () => {
+        ac.setColor(preset.hex);
+        document.getElementById('customAcColor').value = preset.hex;
+        soundSynth.playClick(760, 0.025);
+        showToast(`Carcasa: ${preset.name}`);
+      });
+      acPaletteEl.appendChild(btn);
+    });
+
+    function syncAllUI() {
+      // Vistas
+      document.querySelectorAll('.view-btn').forEach((btn) => {
+        const active = btn.dataset.view === ac.view;
+        btn.className = active
+          ? 'view-btn px-2.5 py-1 rounded-xl bg-sky-500 text-zinc-950 font-bold border border-sky-300 text-xs transition active:scale-95'
+          : 'view-btn px-2.5 py-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-white/10 text-xs font-medium transition active:scale-95';
+      });
+      document.getElementById('viewBadge').textContent = `${ac.view.toUpperCase()} · ${ac.width}×${ac.height}`;
+      document.getElementById('resTag').textContent = `${ac.width}×${ac.height} px (${ac.view})`;
+
+      // Encendido y LED superior
+      const powerBtn = document.getElementById('powerBtn');
+      const powerLabel = document.getElementById('powerLabel');
+      const statusDot = document.getElementById('statusDot');
+      if (ac.power) {
+        powerBtn.className = 'px-3 py-1 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold border border-emerald-300 text-xs transition active:scale-95 flex items-center gap-1.5';
+        powerLabel.textContent = 'Encendido';
+        statusDot.className = 'w-2.5 h-2.5 rounded-full bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.8)] transition-colors';
+      } else {
+        powerBtn.className = 'px-3 py-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-semibold border border-white/10 text-xs transition active:scale-95 flex items-center gap-1.5';
+        powerLabel.textContent = 'Apagado';
+        statusDot.className = 'w-2.5 h-2.5 rounded-full bg-zinc-600 transition-colors';
+      }
+
+      // Modos
+      document.querySelectorAll('.mode-btn').forEach((btn) => {
+        const active = btn.dataset.mode === ac.mode;
+        btn.className = active
+          ? 'mode-btn px-2 py-1 rounded-lg bg-sky-500 text-zinc-950 font-bold text-xs transition'
+          : 'mode-btn px-2 py-1 rounded-lg text-zinc-300 hover:text-white text-xs font-medium transition';
+      });
+
+      // Velocidad
+      document.querySelectorAll('.speed-btn').forEach((btn) => {
+        const active = Number(btn.dataset.speed) === ac.fanSpeed;
+        btn.className = active
+          ? 'speed-btn px-2 py-0.5 rounded-lg bg-amber-400 text-zinc-950 font-bold text-xs transition'
+          : 'speed-btn px-2 py-0.5 rounded-lg text-zinc-300 hover:text-white text-xs font-semibold transition';
+      });
+
+      // Sonido
+      const soundBtn = document.getElementById('soundToggleBtn');
+      document.getElementById('soundIcon').textContent = soundSynth.enabled ? '🔊' : '🔇';
+      document.getElementById('soundLabel').textContent = soundSynth.enabled ? 'Sonido ON' : 'Silencio';
+      soundBtn.className = soundSynth.enabled
+        ? 'px-2.5 py-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-emerald-300 border border-emerald-500/30 text-xs font-semibold transition active:scale-95 flex items-center gap-1'
+        : 'px-2.5 py-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-400 border border-white/10 text-xs font-semibold transition active:scale-95 flex items-center gap-1';
+
+      // Swatches
+      const targetHex = ac.colorHex.toLowerCase();
+      document.querySelectorAll('.ac-swatch').forEach((s) => {
+        if (s.dataset.hex === targetHex) s.classList.add('ring-2', 'ring-amber-300', 'scale-110');
+        else s.classList.remove('ring-2', 'ring-amber-300', 'scale-110');
+      });
+    }
+
+    ac.onChange((event) => {
+      syncAllUI();
+      if (event === 'view') resizeCanvasDisplay();
+    });
+
+    document.querySelectorAll('.view-btn').forEach((btn) => {
+      btn.addEventListener('click', () => ac.setView(btn.dataset.view));
+    });
+    document.getElementById('rotateBtn').addEventListener('click', () => ac.rotate(1));
+    document.getElementById('powerBtn').addEventListener('click', () => ac.togglePower());
+
+    document.querySelectorAll('.mode-btn').forEach((btn) => {
+      btn.addEventListener('click', () => ac.setMode(btn.dataset.mode));
+    });
+
+    document.querySelectorAll('.speed-btn').forEach((btn) => {
+      btn.addEventListener('click', () => ac.setFanSpeed(Number(btn.dataset.speed)));
+    });
+
+    document.getElementById('soundToggleBtn').addEventListener('click', () => {
+      ac.setSound(!soundSynth.enabled);
+      syncAllUI();
+      showToast(soundSynth.enabled ? 'Sonido activado' : 'Sonido silenciado');
+    });
+
+    document.getElementById('volumeSlider').addEventListener('input', (e) => {
+      ac.setVolume(Number(e.target.value) / 100);
+    });
+
+    document.getElementById('customAcColor').addEventListener('input', (e) => {
+      ac.setColor(e.target.value);
+    });
+
+    // Fondo cuadrícula / transparente
+    const toggleBgBtn = document.getElementById('toggleBgBtn');
+    function applyBackgroundMode() {
+      if (uiState.checkerBg) {
+        document.body.classList.add('checker-bg');
+        toggleBgBtn.textContent = 'Fondo: Cuadrícula';
+      } else {
+        document.body.classList.remove('checker-bg');
+        toggleBgBtn.textContent = 'Fondo: Transparente';
+      }
+    }
+    toggleBgBtn.addEventListener('click', () => {
+      uiState.checkerBg = !uiState.checkerBg;
+      applyBackgroundMode();
+    });
+
+    // Ocultar / mostrar UI
+    const topHud = document.getElementById('topHud');
+    const controlPanel = document.getElementById('controlPanel');
+    const showUiBtn = document.getElementById('showUiBtn');
+    const stageEl = document.getElementById('stage');
+
+    function setUIVisibility(visible) {
+      uiState.visible = visible;
+      if (visible) {
+        topHud.classList.remove('hidden');
+        controlPanel.classList.remove('hidden');
+        showUiBtn.classList.add('hidden');
+        stageEl.classList.add('p-4', 'pb-48', 'sm:pb-40');
+        stageEl.classList.remove('p-0');
+      } else {
+        topHud.classList.add('hidden');
+        controlPanel.classList.add('hidden');
+        showUiBtn.classList.remove('hidden');
+        stageEl.classList.remove('p-4', 'pb-48', 'sm:pb-40');
+        stageEl.classList.add('p-0');
+        uiState.checkerBg = false;
+        applyBackgroundMode();
+      }
+      resizeCanvasDisplay();
+    }
+
+    document.getElementById('hideUiBtn').addEventListener('click', () => setUIVisibility(false));
+    showUiBtn.addEventListener('click', () => setUIVisibility(true));
+
+    window.addEventListener('keydown', (e) => {
+      if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+      const k = e.key.toLowerCase();
+      if (k === 'h') setUIVisibility(!uiState.visible);
+      else if (k === '1') ac.setView('front');
+      else if (k === '2') ac.setView('right');
+      else if (k === '3') ac.setView('left');
+      else if (k === '4') ac.setView('back');
+      else if (e.key === 'ArrowRight') ac.rotate(1);
+      else if (e.key === 'ArrowLeft') ac.rotate(-1);
+    });
+
+    // Escalado pixel-perfect
+    function resizeCanvasDisplay() {
+      const topOffset = uiState.visible ? 72 : 16;
+      const bottomOffset = uiState.visible ? 196 : 16;
+      const availW = Math.max(120, window.innerWidth - 32);
+      const availH = Math.max(96, window.innerHeight - topOffset - bottomOffset);
+      const rawScale = Math.min(availW / ac.width, availH / ac.height);
+      const finalScale = rawScale >= 2 ? Math.floor(rawScale * 2) / 2 : Math.max(1, rawScale);
+      canvas.style.width = `${Math.round(ac.width * finalScale)}px`;
+      canvas.style.height = `${Math.round(ac.height * finalScale)}px`;
+    }
+    window.addEventListener('resize', resizeCanvasDisplay);
+
+    // Modal API
+    const apiModal = document.getElementById('apiModal');
+    document.getElementById('apiModalBtn').addEventListener('click', () => apiModal.classList.remove('hidden'));
+    document.getElementById('closeApiModalBtn').addEventListener('click', () => apiModal.classList.add('hidden'));
+    apiModal.addEventListener('click', (e) => { if (e.target === apiModal) apiModal.classList.add('hidden'); });
+
+    document.getElementById('copyApiCodeBtn').addEventListener('click', () => {
+      const text = document.getElementById('apiSnippetBox').textContent;
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('Snippet copiado al portapapeles');
+    });
+
+    // Exportar PNG individual 4x
+    document.getElementById('exportPngBtn').addEventListener('click', () => {
+      ac.render();
+      const expScale = 4;
+      const exp = document.createElement('canvas');
+      exp.width = ac.width * expScale;
+      exp.height = ac.height * expScale;
+      const ectx = exp.getContext('2d');
+      ectx.imageSmoothingEnabled = false;
+      ectx.drawImage(canvas, 0, 0, exp.width, exp.height);
+
+      const link = document.createElement('a');
+      link.download = `aire-acondicionado-${ac.view}-${ac.mode}.png`;
+      link.href = exp.toDataURL('image/png');
+      link.click();
+      showToast(`PNG (${ac.view}) exportado`);
+    });
+
+    // Exportar Sprite Sheet 4D
+    document.getElementById('exportSheetBtn').addEventListener('click', () => {
+      const origView = ac.view;
+      const expScale = 4;
+      const cellW = 184;
+      const cellH = 128;
+      const order = ['front', 'right', 'left', 'back'];
+
+      const sheet = document.createElement('canvas');
+      sheet.width = cellW * order.length * expScale;
+      sheet.height = cellH * expScale;
+      const sctx = sheet.getContext('2d');
+      sctx.imageSmoothingEnabled = false;
+
+      order.forEach((v, idx) => {
+        ac.setView(v);
+        ac.render();
+        const ox = idx * cellW + Math.floor((cellW - ac.width) / 2);
+        sctx.drawImage(canvas, ox * expScale, 0, ac.width * expScale, ac.height * expScale);
+      });
+
+      ac.setView(origView);
+      ac.render();
+
+      const link = document.createElement('a');
+      link.download = `aire-acondicionado-4dir-${ac.mode}.png`;
+      link.href = sheet.toDataURL('image/png');
+      link.click();
+      showToast('Sprite Sheet 4D exportado');
+    });
+
+    // Puente postMessage
+    window.addEventListener('message', (e) => {
+      const d = e.data;
+      if (!d || typeof d !== 'object') return;
+      if (d.type === 'setView' && d.view) ac.setView(d.view);
+      if (d.type === 'rotate') ac.rotate(d.dir ?? 1);
+      if (d.type === 'setPower') ac.setPower(Boolean(d.power));
+      if (d.type === 'setMode' && d.mode) ac.setMode(d.mode);
+      if (d.type === 'setFanSpeed') ac.setFanSpeed(d.speed);
+      if (d.type === 'setColor' && d.hex) ac.setColor(d.hex);
+      if (d.type === 'setPreset' && d.name) ac.setPreset(d.name);
+      if (d.type === 'setSound') ac.setSound(Boolean(d.sound));
+      if (d.type === 'setUIHidden') ac.setUIHidden(Boolean(d.hidden));
+    });
+
+    // Bucle principal
+    let lastTime = performance.now();
+    function mainLoop(now) {
+      const dt = (now - lastTime) / 1000;
+      lastTime = now;
+      ac.update(dt);
+      ac.render();
+      requestAnimationFrame(mainLoop);
+    }
+
+    window.onload = function () {
+      applyBackgroundMode();
+      setUIVisibility(!startEmbedded);
+      syncAllUI();
+      resizeCanvasDisplay();
+      requestAnimationFrame(mainLoop);
+    };
+  </script>
+</body>
+</html>
+```
