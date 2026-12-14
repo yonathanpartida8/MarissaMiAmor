@@ -70,6 +70,16 @@
    "brillo": "#ff8fc8"
   },
   {
+   "id": "sala/sofa-html",
+   "carpeta": "sala",
+   "ruta": "assets/objetos-codigo/sala/sofá.EDITABLE.mueble.html",
+   "tipo": "html",
+   "nombre": "Sofá Chesterfield Pixel Art 4D",
+   "material": "mueble",
+   "ancho": 105,
+   "alto": 124
+  },
+  {
    "id": "sala/tv-html",
    "carpeta": "sala",
    "ruta": "assets/objetos-codigo/sala/TV.Mueble.html",
