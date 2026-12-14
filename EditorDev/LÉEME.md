@@ -1738,6 +1738,28 @@ están el librito, el editor (`/EditorDev/`), la casita y el servidor (`/api/…
 - **Posprocesado de color** (desde «Calidad»): una capa de color suave sobre el mundo (cálida de día, dorada en la
   tarde, azulada de noche; más suave mientras acomodas).
 
+### Fase 98: mejores poses, y el sofá y el aire acondicionado con sus APIs
+
+- **Poses del monito de bulto** (sentado, acostado, tina, columpio): ahora tiene codos. Sentado pone las manitas en
+  las piernas (antes quedaba tieso con los brazos colgando); en la tina se recarga hacia atrás; en el columpio se
+  agarra; acostado se acurruca con las manos al pecho y la cabeza descansa sobre la almohada (antes se hundía y sólo
+  se veía el pelo). En la alberca inflable se mete al agua. Se corrigió que los costados de brazos y piernas salían
+  del color del contorno (el «bloque café» en la tina): el contorno con luz de la Fase 97 ya se reconoce. El monito de
+  bulto también lleva el contorno con luz.
+- **Objetos de código con API** (`assets/objetos-codigo`): si la página expone un objeto con funciones como
+  `setView`, `setColor`, `getSeatAnchors`, `setOccupied`, `getPillows`/`setPillowPos` o `setPower`/`setMode`, la
+  casita las usa:
+  - se esconde su interfaz de prueba (`setUIHidden`) y su sonido propio;
+  - su tamaño se mide por lo que de verdad pinta su canvas (sin el fondo transparente);
+  - gira con sus 4 vistas (`setView`), a la misma escala en todas;
+  - sus colores (los de su paleta) salen en la barrita de «Acomodar» y en «Ver»;
+  - si tiene asientos, tocarlo es sentarse donde él dice, y avisa quién está sentado (`setOccupied`: el cojín se
+    hunde y empuja las almohadas);
+  - sus almohadas se arrastran con el dedo, jugando, con su propia física, y quedan guardadas (y le llegan a tu amorcito);
+  - lo que tiene modos (el aire): cada toque cambia apagado → frío → calor → ventilador.
+- **Sofá Chesterfield** (243 × 124, 3 plazas) y **Aire acondicionado** (en la pared, 120 × 40, por su nombre: la
+  tabla `ALTOS` ya sabe de «aire acondicionado / minisplit» y lo cuelga). Los nombres ya no dicen «Pixel Art 4D».
+
 ## Cómo está hecho
 
 ```

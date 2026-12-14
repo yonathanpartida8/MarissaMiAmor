@@ -31,16 +31,31 @@ const sinMov = () => typeof matchMedia === "function" && matchMedia("(prefers-re
    transiciones), se prende y se apaga con la casita (on/off) y gira con ella (setRotation). Además mide lo que de
    verdad dibuja (su caja) para que quepa en el objeto aunque esté hecho para una pantalla grande. */
 const AYUDANTE = `<script>window.CASITA={juego:true,version:1};(function(){
-var P=parent,H=document.documentElement,A=null,giro=null,prendido=null,t0=0,FN=["hideUI","setRotation","on","off","toggle","isOn","setSmooth","setScale","setPosition","start","stop","isRunning","setInteractive"];
+var P=parent,H=document.documentElement,A=null,giro=null,prendido=null,t0=0,FN=["hideUI","setRotation","on","off","toggle","isOn","setSmooth","setScale","setPosition","start","stop","isRunning","setInteractive","setView","rotate","setColor","setPreset","sitAt","setOccupied","setPower","setMode","setFanSpeed","getState","getPillows","setPillowPos","getSeatAnchors","setUIHidden"];
+var VISTA={0:"front",90:"right",180:"back",270:"left"},S=0,vista=null,color=null,ocup=[],almAp="",almG=null,modoAp=null,tAlm=0;
+function lienzo(a){return a&&a.canvas&&a.canvas.tagName==="CANVAS"?a.canvas:document.querySelector("canvas")}
+function fn(a,k){return !!(a&&typeof a[k]==="function")}
+function conVistas(a){return fn(a,"setView")&&!fn(a,"setRotation")}
+function medirS(){var a=api(),cv=lienzo(a);if(!cv||!cv.width)return;var w=parseFloat(cv.style.width)||cv.getBoundingClientRect().width;if(w>0)S=w/cv.width}
+function fijar(){var a=api(),cv=lienzo(a);if(!cv||!conVistas(a))return;if(!S)medirS();if(!S)return;cv.style.width=Math.round(cv.width*S)+"px";cv.style.height=Math.round(cv.height*S)+"px"}
+function ponVista(g){var a=api();if(!conVistas(a))return false;var v=VISTA[((Math.round((+g||0)/90)*90)%360+360)%360]||"front";if(v!==vista){if(!S)medirS();try{a.setView(v)}catch(e){}vista=v;fijar();aplicarAlm(true)}try{a.render&&a.render()}catch(e){}return true}
+function opaco(el,r){try{var c=el.width&&el.height&&el.getContext?el.getContext("2d"):null;if(!c)return r;var W=el.width,Hh=el.height,d=c.getImageData(0,0,W,Hh).data,x0=W,y0=Hh,x1=-1,y1=-1;for(var y=0;y<Hh;y++)for(var x=0;x<W;x++)if(d[(y*W+x)*4+3]>24){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}if(x1<0)return null;var sx=r.width/W,sy=r.height/Hh;return{left:r.left+x0*sx,top:r.top+y0*sy,right:r.left+(x1+1)*sx,bottom:r.top+(y1+1)*sy,width:(x1-x0+1)*sx,height:(y1-y0+1)*sy}}catch(e){return r}}
+function asientos(){var a=api(),cv=lienzo(a);if(!fn(a,"getSeatAnchors")||!cv)return null;try{var r=cv.getBoundingClientRect(),L=a.getSeatAnchors()||[],o=[];for(var i=0;i<L.length&&i<6;i++){var q=L[i];o.push({slot:q.slot|0,x:r.left+q.x/cv.width*r.width,y:r.top+q.y/cv.height*r.height})}return o.length?o:null}catch(e){return null}}
+function colores(){var a=api();if(!fn(a,"setColor"))return null;var o=[];if(typeof a.colorHex==="string"&&/^#[0-9a-f]{6}$/i.test(a.colorHex))o.push(a.colorHex.toLowerCase());var q=document.querySelectorAll("[data-hex]");for(var i=0;i<q.length&&o.length<10;i++){var h=String(q[i].getAttribute("data-hex")||"").toLowerCase();if(/^#[0-9a-f]{6}$/.test(h)&&o.indexOf(h)<0)o.push(h)}return o.length>1?o:null}
+function almohadas(){var a=api(),cv=lienzo(a);if(!fn(a,"getPillows")||!cv)return null;try{var r=cv.getBoundingClientRect(),sx=r.width/cv.width,sy=r.height/cv.height;return a.getPillows().map(function(p){return{id:p.id,x:r.left+p.x*sx,y:r.top+p.y*sy,w:p.w*sx,h:p.h*sy,p:[p.id,Math.round(p.x),Math.round(p.y),p.zLayer||1]}})}catch(e){return null}}
+function enviarAlm(fin){var L=almohadas();if(!L)return;var v=vista||"front",lista=L.map(function(q){return q.p});if(fin)almAp=v+JSON.stringify(lista);avisa({casitaAlm:1,vista:v,fin:!!fin,rects:L.map(function(q){return{id:q.id,x:q.x,y:q.y,w:q.w,h:q.h}}),lista:lista})}
+function aplicarAlm(forzar){var a=api();if(!fn(a,"setPillowPos")||!almG)return;var v=vista||"front",L=almG[v];if(!Array.isArray(L))return;var k=v+JSON.stringify(L);if(k===almAp&&!forzar)return;almAp=k;for(var i=0;i<L.length&&i<12;i++){var q=L[i];if(Array.isArray(q))try{a.setPillowPos(+q[0],+q[1],+q[2],q[3]===2?2:1)}catch(e){}}clearTimeout(tAlm);tAlm=setTimeout(function(){enviarAlm(false)},900)}
+function puntero(m){var a=api(),o={bubbles:true,cancelable:true,clientX:+m.x||0,clientY:+m.y||0,button:0,buttons:m.t==="up"?0:1,view:window};try{if(m.t==="down"){var el=document.elementFromPoint(o.clientX,o.clientY)||lienzo(a);if(el){try{el.dispatchEvent(new PointerEvent("pointerdown",o))}catch(e){}el.dispatchEvent(new MouseEvent("mousedown",o))}}else if(m.t==="move"){try{document.dispatchEvent(new PointerEvent("pointermove",o))}catch(e){}document.dispatchEvent(new MouseEvent("mousemove",o))}else{try{document.dispatchEvent(new PointerEvent("pointerup",o))}catch(e){}document.dispatchEvent(new MouseEvent("mouseup",o));clearTimeout(tAlm);tAlm=setTimeout(function(){enviarAlm(true)},900)}}catch(e){}}
 function avisa(m){try{P.postMessage(m,"*")}catch(e){}}
 function api(){if(A)return A;var c=window.OBJETO;if(c&&typeof c==="object")return A=c;var ks=Object.keys(window);for(var i=0;i<ks.length;i++){try{var v=window[ks[i]];if(!v||typeof v!=="object"||v===window||v===document||v.nodeType||v===window.CASITA)continue;var n=0;for(var j=0;j<FN.length;j++)if(typeof v[FN[j]]==="function")n++;if(n>=3)return A=v}catch(e){}}return null}
-function preparar(){var a=api();if(!a)return;try{a.hideUI&&a.hideUI()}catch(e){}try{a.setSmooth&&a.setSmooth(false)}catch(e){}try{a.setInteractive&&a.setInteractive(false)}catch(e){}}
+function limpiarUI(){var a=api(),cv=lienzo(a);if(!fn(a,"setUIHidden")||!cv||!document.body)return;var ver=function(n){for(var i=0;i<n.children.length;i++){var c=n.children[i],t=c.tagName.toLowerCase();if(c===cv||t==="script"||t==="style"||t==="link")continue;if(c.contains(cv))ver(c);else c.style.setProperty("display","none","important")}};ver(document.body);if(!limpiarUI.o&&typeof MutationObserver==="function"){limpiarUI.o=new MutationObserver(function(){ver(document.body)});limpiarUI.o.observe(document.body,{childList:true})}}
+function preparar(){var a=api();if(!a)return;try{a.hideUI&&a.hideUI()}catch(e){}try{a.setUIHidden&&a.setUIHidden(true)}catch(e){}try{limpiarUI()}catch(e){}try{a.setSound&&a.setSound(false)}catch(e){}try{a.setSmooth&&a.setSmooth(false)}catch(e){}try{a.setInteractive&&a.setInteractive(false)}catch(e){}}
 function ciclo(a){return !!(a&&typeof a.on!=="function"&&typeof a.toggle!=="function"&&typeof a.start==="function")}
 function vivo(el){for(var x=el;x&&x.nodeType===1;x=x.parentElement){var s=getComputedStyle(x);if(s.display==="none"||s.visibility==="hidden"||+s.opacity<0.05)return false}return true}
 function nada(c){return !c||c==="transparent"||c==="rgba(0, 0, 0, 0)"}
 function pinta(el,s){var t=el.tagName.toLowerCase();if(t==="canvas"||t==="img"||t==="svg"||t==="video"||t==="picture")return true;if(s.backgroundImage!=="none"||!nada(s.backgroundColor)||s.boxShadow!=="none")return true;if(parseFloat(s.borderTopWidth)+parseFloat(s.borderLeftWidth)>0&&!nada(s.borderTopColor))return true;for(var c=el.firstChild;c;c=c.nextSibling)if(c.nodeType===3&&c.nodeValue.trim())return true;return false}
-function caja(){var b=document.body;if(!b)return null;var L=1e9,T=1e9,R=-1e9,B=-1e9,els=b.getElementsByTagName("*");for(var i=0;i<els.length&&i<4000;i++){var el=els[i];if(el.tagName.toLowerCase()!=="svg"&&el.closest&&el.closest("svg"))continue;var s=getComputedStyle(el);if(!pinta(el,s)||!vivo(el))continue;if(String(s.filter).indexOf("blur(")>=0||/shadow|sombra/i.test(String(el.className&&el.className.baseVal!=null?el.className.baseVal:el.className)))continue;var r=el.getBoundingClientRect();if(r.width<1||r.height<1)continue;L=Math.min(L,r.left);T=Math.min(T,r.top);R=Math.max(R,r.right);B=Math.max(B,r.bottom)}return R>L&&B>T?{x:Math.max(0,L),y:Math.max(0,T),w:Math.min(innerWidth,R)-Math.max(0,L),h:Math.min(innerHeight,B)-Math.max(0,T)}:null}
-function foto(id,g){var a=api();if(typeof g==="number"&&a&&typeof a.setRotation==="function"){try{a.setSmooth&&a.setSmooth(false);a.setRotation(g);giro=g}catch(e){}setTimeout(function(){foto1(id)},40)}else foto1(id)}
+function caja(){var b=document.body;if(!b)return null;var L=1e9,T=1e9,R=-1e9,B=-1e9,els=b.getElementsByTagName("*");for(var i=0;i<els.length&&i<4000;i++){var el=els[i];if(el.tagName.toLowerCase()!=="svg"&&el.closest&&el.closest("svg"))continue;var s=getComputedStyle(el);if(!pinta(el,s)||!vivo(el))continue;if(String(s.filter).indexOf("blur(")>=0||/shadow|sombra/i.test(String(el.className&&el.className.baseVal!=null?el.className.baseVal:el.className)))continue;var r=el.getBoundingClientRect();if(r.width<1||r.height<1)continue;if(el.tagName.toLowerCase()==="canvas"){r=opaco(el,r);if(!r)continue}L=Math.min(L,r.left);T=Math.min(T,r.top);R=Math.max(R,r.right);B=Math.max(B,r.bottom)}return R>L&&B>T?{x:Math.max(0,L),y:Math.max(0,T),w:Math.min(innerWidth,R)-Math.max(0,L),h:Math.min(innerHeight,B)-Math.max(0,T)}:null}
+function foto(id,g){var a=api();if(typeof g==="number"&&a&&typeof a.setRotation==="function"){try{a.setSmooth&&a.setSmooth(false);a.setRotation(g);giro=g}catch(e){}setTimeout(function(){foto1(id)},40)}else if(typeof g==="number"&&ponVista(g)){setTimeout(function(){foto1(id)},60)}else foto1(id)}
 function ocultas(){var els=document.body?document.body.getElementsByTagName("*"):[],m=[];for(var i=0;i<els.length&&i<4000;i++){var el=els[i],s=getComputedStyle(el);if((s.backfaceVisibility!=="hidden"&&!/matrix3d/.test(s.transform))||s.position==="static"||s.transformStyle==="preserve-3d")continue;var p=[],cs=["left:0;top:0","right:0;top:0","left:0;bottom:0"];for(var k=0;k<3;k++){var d=document.createElement("i");d.style.cssText="position:absolute;display:block;width:0;height:0;margin:0;padding:0;border:0;"+cs[k];el.appendChild(d);p.push(d)}var a=p[0].getBoundingClientRect(),b=p[1].getBoundingClientRect(),c=p[2].getBoundingClientRect();for(var k2=0;k2<3;k2++)el.removeChild(p[k2]);var cr=(b.left-a.left)*(c.top-a.top)-(b.top-a.top)*(c.left-a.left);if(cr<=0.5){el.setAttribute("data-casita-oculta","");m.push(el)}}return m}
 function foto1(id){try{
 var mo=ocultas();
@@ -55,14 +70,24 @@ avisa({casitaFoto:id,anda:an,svg:'<svg xmlns="http://www.w3.org/2000/svg" width=
 }catch(e){avisa({casitaFoto:id,error:String(e)})}}
 addEventListener("message",function(ev){var m=ev.data||{};if(ev.source!==P)return;
 if(m.casita==="foto")foto(m.id,m.giro);
+else if(m.casita==="puntero")puntero(m);
 else if(m.casita==="accion"){var ac=api();if(ac&&ciclo(ac)){try{(typeof ac.isRunning==="function"&&ac.isRunning())?ac.stop():ac.start()}catch(e){}}}
 else if(m.casita==="estado"){H.setAttribute("data-on",m.on?"si":"no");H.setAttribute("data-noche",m.noche?"si":"no");if(m.toque){H.setAttribute("data-toque","");clearTimeout(t0);t0=setTimeout(function(){H.removeAttribute("data-toque")},450);if(!api())tocar();}
 var a=api();if(a){
-try{if(typeof m.on==="boolean"&&m.on!==prendido){var ya=typeof a.isOn==="function"?!!a.isOn():prendido;if(ya!==m.on){if(m.on&&typeof a.on==="function")a.on();else if(!m.on&&typeof a.off==="function")a.off();else if(typeof a.toggle==="function")a.toggle();}prendido=m.on}}catch(e){}
+try{if(typeof m.on==="boolean"&&m.on!==prendido){if(fn(a,"setPower")&&!fn(a,"on")&&!fn(a,"toggle")){a.setPower(m.on)}else{var ya=typeof a.isOn==="function"?!!a.isOn():prendido;if(ya!==m.on){if(m.on&&typeof a.on==="function")a.on();else if(!m.on&&typeof a.off==="function")a.off();else if(typeof a.toggle==="function")a.toggle();}}prendido=m.on}}catch(e){}
+try{if(typeof m.color==="string"&&/^#[0-9a-f]{6}$/i.test(m.color)&&m.color!==color&&fn(a,"setColor")){a.setColor(m.color);color=m.color}}catch(e){}
+try{if(typeof m.modo==="string"&&m.modo!==modoAp&&fn(a,"setMode")){a.setMode(m.modo);modoAp=m.modo}}catch(e){}
+try{if(Array.isArray(m.asientos)&&fn(a,"setOccupied"))for(var si=0;si<m.asientos.length&&si<6;si++){var oc=!!m.asientos[si];if(oc!==!!ocup[si]){a.setOccupied(si,oc);ocup[si]=oc}}}catch(e){}
+try{if(m.alm&&typeof m.alm==="object"){almG=m.alm;aplicarAlm(false)}}catch(e){}
+try{if(typeof m.giro==="number"&&!fn(a,"setRotation"))ponVista(m.giro)}catch(e){}
 try{if(typeof m.giro==="number"&&m.giro!==giro&&typeof a.setRotation==="function"){var suave=giro!==null&&typeof a.setSmooth==="function";if(suave)a.setSmooth(true);a.setRotation(m.giro);giro=m.giro;if(suave)setTimeout(function(){try{a.setSmooth(false)}catch(e){}},900)}}catch(e){}}
 try{dispatchEvent(new CustomEvent("casita",{detail:{on:!!m.on,noche:!!m.noche,toque:!!m.toque,giro:m.giro||0}}))}catch(e){}}});
 H.setAttribute("data-on","si");
-function listo(){preparar();setTimeout(function(){preparar();var a=api();avisa({casitaListo:1,juego:!!a,gira:!!(a&&typeof a.setRotation==="function"),enciende:!!(a&&(typeof a.on==="function"||typeof a.toggle==="function")),ciclo:ciclo(a),caja:caja(),vw:innerWidth,vh:innerHeight})},a0())}
+function listo(){preparar();setTimeout(function(){preparar();var a=api(),pw=null;
+if(conVistas(a)){try{a.setView("front")}catch(e){}vista="front";medirS()}
+if(fn(a,"setPower")){pw=a.power;try{a.setPower(false);a.render&&a.render()}catch(e){}}
+var cj=caja(),as=asientos();if(pw!=null){try{a.setPower(pw);a.render&&a.render()}catch(e){}}
+avisa({casitaListo:1,juego:!!a,gira:!!(a&&(typeof a.setRotation==="function"||typeof a.setView==="function")),enciende:!!(a&&(typeof a.on==="function"||typeof a.toggle==="function"||typeof a.setPower==="function")),modos:fn(a,"setMode"),ciclo:ciclo(a),caja:cj,asientos:as,colores:colores(),almohadas:fn(a,"getPillows")&&fn(a,"setPillowPos"),vw:innerWidth,vh:innerHeight});if(fn(a,"getPillows"))setTimeout(function(){enviarAlm(false)},700)},a0())}
 function a0(){return api()?480:40}
 function tocar(){try{var b=caja()||{x:0,y:0,w:innerWidth,h:innerHeight},x=b.x+b.w/2,y=b.y+b.h*0.55,el=document.elementFromPoint(x,y)||document.querySelector("canvas")||document.body;if(!el)return;var o={bubbles:true,cancelable:true,clientX:x,clientY:y,pointerId:1,isPrimary:true,pointerType:"touch",button:0,buttons:1};try{el.dispatchEvent(new PointerEvent("pointerdown",o))}catch(e){}try{el.dispatchEvent(new PointerEvent("pointerup",o))}catch(e){}try{el.dispatchEvent(new MouseEvent("click",o))}catch(e){}}catch(e){}}
 if(document.readyState==="complete")listo();else addEventListener("load",listo);
@@ -121,10 +146,26 @@ function aprender(d, m, ruta = null) {
     if (w !== d.w) { d.w = w; if (d.brilla) d.brilla.x = w / 2; d.codigo.otroTam = true; }
   }
   if (m.juego) d.codigo.juego = true;
+  // (Fase 98) Lo que su API sabe hacer: sus colores (de su paleta), sus asientos (getSeatAnchors: te sientas donde dice
+  // el sofá), sus almohadas (se arrastran con su física) y sus modos (frío, calor, ventilador).
+  if (Array.isArray(m.colores) && m.colores.length > 1 && !d.colores) d.colores = m.colores.filter((c) => /^#[0-9a-f]{6}$/i.test(c)).slice(0, 10);
+  if (m.modos) d.codigo.modos = true;
+  if (m.almohadas) d.codigo.almohadas = true;
+  if (Array.isArray(m.asientos) && m.asientos.length && d.codigo.caja && !d.lugares && (!ruta || ruta === d.codigo.ruta)) {
+    const c = d.codigo.caja, k = Math.min(d.w / c.w, d.h / c.h), tx = d.w / 2 - (c.x + c.w / 2) * k, ty = d.h - (c.y + c.h) * k;
+    d.lugares = m.asientos.slice(0, 6).map((a) => {
+      const ox = +a.x * k + tx, oy = +a.y * k + ty;
+      // (Como los sillones de siempre: `sentado(dx, asiento)` → los pies 34 abajo del asiento.)
+      return { dx: Math.round(ox - d.w / 2), dy: Math.round(oy - d.h) + 34, pose: "sentado", z: 1, slot: a.slot | 0 };
+    });
+    d.codigo.asientos = true;
+    if (d.al === "codigo") delete d.al;   // (tocarlo es sentarse, no prenderlo)
+  }
   if (m.ciclo) d.codigo.ciclo = true;   // (Fase 93: se pone a funcionar con start()/stop(), como la lavadora)
   // (Fase 92) Lo que se prende: su luz (un halo de su color) y, de noche, alumbra alrededor mientras esté prendido.
   if (m.enciende && !d.codigo.enciende) {
     d.codigo.enciende = true;
+    if (m.modos) return void (m.gira && d.capa === "piso" && (d.noGira = false));   // (el aire no alumbra: sopla)
     d.codigo.luz = d.codigo.brillo || "#9fd8ff";
     if (!d.brilla) d.brilla = { x: d.w / 2, y: Math.round(d.h * 0.45), r: Math.round(Math.max(110, Math.max(d.w, d.h) * 1.3)), c: d.codigo.luz, propio: "!apagado" };
   }
@@ -164,6 +205,7 @@ function oir() {
     if (!q || !m || typeof m !== "object") return;
     if (m.casitaListo) q.listo?.(m);
     else if (m.casitaFoto != null) q.foto?.(m);
+    else if (m.casitaAlm) q.alm?.(m);
   });
 }
 
@@ -209,7 +251,7 @@ function pedirFoto(f, espera = 0, giro = undefined, info = null) {
 
 /* ── Las fotos: una por objeto (para el 3D, la miniatura y mientras carga lo vivo) ── */
 const FOTOS = new Map();   // k → { url, w, h, sucia }
-let alFoto = () => {};
+let alFoto = () => {}, alAlm = () => {};
 const fila = [];
 let sacando = 0;
 function sacarFoto(d) {
@@ -321,6 +363,7 @@ async function encender(caja, n, id) {
   VIVOS.set(id, v);
   caja.prepend(f);
   DE_MARCO.set(f.contentWindow, {
+    alm: (m) => { v.alm = Array.isArray(m.rects) ? m.rects : null; if (m.fin && Array.isArray(m.lista)) alAlm(id, String(m.vista || "front"), m.lista); },
     listo: (m) => {
       v.listo = true;
       aprender(d, m, vi.ruta);
@@ -393,13 +436,28 @@ function quitar3d(id) {
 }
 
 /** La casita le avisa: cómo saber el estado de un objeto y si los gráficos van bajos. Regresa lo que se le puede pedir. */
-export function conectarCodigo({ estado, graficosBajos, foto }) {
+export function conectarCodigo({ estado, graficosBajos, foto, almohadas }) {
+  if (almohadas) alAlm = almohadas;
   if (estado) estadoDe = estado;
   if (graficosBajos) bajos = graficosBajos;
   if (foto) alFoto = foto;
   return {
     /** Lo tocaron (o cambió de estado): que se entere (el de la casita y, si está, el del 3D). */
     avisar: (id, toque = false) => { mandar(id, toque); estado3d(id, toque); },
+    /** (Fase 98) ¿Hay una almohada de este objeto vivo bajo el dedo (en la pantalla)? */
+    almohadaEn: (id, X, Y) => {
+      const v = VIVOS.get(id);
+      if (!v?.listo || !v.alm?.length || v.espejo || !v.f.isConnected) return false;
+      const p = enMarco(v.f, X, Y, v.d);
+      return !!p && v.alm.some((q) => p.x >= q.x - 3 && p.x <= q.x + q.w + 3 && p.y >= q.y - 3 && p.y <= q.y + q.h + 3);
+    },
+    /** (Fase 98) El dedo, adentro del objeto (para arrastrar sus almohadas con su propia física). */
+    puntero: (id, t, X, Y) => {
+      const v = VIVOS.get(id);
+      if (!v?.listo) return;
+      const p = enMarco(v.f, X, Y, v.d);
+      if (p) try { v.f.contentWindow.postMessage({ casita: "puntero", t, x: p.x, y: p.y }, "*"); } catch (e) { /* nada */ }
+    },
     /** (Fase 93) Que haga lo suyo (start/stop de una lavadora). */
     accion: (id) => { for (const v of [VIVOS.get(id), VIVOS3D.get(id)]) if (v?.listo) try { v.f.contentWindow.postMessage({ casita: "accion" }, "*"); } catch (e) { /* nada */ } },
     /**
@@ -545,12 +603,12 @@ export async function verCodigo(d, poner) {
   capa.append(tarjeta);
   // Dentro de la casita (que va encima de todo lo demás); ya en la página, para que su marco tenga ventana.
   (document.querySelector(".jt-capa.ver") || document.querySelector(".ca") || document.body).append(capa);
-  let f = null, on = true, giro = 0, vuelta = 0, tVuelta = 0;
+  let f = null, on = true, giro = 0, vuelta = 0, tVuelta = 0, color;
   const cerrar = () => { clearInterval(tVuelta); if (f) DE_MARCO.delete(f.contentWindow); capa.remove(); removeEventListener("keydown", tecla, true); };
   const tecla = (e) => { if (e.key === "Escape") { e.stopPropagation(); cerrar(); } };
   addEventListener("keydown", tecla, true);
   capa.addEventListener("click", (e) => { if (e.target === capa) cerrar(); });
-  const mandarVer = () => { try { f?.contentWindow.postMessage({ casita: "estado", on, noche: false, giro }, "*"); } catch (e) { /* nada */ } };
+  const mandarVer = () => { try { f?.contentWindow.postMessage({ casita: "estado", on, noche: false, giro, color }, "*"); } catch (e) { /* nada */ } };
   // El objeto: un .svg es su dibujo; un .html, vivo en su marco aislado, del tamaño de la escena.
   if (c.tipo === "svg") {
     const im = Object.assign(document.createElement("img"), { src: rutaAUrl(c.ruta), alt: "" });
@@ -566,7 +624,18 @@ export async function verCodigo(d, poner) {
     caja.append(f);
     escena.append(caja);
     if (!c.lienzo) { f.style.width = d.w + "px"; f.style.height = d.h + "px"; f.style.transformOrigin = "0 0"; f.style.transform = `scale(${k})`; }
-    DE_MARCO.set(f.contentWindow, { listo: (m) => { aprender(d, m); if (c.lienzo) encajar(f, { ...cara, codigo: c }); mandarVer(); } });
+    // (Fase 98) Aquí sí lo tocas tú directo (arrastrar las almohadas del sofá, por ejemplo).
+    f.style.pointerEvents = "auto";
+    DE_MARCO.set(f.contentWindow, { listo: (m) => {
+      aprender(d, m); if (c.lienzo) encajar(f, { ...cara, codigo: c }); mandarVer();
+      // (Fase 98) Sus colores (los de su paleta), para probarlos antes de ponerlo.
+      if (d.colores && !tarjeta.querySelector(".ca-ver-colores")) {
+        const cs = Object.assign(document.createElement("div"), { className: "ca-ver-colores" });
+        cs.setAttribute("role", "radiogroup"); cs.setAttribute("aria-label", "Colores");
+        d.colores.forEach((h, i) => { const b = Object.assign(document.createElement("button"), { type: "button", className: "ca-sel-col" + (i ? "" : " on") }); b.style.setProperty("--c", h); b.setAttribute("aria-label", `Color ${i + 1}`); b.addEventListener("click", () => { color = h; cs.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); mandarVer(); }); cs.append(b); });
+        tarjeta.insertBefore(cs, fila);
+      }
+    } });
   }
   if (c.ciclo) { let anda = false; const b = boton("Encender", () => { anda = !anda; b.textContent = anda ? "Detener" : "Encender"; try { f?.contentWindow.postMessage({ casita: "accion" }, "*"); } catch (e) { /* nada */ } }); }
   else if (c.enciende) { const b = boton("Apagar", () => { on = !on; b.textContent = on ? "Apagar" : "Prender"; mandarVer(); }); }
@@ -583,6 +652,12 @@ export async function verCodigo(d, poner) {
   fila.querySelector(".primario")?.focus();
 }
 
+/** (Fase 98) De la pantalla a adentro del marco (su ventanita de LIENZO × LIENZO, o del tamaño del objeto). */
+function enMarco(f, X, Y, d) {
+  const r = f.getBoundingClientRect(), L = d.codigo.lienzo, W = L || d.w, H = L || d.h;
+  if (!r.width || !r.height) return null;
+  return { x: ((X - r.left) / r.width) * W, y: ((Y - r.top) / r.height) * H };
+}
 /** (Fase 91) Lo vivo dentro de un objeto, otra vez a su medida (cuando cambió su tamaño). */
 export function reencajar(n) { for (const v of VIVOS.values()) if (n?.contains(v.f)) encajar(v.f, v.d); }
 

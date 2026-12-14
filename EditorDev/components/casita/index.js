@@ -187,7 +187,21 @@ export class Casita {
     cargarPropios().then((n) => { if (n > 0 && this.vivo && this.casa) this._pintarCasa(this.casa); }, () => {});
     // (Fase 90) Tus objetos de código (assets/objetos-codigo): vivos, con su foto para el 3D y su física.
     this.codigo = conectarCodigo({
-      estado: (id) => { const r = this.objs.get(id); return { on: !r?.o.e?.apagado, noche: this.esNoche(), giro: r ? giroDe(r.o) : 0 }; },
+      estado: (id) => {
+        const r = this.objs.get(id);
+        if (!r) return { on: true, noche: this.esNoche(), giro: 0 };
+        // (Fase 98) Lo que su API entiende: su color (el que escogiste al acomodar), quién está sentado en cada plaza,
+        // dónde quedaron sus almohadas y su modo (frío, calor, ventilador).
+        const e = r.o.e || {}, asientos = r.d.codigo?.asientos ? this._plazasDe(r) : undefined;
+        return { on: !e.apagado, noche: this.esNoche(), giro: giroDe(r.o), color: r.d.colores ? colorDe(r.d, e) : undefined, asientos, alm: e.alm || undefined, modo: e.modo || undefined };
+      },
+      almohadas: (id, vista, lista) => {
+        const r = this.objs.get(id);
+        if (!r || !Array.isArray(lista) || !/^(front|right|left|back)$/.test(vista)) return;
+        const L = lista.slice(0, 8).map((q) => (Array.isArray(q) ? q.slice(0, 4).map((x) => Math.round(+x || 0)) : null)).filter(Boolean);
+        if (JSON.stringify(r.o.e?.alm?.[vista]) === JSON.stringify(L)) return;
+        this.estado(r.o, { alm: { ...(r.o.e?.alm || {}), [vista]: L } });
+      },
       graficosBajos: () => nivel(this.gfx) < 1,
       foto: (k) => {
         if (!this.vivo) return;
@@ -1792,9 +1806,24 @@ export class Casita {
   }
   /** Lo que está encima de una mesa (no estorba en el piso). */
   _esEncima(r) { return puedeSubir(r.d) && !!this._encima(r.gx, r.o.y, r.o.id); }
+  /** (Fase 98) Qué plazas de un mueble de código están ocupadas (para que se hundan y empujen sus almohadas). */
+  _plazasDe(r) {
+    const o = [];
+    for (const m of [this.yo, this.suyo]) {
+      if (!m?.mueble || m.accion !== "sentado") continue;
+      const [id, jx] = m.mueble.split(":");
+      const l = id === r.o.id ? r.d.lugares?.[+jx] : null;
+      if (l) o[l.slot ?? +jx] = true;
+    }
+    for (let i = 0; i < 3; i++) o[i] = !!o[i];
+    return o;
+  }
   _pose(m, pose, mueble = "", z = null) {
     if (m._3d && (pose !== m.accion || mueble !== m.mueble)) this._quitar3d(m, !!pose === false);
+    const antes = m.mueble;
     m.accion = pose; m.mueble = mueble;
+    // (Fase 98) Un mueble de código (el sofá) se entera de que te sentaste o te paraste.
+    if (antes !== mueble) for (const mb of [antes, mueble]) { const r = mb ? this.objs.get(mb.split(":")[0]) : null; if (r?.d?.codigo?.asientos) this.codigo?.avisar(r.o.id); }
     m.n.classList.remove(...POSES);
     if (pose) m.n.classList.add(pose);
     if (z != null) m.n.style.zIndex = z;
@@ -2403,6 +2432,8 @@ export class Casita {
       g = { id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: performance.now(), mov: 0, blanco: t, mono: mono === this.yo.n ? this.yo : mono === this.suyo.n ? this.suyo : null, obj: on ? this.objs.get(on.dataset.id) : null, p0: p };
       // Al acomodar todo se agarra; jugando, tu monito y las cosas portátiles (mascotas, osito, cojín…).
       g.jugando = !this.editando && !g.mono && !!g.obj?.d.portatil;
+      // (Fase 98) Jugando, si el dedo cae en una almohada de un mueble de código (el sofá), la arrastras tú (con su física).
+      if (!this.editando && !g.mono && g.obj?.d.codigo?.almohadas && this.codigo?.almohadaEn(g.obj.o.id, e.clientX, e.clientY)) { g.alm = true; this._agarrando = true; try { m.setPointerCapture(e.pointerId); } catch (er) { /* nada */ } }
       // (Fase 64) Con el mouse, arrastrar el piso mueve la cámara (como deslizar con el dedo).
       if (e.pointerType === "mouse" && !this.editando && !g.mono && !g.obj) g.pan = { sl: this.vistaN.scrollLeft, st: this.vistaN.scrollTop };
       // (Fase 79) Si este dedo va a arrastrar algo (lo elegido al acomodar, una cosa portátil jugando) o a cargar a tu
@@ -2440,6 +2471,7 @@ export class Casita {
       if (g.espera) { if (g.mov > 9) { clearTimeout(g.tl); g.espera = false; g.obj = null; g.deslizo = true; } return; }
       if (g.mov < 7) return;
       g.ultimo = e;
+      if (g.alm) { if (!g.almIba) { g.almIba = true; this.codigo?.puntero(g.obj.o.id, "down", g.x0, g.y0); this.sonar("pop", { volumen: 0.4 }); } this.codigo?.puntero(g.obj.o.id, "move", e.clientX, e.clientY); e.preventDefault(); return; }
       if (g.pan) { this.vistaN.scrollLeft = g.pan.sl - (e.clientX - g.x0); this.vistaN.scrollTop = g.pan.st - (e.clientY - g.y0); this._libreCam?.(); return; }
       if ((this.editando || g.jugando) && g.obj) { this._arrastrarObj(g, e); e.preventDefault(); }
       else if (!this.editando && g.mono === this.yo) { this._cargar(g, e); e.preventDefault(); }
@@ -2456,6 +2488,7 @@ export class Casita {
           (ev) => { cancelAnimationFrame(this._rqAuto); if (G.arrastra) this._soltarObj(G, ev); else this._soltarMono(G, ev); });
         return;
       }
+      if (G.almIba) { this.codigo?.puntero(G.obj.o.id, "up", e.clientX, e.clientY); return; }
       if (G.deslizo) return;
       cancelAnimationFrame(this._rqAuto);
       if (G.arrastra) { this._soltarObj(G, e); return; }

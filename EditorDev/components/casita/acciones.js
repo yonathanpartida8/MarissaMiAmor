@@ -180,6 +180,17 @@ export const ACCIONES = {
     rebote(n);
     // (Fase 93) Lo que se pone a funcionar (start/stop, como la lavadora): cada toque lo prende o lo detiene.
     if (d.codigo.ciclo) { j.codigo?.accion(o.id); j.sonar(d.codigo.material === "mueble" ? "lavadora" : "interruptor", { volumen: 0.7 }); return; }
+    // (Fase 98) Lo que tiene modos (el aire acondicionado): cada toque cambia apagado → frío → calor → ventilador → apagado.
+    if (d.codigo.modos) {
+      const e0 = o.e || r?.o.e || {}, MODOS = ["cool", "heat", "fan"], NOM = { cool: "Frío", heat: "Calor", fan: "Ventilador" };
+      const i = e0.apagado ? -1 : MODOS.indexOf(e0.modo || "cool"), sig = i + 1;
+      const c = sig >= MODOS.length ? { apagado: true } : { apagado: false, modo: MODOS[sig] };
+      j.estado(o, c);
+      j.codigo?.avisar(o.id, true);
+      j.sonar("interruptor", { volumen: 0.6 });
+      j.decir?.(c.apagado ? "Aire apagado" : `Aire: ${NOM[c.modo]}`, false);
+      return;
+    }
     const on = !!(o.e || r?.o.e)?.apagado;
     j.estado(o, { apagado: !on });
     j.codigo?.avisar(o.id, true);

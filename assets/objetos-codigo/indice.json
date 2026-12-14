@@ -6,7 +6,7 @@
    "carpeta": "bano",
    "ruta": "assets/objetos-codigo/bano/Lavadora.Mueble.html",
    "tipo": "html",
-   "nombre": "Lavadora Pixel Art 3D",
+   "nombre": "Lavadora",
    "material": "mueble",
    "ancho": 105,
    "alto": 124
@@ -16,7 +16,7 @@
    "carpeta": "bano",
    "ruta": "assets/objetos-codigo/bano/lavamanos.Mueble.html",
    "tipo": "html",
-   "nombre": "Lavadero Cute Pixel Art",
+   "nombre": "Lavadero",
    "material": "mueble",
    "altoConTodo": 188,
    "ancho": 109,
@@ -64,8 +64,9 @@
    "tipo": "html",
    "nombre": "Aire Acondicionado",
    "material": "mueble",
-   "ancho": 102,
-   "alto": 120
+   "ancho": 34,
+   "alto": 40,
+   "capa": "pared"
   },
   {
    "id": "sala/lampara-de-lava-html",
@@ -84,7 +85,7 @@
    "carpeta": "sala",
    "ruta": "assets/objetos-codigo/sala/sofá.EDITABLE.mueble.html",
    "tipo": "html",
-   "nombre": "Sofá Chesterfield Pixel Art 4D",
+   "nombre": "Sofá Chesterfield",
    "material": "mueble",
    "ancho": 105,
    "alto": 124
@@ -94,7 +95,7 @@
    "carpeta": "sala",
    "ruta": "assets/objetos-codigo/sala/TV.Mueble.html",
    "tipo": "html",
-   "nombre": "Televisor 3D",
+   "nombre": "Televisor",
    "material": "mueble",
    "ancho": 119,
    "alto": 140

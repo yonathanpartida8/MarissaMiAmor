@@ -86,9 +86,10 @@ export function metaCodigo(texto, tipo = "html") {
   const t = String(texto || "").slice(0, 20000), r = {};
   const meta = (n) => { const m = new RegExp(`<meta[^>]+name=["']${n}["'][^>]*content=["']([^"']{1,40})["']`, "i").exec(t) || new RegExp(`<meta[^>]+content=["']([^"']{1,40})["'][^>]*name=["']${n}["']`, "i").exec(t); return m ? m[1].trim() : null; };
   if (tipo === "html") {
-    const ti = /<title>([^<]{1,60})<\/title>/i.exec(t);
+    const ti = /<title>([^<]{1,120})<\/title>/i.exec(t);
     // (Fase 91) «Televisor 3D · Objeto para juego» → «Televisor 3D» (lo de después de · | — es la descripción).
-    const tt = ti ? ti[1].split(/\s+[·|—–]\s+|\s+-\s+/)[0].trim() : "";
+    // (Fase 98) Sin las etiquetas de cómo está hecho («Pixel Art», «4D», «Split»…): «Sofá Chesterfield».
+    const tt = ti ? ti[1].split(/\s+[·|—–]\s+|\s+-\s+/)[0].replace(/\b(pixel\s*art|[234]\s*d|split|cute|super\s*detallado)\b/gi, " ").replace(/\s+/g, " ").trim() : "";
     if (tt && !/^(document|documento|sin t[ií]tulo|untitled|index|prueba|test)$/i.test(tt)) r.nombre = tt.slice(0, 40);
     const tam = meta("tama(?:ñ|n|&ntilde;)o") || meta("size") || meta("casita-tamano");
     const m = tam && /(\d{2,4})\s*[x×*]\s*(\d{2,4})/.exec(tam);
@@ -131,6 +132,8 @@ export function claveCorta(prefijo, id) {
  * delgado (por ejemplo un lavabo CON su espejo encima), el alto con todo y eso.
  */
 export const ALTOS = [
+  // (Fase 98) El aire acondicionado (minisplit): angostito y se cuelga en la pared, arriba.
+  [/aire\s*acondicionado|mini\s*split|\bsplit\b|\bclima\b|air\s*conditioner/, 40, null, "pared"],
   [/lampara\s*de\s*lava|lava\s*lamp/, 96],
   [/lampara\s*de\s*pie|lampara\s*de\s*piso|floor\s*lamp|lampara\s*de\s*arco/, 190],
   [/lavadora|secadora|washer|dryer/, 124],
@@ -172,7 +175,7 @@ export const ALTOS = [
 /** (Fase 97) El alto típico de lo que dice el texto (su nombre, su título): { alto, conTodo } o null si no se sabe. */
 export function altoTipico(...textos) {
   const t = plano(textos.filter(Boolean).join(" ")).replace(/[_\-.]+/g, " ");
-  for (const [re, alto, conTodo] of ALTOS) if (re.test(t)) return { alto, conTodo: conTodo || null };
+  for (const [re, alto, conTodo, capa] of ALTOS) if (re.test(t)) return { alto, conTodo: conTodo || null, pared: capa === "pared" };
   return null;
 }
 
@@ -218,7 +221,7 @@ export function armarCodigo(archivos) {
     if (L.alto || M.alto) { o.alto = L.alto || M.alto; o.altoDado = true; }
     // (Fase 97) Si no dice su tamaño, el de lo que es (un lavadero mide lo de un lavadero).
     const tip = !o.altoDado && !M.ancho ? altoTipico(L.nombre, M.nombre, a.archivo) : null;
-    if (tip) { o.tipico = tip; if (tip.conTodo) o.altoConTodo = tip.conTodo; }
+    if (tip) { o.tipico = tip; if (tip.conTodo) o.altoConTodo = tip.conTodo; if (tip.pared) o.capaTipica = "pared"; }
     if (M.proporcion) o.proporcion = +M.proporcion.toFixed(4);
     if (M.pixel) o.pixel = M.pixel;
     const [w, h] = medidaCodigo(o);
@@ -226,7 +229,8 @@ export function armarCodigo(archivos) {
     delete o.proporcion; delete o.pixel; delete o.tipico;
     if (L.brilla || M.brillo) o.brillo = M.brillo || (o.material === "vidrio" ? "#bfe6ff" : "#ff9ec7");
     if (M.encima != null) o.encima = M.encima;
-    if (L.pared || c === "pared") o.capa = "pared";
+    if (L.pared || c === "pared" || o.capaTipica) o.capa = "pared";
+    delete o.capaTipica;
     lista.push(o);
   }
   for (const o of lista) {

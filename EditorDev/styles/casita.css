@@ -2349,3 +2349,6 @@ html.ca-abierta .jt-capa, html.ca-abierta .jt-capa > .jt-secpanel { background: 
 .ca.fx3 .ca-mundo.tarde::after { background: linear-gradient(180deg, rgba(255, 150, 70, .36), rgba(255, 112, 92, .2)); }
 .ca.fx3 .ca-mundo.noche::after { background: linear-gradient(180deg, rgba(70, 84, 196, .32), rgba(36, 36, 120, .22)); }
 .ca.fx3.editando .ca-mundo::after { opacity: .5; }
+.ca-ver-colores { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 2px 0 10px; }
+/* (Fase 98) Sentado en un mueble de código vivo (el sofá): el monito va encima de su marco (si no, el sofá lo tapaba). */
+.ca-obj.codigo-vivo > .ca-obj-arte:has(> .ca-mono-3d) { position: relative; z-index: 3; }
