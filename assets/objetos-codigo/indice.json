@@ -58,6 +58,16 @@
    "ancho": 120
   },
   {
+   "id": "sala/aire-acondicionado-html",
+   "carpeta": "sala",
+   "ruta": "assets/objetos-codigo/sala/Aire Acondicionado.Editable.mueble.html",
+   "tipo": "html",
+   "nombre": "Aire Acondicionado",
+   "material": "mueble",
+   "ancho": 102,
+   "alto": 120
+  },
+  {
    "id": "sala/lampara-de-lava-html",
    "carpeta": "sala",
    "ruta": "assets/objetos-codigo/sala/lampara-de-lava.vidrio.brilla.html",
