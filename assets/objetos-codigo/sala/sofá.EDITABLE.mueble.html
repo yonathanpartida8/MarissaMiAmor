@@ -1,0 +1,2109 @@
+```html
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Sofá Chesterfield Pixel Art 4D — Objeto para Videojuego</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: transparent;
+      font-family: 'Inter', sans-serif;
+    }
+
+    /* Fondo de tablero de ajedrez sutil para verificar transparencia (alternable) */
+    body.checker-bg {
+      background-color: #16181d;
+      background-image:
+        linear-gradient(45deg, #20232a 25%, transparent 25%),
+        linear-gradient(-45deg, #20232a 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #20232a 75%),
+        linear-gradient(-45deg, transparent 75%, #20232a 75%);
+      background-size: 28px 28px;
+      background-position: 0 0, 0 14px, 14px -14px, -14px 0;
+    }
+
+    canvas#sofaCanvas {
+      image-rendering: -moz-crisp-edges;
+      image-rendering: -webkit-crisp-edges;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      touch-action: none;
+      cursor: grab;
+      background: transparent;
+    }
+
+    canvas#sofaCanvas:active {
+      cursor: grabbing;
+    }
+  </style>
+</head>
+<body class="checker-bg flex items-center justify-center relative">
+
+  <!-- Lienzo principal del objeto Sofá (100% transparente) -->
+  <main id="stage" class="w-full h-full flex items-center justify-center p-4 pb-44 sm:pb-36">
+    <canvas id="sofaCanvas" width="184" height="128" aria-label="Objeto Sofá Chesterfield en Pixel Art"></canvas>
+  </main>
+
+  <!-- Botón discreto flotante para restaurar UI cuando está oculta -->
+  <button id="showUiBtn"
+    title="Mostrar controles (Tecla H)"
+    class="hidden fixed top-3 right-3 z-40 px-3 py-1.5 rounded-xl bg-zinc-900/75 hover:bg-zinc-900/95 text-zinc-200 border border-white/15 backdrop-blur-md text-xs font-medium shadow-lg transition">
+    Mostrar UI (H)
+  </button>
+
+  <!-- Barra superior minimalista -->
+  <header id="topHud" class="fixed top-4 left-4 right-4 z-20 flex items-center justify-between pointer-events-none">
+    <div class="pointer-events-auto flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-zinc-900/85 border border-white/10 backdrop-blur-md shadow-xl text-zinc-100">
+      <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+      <span class="text-xs sm:text-sm font-semibold tracking-tight">Chesterfield Pixel Art 4D</span>
+      <span id="viewBadge" class="hidden sm:inline-block text-[11px] font-mono px-2 py-0.5 rounded-md bg-white/10 text-amber-300">FRONT · 184×128</span>
+    </div>
+
+    <div class="pointer-events-auto flex items-center gap-2">
+      <button id="apiModalBtn"
+        title="Ver código y API para integrar en tu juego o pedir cambios a Claude"
+        class="px-3 py-2 rounded-xl bg-zinc-900/85 hover:bg-zinc-800 text-amber-300 border border-amber-400/25 backdrop-blur-md text-xs font-semibold shadow-lg transition flex items-center gap-1.5">
+        <span>{ }</span>
+        <span>API Juego</span>
+      </button>
+
+      <button id="toggleBgBtn"
+        title="Alternar entre cuadrícula y fondo 100% transparente"
+        class="px-3 py-2 rounded-xl bg-zinc-900/85 hover:bg-zinc-800 text-zinc-200 border border-white/10 backdrop-blur-md text-xs font-medium shadow-lg transition">
+        Fondo: Cuadrícula
+      </button>
+
+      <button id="hideUiBtn"
+        title="Ocultar toda la interfaz (Tecla H)"
+        class="px-3 py-2 rounded-xl bg-zinc-900/85 hover:bg-zinc-800 text-zinc-200 border border-white/10 backdrop-blur-md text-xs font-medium shadow-lg transition">
+        Ocultar UI
+      </button>
+    </div>
+  </header>
+
+  <!-- Notificación flotante (Toast) -->
+  <div id="toastMsg"
+    class="pointer-events-none fixed top-16 left-1/2 -translate-x-1/2 z-30 opacity-0 transition-opacity duration-200 px-3.5 py-1.5 rounded-xl bg-zinc-900/95 text-zinc-100 border border-white/15 text-xs font-medium shadow-xl">
+  </div>
+
+  <!-- Modal de API de Integración para Videojuego y Claude -->
+  <div id="apiModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+    <div class="w-full max-w-2xl rounded-2xl bg-zinc-900 border border-white/15 shadow-2xl overflow-hidden text-zinc-100">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-white/10 bg-zinc-950/60">
+        <div class="flex items-center gap-2">
+          <span class="text-amber-400 font-mono font-bold text-sm">{ }</span>
+          <h2 class="text-sm font-semibold">API del Objeto <code class="text-emerald-400">window.SofaObject</code></h2>
+        </div>
+        <button id="closeApiModalBtn" class="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-medium">
+          Cerrar
+        </button>
+      </div>
+
+      <div class="p-5 space-y-3 text-xs text-zinc-300 max-h-[75vh] overflow-y-auto">
+        <p class="leading-relaxed text-zinc-400">
+          El sofá es una instancia autónoma de <code class="text-zinc-200">PixelSofa</code> expuesta en <code class="text-emerald-400">window.SofaObject</code>. Puedes rotarlo en 4 direcciones, cambiar su color o hundir los cojines cuando tu personaje se siente.
+        </p>
+
+        <div class="relative">
+          <button id="copyApiCodeBtn"
+            class="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold shadow transition active:scale-95">
+            Copiar código
+          </button>
+          <pre id="apiSnippetBox" class="p-4 rounded-xl bg-zinc-950 border border-white/10 font-mono text-[11px] text-emerald-300 overflow-x-auto select-all">// 1. Cambiar orientación / vista ('front' | 'right' | 'left' | 'back')
+window.SofaObject.setView('right');
+window.SofaObject.rotate(1); // Rota 90° en sentido horario
+
+// 2. Cambiar color del tapizado dinámicamente
+window.SofaObject.setColor('#7a1f2e');
+window.SofaObject.setPreset('Cuero Coñac');
+
+// 3. Sentar al personaje del juego (hunde la espuma del cojín)
+// Plazas: 0 = izquierda, 1 = centro, 2 = derecha
+window.SofaObject.setOccupied(1, true);
+window.SofaObject.setSeats({ left: false, center: true, right: false });
+// O detectar automáticamente por coordenada X local:
+window.SofaObject.sitAt(92, true);
+
+// 4. Obtener coordenadas exactas (x, y) y capa Z según la vista actual
+const anchors = window.SofaObject.getSeatAnchors();
+// -&gt; [{ slot: 0, name: 'left', x: 53, y: 74, occupied: false, characterZLayer: 1.5, facing: 'front' }, ...]
+
+// 5. Mover o consultar las 4 almohadas por código
+const pillows = window.SofaObject.getPillows();
+window.SofaObject.setPillowPos(0, 42, 59);
+
+// 6. Dibujar directamente dentro del &lt;canvas&gt; de tu videojuego
+function gameLoop(ctx) {
+  // Dibuja el sofá en la vista actual con escala 3x
+  window.SofaObject.drawToContext(ctx, 200, 300, 3);
+}
+
+// 7. Ocultar UI (o abrir URL con ?ui=0&amp;view=right&amp;color=%23243c6e)
+window.SofaObject.setUIHidden(true);</pre>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-[11px]">
+          <div class="p-2.5 rounded-xl bg-zinc-800/60 border border-white/5">
+            <span class="font-semibold text-zinc-100 block mb-0.5">Parámetros URL</span>
+            Usa <code class="text-amber-300">?ui=0</code>, <code class="text-amber-300">?view=right</code> y <code class="text-amber-300">?color=#7a1f2e</code> para incrustarlo sin interfaz.
+          </div>
+          <div class="p-2.5 rounded-xl bg-zinc-800/60 border border-white/5">
+            <span class="font-semibold text-zinc-100 block mb-0.5">Eventos postMessage</span>
+            En un <code>&lt;iframe&gt;</code>, acepta <code>{ type: 'setView', view: 'back' }</code>, <code>{ type: 'rotate', dir: 1 }</code>, <code>{ type: 'setColor', hex: '#243c6e' }</code> o <code>{ type: 'sitAt', x: 92, active: true }</code>.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Panel de Control Flotante Inferior (Sandbox de Pruebas) -->
+  <aside id="controlPanel"
+    class="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 w-[96vw] max-w-4xl rounded-2xl bg-zinc-900/90 border border-white/10 backdrop-blur-xl shadow-2xl p-3.5 sm:p-4 text-zinc-100 transition-all duration-300">
+    
+    <div class="flex flex-col gap-3">
+      <!-- Fila 1: Selector de 4 Vistas Direccionales + Exportación -->
+      <div class="flex flex-wrap items-center justify-between gap-2.5 pb-2.5 border-b border-white/10">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mr-1">Vista:</span>
+          <button data-view="front"
+            class="view-btn px-2.5 py-1.5 rounded-xl bg-sky-500 text-zinc-950 font-bold border border-sky-300 text-xs transition active:scale-95">
+            Frontal
+          </button>
+          <button data-view="right"
+            class="view-btn px-2.5 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-white/10 text-xs font-medium transition active:scale-95">
+            Derecha
+          </button>
+          <button data-view="left"
+            class="view-btn px-2.5 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-white/10 text-xs font-medium transition active:scale-95">
+            Izquierda
+          </button>
+          <button data-view="back"
+            class="view-btn px-2.5 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-white/10 text-xs font-medium transition active:scale-95">
+            Trasera
+          </button>
+
+          <button id="rotateSofaBtn" title="Rotar 90° (Flechas ← / →)"
+            class="ml-1 px-2.5 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-amber-300 border border-white/10 text-xs font-semibold transition active:scale-95">
+            ⟳ 90°
+          </button>
+        </div>
+
+        <!-- Botones de Exportar PNG y Sprite Sheet 4 Vistas -->
+        <div class="flex items-center gap-2">
+          <button id="exportSheetBtn" title="Exportar las 4 vistas en un solo PNG transparente"
+            class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-lg shadow-indigo-950/50 flex items-center gap-1.5 transition active:scale-95">
+            <span>Sprite Sheet 4D</span>
+          </button>
+
+          <button id="exportPngBtn"
+            class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-lg shadow-emerald-950/50 flex items-center gap-1.5 transition active:scale-95">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span>PNG Vista</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Fila 2: Paleta de colores del sofá + Simulación de plazas + Almohadas -->
+      <div class="flex flex-wrap items-center justify-between gap-2.5">
+        <!-- Paleta de tapizado -->
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mr-1">Color:</span>
+          <div id="sofaPalette" class="flex items-center gap-1.5 flex-wrap"></div>
+          
+          <label title="Color personalizado"
+            class="relative w-7 h-7 rounded-lg overflow-hidden border border-white/25 cursor-pointer hover:scale-105 transition shadow-inner flex items-center justify-center bg-gradient-to-tr from-pink-500 via-amber-400 to-cyan-400">
+            <input type="color" id="customSofaColor" value="#1e6b52" class="opacity-0 absolute inset-0 w-full h-full cursor-pointer" />
+            <span class="text-[10px] font-bold text-white drop-shadow">+</span>
+          </label>
+        </div>
+
+        <!-- Toggles para hundir cada cojín como si el personaje del juego se sentara -->
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mr-0.5">Peso:</span>
+          <button data-seat="0"
+            class="seat-toggle-btn px-2 py-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-white/10 text-xs font-medium transition active:scale-95">
+            Izq
+          </button>
+          <button data-seat="1"
+            class="seat-toggle-btn px-2 py-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-white/10 text-xs font-medium transition active:scale-95">
+            Centro
+          </button>
+          <button data-seat="2"
+            class="seat-toggle-btn px-2 py-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-white/10 text-xs font-medium transition active:scale-95">
+            Der
+          </button>
+
+          <button id="pillowColorBtn"
+            class="ml-1 px-2.5 py-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-white/10 text-xs font-medium flex items-center gap-1 transition active:scale-95">
+            <span>🛋️</span>
+            <span>Almohadas</span>
+          </button>
+
+          <button id="resetPillowsBtn" title="Reordenar almohadas"
+            class="px-2.5 py-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-white/10 text-xs font-medium transition active:scale-95">
+            ↺
+          </button>
+        </div>
+      </div>
+
+      <!-- Pie de ayuda sutil -->
+      <div class="text-[11px] text-zinc-400 flex items-center justify-between">
+        <span>💡 Usa <kbd class="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-200 font-mono">1-4</kbd> o <kbd class="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-200 font-mono">← →</kbd> para girar el sofá, arrastra las almohadas y pulsa <kbd class="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-200 font-mono">H</kbd> para ocultar UI.</span>
+        <span id="resTag" class="hidden sm:inline font-mono text-zinc-500">184×128 px (front)</span>
+      </div>
+    </div>
+  </aside>
+
+  <script>
+    /**
+     * =========================================================================
+     * OBJETO PIXEL ART PARA VIDEOJUEGO — SOFÁ CHESTERFIELD 4 DIRECCIONES
+     * =========================================================================
+     * Soporta vistas 'front' (184x128), 'right' (128x128), 'left' (128x128)
+     * y 'back' (184x128) con iluminación direccional coherente desde arriba a
+     * la izquierda, almohadas arrastrables y compresión elástica de asientos.
+     *
+     * Interfaz pública principal: `window.SofaObject` (instancia de `PixelSofa`)
+     */
+
+    const SOFA_VIEWS = ['front', 'right', 'left', 'back'];
+
+    // Paletas curadas para el tapizado del sofá
+    const SOFA_PRESETS = [
+      { name: 'Terciopelo Esmeralda', hex: '#1e6b52' },
+      { name: 'Cuero Coñac', hex: '#9e4c24' },
+      { name: 'Azul Medianoche', hex: '#243c6e' },
+      { name: 'Rojo Borgoña', hex: '#7a1f2e' },
+      { name: 'Mostaza Retro', hex: '#b8831d' },
+      { name: 'Rosa Empolvado', hex: '#a6566b' },
+      { name: 'Gris Antracita', hex: '#434852' }
+    ];
+
+    // Conjuntos de paletas para las almohadas decorativas
+    const PILLOW_THEMES = [
+      {
+        name: 'Crema, Terracota y Dorado',
+        colors: ['#e6dcc8', '#c45b3b', '#d9a13b', '#3b6e6c']
+      },
+      {
+        name: 'Nórdico Azul y Mostaza',
+        colors: ['#d4e0e8', '#355c7d', '#e0a938', '#7d4e57']
+      },
+      {
+        name: 'Botánico Oliva y Lino',
+        colors: ['#efe8d8', '#687d47', '#b5694d', '#495867']
+      },
+      {
+        name: 'Real Púrpura y Marfil',
+        colors: ['#f0e7d5', '#6b3868', '#c9933b', '#2c4c5e']
+      }
+    ];
+
+    // =========================================================================
+    // UTILIDADES DE COLOR Y RAMPA DE ILUMINACIÓN PIXEL ART
+    // =========================================================================
+
+    function hexToRgb(hex) {
+      const clean = String(hex || '#1e6b52').replace('#', '').trim();
+      const full = clean.length === 3
+        ? clean.split('').map(c => c + c).join('')
+        : clean.padEnd(6, '0').slice(0, 6);
+      const num = parseInt(full, 16) || 0x1e6b52;
+      return {
+        r: (num >> 16) & 255,
+        g: (num >> 8) & 255,
+        b: num & 255
+      };
+    }
+
+    function rgbToHsl(r, g, b) {
+      r /= 255;
+      g /= 255;
+      b /= 255;
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      let h = 0;
+      let s = 0;
+      const l = (max + min) / 2;
+
+      if (max !== min) {
+        const d = max - min;
+        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+        switch (max) {
+          case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+          case g: h = (b - r) / d + 2; break;
+          case b: h = (r - g) / d + 4; break;
+        }
+        h /= 6;
+      }
+      return { h: h * 360, s, l };
+    }
+
+    function hslToRgb(h, s, l) {
+      h = ((h % 360) + 360) % 360;
+      s = Math.max(0, Math.min(1, s));
+      l = Math.max(0, Math.min(1, l));
+
+      const c = (1 - Math.abs(2 * l - 1)) * s;
+      const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+      const m = l - c / 2;
+      let r1 = 0, g1 = 0, b1 = 0;
+
+      if (h < 60) { r1 = c; g1 = x; b1 = 0; }
+      else if (h < 120) { r1 = x; g1 = c; b1 = 0; }
+      else if (h < 180) { r1 = 0; g1 = c; b1 = x; }
+      else if (h < 240) { r1 = 0; g1 = x; b1 = c; }
+      else if (h < 300) { r1 = x; g1 = 0; b1 = c; }
+      else { r1 = c; g1 = 0; b1 = x; }
+
+      return {
+        r: Math.round((r1 + m) * 255),
+        g: Math.round((g1 + m) * 255),
+        b: Math.round((b1 + m) * 255)
+      };
+    }
+
+    // Empaqueta RGBA en Uint32 little-endian para ImageData
+    function packColor(r, g, b, a = 255) {
+      return ((a & 255) << 24) | ((b & 255) << 16) | ((g & 255) << 8) | (r & 255);
+    }
+
+    /**
+     * Genera una rampa de 7 tonos con desplazamiento de matiz (hue-shifting)
+     * para pixel art de alta calidad: luces cálidas y sombras frías profundas.
+     */
+    function buildColorRamp(baseHex) {
+      const { r, g, b } = hexToRgb(baseHex);
+      const { h, s, l } = rgbToHsl(r, g, b);
+
+      const shiftWarm = (deg) => (h > 45 && h < 210) ? h - deg : h + deg;
+      const shiftCool = (deg) => (h > 45 && h < 230) ? h + deg : h - deg;
+
+      const cOutline    = hslToRgb(shiftCool(18), Math.min(1, s * 0.85 + 0.1), Math.max(0.06, l * 0.22));
+      const cDeepShadow = hslToRgb(shiftCool(14), Math.min(1, s * 0.95 + 0.08), Math.max(0.11, l * 0.42));
+      const cShadow     = hslToRgb(shiftCool(8),  Math.min(1, s * 1.02),       Math.max(0.17, l * 0.68));
+      const cBase       = { r, g, b };
+      const cLight      = hslToRgb(shiftWarm(6),  Math.min(1, s * 0.96),       Math.min(0.84, l * 1.24 + 0.04));
+      const cHighlight  = hslToRgb(shiftWarm(12), Math.max(0.12, s * 0.84),    Math.min(0.92, l * 1.48 + 0.08));
+      const cSpecular   = hslToRgb(shiftWarm(16), Math.max(0.08, s * 0.65),    Math.min(0.97, l * 1.68 + 0.14));
+
+      return {
+        outline:    packColor(cOutline.r, cOutline.g, cOutline.b, 255),
+        deepShadow: packColor(cDeepShadow.r, cDeepShadow.g, cDeepShadow.b, 255),
+        shadow:     packColor(cShadow.r, cShadow.g, cShadow.b, 255),
+        base:       packColor(cBase.r, cBase.g, cBase.b, 255),
+        light:      packColor(cLight.r, cLight.g, cLight.b, 255),
+        highlight:  packColor(cHighlight.r, cHighlight.g, cHighlight.b, 255),
+        specular:   packColor(cSpecular.r, cSpecular.g, cSpecular.b, 255)
+      };
+    }
+
+    // =========================================================================
+    // CLASE PRINCIPAL DEL OBJETO: PixelSofa
+    // =========================================================================
+
+    class PixelSofa {
+      constructor(canvasElement) {
+        this.view = 'front';
+        this.width = 184;
+        this.height = 128;
+        this.canvas = canvasElement;
+        this.ctx = canvasElement.getContext('2d', { alpha: true });
+        this.ctx.imageSmoothingEnabled = false;
+
+        // Buffer de píxeles directo 32-bit RGBA
+        this.imgData = this.ctx.createImageData(this.width, this.height);
+        this.pixels = new Uint32Array(this.imgData.data.buffer);
+
+        // Estado visual y físico del sofá
+        this.colorHex = '#1e6b52';
+        this.sofaRamp = buildColorRamp(this.colorHex);
+        this.woodRamp = buildColorRamp('#5c361e');
+        this.brassRamp = buildColorRamp('#c99a38');
+        this.pillowThemeIdx = 0;
+
+        // Estado de ocupación de las 3 plazas [izq, centro, der]
+        this.occupiedSeats = [false, false, false];
+        this.seatCompression = [0, 0, 0];
+
+        // Almohadas decorativas movibles con posiciones independientes por vista
+        this.pillowsByView = {
+          front: [],
+          right: [],
+          left: [],
+          back: []
+        };
+        this.draggedPillow = null;
+        this.dragOffsetX = 0;
+        this.dragOffsetY = 0;
+
+        // Suscriptores a cambios de estado
+        this._listeners = new Set();
+
+        this.resetPillows();
+      }
+
+      get pillows() {
+        return this.pillowsByView[this.view];
+      }
+
+      // -----------------------------------------------------------------------
+      // API PÚBLICA PARA EL VIDEOJUEGO Y CLAUDE
+      // -----------------------------------------------------------------------
+
+      /**
+       * Cambia la vista direccional del sofá: 'front' | 'right' | 'left' | 'back'
+       */
+      setView(viewName) {
+        const normalized = String(viewName || '').toLowerCase();
+        if (!SOFA_VIEWS.includes(normalized)) return this;
+        if (this.view === normalized) return this;
+
+        this.draggedPillow = null;
+        this.view = normalized;
+        this.width = (normalized === 'left' || normalized === 'right') ? 128 : 184;
+        this.height = 128;
+
+        this.canvas.width = this.width;
+        this.canvas.height = this.height;
+        this.ctx.imageSmoothingEnabled = false;
+        this.imgData = this.ctx.createImageData(this.width, this.height);
+        this.pixels = new Uint32Array(this.imgData.data.buffer);
+
+        this._emitChange('view', {
+          view: this.view,
+          width: this.width,
+          height: this.height
+        });
+        return this;
+      }
+
+      /** Devuelve la vista direccional actual */
+      getView() {
+        return this.view;
+      }
+
+      /** Rota el sofá 90 grados (dir = 1 horario, dir = -1 antihorario) */
+      rotate(dir = 1) {
+        const order = ['front', 'right', 'back', 'left'];
+        const idx = order.indexOf(this.view);
+        const nextIdx = (idx + (dir >= 0 ? 1 : -1) + order.length) % order.length;
+        return this.setView(order[nextIdx]);
+      }
+
+      /** Cambia el color del tapizado a partir de cualquier código hexadecimal */
+      setColor(hex) {
+        if (!hex || typeof hex !== 'string') return this;
+        const normalized = hex.startsWith('#') ? hex : `#${hex}`;
+        this.colorHex = normalized;
+        this.sofaRamp = buildColorRamp(normalized);
+        this._emitChange('color', { hex: this.colorHex });
+        return this;
+      }
+
+      /** Aplica uno de los estilos predefinidos por nombre (ej. 'Cuero Coñac') */
+      setPreset(name) {
+        const found = SOFA_PRESETS.find(
+          p => p.name.toLowerCase() === String(name).toLowerCase()
+        );
+        if (found) {
+          this.setColor(found.hex);
+        }
+        return this;
+      }
+
+      /**
+       * Marca una plaza específica como ocupada o libre (0 = izq, 1 = centro, 2 = der).
+       */
+      setOccupied(slotIndex, isOccupied = true) {
+        if (slotIndex >= 0 && slotIndex < 3) {
+          this.occupiedSeats[slotIndex] = Boolean(isOccupied);
+          this._pushPillowsAwayFromSeat(slotIndex, isOccupied);
+          this._emitChange('seats', { seats: [...this.occupiedSeats] });
+        }
+        return this;
+      }
+
+      /** Configura las tres plazas simultáneamente mediante objeto o array */
+      setSeats(config) {
+        if (Array.isArray(config)) {
+          for (let i = 0; i < 3; i++) {
+            if (typeof config[i] === 'boolean') this.setOccupied(i, config[i]);
+          }
+        } else if (config && typeof config === 'object') {
+          if ('left' in config) this.setOccupied(0, config.left);
+          if ('center' in config) this.setOccupied(1, config.center);
+          if ('right' in config) this.setOccupied(2, config.right);
+        }
+        return this;
+      }
+
+      /**
+       * Permite al juego indicar que un personaje se sienta en una coordenada X local.
+       */
+      sitAt(localX, active = true) {
+        if (this.view === 'right') {
+          const slot = localX < 58 ? 0 : localX < 74 ? 1 : 2;
+          return this.setOccupied(slot, active);
+        }
+        if (this.view === 'left') {
+          const slot = localX > 70 ? 0 : localX > 54 ? 1 : 2;
+          return this.setOccupied(slot, active);
+        }
+        let slot = 1;
+        if (localX < 72) slot = 0;
+        else if (localX >= 112) slot = 2;
+        if (this.view === 'back') {
+          slot = 2 - slot;
+        }
+        return this.setOccupied(slot, active);
+      }
+
+      /**
+       * Devuelve los puntos de anclaje exactos (x, y) y profundidad Z adaptados
+       * a la vista direccional actual para encajar el sprite del personaje.
+       */
+      getSeatAnchors() {
+        if (this.view === 'right') {
+          return [
+            { slot: 0, name: 'far', x: 63, y: Math.round(73 + this.seatCompression[0] * 3), occupied: this.occupiedSeats[0], characterZLayer: 1.5, facing: 'right' },
+            { slot: 1, name: 'center', x: 67, y: Math.round(74 + this.seatCompression[1] * 3), occupied: this.occupiedSeats[1], characterZLayer: 1.5, facing: 'right' },
+            { slot: 2, name: 'near', x: 71, y: Math.round(75 + this.seatCompression[2] * 3), occupied: this.occupiedSeats[2], characterZLayer: 1.5, facing: 'right' }
+          ];
+        }
+        if (this.view === 'left') {
+          return [
+            { slot: 0, name: 'far', x: 65, y: Math.round(73 + this.seatCompression[0] * 3), occupied: this.occupiedSeats[0], characterZLayer: 1.5, facing: 'left' },
+            { slot: 1, name: 'center', x: 61, y: Math.round(74 + this.seatCompression[1] * 3), occupied: this.occupiedSeats[1], characterZLayer: 1.5, facing: 'left' },
+            { slot: 2, name: 'near', x: 57, y: Math.round(75 + this.seatCompression[2] * 3), occupied: this.occupiedSeats[2], characterZLayer: 1.5, facing: 'left' }
+          ];
+        }
+        if (this.view === 'back') {
+          const defsBack = [
+            { slot: 0, name: 'left_from_front', x: 130, baseY: 72 },
+            { slot: 1, name: 'center', x: 92, baseY: 72 },
+            { slot: 2, name: 'right_from_front', x: 53, baseY: 72 }
+          ];
+          return defsBack.map(d => ({
+            slot: d.slot,
+            name: d.name,
+            x: d.x,
+            y: Math.round(d.baseY + this.seatCompression[d.slot] * 3),
+            occupied: this.occupiedSeats[d.slot],
+            // En vista trasera el respaldo del sofá (z=2) tapa al personaje sentado (z=0.5)
+            characterZLayer: 0.5,
+            facing: 'back'
+          }));
+        }
+
+        const defs = [
+          { slot: 0, name: 'left', x: 53, baseY: 74 },
+          { slot: 1, name: 'center', x: 92, baseY: 74 },
+          { slot: 2, name: 'right', x: 130, baseY: 74 }
+        ];
+        return defs.map(d => ({
+          slot: d.slot,
+          name: d.name,
+          x: d.x,
+          y: Math.round(d.baseY + this.seatCompression[d.slot] * 3),
+          occupied: this.occupiedSeats[d.slot],
+          characterZLayer: 1.5,
+          facing: 'front'
+        }));
+      }
+
+      /** Devuelve el estado actual de todas las almohadas movibles de la vista activa */
+      getPillows() {
+        return this.pillows.map(p => ({
+          id: p.id,
+          type: p.type,
+          x: Math.round(p.x),
+          y: Math.round(p.y),
+          w: p.w,
+          h: p.h,
+          zLayer: p.z
+        }));
+      }
+
+      /** Mueve una almohada específica por código en la vista actual (id: 0..3) */
+      setPillowPos(id, x, y, zLayer = null) {
+        const p = this.pillows.find(item => item.id === id);
+        if (p) {
+          const bounds = this._getPillowBounds();
+          p.x = Math.max(bounds.minX, Math.min(bounds.maxX - p.w, x));
+          p.y = Math.max(bounds.minY, Math.min(bounds.maxY - p.h, y));
+          p.vx = 0;
+          p.vy = 0;
+          if (zLayer === 1 || zLayer === 2) p.z = zLayer;
+        }
+        return this;
+      }
+
+      /** Cambia la combinación de colores de las almohadas */
+      cyclePillowTheme(themeIndex = null) {
+        if (typeof themeIndex === 'number') {
+          this.pillowThemeIdx = ((themeIndex % PILLOW_THEMES.length) + PILLOW_THEMES.length) % PILLOW_THEMES.length;
+        } else {
+          this.pillowThemeIdx = (this.pillowThemeIdx + 1) % PILLOW_THEMES.length;
+        }
+        return PILLOW_THEMES[this.pillowThemeIdx];
+      }
+
+      /** Restaura las 4 almohadas en todas las vistas a su acomodo decorativo original */
+      resetPillows() {
+        this.pillowsByView.front = [
+          { id: 0, type: 'square_diamond', x: 39, y: 59, vx: 0, vy: 0, w: 22, h: 21, z: 1, colorIdx: 0, isDragging: false },
+          { id: 1, type: 'lumbar_button',  x: 58, y: 63, vx: 0, vy: 0, w: 24, h: 16, z: 2, colorIdx: 1, isDragging: false },
+          { id: 2, type: 'round_tufted',   x: 112, y: 61, vx: 0, vy: 0, w: 19, h: 19, z: 1, colorIdx: 2, isDragging: false },
+          { id: 3, type: 'bolster_roll',   x: 129, y: 66, vx: 0, vy: 0, w: 16, h: 14, z: 2, colorIdx: 3, isDragging: false }
+        ];
+
+        // Vista derecha: cavidad de asiento entre respaldo (x~46) y voluta frontal (x~84)
+        this.pillowsByView.right = [
+          { id: 0, type: 'square_diamond', x: 48, y: 55, vx: 0, vy: 0, w: 19, h: 19, z: 1, colorIdx: 0, isDragging: false },
+          { id: 1, type: 'lumbar_button',  x: 56, y: 59, vx: 0, vy: 0, w: 21, h: 15, z: 1, colorIdx: 1, isDragging: false },
+          { id: 2, type: 'round_tufted',   x: 51, y: 57, vx: 0, vy: 0, w: 18, h: 18, z: 1, colorIdx: 2, isDragging: false },
+          { id: 3, type: 'bolster_roll',   x: 63, y: 61, vx: 0, vy: 0, w: 15, h: 13, z: 1, colorIdx: 3, isDragging: false }
+        ];
+
+        // Vista izquierda: espejo exacto de la cavidad de asiento (x~44..82)
+        this.pillowsByView.left = [
+          { id: 0, type: 'square_diamond', x: 61, y: 55, vx: 0, vy: 0, w: 19, h: 19, z: 1, colorIdx: 0, isDragging: false },
+          { id: 1, type: 'lumbar_button',  x: 51, y: 59, vx: 0, vy: 0, w: 21, h: 15, z: 1, colorIdx: 1, isDragging: false },
+          { id: 2, type: 'round_tufted',   x: 59, y: 57, vx: 0, vy: 0, w: 18, h: 18, z: 1, colorIdx: 2, isDragging: false },
+          { id: 3, type: 'bolster_roll',   x: 50, y: 61, vx: 0, vy: 0, w: 15, h: 13, z: 1, colorIdx: 3, isDragging: false }
+        ];
+
+        // Vista trasera: asoman sutilmente por el borde superior del respaldo (Y: 25..34)
+        this.pillowsByView.back = [
+          { id: 0, type: 'square_diamond', x: 42, y: 25, vx: 0, vy: 0, w: 22, h: 21, z: 1, colorIdx: 0, isDragging: false },
+          { id: 1, type: 'lumbar_button',  x: 63, y: 27, vx: 0, vy: 0, w: 24, h: 16, z: 1, colorIdx: 1, isDragging: false },
+          { id: 2, type: 'round_tufted',   x: 108, y: 25, vx: 0, vy: 0, w: 19, h: 19, z: 1, colorIdx: 2, isDragging: false },
+          { id: 3, type: 'bolster_roll',   x: 126, y: 28, vx: 0, vy: 0, w: 16, h: 14, z: 1, colorIdx: 3, isDragging: false }
+        ];
+        return this;
+      }
+
+      /**
+       * Dibuja el sofá directamente en el contexto 2D de tu videojuego
+       */
+      drawToContext(targetCtx, destX = 0, destY = 0, scale = 1) {
+        this.render();
+        targetCtx.save();
+        targetCtx.imageSmoothingEnabled = false;
+        targetCtx.drawImage(
+          this.canvas,
+          Math.round(destX),
+          Math.round(destY),
+          Math.round(this.width * scale),
+          Math.round(this.height * scale)
+        );
+        targetCtx.restore();
+      }
+
+      /** Permite ocultar o mostrar la UI de prueba por código */
+      setUIHidden(hidden) {
+        setUIVisibility(!hidden);
+        return this;
+      }
+
+      /** Suscribe un callback a cambios de estado del sofá */
+      onChange(fn) {
+        if (typeof fn === 'function') this._listeners.add(fn);
+        return () => this._listeners.delete(fn);
+      }
+
+      _emitChange(event, payload) {
+        this._listeners.forEach(fn => {
+          try { fn(event, payload, this); } catch (_) {}
+        });
+      }
+
+      // -----------------------------------------------------------------------
+      // PRIMITIVAS DE DIBUJO DE PÍXELES
+      // -----------------------------------------------------------------------
+
+      _setPixel(x, y, col) {
+        x = Math.round(x);
+        y = Math.round(y);
+        if (x < 0 || x >= this.width || y < 0 || y >= this.height) return;
+        this.pixels[y * this.width + x] = col;
+      }
+
+      _fillRect(x, y, w, h, col) {
+        const x0 = Math.max(0, Math.round(x));
+        const y0 = Math.max(0, Math.round(y));
+        const x1 = Math.min(this.width, Math.round(x + w));
+        const y1 = Math.min(this.height, Math.round(y + h));
+        for (let py = y0; py < y1; py++) {
+          const rowOffset = py * this.width;
+          for (let px = x0; px < x1; px++) {
+            this.pixels[rowOffset + px] = col;
+          }
+        }
+      }
+
+      // Relleno con patrón de dithering ordenado 2x2 para transiciones ricas
+      _fillDitherRect(x, y, w, h, colA, colB, pattern = 1) {
+        const x0 = Math.max(0, Math.round(x));
+        const y0 = Math.max(0, Math.round(y));
+        const x1 = Math.min(this.width, Math.round(x + w));
+        const y1 = Math.min(this.height, Math.round(y + h));
+        for (let py = y0; py < y1; py++) {
+          const rowOffset = py * this.width;
+          for (let px = x0; px < x1; px++) {
+            const checker = ((px + py) & 1) === 0;
+            const sparse = ((px & 1) === 0 && (py & 1) === 0);
+            const useA = pattern === 1 ? checker : sparse;
+            this.pixels[rowOffset + px] = useA ? colA : colB;
+          }
+        }
+      }
+
+      /**
+       * Pata de madera torneada reutilizable en las 4 vistas (6x13 px).
+       * Mantiene la iluminación coherente desde arriba a la izquierda.
+       */
+      _drawTurnedLeg(lx, topY) {
+        const Wd = this.woodRamp;
+        this._fillRect(lx, topY, 6, 13, Wd.outline);
+        this._fillRect(lx + 1, topY, 4, 3, Wd.shadow);
+        this._fillRect(lx + 1, topY + 3, 4, 2, Wd.light);
+        this._fillRect(lx + 1, topY + 5, 4, 4, Wd.base);
+        this._fillRect(lx + 2, topY + 9, 2, 3, Wd.shadow);
+
+        // Brillo siempre en el flanco izquierdo (luz arriba-izquierda)
+        this._setPixel(lx + 1, topY + 1, Wd.highlight);
+        this._setPixel(lx + 1, topY + 3, Wd.specular);
+        this._setPixel(lx + 1, topY + 6, Wd.light);
+      }
+
+      // -----------------------------------------------------------------------
+      // RENDERIZADO DEL SOFÁ CHESTERFIELD (VISTA FRONTAL 184x128)
+      // -----------------------------------------------------------------------
+
+      _drawSofaStructureFront() {
+        const R = this.sofaRamp;
+        const Br = this.brassRamp;
+
+        // 1. Sombra de contacto sutil bajo el sofá (semi-transparente)
+        const floorShadow = packColor(10, 12, 16, 95);
+        const floorShadowSoft = packColor(10, 12, 16, 45);
+        this._fillRect(22, 111, 140, 3, floorShadow);
+        this._fillRect(18, 112, 148, 2, floorShadowSoft);
+
+        // 2. Patas de madera tallada (4 patas torneadas)
+        [27, 46, 132, 151].forEach((lx) => {
+          this._drawTurnedLeg(lx, 99);
+        });
+
+        // 3. Respaldo Alto Capitoné (X: 28..155, Y: 30..75)
+        for (let x = 28; x <= 155; x++) {
+          let topY = 30;
+          if (x < 34) topY += Math.floor((34 - x) * 0.6);
+          if (x > 149) topY += Math.floor((x - 149) * 0.6);
+
+          this._setPixel(x, topY, R.outline);
+          this._setPixel(x, topY + 1, R.specular);
+          this._setPixel(x, topY + 2, R.highlight);
+          this._setPixel(x, topY + 3, R.light);
+
+          for (let y = topY + 4; y <= 75; y++) {
+            const isTex = ((x * 7 + y * 13) % 17) === 0;
+            const isShade = y > 67;
+            let col = isTex ? R.light : R.base;
+            if (isShade) {
+              col = ((x + y) & 1) ? R.shadow : R.deepShadow;
+            }
+            this._setPixel(x, y, col);
+          }
+        }
+
+        this._fillRect(28, 34, 1, 40, R.outline);
+        this._fillRect(155, 34, 1, 40, R.outline);
+
+        // 4. Patrón Capitoné (rombos, pliegues y botones hundidos)
+        const buttonRows = [
+          { y: 42, xs: [44, 63, 82, 101, 120, 139] },
+          { y: 54, xs: [53, 72, 91, 110, 129] },
+          { y: 65, xs: [44, 63, 82, 101, 120, 139] }
+        ];
+
+        buttonRows.forEach((row, rIdx) => {
+          row.xs.forEach((bx) => {
+            for (let d = 2; d <= 7; d++) {
+              this._setPixel(bx - d, row.y - d, R.shadow);
+              this._setPixel(bx - d + 1, row.y - d, R.light);
+              this._setPixel(bx + d, row.y - d, R.shadow);
+              this._setPixel(bx + d - 1, row.y - d, R.light);
+
+              if (rIdx < 2) {
+                this._setPixel(bx - d, row.y + d, R.shadow);
+                this._setPixel(bx + d, row.y + d, R.shadow);
+              }
+            }
+            this._setPixel(bx, row.y + 2, R.deepShadow);
+            this._setPixel(bx, row.y + 3, R.shadow);
+            this._setPixel(bx + 1, row.y + 2, R.light);
+          });
+        });
+
+        buttonRows.forEach((row) => {
+          row.xs.forEach((bx) => {
+            this._fillRect(bx - 1, row.y - 1, 3, 3, R.deepShadow);
+            this._setPixel(bx, row.y - 2, R.shadow);
+            this._setPixel(bx, row.y + 2, R.deepShadow);
+            this._setPixel(bx, row.y, R.outline);
+            this._setPixel(bx, row.y - 1, R.highlight);
+            this._setPixel(bx + 1, row.y, R.shadow);
+          });
+        });
+
+        // 5. Faldón inferior estructural (Y: 89..99)
+        this._fillRect(24, 89, 136, 10, R.base);
+        this._fillRect(24, 89, 136, 1, R.outline);
+        this._fillRect(25, 90, 134, 1, R.light);
+        this._fillDitherRect(25, 96, 134, 2, R.shadow, R.deepShadow, 1);
+        this._fillRect(24, 98, 136, 1, R.outline);
+
+        // Ribete decorativo con tachuelas de latón en el faldón inferior
+        for (let x = 28; x <= 155; x += 4) {
+          this._setPixel(x, 93, Br.shadow);
+          this._setPixel(x, 92, Br.highlight);
+        }
+
+        // 6. Brazos Enrollados (Scroll Arms) Izquierdo y Derecho
+        this._drawRolledArm(12, 46, true);
+        this._drawRolledArm(147, 46, false);
+      }
+
+      _drawRolledArm(startX, topY, isLeft) {
+        const R = this.sofaRamp;
+        const Br = this.brassRamp;
+        const w = 25;
+        const cx = startX + 12;
+        const cy = topY + 12;
+
+        // Voluta circular superior (radio 12px)
+        for (let dy = -12; dy <= 12; dy++) {
+          for (let dx = -12; dx <= 12; dx++) {
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            if (dist <= 12.2) {
+              const px = cx + dx;
+              const py = cy + dy;
+
+              if (dist > 11.1) {
+                this._setPixel(px, py, R.outline);
+              } else if (dist > 9.3) {
+                const angle = Math.atan2(dy, dx);
+                const pleat = Math.sin(angle * 8) > 0.3;
+                this._setPixel(px, py, pleat ? R.shadow : (dy < 0 ? R.highlight : R.light));
+              } else if (dist > 8.1) {
+                this._setPixel(px, py, R.deepShadow);
+              } else {
+                // Iluminación consistente desde arriba a la izquierda en ambos brazos
+                if (dy < -4 && dx < 4) this._setPixel(px, py, R.highlight);
+                else if (dy < 1) this._setPixel(px, py, R.light);
+                else if (dy < 6) this._setPixel(px, py, ((px + py) & 1) ? R.base : R.shadow);
+                else this._setPixel(px, py, R.shadow);
+              }
+            }
+          }
+        }
+
+        // Tachuelas de latón siguiendo la curva de la voluta
+        const studAngles = isLeft
+          ? [-2.5, -2.0, -1.5, -1.0, -0.5, 0.0, 0.5, 1.0, 1.5, 2.0, 2.5]
+          : [-2.5, -2.0, -1.5, -1.0, -0.5, 0.0, 0.5, 1.0, 1.5, 2.0, 2.5];
+        studAngles.forEach((ang) => {
+          const sx = Math.round(cx + Math.cos(ang) * 9.5);
+          const sy = Math.round(cy + Math.sin(ang) * 9.5);
+          this._setPixel(sx, sy, Br.highlight);
+          this._setPixel(sx, sy + 1, Br.outline);
+        });
+
+        // Centro en espiral de la voluta
+        this._setPixel(cx, cy, R.deepShadow);
+        this._setPixel(cx + 1, cy, R.shadow);
+        this._setPixel(cx, cy + 1, R.shadow);
+        this._setPixel(cx - 1, cy - 1, R.light);
+
+        // Columna vertical inferior del brazo (Y: 58..97)
+        for (let y = cy + 6; y <= 97; y++) {
+          for (let x = startX + 2; x < startX + w - 2; x++) {
+            const relX = x - (startX + 2);
+            const colW = w - 4;
+            if (relX === 0 || relX === colW - 1) {
+              this._setPixel(x, y, R.outline);
+            } else if (relX <= 3) {
+              this._setPixel(x, y, R.light);
+            } else if (relX >= colW - 4) {
+              this._setPixel(x, y, R.shadow);
+            } else {
+              const isTex = ((x * 5 + y * 11) % 19) === 0;
+              this._setPixel(x, y, isTex ? R.light : R.base);
+            }
+          }
+        }
+
+        // Base redondeada del brazo
+        this._fillRect(startX + 3, 98, w - 6, 1, R.outline);
+        this._fillDitherRect(startX + 3, 94, w - 6, 4, R.shadow, R.deepShadow, 1);
+
+        // Sombra de oclusión proyectada por el brazo sobre los cojines
+        const shadowX = isLeft ? startX + w - 2 : startX + 1;
+        this._fillDitherRect(shadowX, 62, 2, 27, R.deepShadow, R.shadow, 1);
+      }
+
+      _drawSeatCushions() {
+        const R = this.sofaRamp;
+        const cushions = [
+          { x: 35, w: 38, comp: this.seatCompression[0] },
+          { x: 73, w: 38, comp: this.seatCompression[1] },
+          { x: 111, w: 38, comp: this.seatCompression[2] }
+        ];
+
+        cushions.forEach((c) => {
+          const squash = Math.round(c.comp * 3);
+          const topY = 73 + squash;
+          const bottomY = 89;
+
+          for (let x = c.x; x < c.x + c.w; x++) {
+            const localX = x - c.x;
+            let dip = 0;
+            if (c.comp > 0.05 && localX > 4 && localX < c.w - 4) {
+              const norm = (localX - c.w / 2) / (c.w / 2 - 4);
+              dip = Math.round((1 - norm * norm) * (2.5 * c.comp));
+            }
+
+            const yStart = topY + dip;
+
+            this._setPixel(x, yStart, R.outline);
+            this._setPixel(x, yStart + 1, R.specular);
+            this._setPixel(x, yStart + 2, R.highlight);
+            this._setPixel(x, yStart + 3, R.light);
+
+            for (let y = yStart + 4; y < bottomY; y++) {
+              if (y === bottomY - 1) {
+                this._setPixel(x, y, R.outline);
+              } else if (y >= bottomY - 3) {
+                this._setPixel(x, y, R.deepShadow);
+              } else if (y >= bottomY - 5) {
+                this._setPixel(x, y, ((x + y) & 1) ? R.shadow : R.base);
+              } else {
+                const isTex = ((x * 11 + y * 7) % 23) === 0;
+                this._setPixel(x, y, isTex ? R.highlight : R.light);
+              }
+            }
+
+            if (localX === 0 || localX === c.w - 1) {
+              for (let y = yStart + 1; y < bottomY; y++) {
+                this._setPixel(x, y, localX === 0 ? R.shadow : R.outline);
+              }
+            }
+          }
+        });
+      }
+
+      // -----------------------------------------------------------------------
+      // RENDERIZADO DEL SOFÁ CHESTERFIELD (VISTAS LATERALES: 'right' y 'left' 128x128)
+      // -----------------------------------------------------------------------
+
+      /**
+       * Perfil lateral completo ('right' mirando a la derecha, o 'left' mirando a la izquierda).
+       * - Mantiene altura total idéntica a la vista frontal (Y: 30..112).
+       * - Iluminación global coherente desde arriba a la izquierda en ambos perfiles.
+       * - Las almohadas descansan dentro de la cavidad del asiento (entre respaldo y voluta)
+       *   sin flotar fuera de la silueta del sofá.
+       */
+      _drawSofaSideProfile(side) {
+        const R = this.sofaRamp;
+        const Br = this.brassRamp;
+        const isRight = (side === 'right');
+
+        // Proyección horizontal: en 'right' el respaldo está a la izq (rx=24) y el frente a la der (rx=102).
+        // En 'left' se refleja horizontalmente alrededor del centro del lienzo 128px (x = 127 - rx).
+        const mapX = (rx) => (isRight ? rx : (127 - rx));
+        const fillMappedRect = (rx, y, w, h, col) => {
+          const x0 = isRight ? rx : (128 - rx - w);
+          this._fillRect(x0, y, w, h, col);
+        };
+        const ditherMappedRect = (rx, y, w, h, colA, colB, pat = 1) => {
+          const x0 = isRight ? rx : (128 - rx - w);
+          this._fillDitherRect(x0, y, w, h, colA, colB, pat);
+        };
+
+        // 1. Sombra de contacto en el suelo (Y: 111..113)
+        const floorShadow = packColor(10, 12, 16, 95);
+        const floorShadowSoft = packColor(10, 12, 16, 45);
+        fillMappedRect(24, 111, 80, 3, floorShadow);
+        fillMappedRect(20, 112, 88, 2, floorShadowSoft);
+
+        // 2. Patas de madera torneada (trasera bajo el respaldo, delantera bajo la voluta)
+        const rearLegX = isRight ? 30 : (128 - 30 - 6);
+        const frontLegX = isRight ? 90 : (128 - 90 - 6);
+        this._drawTurnedLeg(rearLegX, 99);
+        this._drawTurnedLeg(frontLegX, 99);
+
+        // 3. Respaldo lateral alto con ligera inclinación ergonómica (Y: 30..89)
+        for (let y = 30; y <= 88; y++) {
+          const lean = Math.floor((y - 30) * 0.14);
+          const backEdge = 24 + lean;
+          const frontEdge = 46 + Math.floor((y - 30) * 0.08);
+          const rowW = frontEdge - backEdge + 1;
+
+          for (let dx = 0; dx < rowW; dx++) {
+            const rx = backEdge + dx;
+            const px = mapX(rx);
+            const isTop = (y === 30);
+            const isOuterEdge = (dx === 0 || dx === rowW - 1);
+
+            if (isTop || isOuterEdge) {
+              this._setPixel(px, y, R.outline);
+            } else if (y <= 32) {
+              this._setPixel(px, y, y === 31 ? R.specular : R.highlight);
+            } else {
+              // Luz coherente desde la izquierda en coordenadas de pantalla
+              const isLeftScreenSide = isRight ? (dx <= 2) : (dx >= rowW - 3);
+              const isRightScreenSide = isRight ? (dx >= rowW - 3) : (dx <= 2);
+              const isSeam = (dx === Math.floor(rowW * 0.52));
+              const isTex = ((rx * 7 + y * 13) % 17) === 0;
+
+              if (isLeftScreenSide) {
+                this._setPixel(px, y, R.light);
+              } else if (isRightScreenSide) {
+                this._setPixel(px, y, R.shadow);
+              } else if (isSeam) {
+                this._setPixel(px, y, ((y & 1) === 0) ? R.deepShadow : R.shadow);
+              } else {
+                this._setPixel(px, y, isTex ? R.light : R.base);
+              }
+            }
+          }
+        }
+
+        // Botones de capitoné lateral en el perfil del respaldo
+        [43, 60].forEach((by, idx) => {
+          const bx = mapX(36 + idx);
+          this._fillRect(bx - 1, by - 1, 3, 3, R.deepShadow);
+          this._setPixel(bx, by, R.outline);
+          this._setPixel(bx, by - 1, R.highlight);
+          this._setPixel(bx - 2, by - 2, R.light);
+          this._setPixel(bx + 2, by + 2, R.shadow);
+        });
+
+        // 4. Cojín de asiento lateral visible en la cavidad (rx: 46..84, Y: 72..88)
+        const avgComp = (this.seatCompression[0] + this.seatCompression[1] + this.seatCompression[2]) / 3;
+        const maxComp = Math.max(this.seatCompression[0], this.seatCompression[1], this.seatCompression[2]);
+        const seatComp = Math.min(1.1, avgComp * 0.4 + maxComp * 0.7);
+        const squashPx = Math.round(seatComp * 3);
+        const seatTop = 72 + squashPx;
+
+        for (let rx = 46; rx <= 84; rx++) {
+          const px = mapX(rx);
+          let dip = 0;
+          if (seatComp > 0.05 && rx > 49 && rx < 80) {
+            const norm = (rx - 64.5) / 15.5;
+            dip = Math.round((1 - norm * norm) * (2.5 * seatComp));
+          }
+          const ty = seatTop + dip;
+          this._setPixel(px, ty, R.outline);
+          this._setPixel(px, ty + 1, R.specular);
+          this._setPixel(px, ty + 2, R.highlight);
+          for (let y = ty + 3; y <= 88; y++) {
+            this._setPixel(px, y, y > 84 ? R.shadow : R.light);
+          }
+        }
+
+        // 5. Almohadas descansando dentro de la cavidad del asiento (detrás del brazo lateral)
+        const sortedPillows = [...this.pillows].sort((a, b) => {
+          if (a.isDragging) return 1;
+          if (b.isDragging) return -1;
+          return a.z - b.z;
+        });
+        sortedPillows.forEach((p) => {
+          if (!p.isDragging) {
+            this._drawSinglePillow(p);
+          }
+        });
+
+        // 6. Brazo Enrollado Lateral (Scroll Arm en primer plano: rx: 39..102, Y: 48..88)
+        // Nota: topY del brazo lateral es Y=48 (2px más bajo que el frontal) para dejar ver
+        // la parte superior de las almohadas acurrucadas dentro del asiento sin que parezcan flotar.
+        const armTopY = 48;
+        const rollCx = 90;
+        const rollCy = 60; // Radio 12 -> cubre Y: 48..72
+
+        // Cuerpo horizontal del brazo (desde rx=39 hasta rollCx=90, Y: 48..88)
+        for (let rx = 39; rx <= rollCx; rx++) {
+          const px = mapX(rx);
+          const isBackSeam = (rx === 39);
+          this._setPixel(px, armTopY, R.outline);
+          this._setPixel(px, armTopY + 1, isBackSeam ? R.outline : R.specular);
+          this._setPixel(px, armTopY + 2, isBackSeam ? R.outline : R.highlight);
+          this._setPixel(px, armTopY + 3, isBackSeam ? R.outline : R.light);
+
+          for (let y = armTopY + 4; y <= 88; y++) {
+            if (isBackSeam) {
+              this._setPixel(px, y, R.outline);
+              continue;
+            }
+            const isTex = ((rx * 5 + y * 11) % 19) === 0;
+            let col = isTex ? R.light : R.base;
+            if (y >= 83) {
+              col = ((rx + y) & 1) ? R.shadow : R.deepShadow;
+            } else if (y >= 75) {
+              col = ((rx + y) & 1) ? R.base : R.shadow;
+            } else if (y <= armTopY + 6) {
+              col = R.light;
+            }
+            this._setPixel(px, y, col);
+          }
+        }
+
+        // Voluta circular enrollada en el extremo delantero del brazo (centro en rollCx=90, rollCy=60)
+        for (let dy = -12; dy <= 12; dy++) {
+          for (let dx = -12; dx <= 12; dx++) {
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            if (dist <= 12.2) {
+              const rx = rollCx + dx;
+              const px = mapX(rx);
+              const py = rollCy + dy;
+              const screenDx = isRight ? dx : -dx;
+
+              // Evitar contorno interior donde la voluta se funde con el cuerpo horizontal del brazo
+              const isInsideArmBody = (dx < -4 && dy > -10 && dy < 10);
+
+              if (dist > 11.1 && !isInsideArmBody) {
+                this._setPixel(px, py, R.outline);
+              } else if (dist > 9.3 && !isInsideArmBody) {
+                const angle = Math.atan2(dy, screenDx);
+                const pleat = Math.sin(angle * 8) > 0.3;
+                this._setPixel(px, py, pleat ? R.shadow : (dy < 0 ? R.highlight : R.light));
+              } else if (dist > 8.1 && !isInsideArmBody) {
+                this._setPixel(px, py, R.deepShadow);
+              } else {
+                if (dy < -4 && screenDx < 4) this._setPixel(px, py, R.highlight);
+                else if (dy < 1) this._setPixel(px, py, R.light);
+                else if (dy < 6) this._setPixel(px, py, ((px + py) & 1) ? R.base : R.shadow);
+                else this._setPixel(px, py, R.shadow);
+              }
+            }
+          }
+        }
+
+        // Columna vertical bajo el rollo delantero del brazo (rx: 80..101, Y: 68..88)
+        for (let y = rollCy + 8; y <= 88; y++) {
+          for (let dx = -10; dx <= 11; dx++) {
+            const rx = rollCx + dx;
+            const px = mapX(rx);
+            const screenDx = isRight ? dx : -dx;
+            if (dx === 11) {
+              this._setPixel(px, y, R.outline);
+            } else if (screenDx <= -6) {
+              this._setPixel(px, y, R.light);
+            } else if (screenDx >= 7) {
+              this._setPixel(px, y, R.shadow);
+            } else {
+              this._setPixel(px, y, y > 83 ? R.shadow : R.base);
+            }
+          }
+        }
+
+        // Tachuelas de latón siguiendo la curva delantera de la voluta y su borde frontal
+        const studAngles = isRight
+          ? [-1.4, -0.9, -0.4, 0.1, 0.6, 1.1, 1.6]
+          : [-1.4, -0.9, -0.4, 0.1, 0.6, 1.1, 1.6];
+        studAngles.forEach((ang) => {
+          const sx = mapX(Math.round(rollCx + Math.cos(ang) * 9.5));
+          const sy = Math.round(rollCy + Math.sin(ang) * 9.5);
+          this._setPixel(sx, sy, Br.highlight);
+          this._setPixel(sx, sy + 1, Br.outline);
+        });
+        for (let sy = rollCy + 11; sy <= 86; sy += 4) {
+          const sx = mapX(rollCx + 9);
+          this._setPixel(sx, sy, Br.highlight);
+          this._setPixel(sx, sy + 1, Br.outline);
+        }
+
+        // Espiral central de la voluta del brazo
+        const spiralCenter = mapX(rollCx);
+        this._setPixel(spiralCenter, rollCy, R.deepShadow);
+        this._setPixel(spiralCenter + 1, rollCy, R.shadow);
+        this._setPixel(spiralCenter, rollCy + 1, R.shadow);
+        this._setPixel(spiralCenter - 1, rollCy - 1, R.light);
+
+        // 7. Faldón inferior lateral con tachuelas de latón (rx: 27..100, Y: 89..99)
+        fillMappedRect(27, 89, 73, 10, R.base);
+        fillMappedRect(27, 89, 73, 1, R.outline);
+        fillMappedRect(28, 90, 71, 1, R.light);
+        ditherMappedRect(28, 96, 71, 2, R.shadow, R.deepShadow, 1);
+        fillMappedRect(27, 98, 73, 1, R.outline);
+
+        for (let rx = 31; rx <= 96; rx += 4) {
+          const sx = mapX(rx);
+          this._setPixel(sx, 93, Br.shadow);
+          this._setPixel(sx, 92, Br.highlight);
+        }
+
+        // 8. Si el usuario está arrastrando una almohada, dibujarla encima para feedback claro
+        sortedPillows.forEach((p) => {
+          if (p.isDragging) {
+            this._drawSinglePillow(p);
+          }
+        });
+      }
+
+      // -----------------------------------------------------------------------
+      // RENDERIZADO DEL SOFÁ CHESTERFIELD (VISTA TRASERA: 'back' 184x128)
+      // -----------------------------------------------------------------------
+
+      /**
+       * Parte trasera completa del sofá Chesterfield:
+       * - Almohadas asomando sutilmente por el borde superior del respaldo (Y: 25..34).
+       * - Panel posterior alto tapizado con 3 secciones acolchadas, costuras verticales,
+       *   ribete superior iluminado y degradado con dithering.
+       * - Trasera de ambos brazos enrollados con ribete y tachuelas de latón.
+       * - Zócalo inferior con tachuelas y 4 patas de madera torneada.
+       */
+      _drawSofaBack() {
+        const R = this.sofaRamp;
+        const Br = this.brassRamp;
+
+        // 1. Sombra de contacto en el suelo (Y: 111..113)
+        const floorShadow = packColor(10, 12, 16, 95);
+        const floorShadowSoft = packColor(10, 12, 16, 45);
+        this._fillRect(22, 111, 140, 3, floorShadow);
+        this._fillRect(18, 112, 148, 2, floorShadowSoft);
+
+        // 2. Patas traseras de madera torneada
+        [27, 46, 132, 151].forEach((lx) => {
+          this._drawTurnedLeg(lx, 99);
+        });
+
+        // 3. Almohadas que asoman sutilmente detrás del respaldo (antes de dibujar el respaldo)
+        const sortedPillows = [...this.pillows].sort((a, b) => {
+          if (a.isDragging) return 1;
+          if (b.isDragging) return -1;
+          return a.z - b.z;
+        });
+        sortedPillows.forEach((p) => {
+          if (!p.isDragging) {
+            this._drawSinglePillow(p);
+          }
+        });
+
+        // 4. Trasera de los brazos enrollados (izquierdo X: 12..29, derecho X: 154..171)
+        const drawBackArm = (startX, isLeft) => {
+          const w = 18;
+          const topY = 46;
+          const bottomY = 98;
+          for (let y = topY; y <= bottomY; y++) {
+            const curve = y < 52 ? Math.floor((52 - y) * 0.7) : 0;
+            const x0 = isLeft ? startX + curve : startX;
+            const x1 = isLeft ? startX + w : startX + w - curve;
+
+            for (let x = x0; x <= x1; x++) {
+              if (x === x0 || x === x1 || y === topY || y === bottomY) {
+                this._setPixel(x, y, R.outline);
+              } else if (y <= topY + 2) {
+                this._setPixel(x, y, R.highlight);
+              } else if (isLeft && x <= x0 + 2) {
+                this._setPixel(x, y, R.light);
+              } else if (!isLeft && x >= x1 - 2) {
+                this._setPixel(x, y, R.shadow);
+              } else if (y >= 88) {
+                this._setPixel(x, y, ((x + y) & 1) ? R.shadow : R.deepShadow);
+              } else {
+                const isTex = ((x * 7 + y * 11) % 19) === 0;
+                this._setPixel(x, y, isTex ? R.light : R.base);
+              }
+            }
+          }
+
+          // Ribete vertical con tachuelas de latón en el borde exterior trasero de cada brazo
+          const studX = isLeft ? startX + 3 : startX + w - 4;
+          for (let sy = 55; sy <= 94; sy += 4) {
+            this._setPixel(studX, sy, Br.highlight);
+            this._setPixel(studX, sy + 1, Br.outline);
+          }
+        };
+
+        drawBackArm(12, true);
+        drawBackArm(154, false);
+
+        // 5. Panel Posterior Completo del Respaldo (X: 28..155, Y: 30..89)
+        for (let x = 28; x <= 155; x++) {
+          let topY = 30;
+          if (x < 34) topY += Math.floor((34 - x) * 0.6);
+          if (x > 149) topY += Math.floor((x - 149) * 0.6);
+
+          // Ribete superior iluminado del respaldo
+          this._setPixel(x, topY, R.outline);
+          this._setPixel(x, topY + 1, R.specular);
+          this._setPixel(x, topY + 2, R.highlight);
+          this._setPixel(x, topY + 3, R.light);
+
+          for (let y = topY + 4; y <= 88; y++) {
+            const isTex = ((x * 9 + y * 13) % 17) === 0;
+            let col = isTex ? R.light : R.base;
+
+            // Iluminación lateral coherente desde arriba a la izquierda
+            if (x <= 32) col = R.light;
+            else if (x >= 151) col = R.shadow;
+
+            // Degradado de oclusión en la parte baja del respaldo
+            if (y >= 82) {
+              col = ((x + y) & 1) ? R.shadow : R.deepShadow;
+            } else if (y >= 75) {
+              col = ((x + y) & 1) ? R.base : R.shadow;
+            }
+
+            this._setPixel(x, y, col);
+          }
+        }
+
+        // Contornos laterales del respaldo trasero
+        this._fillRect(28, 34, 1, 55, R.outline);
+        this._fillRect(155, 34, 1, 55, R.outline);
+
+        // 6. Costuras verticales acolchadas (dividen la trasera en 3 paneles elegantes)
+        const seamXs = [70, 113];
+        seamXs.forEach((sx) => {
+          for (let y = 34; y <= 87; y++) {
+            this._setPixel(sx - 1, y, R.light);
+            this._setPixel(sx, y, ((y & 1) === 0) ? R.deepShadow : R.shadow);
+            this._setPixel(sx + 1, y, R.shadow);
+          }
+        });
+
+        // Línea horizontal de costura media-baja + ribete de refuerzo
+        for (let x = 31; x <= 152; x++) {
+          if (x !== 70 && x !== 113) {
+            this._setPixel(x, 73, ((x & 1) === 0) ? R.shadow : R.base);
+            this._setPixel(x, 74, R.light);
+          }
+        }
+
+        // 7. Zócalo / Faldón trasero inferior con tachuelas de latón (X: 24..159, Y: 89..99)
+        this._fillRect(24, 89, 136, 10, R.base);
+        this._fillRect(24, 89, 136, 1, R.outline);
+        this._fillRect(25, 90, 134, 1, R.light);
+        this._fillDitherRect(25, 96, 134, 2, R.shadow, R.deepShadow, 1);
+        this._fillRect(24, 98, 136, 1, R.outline);
+
+        for (let x = 28; x <= 155; x += 4) {
+          this._setPixel(x, 93, Br.shadow);
+          this._setPixel(x, 92, Br.highlight);
+        }
+
+        // Si el usuario está arrastrando una almohada en vista trasera, dibujarla encima para feedback visual
+        sortedPillows.forEach((p) => {
+          if (p.isDragging) {
+            this._drawSinglePillow(p);
+          }
+        });
+      }
+
+      // -----------------------------------------------------------------------
+      // RENDERIZADO DE LAS 4 ALMOHADAS DECORATIVAS MOVIBLES
+      // -----------------------------------------------------------------------
+
+      _drawSinglePillow(p) {
+        const theme = PILLOW_THEMES[this.pillowThemeIdx];
+        const hex = theme.colors[p.colorIdx % theme.colors.length];
+        const P = buildColorRamp(hex);
+        const trim = buildColorRamp('#e8c36b');
+
+        const px0 = Math.round(p.x);
+        const py0 = Math.round(p.y);
+
+        // Sombra proyectada debajo de la almohada
+        const dropShadow = packColor(10, 12, 16, p.isDragging ? 110 : 65);
+        this._fillRect(px0 + 2, py0 + p.h, p.w - 3, p.isDragging ? 3 : 2, dropShadow);
+
+        if (p.type === 'square_diamond') {
+          const w = p.w;
+          const h = p.h;
+          for (let y = 0; y < h; y++) {
+            const pinchX = Math.round(Math.sin((y / (h - 1)) * Math.PI) * 1.5);
+            for (let x = pinchX; x < w - pinchX; x++) {
+              const pinchY = Math.round(Math.sin((x / (w - 1)) * Math.PI) * 1.2);
+              if (y < pinchY || y >= h - pinchY) continue;
+
+              const sx = px0 + x;
+              const sy = py0 + y;
+              const isBorder = (x === pinchX || x === w - pinchX - 1 || y === pinchY || y === h - pinchY - 1);
+
+              if (isBorder) {
+                this._setPixel(sx, sy, P.outline);
+              } else if (y <= pinchY + 2 || x <= pinchX + 2) {
+                this._setPixel(sx, sy, P.highlight);
+              } else if (y >= h - pinchY - 3 || x >= w - pinchX - 3) {
+                this._setPixel(sx, sy, P.shadow);
+              } else {
+                const cx = Math.floor(w / 2);
+                const cy = Math.floor(h / 2);
+                const manhattan = Math.abs(x - cx) + Math.abs(y - cy);
+                if (manhattan === 5 || manhattan === 6) {
+                  this._setPixel(sx, sy, trim.highlight);
+                } else if (manhattan < 3) {
+                  this._setPixel(sx, sy, P.light);
+                } else {
+                  this._setPixel(sx, sy, P.base);
+                }
+              }
+            }
+          }
+          // Borlas decorativas en las 4 esquinas
+          [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]].forEach(([bx, by]) => {
+            this._setPixel(px0 + bx, py0 + by, trim.highlight);
+            this._setPixel(px0 + bx, py0 + by + 1, trim.shadow);
+          });
+
+        } else if (p.type === 'lumbar_button') {
+          const w = p.w;
+          const h = p.h;
+          for (let y = 0; y < h; y++) {
+            for (let x = 0; x < w; x++) {
+              if ((x === 0 || x === w - 1) && (y === 0 || y === h - 1)) continue;
+              const sx = px0 + x;
+              const sy = py0 + y;
+              const isEdge = (x === 0 || x === w - 1 || y === 0 || y === h - 1 ||
+                ((x === 1 || x === w - 2) && (y === 1 || y === h - 2)));
+
+              if (isEdge) {
+                this._setPixel(sx, sy, P.outline);
+              } else if (y === 1 || y === 2) {
+                this._setPixel(sx, sy, P.highlight);
+              } else if (y >= h - 3) {
+                this._setPixel(sx, sy, P.shadow);
+              } else {
+                this._setPixel(sx, sy, x < 4 ? P.light : P.base);
+              }
+            }
+          }
+          // Ribete vertical central y botones gemelos
+          const midY = Math.floor(h / 2);
+          [Math.floor(w * 0.33), Math.floor(w * 0.67)].forEach((bx) => {
+            this._setPixel(px0 + bx, py0 + midY, P.deepShadow);
+            this._setPixel(px0 + bx, py0 + midY - 1, trim.highlight);
+            this._setPixel(px0 + bx - 1, py0 + midY, P.shadow);
+            this._setPixel(px0 + bx + 1, py0 + midY, P.shadow);
+          });
+
+        } else if (p.type === 'round_tufted') {
+          const r = Math.floor(p.w / 2);
+          const cx = px0 + r;
+          const cy = py0 + r;
+
+          for (let dy = -r; dy <= r; dy++) {
+            for (let dx = -r; dx <= r; dx++) {
+              const d = Math.sqrt(dx * dx + dy * dy);
+              if (d <= r + 0.2) {
+                const sx = cx + dx;
+                const sy = cy + dy;
+                if (d > r - 0.9) {
+                  this._setPixel(sx, sy, P.outline);
+                } else {
+                  const angle = Math.atan2(dy, dx);
+                  const fold = Math.sin(angle * 6) > 0.45 && d > 2.5;
+                  if (fold) this._setPixel(sx, sy, P.shadow);
+                  else if (dy < -2 && dx < 3) this._setPixel(sx, sy, P.highlight);
+                  else if (dy > 3) this._setPixel(sx, sy, P.shadow);
+                  else this._setPixel(sx, sy, P.base);
+                }
+              }
+            }
+          }
+          // Botón central brillante
+          this._fillRect(cx - 1, cy - 1, 3, 3, P.deepShadow);
+          this._setPixel(cx, cy, trim.highlight);
+
+        } else {
+          // Bolster cilíndrico con pliegues laterales
+          const w = p.w;
+          const h = p.h;
+          for (let y = 0; y < h; y++) {
+            for (let x = 0; x < w; x++) {
+              const sx = px0 + x;
+              const sy = py0 + y;
+              if ((x === 0 || x === w - 1) && (y < 2 || y >= h - 2)) continue;
+              if (x === 0 || x === w - 1 || y === 0 || y === h - 1) {
+                this._setPixel(sx, sy, P.outline);
+              } else if (x === 3 || x === w - 4) {
+                this._setPixel(sx, sy, trim.shadow);
+              } else if (y <= 3) {
+                this._setPixel(sx, sy, P.highlight);
+              } else if (y >= h - 3) {
+                this._setPixel(sx, sy, P.shadow);
+              } else {
+                this._setPixel(sx, sy, P.base);
+              }
+            }
+          }
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // FÍSICA SUAVE DE ALMOHADAS Y DEFORMACIÓN DE ESPUMA POR VISTA
+      // -----------------------------------------------------------------------
+
+      _getPillowBounds() {
+        if (this.view === 'right') {
+          // Cavidad del asiento entre el respaldo (x~46) y la voluta delantera (x~84)
+          return { minX: 46, maxX: 84, minY: 32, maxY: 75, floorY: 57 };
+        }
+        if (this.view === 'left') {
+          // Cavidad del asiento entre la voluta delantera (x~44) y el respaldo (x~82)
+          return { minX: 44, maxX: 82, minY: 32, maxY: 75, floorY: 57 };
+        }
+        if (this.view === 'back') {
+          // Borde superior del respaldo trasero
+          return { minX: 32, maxX: 152, minY: 16, maxY: 45, floorY: 27 };
+        }
+        return { minX: 15, maxX: 169, minY: 20, maxY: 82, floorY: 63 };
+      }
+
+      _pushPillowsAwayFromSeat(slotIndex, isOccupied) {
+        if (!isOccupied) return;
+        if (this.view === 'right' || this.view === 'left') {
+          this.pillows.forEach((p) => {
+            if (p.isDragging) return;
+            p.vy -= 1.1;
+            p.vx += (this.view === 'right' ? -0.7 : 0.7);
+          });
+          return;
+        }
+        const effectiveSlot = this.view === 'back' ? (2 - slotIndex) : slotIndex;
+        const ranges = [
+          { min: 35, max: 72, center: 53 },
+          { min: 72, max: 112, center: 92 },
+          { min: 112, max: 148, center: 130 }
+        ];
+        const r = ranges[effectiveSlot];
+        this.pillows.forEach((p) => {
+          if (p.isDragging) return;
+          const pCenter = p.x + p.w / 2;
+          if (pCenter >= r.min && pCenter <= r.max) {
+            p.vx += (pCenter < r.center ? -1.4 : 1.4);
+            p.vy -= 1.1;
+          }
+        });
+      }
+
+      update() {
+        // 1. Interpolación elástica del hundimiento de cada cojín
+        for (let i = 0; i < 3; i++) {
+          const target = this.occupiedSeats[i] ? 1.0 : 0.0;
+          this.seatCompression[i] += (target - this.seatCompression[i]) * 0.22;
+          if (Math.abs(target - this.seatCompression[i]) < 0.005) {
+            this.seatCompression[i] = target;
+          }
+        }
+
+        // 2. Física de gravedad y rebote amortiguado adaptada a la vista actual
+        const bounds = this._getPillowBounds();
+        this.pillows.forEach((p) => {
+          if (p.isDragging) return;
+
+          const centerX = p.x + p.w / 2;
+          let floorY = bounds.floorY;
+
+          if (this.view === 'front') {
+            if (centerX < 36 || centerX > 148) {
+              floorY = 36; // Encima de los brazos enrollados
+            } else {
+              const slot = centerX < 72 ? 0 : centerX < 112 ? 1 : 2;
+              floorY = 63 + this.seatCompression[slot] * 3;
+            }
+          } else if (this.view === 'right' || this.view === 'left') {
+            const avgComp = (this.seatCompression[0] + this.seatCompression[1] + this.seatCompression[2]) / 3;
+            floorY = bounds.floorY + avgComp * 2.5;
+          } else if (this.view === 'back') {
+            const slot = centerX < 72 ? 2 : centerX < 112 ? 1 : 0;
+            floorY = bounds.floorY + this.seatCompression[slot] * 1.5;
+          }
+
+          const targetY = floorY + (19 - p.h);
+
+          if (p.y < targetY || Math.abs(p.vy) > 0.04 || Math.abs(p.vx) > 0.04) {
+            p.vy += 0.38;
+            p.x += p.vx;
+            p.y += p.vy;
+
+            // Colisión con límites laterales de la vista actual
+            if (p.x < bounds.minX) { p.x = bounds.minX; p.vx *= -0.4; }
+            if (p.x + p.w > bounds.maxX) { p.x = bounds.maxX - p.w; p.vx *= -0.4; }
+
+            // Rebote suave sobre el asiento o respaldo
+            if (p.y >= targetY) {
+              p.y = targetY;
+              if (Math.abs(p.vy) > 0.8) {
+                p.vy = -p.vy * 0.35;
+                p.vx *= 0.6;
+              } else {
+                p.vy = 0;
+                p.vx *= 0.7;
+              }
+            }
+          }
+        });
+      }
+
+      render() {
+        // Limpiar buffer a 100% transparente (RGBA = 0,0,0,0)
+        this.pixels.fill(0);
+
+        if (this.view === 'right' || this.view === 'left') {
+          this._drawSofaSideProfile(this.view);
+        } else if (this.view === 'back') {
+          this._drawSofaBack();
+        } else {
+          // Vista frontal ('front')
+          this._drawSofaStructureFront();
+          this._drawSeatCushions();
+
+          const sortedPillows = [...this.pillows].sort((a, b) => {
+            if (a.isDragging) return 1;
+            if (b.isDragging) return -1;
+            return a.z - b.z;
+          });
+          sortedPillows.forEach(p => this._drawSinglePillow(p));
+        }
+
+        // Volcar buffer de píxeles al canvas
+        this.ctx.putImageData(this.imgData, 0, 0);
+      }
+    }
+
+    // =========================================================================
+    // INICIALIZACIÓN DEL OBJETO GLOBAL Y ESCALADO NÍTIDO
+    // =========================================================================
+
+    const canvas = document.getElementById('sofaCanvas');
+    const sofa = new PixelSofa(canvas);
+
+    // Exponer instancia globalmente para integración directa con el juego y Claude
+    window.SofaObject = sofa;
+    window.PixelSofa = PixelSofa;
+
+    // Leer parámetros opcionales de URL (?ui=0, ?embed=1, ?color=#hex, ?view=right)
+    const params = new URLSearchParams(window.location.search);
+    const startEmbedded = params.get('ui') === '0' || params.get('embed') === '1';
+
+    if (params.has('color')) {
+      sofa.setColor(params.get('color'));
+    }
+    if (params.has('view')) {
+      sofa.setView(params.get('view'));
+    }
+
+    // =========================================================================
+    // INTERACCIÓN RATÓN / TÁCTIL PARA ARRASTRAR LAS ALMOHADAS
+    // =========================================================================
+
+    function screenToLogical(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: ((clientX - rect.left) / rect.width) * sofa.width,
+        y: ((clientY - rect.top) / rect.height) * sofa.height
+      };
+    }
+
+    function handlePointerDown(e) {
+      const pt = e.touches ? e.touches[0] : e;
+      const { x, y } = screenToLogical(pt.clientX, pt.clientY);
+
+      const candidates = [...sofa.pillows].sort((a, b) => b.z - a.z);
+      for (const p of candidates) {
+        if (x >= p.x - 2 && x <= p.x + p.w + 2 && y >= p.y - 2 && y <= p.y + p.h + 2) {
+          sofa.draggedPillow = p;
+          p.isDragging = true;
+          p.vx = 0;
+          p.vy = 0;
+          p.z = p.z === 1 ? 2 : 1;
+          sofa.dragOffsetX = x - p.x;
+          sofa.dragOffsetY = y - p.y;
+          return;
+        }
+      }
+    }
+
+    function handlePointerMove(e) {
+      if (!sofa.draggedPillow) return;
+      if (e.cancelable) e.preventDefault();
+      const pt = e.touches ? e.touches[0] : e;
+      const { x, y } = screenToLogical(pt.clientX, pt.clientY);
+
+      const p = sofa.draggedPillow;
+      const bounds = sofa._getPillowBounds();
+      p.x = Math.max(bounds.minX, Math.min(bounds.maxX - p.w, x - sofa.dragOffsetX));
+      p.y = Math.max(bounds.minY, Math.min(bounds.maxY - p.h, y - sofa.dragOffsetY));
+    }
+
+    function handlePointerUp() {
+      if (sofa.draggedPillow) {
+        sofa.draggedPillow.isDragging = false;
+        sofa.draggedPillow = null;
+      }
+    }
+
+    canvas.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('mousemove', handlePointerMove);
+    window.addEventListener('mouseup', handlePointerUp);
+
+    canvas.addEventListener('touchstart', handlePointerDown, { passive: true });
+    window.addEventListener('touchmove', handlePointerMove, { passive: false });
+    window.addEventListener('touchend', handlePointerUp);
+
+    // =========================================================================
+    // ESCALADO RESPONSIVO SIN BORROSIDAD (PIXEL-PERFECT)
+    // =========================================================================
+
+    const uiState = {
+      visible: !startEmbedded,
+      checkerBg: !startEmbedded
+    };
+
+    function resizeCanvasDisplay() {
+      const topOffset = uiState.visible ? 74 : 20;
+      const bottomOffset = uiState.visible ? 185 : 20;
+      const sideOffset = 32;
+
+      const availW = Math.max(120, window.innerWidth - sideOffset);
+      const availH = Math.max(96, window.innerHeight - topOffset - bottomOffset);
+
+      const scaleX = availW / sofa.width;
+      const scaleY = availH / sofa.height;
+      const rawScale = Math.min(scaleX, scaleY);
+      const finalScale = rawScale >= 2 ? Math.floor(rawScale * 2) / 2 : Math.max(1, rawScale);
+
+      canvas.style.width = `${Math.round(sofa.width * finalScale)}px`;
+      canvas.style.height = `${Math.round(sofa.height * finalScale)}px`;
+    }
+
+    window.addEventListener('resize', resizeCanvasDisplay);
+
+    // =========================================================================
+    // CONTROLES DE LA INTERFAZ DE PRUEBA Y EXPORTACIÓN
+    // =========================================================================
+
+    const toastEl = document.getElementById('toastMsg');
+    let toastTimer = null;
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.style.opacity = '1';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastEl.style.opacity = '0';
+      }, 2200);
+    }
+
+    // Construir paleta de colores del sofá
+    const sofaPaletteEl = document.getElementById('sofaPalette');
+    SOFA_PRESETS.forEach((preset) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.title = preset.name;
+      btn.dataset.hex = preset.hex.toLowerCase();
+      btn.className = 'sofa-swatch w-7 h-7 rounded-lg border-2 border-white/20 transition transform hover:scale-110 active:scale-95 shadow';
+      btn.style.backgroundColor = preset.hex;
+      btn.addEventListener('click', () => {
+        sofa.setColor(preset.hex);
+        document.getElementById('customSofaColor').value = preset.hex;
+        showToast(`Tapizado: ${preset.name}`);
+      });
+      sofaPaletteEl.appendChild(btn);
+    });
+
+    function highlightActiveSwatch(hex) {
+      const target = String(hex).toLowerCase();
+      document.querySelectorAll('.sofa-swatch').forEach((b) => {
+        if (b.dataset.hex === target) {
+          b.classList.add('ring-2', 'ring-amber-300', 'scale-110');
+        } else {
+          b.classList.remove('ring-2', 'ring-amber-300', 'scale-110');
+        }
+      });
+    }
+
+    document.getElementById('customSofaColor').addEventListener('input', (e) => {
+      sofa.setColor(e.target.value);
+    });
+
+    // Sincronizar UI cuando cambia el estado del sofá por código
+    sofa.onChange((event, payload) => {
+      if (event === 'color') {
+        highlightActiveSwatch(payload.hex);
+        const picker = document.getElementById('customSofaColor');
+        if (picker && /^#[0-9a-f]{6}$/i.test(payload.hex)) picker.value = payload.hex;
+      } else if (event === 'seats') {
+        updateSeatButtonsUI();
+      } else if (event === 'view') {
+        updateViewButtonsUI();
+        resizeCanvasDisplay();
+      }
+    });
+
+    function updateViewButtonsUI() {
+      document.querySelectorAll('.view-btn').forEach((btn) => {
+        const active = btn.dataset.view === sofa.view;
+        if (active) {
+          btn.classList.remove('bg-zinc-800', 'text-zinc-200', 'border-white/10', 'font-medium');
+          btn.classList.add('bg-sky-500', 'text-zinc-950', 'font-bold', 'border-sky-300');
+        } else {
+          btn.classList.add('bg-zinc-800', 'text-zinc-200', 'border-white/10', 'font-medium');
+          btn.classList.remove('bg-sky-500', 'text-zinc-950', 'font-bold', 'border-sky-300');
+        }
+      });
+      const resTag = document.getElementById('resTag');
+      if (resTag) {
+        resTag.textContent = `${sofa.width}×${sofa.height} px (${sofa.view})`;
+      }
+      const viewBadge = document.getElementById('viewBadge');
+      if (viewBadge) {
+        viewBadge.textContent = `${sofa.view.toUpperCase()} · ${sofa.width}×${sofa.height}`;
+      }
+    }
+
+    document.querySelectorAll('.view-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        sofa.setView(btn.dataset.view);
+      });
+    });
+
+    document.getElementById('rotateSofaBtn').addEventListener('click', () => {
+      sofa.rotate(1);
+    });
+
+    // Botones de simulación de plazas ocupadas
+    function updateSeatButtonsUI() {
+      document.querySelectorAll('.seat-toggle-btn').forEach((btn) => {
+        const slot = Number(btn.dataset.seat);
+        const active = sofa.occupiedSeats[slot];
+        if (active) {
+          btn.classList.remove('bg-zinc-800', 'text-zinc-200', 'border-white/10');
+          btn.classList.add('bg-amber-500', 'text-zinc-950', 'font-bold', 'border-amber-300');
+        } else {
+          btn.classList.add('bg-zinc-800', 'text-zinc-200', 'border-white/10');
+          btn.classList.remove('bg-amber-500', 'text-zinc-950', 'font-bold', 'border-amber-300');
+        }
+      });
+    }
+
+    document.querySelectorAll('.seat-toggle-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const slot = Number(btn.dataset.seat);
+        const next = !sofa.occupiedSeats[slot];
+        sofa.setOccupied(slot, next);
+      });
+    });
+
+    // Cambiar paleta de almohadas y reordenar
+    document.getElementById('pillowColorBtn').addEventListener('click', () => {
+      const theme = sofa.cyclePillowTheme();
+      showToast(`Almohadas: ${theme.name}`);
+    });
+
+    document.getElementById('resetPillowsBtn').addEventListener('click', () => {
+      sofa.resetPillows();
+      showToast('Almohadas reordenadas');
+    });
+
+    // Alternar fondo cuadrícula vs transparente puro
+    const toggleBgBtn = document.getElementById('toggleBgBtn');
+    function applyBackgroundMode() {
+      if (uiState.checkerBg) {
+        document.body.classList.add('checker-bg');
+        toggleBgBtn.textContent = 'Fondo: Cuadrícula';
+      } else {
+        document.body.classList.remove('checker-bg');
+        toggleBgBtn.textContent = 'Fondo: Transparente';
+      }
+    }
+
+    toggleBgBtn.addEventListener('click', () => {
+      uiState.checkerBg = !uiState.checkerBg;
+      applyBackgroundMode();
+    });
+
+    // Ocultar / Mostrar toda la interfaz para incrustar en videojuego
+    const topHud = document.getElementById('topHud');
+    const controlPanel = document.getElementById('controlPanel');
+    const showUiBtn = document.getElementById('showUiBtn');
+    const stageEl = document.getElementById('stage');
+
+    function setUIVisibility(visible) {
+      uiState.visible = visible;
+      if (visible) {
+        topHud.classList.remove('hidden');
+        controlPanel.classList.remove('hidden');
+        showUiBtn.classList.add('hidden');
+        stageEl.classList.add('p-4', 'pb-44', 'sm:pb-36');
+        stageEl.classList.remove('p-0');
+      } else {
+        topHud.classList.add('hidden');
+        controlPanel.classList.add('hidden');
+        showUiBtn.classList.remove('hidden');
+        stageEl.classList.remove('p-4', 'pb-44', 'sm:pb-36');
+        stageEl.classList.add('p-0');
+        uiState.checkerBg = false;
+        applyBackgroundMode();
+      }
+      resizeCanvasDisplay();
+    }
+
+    document.getElementById('hideUiBtn').addEventListener('click', () => setUIVisibility(false));
+    showUiBtn.addEventListener('click', () => setUIVisibility(true));
+
+    window.addEventListener('keydown', (e) => {
+      if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+      const key = e.key.toLowerCase();
+      if (key === 'h') {
+        setUIVisibility(!uiState.visible);
+      } else if (key === '1') {
+        sofa.setView('front');
+      } else if (key === '2') {
+        sofa.setView('right');
+      } else if (key === '3') {
+        sofa.setView('left');
+      } else if (key === '4') {
+        sofa.setView('back');
+      } else if (e.key === 'ArrowRight') {
+        sofa.rotate(1);
+      } else if (e.key === 'ArrowLeft') {
+        sofa.rotate(-1);
+      }
+    });
+
+    // Modal de API para el juego y Claude
+    const apiModal = document.getElementById('apiModal');
+    document.getElementById('apiModalBtn').addEventListener('click', () => {
+      apiModal.classList.remove('hidden');
+    });
+    document.getElementById('closeApiModalBtn').addEventListener('click', () => {
+      apiModal.classList.add('hidden');
+    });
+    apiModal.addEventListener('click', (e) => {
+      if (e.target === apiModal) apiModal.classList.add('hidden');
+    });
+
+    document.getElementById('copyApiCodeBtn').addEventListener('click', () => {
+      const codeText = document.getElementById('apiSnippetBox').textContent;
+      const tempArea = document.createElement('textarea');
+      tempArea.value = codeText;
+      document.body.appendChild(tempArea);
+      tempArea.select();
+      document.execCommand('copy');
+      document.body.removeChild(tempArea);
+      showToast('Código API copiado al portapapeles');
+    });
+
+    // Exportar PNG de la vista actual con fondo 100% transparente (escalado 4x nítido)
+    document.getElementById('exportPngBtn').addEventListener('click', () => {
+      sofa.render();
+      const exportScale = 4;
+      const expCanvas = document.createElement('canvas');
+      expCanvas.width = sofa.width * exportScale;
+      expCanvas.height = sofa.height * exportScale;
+      const expCtx = expCanvas.getContext('2d');
+      expCtx.imageSmoothingEnabled = false;
+      expCtx.drawImage(canvas, 0, 0, expCanvas.width, expCanvas.height);
+
+      const link = document.createElement('a');
+      link.download = `sofa-chesterfield-${sofa.view}-${sofa.colorHex.replace('#', '')}.png`;
+      link.href = expCanvas.toDataURL('image/png');
+      link.click();
+      showToast(`PNG (${sofa.view}) descargado (4x nítido)`);
+    });
+
+    // Exportar Sprite Sheet 4 Direcciones (Frontal, Derecha, Izquierda, Trasera) en una sola hoja transparente
+    document.getElementById('exportSheetBtn').addEventListener('click', () => {
+      const originalView = sofa.view;
+      const exportScale = 4;
+      const cellW = 184;
+      const cellH = 128;
+      const viewsOrder = ['front', 'right', 'left', 'back'];
+
+      const sheetCanvas = document.createElement('canvas');
+      sheetCanvas.width = cellW * viewsOrder.length * exportScale;
+      sheetCanvas.height = cellH * exportScale;
+      const sheetCtx = sheetCanvas.getContext('2d');
+      sheetCtx.imageSmoothingEnabled = false;
+
+      viewsOrder.forEach((v, idx) => {
+        sofa.setView(v);
+        sofa.render();
+        const offsetX = idx * cellW + Math.floor((cellW - sofa.width) / 2);
+        sheetCtx.drawImage(
+          canvas,
+          offsetX * exportScale,
+          0,
+          sofa.width * exportScale,
+          sofa.height * exportScale
+        );
+      });
+
+      // Restaurar vista original sin alterar estado
+      sofa.setView(originalView);
+      sofa.render();
+
+      const link = document.createElement('a');
+      link.download = `sofa-chesterfield-4dir-${sofa.colorHex.replace('#', '')}.png`;
+      link.href = sheetCanvas.toDataURL('image/png');
+      link.click();
+      showToast('Sprite Sheet 4 Direcciones descargado (PNG transparente)');
+    });
+
+    // Puente opcional postMessage para controlarlo desde un juego padre vía iframe
+    window.addEventListener('message', (e) => {
+      const data = e.data;
+      if (!data || typeof data !== 'object') return;
+      if (data.type === 'setView' && data.view) sofa.setView(data.view);
+      if (data.type === 'rotate') sofa.rotate(data.dir ?? 1);
+      if (data.type === 'setColor' && data.hex) sofa.setColor(data.hex);
+      if (data.type === 'setPreset' && data.name) sofa.setPreset(data.name);
+      if (data.type === 'setOccupied') sofa.setOccupied(data.slot, data.occupied);
+      if (data.type === 'sitAt') sofa.sitAt(data.x, data.active !== false);
+      if (data.type === 'setUIHidden') sofa.setUIHidden(Boolean(data.hidden));
+    });
+
+    // Bucle de animación principal
+    function mainLoop() {
+      sofa.update();
+      sofa.render();
+      requestAnimationFrame(mainLoop);
+    }
+
+    window.onload = function () {
+      applyBackgroundMode();
+      setUIVisibility(!startEmbedded);
+      highlightActiveSwatch(sofa.colorHex);
+      updateViewButtonsUI();
+      resizeCanvasDisplay();
+      mainLoop();
+    };
+  </script>
+</body>
+</html>
+```
