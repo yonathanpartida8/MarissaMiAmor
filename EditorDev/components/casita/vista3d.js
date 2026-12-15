@@ -846,7 +846,7 @@ export class Vista3D {
     // ── (Fase 83) De día, el sol entra por las ventanas de la pared de atrás y cae en el piso (si la cortina está abierta) ──
     if (!noche && porK.atras.lejos) {
       for (const r of j.objs.values()) {
-        if (r.o.c !== c || r.d.k !== "ventana" || r.o.e?.cerrada || r.n?.hidden) continue;
+        if (r.o.c !== c || (r.d.k !== "ventana" && r.o.t !== "ventana") || r.o.e?.cerrada || r.n?.hidden) continue;
         const ww = r.d.w * 0.72, xl = r.o.x - ww / 2, xr = r.o.x + ww / 2, largo = tarde ? 460 : 400, dx = tarde ? 150 : 90;
         plano(0.3);
         const g = ctx.createLinearGradient(r.o.x, DZ, r.o.x + dx, DZ - largo);

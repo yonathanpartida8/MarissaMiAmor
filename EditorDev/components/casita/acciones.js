@@ -70,6 +70,8 @@ export const ACCIONES = {
   },
   async libro(j, o) {
     if (!(await j.irJunto(o))) return;
+    // (Fase 104) Cada libro que sacas es de un color (al soltarlo es el libro de código: se cae, rebota y se abre).
+    j.yo._libroCol = Math.floor(Math.random() * 10);
     j.sonar("libro"); j.dar("libro", o);
   },
   // El buzón: si tu amorcito te dejó una cartita, se abre y la lees; si no, te deja un recadito.
@@ -274,7 +276,21 @@ export const ACCIONES = {
   codigo(j, o, n) {
     const r = j.objs.get(o.id), d = o.def || r?.d;
     if (!d?.codigo) return;
+    const e0 = o.e || r?.o.e || {};
+    // (Fase 104) La ventana: sus cortinas se cierran o se abren (con su propia física de tela).
+    if (d.codigo.ventana) { j.estado(o, { cerrada: !e0.cerrada }); j.codigo?.avisar(o.id, true); j.sonar("cortina"); return; }
+    // (Fase 104) Una mesa (o un mueble con su tapa): si traes un platillo se sirve ahí; si hay comida, a comer.
+    // (Con cajoncitos, su menú: guardar, sacar, o dejar encima lo de comer.)
+    if (d.codigo.cajones) return j.cajones(o);
+    if (d.superficie && r) return tocarMesa(j, o, n);
     rebote(n);
+    // (Fase 104) El libro: se abre (con sus chispitas) o se cierra.
+    if (d.codigo.libro) {
+      const ab = !e0.abierto;
+      j.estado(o, { abierto: ab }); j.codigo?.avisar(o.id, true); j.sonar(ab ? "libro" : "hoja", { volumen: 0.7 });
+      if (ab) j.particulas("brillo", o, 0, -Math.round(d.h * 0.7), 3);
+      return;
+    }
     // (Fase 93) Lo que se pone a funcionar (start/stop, como la lavadora): cada toque lo prende o lo detiene.
     if (d.codigo.ciclo) { j.codigo?.accion(o.id); j.sonar(d.codigo.material === "mueble" ? "lavadora" : "interruptor", { volumen: 0.7 }); return; }
     // (Fase 98) Lo que tiene modos (el aire acondicionado): cada toque cambia apagado → frío → calor → ventilador → apagado.

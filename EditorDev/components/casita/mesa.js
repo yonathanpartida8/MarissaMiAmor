@@ -162,6 +162,8 @@ export async function tocarMesa(j, o, n) {
   const r = j.objs.get(o.id);
   if (!r) return;
   if (COSAS_MANO[j.yo.lleva]?.plato) { await servir(j, r); return; }
+  // (Fase 104) Algo de comer que traes en la mano (una galleta, una fruta): se pone encima de la mesa.
+  if (COSAS_MANO[j.yo.lleva]?.comible && j.ponerEncima) { await j.ponerEncima(r); return; }
   if (platosDe(r).some(hayComida)) { await comerEnMesa(j, r); return; }
   if (asientosDe(j, r).length) await sentarseEn(j, r);
   else { n?.classList.remove("toque"); void n?.offsetWidth; n?.classList.add("toque"); j.sonar("mesa", { volumen: 0.5 }); }

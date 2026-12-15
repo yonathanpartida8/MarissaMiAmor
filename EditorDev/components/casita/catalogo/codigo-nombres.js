@@ -17,6 +17,7 @@
  *                              delgado, con un golpe en la pared se puede ir de lado.
  *                Si no dices material: lo chiquito (cositas, adornos, plantas, pared) es decoración y lo demás, mueble.
  *   · extras (más puntitos, opcionales):  .brilla  (brilla, y de noche alumbra)   .pared  (se cuelga en la pared)
+ *                                         .fijo  (Fase 104: va fijo en la pared, como una ventana: no se mueve)
  *
  *   Ejemplos:  sala/lampara-de-lava@150.vidrio.brilla.html   pared/corazon-neon.decoracion.brilla.html
  *              cocina/alacena-magica.mueble.svg              bano/jabonera.vidrio.svg
@@ -42,7 +43,7 @@ export const MATERIALES = {
   decoracion: ["decoracion", "decoraciones", "deco", "adorno", "adornos", "decorativo", "decor"],
   mueble: ["mueble", "muebles", "pesado", "furniture"],
 };
-const EXTRAS = { brilla: ["brilla", "brillo", "brillante", "luz", "glow", "neon"], pared: ["pared", "colgado", "cuelga", "colgar"] };
+const EXTRAS = { brilla: ["brilla", "brillo", "brillante", "luz", "glow", "neon"], pared: ["pared", "colgado", "cuelga", "colgar"], fijo: ["fijo", "fija", "fixed", "fijado", "fijada"] };
 const busca = (tabla, t) => Object.keys(tabla).find((k) => tabla[k].includes(t)) || null;
 /**
  * (Fase 96) De qué lado es una vista: 0 de frente, 90 su lado izquierdo, 180 de espaldas, 270 su lado derecho (los
@@ -64,7 +65,7 @@ export function leerCodigo(archivo) {
   // (El nombre se queda como lo escribiste, con sus acentos; lo de después de los puntitos se lee sin acentos.)
   const partes = String(archivo).split("/").pop().replace(CODIGO, "").split(".").filter(Boolean);
   let nombre = partes.shift() || "", alto = null, material = null;
-  const r = { brilla: false, pared: false };
+  const r = { brilla: false, pared: false, fijo: false };
   nombre = nombre.replace(/@(\d{2,3})\b/, (_, n) => { alto = +n; return ""; });
   // (Fase 96) ¿Es una de sus vistas? («…VistaTrasera»)
   const crudo = nombre;
@@ -89,7 +90,8 @@ export function metaCodigo(texto, tipo = "html") {
     const ti = /<title>([^<]{1,120})<\/title>/i.exec(t);
     // (Fase 91) «Televisor 3D · Objeto para juego» → «Televisor 3D» (lo de después de · | — es la descripción).
     // (Fase 98) Sin las etiquetas de cómo está hecho («Pixel Art», «4D», «Split»…): «Sofá Chesterfield».
-    const tt = ti ? ti[1].split(/\s+[·|—–]\s+|\s+-\s+/)[0].replace(/\b(pixel\s*art|[234]\s*d|split|cute|super\s*detallado)\b/gi, " ").replace(/\s+/g, " ").trim() : "";
+    // (Fase 104) Sin sus medidas ni lo que queda colgando: «Ventana Acogedora en (184×156)» → «Ventana Acogedora».
+    const tt = ti ? ti[1].split(/\s+[·|—–]\s+|\s+-\s+/)[0].replace(/\b(pixel\s*art|[234]\s*d|split|cute|super\s*detallado)\b/gi, " ").replace(/\(?\s*\d{2,4}\s*[x×]\s*\d{2,4}\s*\)?/g, " ").replace(/\s+/g, " ").trim().replace(/\s+(en|de|con|y|para)$/i, "") : "";
     if (tt && !/^(document|documento|sin t[ií]tulo|untitled|index|prueba|test)$/i.test(tt)) r.nombre = tt.slice(0, 40);
     const tam = meta("tama(?:ñ|n|&ntilde;)o") || meta("size") || meta("casita-tamano");
     const m = tam && /(\d{2,4})\s*[x×*]\s*(\d{2,4})/.exec(tam);
@@ -158,7 +160,7 @@ export const ALTOS = [
   [/guitarra|guitar/, 100],
   [/pecera|acuario|aquarium/, 90],
   [/espejo|mirror/, 124],
-  [/ventana|window/, 120],
+  [/ventana|window/, 150, null, "pared"],
   [/\bpuerta\b|\bdoor\b/, 200],
   [/computadora|\blaptop\b|monitor|\bpc\b/, 56],
   [/consola|videojuego|gamepad/, 40],
@@ -229,7 +231,8 @@ export function armarCodigo(archivos) {
     delete o.proporcion; delete o.pixel; delete o.tipico;
     if (L.brilla || M.brillo) o.brillo = M.brillo || (o.material === "vidrio" ? "#bfe6ff" : "#ff9ec7");
     if (M.encima != null) o.encima = M.encima;
-    if (L.pared || c === "pared" || o.capaTipica) o.capa = "pared";
+    if (L.pared || L.fijo || c === "pared" || o.capaTipica) o.capa = "pared";
+    if (L.fijo) o.fijo = true;
     delete o.capaTipica;
     lista.push(o);
   }
@@ -255,6 +258,7 @@ El nombre lleva puntitos:   nombre.material.html   (o .svg)
              decoracion   se patea y rueda; si es alta se vuelca; si cae de alto se rompe
              mueble       pesado: no se patea ni se rompe; al caer retumba
   extras   = .brilla      brilla (y de noche alumbra)        .pared   se cuelga en la pared
+             .fijo        va fijo en la pared (una ventana): no se mueve ni se cae
   alto     = @150 en el nombre (por ejemplo  florero@150.vidrio.html)
 
 Ejemplos:   lampara-de-lava@150.vidrio.brilla.html     reloj.decoracion.svg     ropero.mueble.html

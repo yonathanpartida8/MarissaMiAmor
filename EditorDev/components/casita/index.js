@@ -50,7 +50,7 @@ import { ACCIONES, GESTOS, JUNTOS, rebote } from "./acciones.js";
 import { Sincro } from "./sincro.js";
 import { ICO } from "./iconos.js";
 import * as P from "./paneles.js";
-import { cocinar, pintarPlatos, laPareja } from "./mesa.js";
+import { cocinar, pintarPlatos, laPareja, tocarMesa } from "./mesa.js";
 import { Cocina } from "./cocina.js";
 import { bocadosPlanos, mordida } from "./comer.js";
 import { Mensajes } from "./mensajes.js";
@@ -197,7 +197,16 @@ export class Casita {
         // que alumbra y está prendido no se oscurece.
         const mu = this.mundo?.classList, luz = r.d.codigo?.enciende && !e.apagado && !r.d.codigo?.modos;
         const hora = luz ? "dia" : mu?.contains("noche") ? "noche" : mu?.contains("tarde") ? "tarde" : "dia";
-        return { on: !e.apagado, noche: this.esNoche(), hora, giro: giroDe(r.o), color: r.d.colores ? colorDe(r.d, e) : undefined, asientos, alm: e.alm || undefined, modo: e.modo || undefined };
+        const c = r.d.codigo || {}, extra = {};
+        // (Fase 104) El libro abierto o cerrado; los cajoncitos abiertos ahorita; la ventana con la hora de la casita, su
+        // clima, sus cortinas, sus hojas abiertas (cerradas tapan el cielo con su vidrio) y su velita (de tarde y noche).
+        if (c.libro) extra.abierto = !!e.abierto;
+        if (c.cajones) extra.cajones = Array.from({ length: c.cajones }, (_, i) => !!r._cajAb?.[i]);
+        if (c.ventana) {
+          const cl = { sol: "clear", lluvia: "rain", tormenta: "storm", extra: "thunderstorm" }[this.climaActual()] || "clear", noche = this.esNoche(), tarde = !noche && !!mu?.contains("tarde");
+          Object.assign(extra, { tiempo: this.horaDelDia(), clima: cl, cortinas: e.cerrada ? 1 : 0, hojas: true, vela: noche || tarde, rayo: this._nRayo | 0, fuerza: this._fuerzaRayo ?? 1 });
+        }
+        return { on: !e.apagado, noche: this.esNoche(), hora, giro: giroDe(r.o), color: r.d.colores ? colorDe(r.d, e) : undefined, asientos, alm: e.alm || undefined, modo: e.modo || undefined, ...extra };
       },
       almohadas: (id, vista, lista) => {
         const r = this.objs.get(id);
@@ -1139,7 +1148,9 @@ export class Casita {
       if (!d || !CUARTOS.some((c) => c.k === o.c)) continue;
       vistos.add(o.id);
       let r = this.objs.get(o.id);
-      const nuevo = !r;
+      const nuevo = !r || r.d !== d;
+      // (Fase 104) Si su definición cambió (la ventana de siempre ahora es la ventana de código), se hace de nuevo.
+      if (r && r.d !== d) { this.objs.delete(o.id); if (this.sel === r) this._seleccionar(null); this._quitarNodo(r); r = null; }
       if (!r) { r = this._crearObj(o, d); this.objs.set(o.id, r); }
       else if ((r.o.e?.col | 0) !== (o.e?.col | 0) || giroDe(r.o) !== giroDe(o) || (r.o.e?.dano | 0) !== (o.e?.dano | 0)) this._dibujarObj(r, o);
       const movio = !nuevo && (r.o.x !== o.x || r.o.y !== o.y || r.o.c !== o.c);
@@ -1575,6 +1586,9 @@ export class Casita {
     if (!this.vivo || document.hidden) return;
     const afuera = !!cuarto(this.cuartoActual).afuera, dist = lejos ? 0.95 : cerca ? 0.1 + Math.random() * 0.2 : 0.35 + Math.random() * 0.4;
     const F = (1 - dist) * (afuera ? 1 : 0.45);
+    // (Fase 104) Las ventanas de código también relampaguean (con su trueno callado: el de la casita suena).
+    this._nRayo = (this._nRayo | 0) + 1; this._fuerzaRayo = Math.max(0.35, 1 - dist);
+    this.codigo?.avisarSi?.((d) => d.codigo?.ventana);
     if (!reducido()) {
       this.flashN.style.setProperty("--fuerza", F.toFixed(2));
       this.flashN.classList.remove("ver"); void this.flashN.offsetWidth; this.flashN.classList.add("ver");
@@ -1611,7 +1625,14 @@ export class Casita {
       if (a && !reducido()) { a.classList.remove("pasa"); void a.offsetWidth; a.classList.add("pasa"); }
     }
   }
+  /** (Fase 104) La hora de la casita como parte del día (0 medianoche, .25 amanece, .5 mediodía, .76 atardece): la de
+   *  verdad, o la que escogieron (de día, de tarde, de noche). */
+  horaDelDia() {
+    const modo = this.casa?.cuartos?.jardin?.hora || "real", d = new Date();
+    return modo === "dia" ? 0.5 : modo === "tarde" ? 0.77 : modo === "noche" ? 0.93 : (d.getHours() + d.getMinutes() / 60) / 24;
+  }
   _tiempo() {
+    this.codigo?.avisarSi?.((d) => d.codigo?.ventana);
     const modo = this.casa?.cuartos?.jardin?.hora || "real", h = new Date().getHours();
     const noche = modo === "noche" || (modo === "real" && (h >= 20 || h < 7)), tarde = modo === "tarde" || (modo === "real" && h >= 18 && h < 20);
     const eraNoche = this.mundo.classList.contains("noche"), eraTarde = this.mundo.classList.contains("tarde");
@@ -2209,6 +2230,69 @@ export class Casita {
     if (desde) this._volar(cosa, desde.gx ?? m.gx, (desde.y ?? m.y) - (desde.def?.h || 80) * 0.6, m.gx + 22 * m.mira, m.y - 60);
     setTimeout(() => { if (!this.vivo) return; this._ponerLleva(m, cosa); this.sonar("pop"); this._mandarYo({ lleva: cosa }); }, desde ? 520 : 0);
   }
+  /** (Fase 104) Lo que es algo que se carga en la mano (o null). */
+  cosaMano(k) { return (k && COSAS_MANO[k]) || null; }
+  /** (Fase 104) Poner encima de una mesa lo de comer que traes en la mano: tu monito va, lo deja sobre la tapa (en un
+   *  lugar libre) y ahí se queda, como cualquier cosita encima de un mueble. */
+  async ponerEncima(r) {
+    const m = this.yo, k = m.lleva;
+    if (!k || !r?.d || r.d.tope == null) return false;
+    if (!(await this.irJunto({ id: r.o.id })) || m.lleva !== k || !this.objs.has(r.o.id)) return false;
+    r = this.objs.get(r.o.id);
+    const tope = r.o.y - r.d.h + r.d.tope, ya = [...this.objs.values()].filter((q) => q !== r && q.o.c === r.o.c && Math.abs(q.o.y - tope) < 14 && Math.abs(q.gx - r.gx) < r.d.w / 2);
+    const lugares = [-0.3, 0.3, 0, -0.15, 0.15].map((f) => r.gx + f * (r.d.w - 30) * (m.gx < r.gx ? 1 : -1) * -1), x = lugares.find((gx) => !ya.some((q) => Math.abs(q.gx - gx) < 18)) ?? r.gx;
+    const { c, x: lx } = enCuarto(x);
+    const o = { id: nuevoId(), t: "cosita", c, x: Math.round(lx), y: Math.round(tope - 2), f: false, e: { k } };
+    this._ponerLleva(m, ""); this._mandarYo({ lleva: "" });
+    this.sync.op({ o: "pon", obj: o });
+    this._pintarCasa(this.sync.casa());
+    const q = this.objs.get(o.id);
+    if (q) this._caer(q, 18);
+    this.sonar("mesa", { volumen: 0.6 });
+    this._globo(m, "¡Aquí la dejo!", 1600);
+    return true;
+  }
+  /** (Fase 104) Los cajoncitos de un mueble de código: cada cajón guarda una cosita (la que traes en la mano) y la
+   *  sacas cuando quieras. Lo guardado vive en el mueble (`e.caj`) y tu amorcito lo ve igual. */
+  cajones(o) {
+    const r = this.objs.get(o.id);
+    if (!r?.d.codigo?.cajones) return;
+    const m = this.yo, N = r.d.codigo.cajones, caj = this._cajDe(r), traes = this.cosaMano(m.lleva), nom = (k) => COSAS_MANO[k]?.n?.toLowerCase() || "una cosita";
+    const ops = [];
+    for (let i = 0; i < N; i++) {
+      if (caj[i]) ops.push(["regalo", `Sacar ${nom(caj[i])} (cajón ${i + 1})`, () => this._cajon(r, i, "sacar")]);
+      else if (traes && !traes.larga) ops.push(["soltar", `Guardar ${nom(m.lleva)} en el cajón ${i + 1}`, () => this._cajon(r, i, "guardar")]);
+      else ops.push(["mas", `Abrir el cajón ${i + 1} (vacío)`, () => this._cajon(r, i, "ver")]);
+    }
+    // Lo de comer también se puede dejar encima (o servir, si es un platillo).
+    if (r.d.superficie && traes?.plato) ops.unshift(["comer", `Servir ${nom(m.lleva)} aquí`, () => tocarMesa(this, { id: r.o.id }, r.n)]);
+    else if (r.d.superficie && traes?.comible) ops.unshift(["comer", `Dejar ${nom(m.lleva)} encima`, () => this.ponerEncima(r)]);
+    const R = r.n.getBoundingClientRect();
+    this._puntoMenu = { x: R.left + R.width / 2, y: R.top + 6 };
+    P.menuMonito(this, m, ops, r.d.n);
+  }
+  _cajDe(r) { const N = r.d.codigo?.cajones || 0, c = r.o.e?.caj; return Array.from({ length: N }, (_, i) => (Array.isArray(c) && typeof c[i] === "string" && COSAS_MANO[c[i]] ? c[i] : "")); }
+  async _cajon(r, i, que) {
+    const id = r.o.id, m = this.yo;
+    if (!(await this.irJunto({ id })) || !this.objs.has(id)) return;
+    r = this.objs.get(id);
+    (r._cajAb ||= [])[i] = true; this.codigo?.avisar(id, false); this.sonar("abrir", { volumen: 0.6 });
+    await this.esperar(420);
+    if (!this.vivo || !this.objs.has(id)) return;
+    r = this.objs.get(id);
+    const caj = this._cajDe(r);
+    if (que === "guardar") {
+      const k = m.lleva;
+      if (k && !caj[i] && !COSAS_MANO[k]?.larga) { caj[i] = k; this._ponerLleva(m, ""); this._mandarYo({ lleva: "" }); this.estado({ id }, { caj }); this.sonar("soltar", { volumen: 0.6 }); this._globo(m, "Guardadito", 1400); }
+    } else if (que === "sacar") {
+      const k = caj[i];
+      if (k && m.lleva) { this.decir(`Primero suelta lo que traes para sacar ${COSAS_MANO[k].n.toLowerCase()}`, false); this.sonar("nop"); }
+      else if (k) { caj[i] = ""; this.estado({ id }, { caj }); this.dar(k, { gx: r.gx, y: r.o.y, def: r.d }); }
+    } else this._globo(m, "Está vacío", 1300);
+    setTimeout(() => { const q = this.objs.get(id); if (!q || !this.vivo) return; (q._cajAb ||= [])[i] = false; this.codigo?.avisar(id, false); this.sonar("tapa", { volumen: 0.5 }); }, 1300);
+  }
+  /** (Fase 104) El libro de código (el que sale del librero): su clave en el catálogo, o null. */
+  _libroCodigo() { for (const [k, d] of Object.entries(CATALOGO)) if (d?.codigo && (d.codigo.libro || /libro|book/i.test(d.codigo.ruta))) return k; return null; }
   _volar(cosa, gx0, y0, gx1, y1) {
     if (reducido()) return;
     const a = this.enPantalla(gx0, y0), b = this.enPantalla(gx1, y1), R = this.raiz.getBoundingClientRect();
@@ -2322,6 +2406,18 @@ export class Casita {
       return;
     }
     const gx = lim(m.gx + 28 * m.mira, 24, ANCHO - 24), { c, x } = enCuarto(gx);
+    // (Fase 104) Un libro del librero se vuelve el libro de código (de su color): se cae, rebota, se patea, se carga y
+    // se abre al tocarlo.
+    const lib = k === "libro" ? this._libroCodigo() : null;
+    if (lib) {
+      const o = { id: nuevoId(), t: lib, c, x: Math.round(x), y: Math.round(lim(m.y + 8, FONDO, FRENTE)), f: m.mira < 0, e: { col: m._libroCol ?? Math.floor(Math.random() * 10) } };
+      m._libroCol = null;
+      this.sync.op({ o: "pon", obj: o });
+      this._pintarCasa(this.sync.casa());
+      const r = this.objs.get(o.id);
+      if (r) this._caer(r, 70, 0, () => { this.sonar("tok", { volumen: 0.5 }); setTimeout(() => this.codigo?.recado(o.id, { cae: true }), 60); });
+      return;
+    }
     const o = { id: nuevoId(), t: "cosita", c, x: Math.round(x), y: Math.round(lim(m.y + 8, FONDO, FRENTE)), f: false, e: { k } };
     this.sync.op({ o: "pon", obj: o });
     this._pintarCasa(this.sync.casa());
@@ -3004,6 +3100,8 @@ export class Casita {
   }
   _arrastrarObj(g, e) {
     const r = g.obj, d = r.d, p = this._xy(e);
+    // (Fase 104) Lo que va fijo en la pared (la ventana) no se mueve.
+    if (d.fijo) { if (!g.avisoFijo) { g.avisoFijo = true; aviso(`${d.n}: va fija en la pared`, 1600); this.sonar("nop", { volumen: 0.5 }); } return; }
     if (!g.arrastra) {
       g.arrastra = true; this.arrastrandoId = r.o.id; this.raiz.classList.add("arrastrando");
       if (!g.jugando) { this._seleccionar(null); this.basuraN.classList.add("ver"); }

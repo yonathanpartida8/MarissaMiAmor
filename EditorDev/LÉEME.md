@@ -1863,6 +1863,37 @@ se ven en la casita, girados y en el 3D), y cada una sirve para algo:
   ahora guarda `postura`.
 - `VER_VISTAS` pasó a "103": las vistas guardadas en el teléfono se rehacen una vez.
 
+### Fase 104: el libro, el mueble con cajoncitos y la ventana nueva (con sus API)
+
+- **El ayudante de los objetos de código** (`catalogo/codigo.js`) reconoce cuatro tipos de objeto por sus funciones:
+  - **libro**: `open`, `close`, `nextPage`;
+  - **cajoncitos**: `openDrawer`, `closeDrawer`;
+  - **ventana**: `setWeather`, `setTime`;
+  - **mesa o tapa**: `getSurfaceAnchors`.
+
+  Los sonidos de los objetos van callados, porque suenan los de la casita. Su decoración de muestra no sale (nada de
+  galletas ni tazas encima).
+- **El libro**:
+  - Al tocarlo se abre o se cierra.
+  - Cada libro que sacas del librero tiene su color. Al soltarlo es el libro de código: cae, rebota (`bounce`), se
+    patea, se carga y no se rompe.
+- **El mueble con cajoncitos**: al tocarlo sale su menú.
+  - Guardas en un cajón lo que traes en la mano, o sacas lo que guardaste. El cajón se abre y se cierra de verdad.
+  - Lo guardado vive en el mueble (`e.caj`) y tu amorcito lo ve igual.
+  - Lo de comer también se puede dejar encima.
+- **Mesas**: lo de comer que traes en la mano (una galleta, una fruta) se deja encima de la mesa, en un lugar libre.
+  Los platillos se sirven como siempre.
+- **Mesas de código**: un objeto de código con `getSurfaceAnchors` se vuelve mesa, con los mismos lugares para
+  platos.
+- **La ventana nueva** reemplaza a la de siempre en todos los cuartos, también a las que ya estaban puestas.
+  - Su nombre lleva `.fijo`: va fija en la pared y no se arrastra ni se cae.
+  - Sigue la hora de la casita (la de verdad, o día, tarde y noche) y su clima: lluvia, tormenta y tormentota con
+    relámpagos al mismo tiempo que la casita.
+  - Su velita se prende de tarde y de noche.
+  - Al tocarla, sus cortinas se cierran o se abren (`e.cerrada`, como antes).
+- `codigo-nombres.js` entiende el extra `.fijo` y quita las medidas del título («Ventana Acogedora en (184×156)» →
+  «Ventana Acogedora»).
+
 ## Cómo está hecho
 
 ```

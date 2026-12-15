@@ -17,6 +17,7 @@ El nombre lleva puntitos:   nombre.material.html   (o .svg)
              decoracion   se patea y rueda; si es alta se vuelca; si cae de alto se rompe
              mueble       pesado: no se patea ni se rompe; al caer retumba
   extras   = .brilla      brilla (y de noche alumbra)        .pared   se cuelga en la pared
+             .fijo        va fijo en la pared (una ventana): no se mueve ni se cae
   alto     = @150 en el nombre (por ejemplo  florero@150.vidrio.html)
 
 Ejemplos:   lampara-de-lava@150.vidrio.brilla.html     reloj.decoracion.svg     ropero.mueble.html
@@ -83,7 +84,7 @@ Si tu archivo trae un objeto global con sus botones —`hideUI`, `setSmooth`, `o
 | sala | Mueble con Cajoncitos | mueble | 102×120 | `sala/MuebleCositas.Mueble.html` |
 | sala | Sofá Chesterfield | mueble | 105×124 | `sala/sofá.EDITABLE.mueble.html` |
 | sala | Televisor | mueble | 119×140 | `sala/TV.Mueble.html` |
-| sala | Ventana Acogedora en (184×156) | mueble | 102×120 | `sala/Ventana.Fijo.html` |
+| sala | Ventana Acogedora | mueble · pared | 128×150 | `sala/Ventana.Fijo.html` |
 
 La lista (`indice.json`) la rehace `node herramientas/objetos-codigo.mjs` (y la acción de GitHub «Objetos de la
 casita», sola, cada vez que subes algo aquí).

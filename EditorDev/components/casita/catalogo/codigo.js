@@ -31,8 +31,13 @@ const sinMov = () => typeof matchMedia === "function" && matchMedia("(prefers-re
    transiciones), se prende y se apaga con la casita (on/off) y gira con ella (setRotation). Además mide lo que de
    verdad dibuja (su caja) para que quepa en el objeto aunque esté hecho para una pantalla grande. */
 const AYUDANTE = `<script>window.CASITA={juego:true,version:1};(function(){
-var P=parent,H=document.documentElement,A=null,giro=null,prendido=null,t0=0,FN=["hideUI","setRotation","on","off","toggle","isOn","setSmooth","setScale","setPosition","start","stop","isRunning","setInteractive","setView","rotate","setColor","setPreset","sitAt","setOccupied","setPower","setMode","setFanSpeed","getState","getPillows","setPillowPos","getSeatAnchors","setUIHidden"];
+var P=parent,H=document.documentElement,A=null,giro=null,prendido=null,t0=0,FN=["hideUI","setRotation","on","off","toggle","isOn","setSmooth","setScale","setPosition","start","stop","isRunning","setInteractive","setView","rotate","setColor","setPreset","sitAt","setOccupied","setPower","setMode","setFanSpeed","getState","getPillows","setPillowPos","getSeatAnchors","setUIHidden","open","close","nextPage","prevPage","throwBook","bounce","openDrawer","closeDrawer","toggleDrawer","openAllDrawers","closeAllDrawers","getSurfaceAnchors","setTime","setPhase","setWeather","triggerLightning","setCurtainsClosed","setWindowOpen","setCandleLit","setDecorPreview"];
 var VISTA={0:"front",90:"right",180:"back",270:"left"},S=0,vista=null,color=null,ocup=[],almAp="",almG=null,modoAp=null,tAlm=0;
+var abierto=null,cajAb=[],tiempo=null,clima=null,cort=null,hojas=null,vela=null,rayo=null;
+function esLibro(a){return fn(a,"open")&&fn(a,"close")&&(fn(a,"nextPage")||fn(a,"throwBook"))}
+function esVentana(a){return fn(a,"setWeather")&&(fn(a,"setTime")||fn(a,"setPhase"))}
+function superficies(){var a=api(),cv=lienzo(a);if(!fn(a,"getSurfaceAnchors")||!cv)return null;try{var r=cv.getBoundingClientRect(),L=a.getSurfaceAnchors()||[],o=[];for(var i=0;i<L.length&&o.length<4;i++){var q=L[i];if(q.area&&q.area!=="top")continue;o.push({x:r.left+q.x/cv.width*r.width,y:r.top+q.y/cv.height*r.height})}return o.length?o:null}catch(e){return null}}
+function capac(){var a=api(),o={};if(!a)return o;if(esLibro(a))o.libro=1;if(fn(a,"openDrawer")&&fn(a,"closeDrawer")){var n=4;try{var st=fn(a,"getState")?a.getState():null;if(st&&Array.isArray(st.drawers))n=st.drawers.length}catch(e){}o.cajones=Math.max(1,Math.min(8,n))}if(esVentana(a))o.ventana=1;var sp=superficies();if(sp)o.superficie=sp;return o}
 function lienzo(a){return a&&a.canvas&&a.canvas.tagName==="CANVAS"?a.canvas:document.querySelector("canvas")}
 function fn(a,k){return !!(a&&typeof a[k]==="function")}
 function conVistas(a){return fn(a,"setView")&&!fn(a,"setRotation")}
@@ -49,7 +54,9 @@ function puntero(m){var a=api(),o={bubbles:true,cancelable:true,clientX:+m.x||0,
 function avisa(m){try{P.postMessage(m,"*")}catch(e){}}
 function api(){if(A)return A;var c=window.OBJETO;if(c&&typeof c==="object")return A=c;var ks=Object.keys(window);for(var i=0;i<ks.length;i++){try{var v=window[ks[i]];if(!v||typeof v!=="object"||v===window||v===document||v.nodeType||v===window.CASITA)continue;var n=0;for(var j=0;j<FN.length;j++)if(typeof v[FN[j]]==="function")n++;if(n>=3)return A=v}catch(e){}}return null}
 function limpiarUI(){var a=api(),cv=lienzo(a);if(!fn(a,"setUIHidden")||!cv||!document.body)return;var ver=function(n){for(var i=0;i<n.children.length;i++){var c=n.children[i],t=c.tagName.toLowerCase();if(c===cv||t==="script"||t==="style"||t==="link")continue;if(c.contains(cv))ver(c);else c.style.setProperty("display","none","important")}};ver(document.body);if(!limpiarUI.o&&typeof MutationObserver==="function"){limpiarUI.o=new MutationObserver(function(){ver(document.body)});limpiarUI.o.observe(document.body,{childList:true})}}
-function preparar(){var a=api();if(!a)return;try{a.hideUI&&a.hideUI()}catch(e){}try{a.setUIHidden&&a.setUIHidden(true)}catch(e){}try{limpiarUI()}catch(e){}try{a.setSound&&a.setSound(false)}catch(e){}try{a.setSmooth&&a.setSmooth(false)}catch(e){}try{a.setInteractive&&a.setInteractive(false)}catch(e){}}
+function preparar(){var a=api();if(!a)return;try{a.hideUI&&a.hideUI()}catch(e){}try{a.setUIHidden&&a.setUIHidden(true)}catch(e){}try{limpiarUI()}catch(e){}try{a.setSound&&a.setSound(false)}catch(e){}try{a.setSmooth&&a.setSmooth(false)}catch(e){}try{a.setInteractive&&a.setInteractive(false)}catch(e){}
+try{a.setMuted&&a.setMuted(true)}catch(e){}try{a.setSoundEnabled&&a.setSoundEnabled(false)}catch(e){}try{a.setShowAnchors&&a.setShowAnchors(false)}catch(e){}try{a.setFloating&&a.setFloating(false)}catch(e){}try{a.setTransparentBackground&&a.setTransparentBackground(true)}catch(e){}try{if(esVentana(a)&&fn(a,"pause"))a.pause()}catch(e){}
+var sin=["setDecorPreview","setDecor","setShowDecor","setShowItems","setShowProps","setProps"];for(var i=0;i<sin.length;i++){try{if(fn(a,sin[i]))a[sin[i]](false)}catch(e){}}try{if(fn(a,"setItems"))a.setItems([])}catch(e){}}
 function ciclo(a){return !!(a&&typeof a.on!=="function"&&typeof a.toggle!=="function"&&typeof a.start==="function")}
 function vivo(el){for(var x=el;x&&x.nodeType===1;x=x.parentElement){var s=getComputedStyle(x);if(s.display==="none"||s.visibility==="hidden"||+s.opacity<0.05)return false}return true}
 function nada(c){return !c||c==="transparent"||c==="rgba(0, 0, 0, 0)"}
@@ -74,7 +81,16 @@ else if(m.casita==="puntero")puntero(m);
 else if(m.casita==="accion"){var ac=api();if(ac&&ciclo(ac)){try{(typeof ac.isRunning==="function"&&ac.isRunning())?ac.stop():ac.start()}catch(e){}}}
 else if(m.casita==="estado"){H.setAttribute("data-on",m.on?"si":"no");H.setAttribute("data-noche",m.noche?"si":"no");H.setAttribute("data-hora",m.hora==="noche"||m.hora==="tarde"?m.hora:"dia");if(m.toque){H.setAttribute("data-toque","");clearTimeout(t0);t0=setTimeout(function(){H.removeAttribute("data-toque")},450);if(!api())tocar();}
 var a=api();if(a){
-try{if(typeof m.on==="boolean"&&m.on!==prendido){if(fn(a,"setPower")&&!fn(a,"on")&&!fn(a,"toggle")){a.setPower(m.on)}else{var ya=typeof a.isOn==="function"?!!a.isOn():prendido;if(ya!==m.on){if(m.on&&typeof a.on==="function")a.on();else if(!m.on&&typeof a.off==="function")a.off();else if(typeof a.toggle==="function")a.toggle();}}prendido=m.on}}catch(e){}
+try{if(typeof m.abierto==="boolean"&&esLibro(a)&&m.abierto!==abierto){if(m.abierto)a.open();else a.close();abierto=m.abierto}}catch(e){}
+try{if(m.cae&&fn(a,"bounce"))a.bounce()}catch(e){}
+try{if(Array.isArray(m.cajones)&&fn(a,"openDrawer"))for(var ci=0;ci<m.cajones.length&&ci<8;ci++){var ab=!!m.cajones[ci];if(ab!==!!cajAb[ci]){if(ab)a.openDrawer(ci);else a.closeDrawer(ci);cajAb[ci]=ab}}}catch(e){}
+try{if(esVentana(a)){if(typeof m.tiempo==="number"&&fn(a,"setTime")&&(tiempo===null||Math.abs(m.tiempo-tiempo)>0.001)){if(fn(a,"pause"))a.pause();a.setTime(m.tiempo);tiempo=m.tiempo}
+if(typeof m.clima==="string"&&m.clima!==clima){a.setWeather(m.clima);clima=m.clima}
+if(typeof m.cortinas==="number"&&m.cortinas!==cort&&fn(a,"setCurtainsClosed")){a.setCurtainsClosed(m.cortinas);cort=m.cortinas}
+if(typeof m.hojas==="boolean"&&m.hojas!==hojas&&fn(a,"setWindowOpen")){a.setWindowOpen(m.hojas);hojas=m.hojas}
+if(typeof m.vela==="boolean"&&m.vela!==vela&&fn(a,"setCandleLit")){a.setCandleLit(m.vela);vela=m.vela}
+if(typeof m.rayo==="number"&&m.rayo!==rayo){if(rayo!==null&&fn(a,"triggerLightning"))a.triggerLightning(typeof m.fuerza==="number"?m.fuerza:1);rayo=m.rayo}}}catch(e){}
+try{if(typeof m.on==="boolean"&&m.on!==prendido&&!esLibro(a)){if(fn(a,"setPower")&&!fn(a,"on")&&!fn(a,"toggle")){a.setPower(m.on)}else{var ya=typeof a.isOn==="function"?!!a.isOn():prendido;if(ya!==m.on){if(m.on&&typeof a.on==="function")a.on();else if(!m.on&&typeof a.off==="function")a.off();else if(typeof a.toggle==="function")a.toggle();}}prendido=m.on}}catch(e){}
 try{if(typeof m.color==="string"&&/^#[0-9a-f]{6}$/i.test(m.color)&&m.color!==color&&fn(a,"setColor")){a.setColor(m.color);color=m.color}}catch(e){}
 try{if(typeof m.modo==="string"&&m.modo!==modoAp&&fn(a,"setMode")){a.setMode(m.modo);modoAp=m.modo}}catch(e){}
 try{if(Array.isArray(m.asientos)&&fn(a,"setOccupied"))for(var si=0;si<m.asientos.length&&si<6;si++){var oc=!!m.asientos[si];if(oc!==!!ocup[si]){a.setOccupied(si,oc);ocup[si]=oc}}}catch(e){}
@@ -87,7 +103,8 @@ function listo(){preparar();setTimeout(function(){preparar();var a=api(),pw=null
 if(conVistas(a)){try{a.setView("front")}catch(e){}vista="front";medirS()}
 if(fn(a,"setPower")){pw=a.power;try{a.setPower(false);a.render&&a.render()}catch(e){}}
 var cj=caja(),as=asientos();if(pw!=null){try{a.setPower(pw);a.render&&a.render()}catch(e){}}
-avisa({casitaListo:1,juego:!!a,gira:!!(a&&(typeof a.setRotation==="function"||typeof a.setView==="function")),enciende:!!(a&&(typeof a.on==="function"||typeof a.toggle==="function"||typeof a.setPower==="function")),modos:fn(a,"setMode"),ciclo:ciclo(a),caja:cj,asientos:as,colores:colores(),almohadas:fn(a,"getPillows")&&fn(a,"setPillowPos"),vw:innerWidth,vh:innerHeight});if(fn(a,"getPillows"))setTimeout(function(){enviarAlm(false)},700)},a0())}
+var cp=capac();
+avisa({casitaListo:1,juego:!!a,gira:!!(a&&(typeof a.setRotation==="function"||typeof a.setView==="function")),enciende:!!(a&&!cp.libro&&(typeof a.on==="function"||typeof a.toggle==="function"||typeof a.setPower==="function")),libro:!!cp.libro,cajones:cp.cajones||0,ventana:!!cp.ventana,superficie:cp.superficie||null,modos:fn(a,"setMode"),ciclo:ciclo(a),caja:cj,asientos:as,colores:colores(),almohadas:fn(a,"getPillows")&&fn(a,"setPillowPos"),vw:innerWidth,vh:innerHeight});if(fn(a,"getPillows"))setTimeout(function(){enviarAlm(false)},700)},a0())}
 function a0(){return api()?480:40}
 function tocar(){try{var b=caja()||{x:0,y:0,w:innerWidth,h:innerHeight},x=b.x+b.w/2,y=b.y+b.h*0.55,el=document.elementFromPoint(x,y)||document.querySelector("canvas")||document.body;if(!el)return;var o={bubbles:true,cancelable:true,clientX:x,clientY:y,pointerId:1,isPrimary:true,pointerType:"touch",button:0,buttons:1};try{el.dispatchEvent(new PointerEvent("pointerdown",o))}catch(e){}try{el.dispatchEvent(new PointerEvent("pointerup",o))}catch(e){}try{el.dispatchEvent(new MouseEvent("click",o))}catch(e){}}catch(e){}}
 if(document.readyState==="complete")listo();else addEventListener("load",listo);
@@ -162,6 +179,20 @@ function aprender(d, m, ruta = null) {
     if (d.al === "codigo") delete d.al;   // (tocarlo es sentarse, no prenderlo)
   }
   if (m.ciclo) d.codigo.ciclo = true;   // (Fase 93: se pone a funcionar con start()/stop(), como la lavadora)
+  // (Fase 104) Un libro (open/close/nextPage): se abre y se cierra al tocarlo, de varios colores, y no se rompe al caer
+  // (se patea, se avienta y rebota). Unos cajoncitos (openDrawer): guardan cositas. Una ventana (setWeather/setTime):
+  // el cielo de la hora de la casita, su clima y sus relámpagos. Una superficie (getSurfaceAnchors): ahí se sirve.
+  if (m.libro && !d.codigo.libro) { d.codigo.libro = true; delete d.fragil; d.colores ||= COLORES_LIBRO.slice(); }
+  if (m.cajones > 0) d.codigo.cajones = Math.min(8, m.cajones | 0);
+  if (m.ventana) d.codigo.ventana = true;
+  if (Array.isArray(m.superficie) && m.superficie.length && d.codigo.caja && !d.superficie && d.capa === "piso" && (!ruta || ruta === d.codigo.ruta)) {
+    const c = d.codigo.caja, k = Math.min(d.w / c.w, d.h / c.h), tx = d.w / 2 - (c.x + c.w / 2) * k, ty = d.h - (c.y + c.h) * k;
+    let P = m.superficie.map((a) => [Math.round(+a.x * k + tx), Math.round(+a.y * k + ty)]).filter(([x, y]) => x >= 0 && x <= d.w && y >= 0 && y <= d.h).sort((a, b) => a[0] - b[0]);
+    // (Los platitos miden 44: en un mueble angosto, sólo los de las orillas.)
+    if (P.length > 2 && d.w < 44 * P.length) P = [P[0], P[P.length - 1]];
+    if (P.length >= 2 && P[P.length - 1][0] - P[0][0] < 30) P = [P[0]];
+    if (P.length) { d.superficie = P; if (d.tope == null) d.tope = Math.max(0, Math.min(...P.map((q) => q[1])) - 2); }
+  }
   // (Fase 92) Lo que se prende: su luz (un halo de su color) y, de noche, alumbra alrededor mientras esté prendido.
   if (m.enciende && !d.codigo.enciende) {
     d.codigo.enciende = true;
@@ -172,6 +203,8 @@ function aprender(d, m, ruta = null) {
   if (m.gira && d.capa === "piso") d.noGira = false;
 }
 
+/** (Fase 104) Los colores de los libros (los de sus portadas y unos pastelitos de la casita). */
+const COLORES_LIBRO = ["#8b1e3f", "#234b8e", "#1e664b", "#5c2d82", "#7a4928", "#d9ccb4", "#ff86b0", "#8fd0ff", "#c9a7ff", "#94dfbd"];
 const TEXTOS = new Map();
 function textoDe(ruta) {
   if (!TEXTOS.has(ruta)) TEXTOS.set(ruta, fetch(rutaAUrl(ruta), { cache: "no-cache" }).then((r) => (r.ok ? r.text() : "")).then((t) => (t.length > MAX_TEXTO ? "" : t)).catch(() => ""));
@@ -494,6 +527,10 @@ export function conectarCodigo({ estado, graficosBajos, foto, almohadas }) {
     },
     /** (Fase 94) ¿Está funcionando (la lavadora lavando)? Lo que dijo en su última foto. */
     anda: (id) => !!VIVOS.get(id)?.anda,
+    /** (Fase 104) Que se enteren sólo los que cumplan (las ventanas: la hora, el clima, un relámpago). */
+    avisarSi: (cumple) => { for (const [id, v] of VIVOS) if (cumple(v.d)) mandar(id, false); for (const [id, v] of VIVOS3D) if (cumple(v.d)) estado3d(id); },
+    /** (Fase 104) Un recado de una vez (el libro que cae y rebota): va con el estado de ahorita. */
+    recado: (id, extra) => { for (const v of [VIVOS.get(id), VIVOS3D.get(id)]) if (v?.listo) try { v.f.contentWindow.postMessage({ casita: "estado", ...estadoDe(id), ...extra }, "*"); } catch (e) { /* nada */ } },
     /** Cambió algo de todos (la noche): que todos se enteren. */
     avisarTodos: () => { for (const id of VIVOS.keys()) mandar(id, false); },
     /** Apagar todo lo vivo (al cerrar la casita). */
@@ -546,11 +583,13 @@ function registrar(o) {
   };
   // (Fase 96) Con sus vistas en varios archivos: gira como los muebles (de 90 en 90), cada lado con su archivo.
   if (d.codigo.vistas && capa === "piso") d.noGira = false;
+  // (Fase 104) Fijo en la pared (una ventana): no se arrastra, no se cae ni se patea.
+  if (o.fijo) { d.fijo = true; d.codigo.fijo = true; }
   // La física de su material (la de siempre: fisica.js e index.js).
   const chico = h <= 120 && w <= 100, alto = h > w * 1.25;
   if (material === "vidrio") { d.fragil = "vidrio"; if (chico) { d.portatil = true; d.noEstorba = true; } }
   else if (material === "decoracion") { d.fragil = "talavera"; if (chico) { d.portatil = true; d.noEstorba = true; } else if (alto) d.volcable = true; }
-  else { d.pesado = true; if (h > w * 1.6) d.volcable = true; if (o.encima != null) d.tope = Math.max(0, Math.min(h - 8, +o.encima)); }
+  else if (!o.fijo) { d.pesado = true; if (h > w * 1.6) d.volcable = true; if (o.encima != null) d.tope = Math.max(0, Math.min(h - 8, +o.encima)); }
   // Brilla: con su color (y de noche alumbra alrededor mientras esté prendido).
   if (o.brillo) d.brilla = { x: w / 2, y: Math.round(h * 0.45), r: Math.round(Math.max(90, Math.max(w, h) * 1.15)), c: o.brillo, propio: "!apagado" };
   d.arte = (e) => arteDe(d, e);
@@ -567,6 +606,15 @@ function registrar(o) {
     return caja;
   };
   CATALOGO[k] = d;
+  // (Fase 104) La ventana fija (.fijo) reemplaza a la ventana de siempre en todos los cuartos, también las que ya estaban
+  // puestas: el mismo lugar del catálogo («Ventana», en Decorar), su rayito de sol y sus cortinas (`e.cerrada`).
+  if (o.fijo && capa === "pared" && /ventana|window/i.test(`${o.ruta} ${o.nombre}`) && CATALOGO.ventana && !CATALOGO.ventana.codigo) {
+    const vieja = CATALOGO.ventana;
+    Object.assign(d, { n: "Ventana", cat: vieja.cat, rayo: true, y: vieja.y ?? d.y });
+    delete CATALOGO[k];
+    Object.defineProperty(CATALOGO, k, { value: d, enumerable: false, configurable: true, writable: true });
+    CATALOGO.ventana = d;
+  }
   // (Fase 96) Sus vistas sueltas de antes (si ya estaban puestas en la casa) ahora son este mismo objeto.
   for (const a of Array.isArray(o.alias) ? o.alias.slice(0, 8) : []) {
     const k2 = claveCorta("cod", String(a));
