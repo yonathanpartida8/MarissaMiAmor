@@ -1817,6 +1817,52 @@ se ven en la casita, girados y en el 3D), y cada una sirve para algo:
 - El carrito de palomitas y el tipi ya no salen en Acomodar (`cat: "oculto"`); si ya estaban puestos, siguen funcionando.
 - El sillón dice `descansa: true` y `necesidades.js` lo cuenta como descanso.
 
+### Fase 102: el sillón grande y la cama, pulidos
+
+- **El sillón grande de la sala** (`catalogo/muebles102.js`) es pixel art cuadrito por cuadrito. Tiene respaldo
+  capitonado, brazos enrollados con su espiral, un cojín con corazón, una mantita tejida con flecos y patas torneadas.
+- **La cama** (`catalogo/muebles78.js`) tiene ahora:
+  - cabecera capitoné con un corazón;
+  - colchón acolchado y almohadas de olán con un corazón bordado;
+  - sábana doblada y cobija con pespuntes en rombo y orilla de encaje;
+  - marco de madera con veta y un corazón tallado.
+- **En el 3D**, quien duerme queda debajo de la cobija, como en la casita. Antes dormía encima de ella.
+
+### Fase 103: sentarse de verdad (poses, contacto y las cuatro direcciones)
+
+- **El volumen de los asientos.** De lado, el descansabrazos tapa la cadera y los muslos de quien está sentado.
+  - El sillón grande trae su volumen dibujado a mano. Sus brazos bajaron a la altura del codo.
+  - Los demás asientos tienen sus medidas en `catalogo/asientos.js`: dónde está el cojín, qué tan anchos y altos son
+    los brazos y si tienen respaldo.
+  - En `girar.js`, los brazos de esos asientos van de enfrente hasta atrás. Antes iban sólo atrás, como el respaldo.
+  - Lo que no trae medidas se adivina de su dibujo y de sus lugares.
+- **El monito se apoya** (`monito3d.js`, `sentarse`). Del volumen del mueble se sabe qué hay debajo de cada punto:
+  el cojín, los brazos, el respaldo o el piso.
+  - La cadera descansa en el cojín y la espalda en el respaldo.
+  - Las piernas se buscan grado por grado para que nada se meta en el mueble y los pies queden en algo:
+    - en el piso;
+    - en el cojín, en un sofá hondo, con las rodillas arriba (como en la foto de referencia);
+    - colgando con la rodilla en la orilla, si de plano no alcanzan.
+  - Si tiene que recorrerse hacia la orilla, se recarga para atrás hasta tocar el respaldo.
+  - Las manos se calculan (hombro, codo y mano) para llegar a las rodillas, a la panza o al descansabrazos.
+  - Hay una sombrita de contacto donde se apoya.
+- **Sentado en el piso** (el fuerte de cobijas, el tipi): enfrente del mueble, recargado en él, con los pies en el piso.
+- **Posturas.** Al tocar a tu monito sentado se abre su menú con las posturas que se pueden en ese mueble:
+  - normal, abrir las piernas, cruzar la pierna, estirar las piernas, recargarse en el brazo, echarse para atrás,
+    inclinarse, sentarse de lado (la espalda en el descansabrazos);
+  - acostarse a lo largo del sofá, si el otro lugar está libre.
+
+  Para eso el monito de bulto tiene huesos nuevos: cada pierna y cada brazo aparte, rodillas hacia afuera, pierna
+  cruzada y ladearse.
+- **Cambiar de postura.** El cambio es poquito a poco, en cuadritos. Sentado un ratito, también se acomoda solito y
+  luego vuelve; si tú escogiste la postura, ésa se queda.
+- **Pararse.** Primero se echa para adelante, baja los pies del cojín y luego se levanta.
+- **Las cuatro direcciones.** Todo es el mismo monito de bulto con la misma proyección que el mueble, así que de
+  frente, de espaldas, a la izquierda y a la derecha la pose es la de verdad, en la casita y en el 3D.
+- **Tu amorcito ve la postura que escoges.** Para eso hay que volver a publicar el servidor: `cloudflare/rutas/casita.js`
+  ahora guarda `postura`.
+- `VER_VISTAS` pasó a "103": las vistas guardadas en el teléfono se rehacen una vez.
+
 ## Cómo está hecho
 
 ```

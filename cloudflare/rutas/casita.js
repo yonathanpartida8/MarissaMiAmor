@@ -33,6 +33,7 @@ function monitoLimpio(d, antes) {
   if ("accion" in d) { const ac = String(d.accion ?? ""); m.accion = ACCION_OK.test(ac) ? ac : ""; }
   if ("mueble" in d) m.mueble = String(d.mueble ?? "").slice(0, 24);
   if ("lleva" in d) m.lleva = String(d.lleva ?? "").slice(0, 24);
+  if ("postura" in d) { const po = String(d.postura ?? ""); m.postura = /^[a-z]{0,12}$/.test(po) ? po : ""; }
   if ("ev" in d) {
     const ev = d.ev && typeof d.ev === "object" && !Array.isArray(d.ev) ? d.ev : {};
     m.ev = { k: String(ev.k || "").slice(0, 16), t: String(ev.t || "").slice(0, 24), at: ahora() };

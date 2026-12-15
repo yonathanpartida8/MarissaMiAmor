@@ -25,7 +25,7 @@ const PX = 4, ELEV = 0.36, CACHE = new Map(), PEND = new Map(), PODADO = new Map
  * (IndexedDB). La siguiente vez que abres el juego (y las miniaturas de «Acomodar») salen al instante, sin pasar por el
  * dibujo liso ni aparecer de a poquito. Si cambia la forma de dibujar, cambia VER_VISTAS y se hacen de nuevo.
  */
-const VER_VISTAS = "99", BD_VISTAS = "casita-vistas";
+const VER_VISTAS = "103", BD_VISTAS = "casita-vistas";
 let BD = null;
 const abrirBD = () => new Promise((ok) => {
   try {
@@ -82,6 +82,15 @@ export function lugarGirado(l, g, sx) {
   // Hacia dónde mira el asiento (en el piso): de frente = hacia ti; girado, hacia su lado. Por ahí llega el monito.
   const llega = [si * 52 * sx, co * 26];
   return { dx, dy: l.dy - dz * ELEV, cara, mira: cara === "der" ? 1 : cara === "izq" ? -1 : l.mira ? l.mira * sx : 0, llega };
+}
+/** (Fase 103) Lo ancho (en cuadritos) de cada descansabrazos de un asiento: el de sus medidas o, si no las trae, lo
+ *  que sobra a los lados de donde se sientan (con lugar para un monito, unos 24 del mundo de cada lado de su centro). */
+function brazosDe(d, W) {
+  if (d.brazos != null) return Math.max(0, Math.round(d.brazos / PX));
+  const L = (d.lugares || []).filter((l) => l.pose === "sentado" && !l.mira && !l.suelo);
+  if (!L.length) return 0;
+  const a = Math.min(...L.map((l) => l.dx)), b = Math.max(...L.map((l) => l.dx)), sobra = Math.min(d.w / 2 + a, d.w / 2 - b) - 24;
+  return sobra >= 16 ? Math.min(Math.floor(W / 3), Math.floor((sobra - 2) / PX)) : 0;
 }
 const svgConMedida = (s, w, h) => s.replace(/^<svg\b/, `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"`);
 const mezcla = (c, k) => k < 1 ? [c[0] * k, c[1] * k, c[2] * k] : [c[0] + (255 - c[0]) * (k - 1), c[1] + (255 - c[1]) * (k - 1), c[2] + (255 - c[2]) * (k - 1)];
@@ -377,6 +386,11 @@ export function vistaGirada(d, e, C, g) {
       const patita = d.forma === "mesa" ? Math.max(2, Math.min(4, d.pata || 3)) : Math.max(1, Math.min(3, Math.round(D * 0.16)));
       let vSeat = Math.round(H * 0.5);
       if (asiento) { let mx = -1; for (let v = Math.floor(H * 0.35); v < H * 0.85; v++) { const w = b0[v] - a0[v]; if (w > mx) { mx = w; vSeat = v; } } }
+      // (Fase 103) Los asientos con sus medidas (asientos.js): el cojín a su altura de veras, y los descansabrazos de
+      // enfrente hasta atrás (antes iban sólo atrás, como el respaldo: de lado no tapaban a quien estaba sentado).
+      const brz = asiento ? brazosDe(d, W) : 0;
+      if (asiento && d.asiento != null) vSeat = Math.max(1, Math.min(H - 1, Math.round(d.asiento / PX) + 1));
+      const vBrazo = brz ? (d.altoBrazos != null ? Math.round(d.altoBrazos / PX) : Math.max(vSeat - 8, (() => { const u = Math.floor(brz / 2); for (let v = 0; v < H; v++) if (op[v * W + u]) return v; return vSeat - 6; })())) : H;
       const perfil = PERFILES[d.k] || d.perfil;
       const cz = D / 2, cu = W / 2;
       /** ¿Hay algo en este cuadrito del volumen? (u: de izquierda a derecha, v: de arriba abajo, z: de enfrente a atrás) */
@@ -402,7 +416,11 @@ export function vistaGirada(d, e, C, g) {
         if (v >= vPatas && !torno) return z < patita || z >= D - patita;
         if (torno) { const uc = (a0[v] + b0[v] + 1) / 2, r = (b0[v] - a0[v] + 1) / 2; return Math.hypot(u + 0.5 - uc, ((z + 0.5 - cz) * W) / D) <= r + 0.35; }
         if (caja) return true;
-        if (asiento) return v < vSeat - 1 ? z >= Math.floor(D * 0.64) : true;
+        if (asiento) {
+          if (v >= vSeat - 1) return true;
+          if (brz && (u < brz || u >= W - brz) && v >= vBrazo) return v > vBrazo || (z > 0 && z < D - 1);
+          return d.respaldo === false ? z >= D - 2 : z >= Math.floor(D * 0.64);
+        }
         // Sólido: el tramo ancho es hondo; lo angosto (un poste, una manija) es delgado, en medio.
         const t = tramos[v].find(([x, y]) => u >= x && u <= y), ancho = t ? t[1] - t[0] + 1 : 1;
         if (ancho >= anchoMax * 0.55) return true;

@@ -42,7 +42,7 @@ import { guisoDe } from "./catalogo/cocina75.js";
 import { cargarPropios } from "./catalogo/propios.js";
 import { cargarCodigo, conectarCodigo, reencajar } from "./catalogo/codigo.js";
 import { giroDe, vistaGirada, vistaFrente, vistaFrenteYa, vistasListas, lugarGirado, hondura, ELEV_GIRO, NOMBRE_VISTA, soloFrenteAtras, pausarVistas } from "./girar.js";
-import { modelo as modelo3d, pintar as pintar3d, lugarEn as lugar3d, POSES as POSES3D, CEL as CEL3D } from "./monito3d.js";
+import { modelo as modelo3d, pintar as pintar3d, lugarEn as lugar3d, POSES as POSES3D, CEL as CEL3D, POSTURAS, mezclaPose } from "./monito3d.js";
 import { CATALOGO, COSAS_MANO, RECETAS, colorDe } from "./catalogo/index.js";
 import { monitoSVG, ropaDe } from "./monito.js";
 import { crearSonidos } from "./sonidos.js";
@@ -1832,6 +1832,8 @@ export class Casita {
     if (m._3d && (pose !== m.accion || mueble !== m.mueble)) this._quitar3d(m, !!pose === false);
     const antes = m.mueble;
     m.accion = pose; m.mueble = mueble;
+    // (Fase 103) Al pararse, la próxima vez se sienta normal (y ya no se acomoda solito aquí).
+    if (!pose) { m._postura = "normal"; m._posturaElegida = false; clearTimeout(m._tAcomodo); }
     // (Fase 98) Un mueble de código (el sofá) se entera de que te sentaste o te paraste.
     if (antes !== mueble) for (const mb of [antes, mueble]) { const r = mb ? this.objs.get(mb.split(":")[0]) : null; if (r?.d?.codigo?.asientos) this.codigo?.avisar(r.o.id); }
     m.n.classList.remove(...POSES);
@@ -1890,12 +1892,19 @@ export class Casita {
       const [M, vg] = await Promise.all([modelo3d(m.ropa), vistaGirada(r.d, r.o.e, colorDe(r.d, r.o.e), g)]);
       if (m._t3 !== tk || m.mueble !== clave || !this.objs.has(r.o.id) || !this.vivo) return;
       const v = vg && !vg.plano ? vg : null, cel = CEL3D * (m.alto || 1), L = lugar3d(M, r.d, l, jx, v, cel);
-      m._3d = { r, jx, M, v, g, cel, L, clave: JSON.stringify(m.ropa) + (m.alto || 1) };
+      // (Fase 103) Su postura (piernas cruzadas, recargado en el brazo…): se sienta normal y luego se acomoda así.
+      // (Fase 103) Si el otro estaba acostado a lo largo (o de lado) en este mueble, se acomoda para hacerle lugar.
+      const otro = m === this.yo ? this.suyo : this.yo;
+      if (otro?._3d?.r?.o.id === r.o.id && ["acostado", "lado"].includes(otro._postura) && (r.d.lugares?.length || 0) >= 2) this.postura(otro, "normal", otro._posturaElegida);
+      if (m._posturaRemota) { m._postura = m._posturaRemota; m._posturaElegida = m._postura !== "normal"; m._posturaRemota = null; }
+      const Lv = m._postura && m._postura !== "normal" ? lugar3d(M, r.d, l, jx, v, cel, m._postura, this._libreJunto(m, r, jx)) : L;
+      m._3d = { r, jx, M, v, g, cel, L, Lv, clave: JSON.stringify(m.ropa) + (m.alto || 1) };
       m.n.classList.add("en3d");
       // (Fase 80) Sentarse o acostarse de verdad: se da la vuelta donde llegó, da pasitos para atrás hasta la orilla,
       // se agacha y baja hasta el asiento (y en la cama, se acuesta de ladito), y se acomoda.
       const cuadros = !ya && !reducido() && nivel(this.gfx) >= 1 ? this._secuencia3d(m, m._3d).llegar : [];
-      cuadros.push([L.pose, L.ancla, L.ancla3d, L.yaw, 0]);
+      if (Lv !== L && cuadros.length) cuadros.push([L.pose, L.ancla, L.ancla3d, L.yaw, 260], ...this._entre3d(m._3d, L, Lv));
+      cuadros.push([Lv.pose, Lv.ancla, Lv.ancla3d, Lv.yaw, 0]);
       for (let i = 0; i < cuadros.length; i++) {
         if (m._t3 !== tk || m.mueble !== clave) return;
         const t0 = performance.now();
@@ -1903,7 +1912,85 @@ export class Casita {
         if (i < cuadros.length - 1) { await this.esperar(Math.max(16, (cuadros[i][4] || 62) - (performance.now() - t0))); }
       }
       this._parpadeo3d(m, tk);
+      this._acomodo3d(m, tk);
     } catch (e) { if (m._t3 === tk) { m.n.classList.remove("en3d"); m._3d = null; m._img3d?.remove(); } }
+  }
+  /** (Fase 103) ¿Ese punto de la pantalla cae en el monito de bulto (en un pixel suyo, no en lo transparente)? */
+  _tocaBulto(m, x, y) {
+    const n = m._img3d, cv = m._img3dCv;
+    if (!n?.isConnected || !cv) return false;
+    const R = n.getBoundingClientRect();
+    if (x < R.left || y < R.top || x > R.right || y > R.bottom || !R.width) return false;
+    try {
+      const i = Math.floor(((x - R.left) / R.width) * cv.width), j = Math.floor(((y - R.top) / R.height) * cv.height);
+      for (const [a, b] of [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]]) { const px = cv.getContext("2d").getImageData(Math.max(0, Math.min(cv.width - 1, i + a)), Math.max(0, Math.min(cv.height - 1, j + b)), 1, 1).data; if (px[3] > 200) return true; }
+    } catch (e) { return false; }
+    return false;
+  }
+  /** (Fase 103) ¿Está libre el otro lugar de este mueble (para acostarse a lo largo del sofá)? */
+  _libreJunto(m, r, jx) {
+    const otro = m === this.yo ? this.suyo : this.yo;
+    return !(otro?.mueble?.startsWith(r.o.id + ":") || otro?.destino?.startsWith(r.o.id + ":")) || otro?.mueble === `${r.o.id}:${jx}`;
+  }
+  /** (Fase 103) Los cuadritos para pasar de una postura a otra, ya sentado: se mueve poquito a poco (si cambia hacia
+   *  dónde ve o se acuesta, primero se endereza). [pose, ancla, tipo de ancla, hacia dónde ve, ms] */
+  _entre3d(S, de, a) {
+    const { M, cel } = S, o = [], lerp = (p, q, t) => p.map((x, i) => x + (q[i] - x) * t);
+    const enCadera = (L) => (L.ancla3d === "centro" ? [L.ancla[0], L.ancla[1] + (M.cadera - M.centro) * cel, L.ancla[2]] : L.ancla);
+    if (de.ancla3d !== a.ancla3d) {
+      // Acostarse a lo largo (o levantarse de ahí): se va recostando de ladito, como en la cama.
+      const baja = a.ancla3d === "centro", L1 = baja ? de : a, L2 = baja ? a : de, R = L2.pose.rodar || 90;
+      const C0 = [L1.ancla[0], L1.ancla[1] - (M.cadera - M.centro) * cel, L1.ancla[2]], hacia = (t) => lerp(C0, L2.ancla, t);
+      const f = [[{ ...POSES3D.medio, rodar: R * 0.25, tronco: 12 }, hacia(0.3), "centro", 0, 90], [{ ...POSES3D.medio, rodar: R * 0.55 }, hacia(0.62), "centro", 0, 90], [{ ...L2.pose, rodar: R * 0.85 }, hacia(0.9), "centro", 0, 80]];
+      return baja ? f : f.reverse();
+    }
+    const A0 = enCadera(de), A1 = enCadera(a), y0 = de.yaw || 0, y1 = a.yaw || 0;
+    for (const t of [0.2, 0.45, 0.7, 0.9]) {
+      const e = t * t * (3 - 2 * t), alza = Math.sin(Math.PI * t) * (y0 !== y1 ? 1.6 : 0.5) * cel;
+      const p = lerp(A0, A1, e); p[1] -= alza;
+      o.push([mezclaPose(de.pose, a.pose, e), p, de.ancla3d, y0 + (y1 - y0) * e, 75]);
+    }
+    return o;
+  }
+  /** (Fase 103) Cambiar de postura ya sentado (desde su menú, o solito de vez en cuando). */
+  async postura(m, k, elegida = false) {
+    m._postura = k; if (elegida) m._posturaElegida = k !== "normal";
+    if (m === this.yo && elegida) this._mandarYo({ postura: k });
+    const S = m._3d;
+    if (!S || !m._3dUlt || m.accion !== "sentado") return;
+    const l = S.r.d.lugares?.[S.jx];
+    const Lv = k === "normal" ? S.L : lugar3d(S.M, S.r.d, l, S.jx, S.v, S.cel, k, this._libreJunto(m, S.r, S.jx));
+    const de = { pose: m._3dUlt[0], ancla: m._3dUlt[1], ancla3d: m._3dUlt[2], yaw: m._3dUlt[3] };
+    S.Lv = Lv; m._postura = Lv.postura || k;
+    const tk = m._t3, cuadros = reducido() ? [] : this._entre3d(S, de, Lv);
+    cuadros.push([Lv.pose, Lv.ancla, Lv.ancla3d, Lv.yaw, 0]);
+    for (const c of cuadros) {
+      if (m._t3 !== tk || m._3d !== S || !this.vivo) return;
+      const t0 = performance.now();
+      this._cuadro3d(m, ...c);
+      if (c[4]) await this.esperar(Math.max(16, c[4] - (performance.now() - t0)));
+    }
+  }
+  /** (Fase 103) Las posturas que se pueden en el lugar donde está sentado (para su menú). */
+  posturasDe(m) {
+    const S = m._3d;
+    if (!S || m.accion !== "sentado") return [];
+    const L = S.Lv || S.L;
+    const ocupa = (k) => k === "acostado" || (k === "lado" && (S.r.d.lugares?.length || 0) >= 2);
+    return (L.posturas || S.L.posturas || []).filter((k) => k !== (m._postura || "normal") && (!ocupa(k) || this._libreJunto(m, S.r, S.jx)));
+  }
+  /** (Fase 103) Sentado un ratito, se acomoda solito (cruza la pierna, se recarga, se estira…) y luego vuelve; si tú
+   *  escogiste la postura, ésa se queda. */
+  _acomodo3d(m, tk) {
+    clearTimeout(m._tAcomodo);
+    m._tAcomodo = setTimeout(() => {
+      if (!this.vivo || m._t3 !== tk || !m._3d || m.accion !== "sentado" || reducido()) return;
+      if (!m._posturaElegida) {
+        const ops = (m._3d.L.posturas || []).filter((k) => !["lado", "acostado", m._postura || "normal"].includes(k));
+        const k = (m._postura || "normal") !== "normal" || !ops.length ? "normal" : ops[Math.floor(Math.random() * ops.length)];
+        this.postura(m, k).then(() => this._acomodo3d(m, m._t3));
+      } else this._acomodo3d(m, tk);
+    }, 12000 + Math.random() * 14000);
   }
   /** Un cuadrito del monito de bulto en su mueble. */
   _cuadro3d(m, pose, ancla, ancla3d, yaw = null) {
@@ -1915,7 +2002,7 @@ export class Casita {
     // ahorita: un parpadeo, una sonrisa).
     // (Fase 80: mientras llega a la cama y se sienta en la orilla, todavía con los ojitos abiertos.)
     const cara = m._cara3d || (m.accion === "dormido" ? (ancla3d === "centro" ? "dormido" : "normal") : m.accion === "banando" || m.accion === "columpio" ? "feliz" : "normal");
-    const im = pintar3d(M, pose, { clave: S.clave, g, yaw: yaw ?? L.yaw, ancla, ancla3d, cel, vg: v, cara });
+    const im = pintar3d(M, pose, { clave: S.clave, g, yaw: yaw ?? L.yaw, ancla, ancla3d, cel, vg: v, cara, sop: L.sop, sombra: !!L.sop });
     // (Fase 80) Parado enfrente del mueble (llegando o yéndose), va encima de lo de enfrente del mueble (la cobija de la
     // cama, la orilla de la tina): si no, la cobija le tapaba medio cuerpo aunque estuviera afuera.
     const frA = r.fr && !r.fr.hidden ? r.fr.querySelector(":scope > .ca-obj-arte") : null;
@@ -1930,7 +2017,7 @@ export class Casita {
     if (d.codigo) r.n.classList.toggle("mono-enfrente", (((Math.round((g || 0) / 90) * 90) % 360) + 360) % 360 === 0);
     // De la vista del mueble (girada, o el dibujo de siempre) a la cajita del dibujo.
     const left = r.vg ? im.x + r.vg.ax : im.x + d.w / 2, top = r.vg ? im.y - r.vg.H * 4 + r.vg.ay : im.y - (v ? v.H * 4 : d.h) + d.h - (hondura(d) * ELEV_GIRO) / 2;
-    n.src = im.url;
+    n.src = im.url; m._img3dCv = im.cv;
     Object.assign(n.style, { left: left.toFixed(1) + "px", top: top.toFixed(1) + "px", width: im.w.toFixed(1) + "px", height: im.h.toFixed(1) + "px" });
     n.dataset.z = ancla[2].toFixed(1);
     // (Dos en el mismo mueble: el de más adelante va encima.)
@@ -2023,15 +2110,18 @@ export class Casita {
     const llegar = [...camina, ...vuelta, ...baja, ...(dormir ? [[P.sentado, E, "cadera", 0, 90], ...acuesta] : acomoda)];
     // Pararse: al revés (se incorpora, se levanta), voltea hacia donde había llegado y camina hasta ahí.
     const deS1 = lejos > 6 ? haciaS1 + 180 : yaw;
-    const pararse = [...(dormir ? [...acuesta.slice(0, 3).reverse(), [P.sentado, E, "cadera", 0, 80]] : []), ...baja.slice(0, 3).reverse(), [P.parado, S1, "cadera", yaw, 70], ...girar(yaw, deS1, S1), ...pasos(S1, p0, nPasos, deS1), [P.parado, p0, "cadera", deS1, 40]];
+    // (Fase 103) Para pararse primero se echa para adelante (el peso sobre los pies) y bajan los pies del cojín.
+    const impulso = dormir ? [] : [[{ ...mez(L.pose, P.agachado, 0.35), tronco: -18 }, [E[0] + fr[0] * 1.2 * cel, E[1] - 0.4 * cel, E[2] + fr[1] * 1.2 * cel], "cadera", yaw, 120]];
+    const pararse = [...(dormir ? [...acuesta.slice(0, 3).reverse(), [P.sentado, E, "cadera", 0, 80]] : []), ...impulso, ...baja.slice(0, 3).reverse(), [P.parado, S1, "cadera", yaw, 70], ...girar(yaw, deS1, S1), ...pasos(S1, p0, nPasos, deS1), [P.parado, p0, "cadera", deS1, 40]];
     return { llegar, pararse };
   }
   /** (Fase 80) Pararse del mueble con su animación (antes de irse caminando). */
   async _levantar3d(m) {
     const S = m._3d;
     if (!S || !m._3dUlt) return;
-    const tk = m._t3, cuadros = this._secuencia3d(m, S).pararse;
-    clearTimeout(m._tParp); m._cara3d = null;
+    const tk = m._t3, Ult = m._3dUlt, de = { pose: Ult[0], ancla: Ult[1], ancla3d: Ult[2], yaw: Ult[3] };
+    const cuadros = [...(S.Lv && S.Lv !== S.L && m.accion === "sentado" ? [...this._entre3d(S, de, S.L), [S.L.pose, S.L.ancla, S.L.ancla3d, S.L.yaw, 70]] : []), ...this._secuencia3d(m, S).pararse];
+    clearTimeout(m._tParp); clearTimeout(m._tAcomodo); m._cara3d = null;
     for (const c of cuadros) {
       if (m._t3 !== tk || m._3d !== S || !this.vivo) return;
       const t0 = performance.now();
@@ -2044,7 +2134,7 @@ export class Casita {
     for (const m of [this.yo, this.suyo]) if (m?._3d?.r === r || (m?._3d && m._3d.r.o.id === r.o.id)) { m._3d.r = r; this._sentar3d(m, r, m._3d.jx, true); }
   }
   _posYo() { const m = this.yo, gx = m._enRuta ? m.meta.gx : m.gx, y = m._enRuta ? m.meta.y : m.y, { c, x } = enCuarto(gx); return { c, x: Math.round(x), y: Math.round(y), mira: m.mira }; }
-  _mandarYo(d = {}) { this.sync?.yo({ ...this._posYo(), accion: this.yo.accion, mueble: this.yo.mueble, ...d }); }
+  _mandarYo(d = {}) { this.sync?.yo({ ...this._posYo(), accion: this.yo.accion, mueble: this.yo.mueble, postura: this.yo.mueble && this.yo._posturaElegida ? this.yo._postura : "normal", ...d }); }
 
   // ── Lo que usan las acciones (acciones.js) ──
   sonar(n, op) { this.son.sonar(n, op); }
@@ -2442,7 +2532,10 @@ export class Casita {
       this.cerrarMenu();
       const t = e.target, mono = t.closest(".ca-monito"), on = t.closest(".ca-obj");
       const p = this._xy(e);
-      g = { id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: performance.now(), mov: 0, blanco: t, mono: mono === this.yo.n ? this.yo : mono === this.suyo.n ? this.suyo : null, obj: on ? this.objs.get(on.dataset.id) : null, p0: p };
+      // (Fase 103) Sentado de bulto, el monito va dentro del dibujo del mueble: tocarlo a él (no al mueble) abre su
+      // menú (para cambiar de postura); tocar el mueble fuera de él sigue siendo pararse.
+      const sentadoAqui = !mono ? [this.yo, this.suyo].find((q) => q?._3d && this._tocaBulto(q, e.clientX, e.clientY)) : null;
+      g = { id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: performance.now(), mov: 0, blanco: t, mono: sentadoAqui || (mono === this.yo.n ? this.yo : mono === this.suyo.n ? this.suyo : null), obj: on && !sentadoAqui ? this.objs.get(on.dataset.id) : null, p0: p };
       // Al acomodar todo se agarra; jugando, tu monito y las cosas portátiles (mascotas, osito, cojín…).
       g.jugando = !this.editando && !g.mono && !!g.obj?.d.portatil;
       // (Fase 98) Jugando, si el dedo cae en una almohada de un mueble de código (el sofá), la arrastras tú (con su física).
@@ -2624,6 +2717,11 @@ export class Casita {
     if (m.lleva) ops.push(["soltar", "Soltar", () => this.soltar()]);
     const h = this.herramienta();
     if (["barrer", "trapear", "aspirar"].includes(h)) ops.unshift(["escoba", { barrer: "Barrer aquí", trapear: "Trapear aquí", aspirar: "Aspirar aquí" }[h], () => this._limpiar()]);
+    // (Fase 103) Sentado: cambiar de postura (las que se pueden en ese mueble).
+    if (m.mueble && m.accion === "sentado") {
+      const ICO_P = { normal: "sentarse", abiertas: "estira", cruzadas: "plegar", estiradas: "estira", brazo: "manita", atras: "sol", adelante: "piensa", lado: "girar", acostado: "noche" };
+      ops.unshift(...this.posturasDe(m).map((k) => [ICO_P[k] || "sentarse", POSTURAS[k], () => this.postura(m, k, true)]));
+    }
     if (m.mueble) ops.unshift(["brinca", "Pararme", () => this.pararse()]);
     P.menuMonito(this, m, ops, "Tú");
   }
@@ -3473,7 +3571,7 @@ export class Casita {
         if (y.mira) this._mirar(this.yo, y.mira);
         const [id, jx] = String(y.mueble || "").split(":");
         const ro = this.objs.get(id);
-        if (ro?.d.lugares?.[+jx]) this._irLugar(this.yo, ro, +jx, true);
+        if (ro?.d.lugares?.[+jx]) { this.yo._posturaRemota = y.postura || null; this._irLugar(this.yo, ro, +jx, true); }
         else this._caminar(this.yo, global(y.c, y.x), y.y ?? SUELO, null, true);
         if (y.lleva) this._ponerLleva(this.yo, y.lleva);
         this.yo.evAt = y.ev?.at || 0;
@@ -3490,7 +3588,13 @@ export class Casita {
       m.destino = String(p.mueble || "");
       const [id, jx] = String(p.mueble || "").split(":");
       const ro = this.objs.get(id);
-      if (ro?.d.lugares?.[+jx]) { if (m.mueble !== p.mueble) this._irLugar(m, ro, +jx, primera); }
+      // (Fase 103) Su postura (si la escogió): al sentarse, o ya sentado, se acomoda así.
+      const pp = p.postura || "normal";
+      if (ro?.d.lugares?.[+jx]) {
+        if (m.mueble !== p.mueble) { m._posturaRemota = pp; this._irLugar(m, ro, +jx, primera); }
+        else if (pp !== (m._postura || "normal") && pp !== m._posturaVista) this.postura(m, pp, true);
+        m._posturaVista = pp;
+      }
       else {
         const gx = global(p.c, p.x), y = p.y ?? SUELO;
         if (Math.abs(gx - m.gx) > 1 || Math.abs(y - m.y) > 1 || m.mueble) this._caminar(m, gx, y, () => { if (p.mira) this._mirar(m, p.mira); }, primera);

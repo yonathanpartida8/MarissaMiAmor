@@ -35,6 +35,7 @@ import { MUEBLES81 } from "./muebles81.js";
 import { MUEBLES100 } from "./muebles100.js";
 import { MUEBLES101 } from "./muebles101.js";
 import { MUEBLES102 } from "./muebles102.js";
+import { ASIENTOS } from "./asientos.js";
 import { COSAS_MANO } from "./comida.js";
 import { RECETAS, arteReceta } from "./recetas.js";
 export { COSAS_MANO };
@@ -71,6 +72,8 @@ for (const [k, f] of Object.entries(MUEBLES78)) if (CATALOGO[k]) { const nuevo =
 for (const [k, f] of Object.entries(MUEBLES81)) if (CATALOGO[k]) { const nuevo = f({ ...CATALOGO[k] }); delete CATALOGO[k].frente; delete CATALOGO[k].vistas; Object.assign(CATALOGO[k], nuevo); }
 // (Fase 102) Lo que más se ve, pulido: el sillón grande de la sala en pixel con detalle (muebles102.js).
 for (const [k, f] of Object.entries(MUEBLES102)) if (CATALOGO[k]) { const nuevo = f({ ...CATALOGO[k] }); delete CATALOGO[k].frente; delete CATALOGO[k].vistas; Object.assign(CATALOGO[k], nuevo); }
+// (Fase 103) Dónde está de veras el cojín, los brazos y el respaldo de cada asiento (asientos.js).
+for (const [k, { enElSuelo, ...m }] of Object.entries(ASIENTOS)) if (CATALOGO[k]) { Object.assign(CATALOGO[k], m); if (enElSuelo) CATALOGO[k].lugares = CATALOGO[k].lugares?.map((l) => ({ ...l, suelo: true })); }
 for (const [k, d] of Object.entries(CATALOGO)) {
   d.k = k;
   if (MUEBLES101[k]) d.nuevo = true;   // (Fase 101: lo más nuevo lleva su etiqueta)

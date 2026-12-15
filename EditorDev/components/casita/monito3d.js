@@ -161,7 +161,13 @@ export const POSES = {
   medio: { muslo: 60, rodilla: 50, brazo: 20, codo: 40, junta: 6, tronco: 20, rodar: -45 },
   acostado: { muslo: 30, rodilla: 46, brazo: 28, codo: 66, junta: 8, tronco: 0, rodar: -90 },
 };
-const mezclaPose = (a, b, t) => Object.fromEntries(Object.keys(a).map((k) => [k, a[k] + ((b[k] ?? 0) - a[k]) * t]));
+/* (Fase 103) Lo de cada lado aparte (si no viene, es igual que lo de los dos): la pierna derecha del dibujo (musloD,
+   rodillaD), cada brazo (brazoI/brazoD, codoI/codoD, juntaI/juntaD). Y huesos nuevos: `abre` (las rodillas hacia
+   afuera), `cruza` y `alzaD` (la pierna derecha encima de la otra), `ladeo` (el cuerpo hacia un lado, + = a la derecha
+   del dibujo). */
+const DE_LADO = { musloD: "muslo", rodillaD: "rodilla", brazoI: "brazo", codoI: "codo", juntaI: "junta", juntaD: "junta" };
+const valor = (p, k) => p[k] ?? (DE_LADO[k] ? p[DE_LADO[k]] ?? 0 : 0);
+const mezclaPose = (a, b, t) => Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map((k) => { const x = valor(a, k), y = valor(b, k); return [k, x + (y - x) * t]; }));
 export { mezclaPose };
 
 const rad = (g) => (g * Math.PI) / 180;
@@ -192,24 +198,32 @@ function mitadCabeza(M) {
   return (M._mitadCab = b < 0 ? M.medio : (b - a + 1) / 2 / F);
 }
 export function pintar(M, pose, o) {
-  const clave = [o.clave, pose.muslo, pose.rodilla, pose.brazo, pose.codo || 0, pose.junta || 0, pose.codoD ?? "", pose.brazoD ?? "", pose.brazoDz ?? 0, pose.cabezaY ?? 0, pose.tronco, pose.rodar, pose.zancada || 0, o.g, o.yaw, o.ancla.map((v) => v.toFixed(1)).join(","), o.ancla3d, o.cel.toFixed(2), o.cara, o.vg?.g ?? "-", o.vg ? o.vg.OW + "x" + o.vg.OH : ""].join("|");
+  const clave = [o.clave, Object.keys(pose).sort().map((k) => k + (+pose[k] || 0).toFixed(1)).join(","), o.g, o.yaw, o.ancla.map((v) => v.toFixed(1)).join(","), o.ancla3d, o.cel.toFixed(2), o.cara, o.vg?.g ?? "-", o.vg ? o.vg.OW + "x" + o.vg.OH : "", o.sombra ? 1 : 0].join("|");
   if (CUADROS.has(clave)) { const r = CUADROS.get(clave); if (!r.url && !o.sinUrl) r.url = r.cv.toDataURL(); return r; }
   const cel = o.cel, co = Math.cos(rad(o.g)), si = Math.sin(rad(o.g)), cy = Math.cos(rad(o.yaw || 0)), sy = Math.sin(rad(o.yaw || 0));
   const ax = 12, ay = o.ancla3d === "centro" ? M.centro : M.cadera, az = M.zc;
   const hy = M.cadera, hz = M.zc, ky = M.rodilla, sh = M.hombro;
   const xr = (p, h) => {
     // Los huesos (en cuadritos del monito): rodilla, cadera, hombro; luego el cuerpo se inclina sobre la cadera.
-    if (h === "ci" || h === "cd") doblar(p, ky, hz, -pose.rodilla);
+    const pierna = h[0] === "m" || h[0] === "c", pD = pierna && h[1] === "d";
+    if (h === "ci" || h === "cd") doblar(p, ky, hz, -(pD ? pose.rodillaD ?? pose.rodilla : pose.rodilla));
     // (Fase 80) Caminando: cada pierna va a su lado (una adelante y otra atrás) y los brazos al revés de las piernas.
     const z = pose.zancada || 0;
-    if (h[0] === "m" || h[0] === "c") doblar(p, hy, hz, pose.muslo + (h[1] === "i" ? z : -z));
+    if (pierna) {
+      doblar(p, hy, hz, (pD ? pose.musloD ?? pose.muslo : pose.muslo) + (h[1] === "i" ? z : -z));
+      // (Fase 103) Las rodillas hacia afuera (abre) o la derecha cruzada encima de la otra (cruza + alzaD): la pierna
+      // gira sobre su cadera, de lado a lado.
+      const a = (pD ? 1 : -1) * (pose.abre || 0) - (pD ? pose.cruza || 0 : 0);
+      if (a) { const cx = pD ? 14.5 : 10.5, c = Math.cos(rad(a)), s2 = Math.sin(rad(a)), dx = p[0] - cx, dz = p[2] - hz; p[0] = cx + dx * c - dz * s2; p[2] = hz + dx * s2 + dz * c; }
+      if (pD && pose.alzaD) p[1] -= pose.alzaD;
+    }
     const izq = h === "bi" || h === "ai", der = h === "bd" || h === "ad";
     // (Fase 98) Primero el codo (el antebrazo se dobla hacia el frente). El derecho, mientras come (cuando lo lleva a la
     // boca de lado), va derechito como antes; si no, con el mismo codo.
-    if (h === "ai") doblar(p, M.codo ?? sh, hz, pose.codo || 0);
+    if (h === "ai") doblar(p, M.codo ?? sh, hz, pose.codoI ?? pose.codo ?? 0);
     if (h === "ad") doblar(p, M.codo ?? sh, hz, pose.codoD ?? (pose.brazoDz ? 0 : pose.codo || 0));
     // (Fase 73) El brazo derecho se puede mover aparte (para comer: baja al plato y sube a la boca).
-    if (izq) doblar(p, sh, hz, pose.brazo - z * 0.7);
+    if (izq) doblar(p, sh, hz, (pose.brazoI ?? pose.brazo) - z * 0.7);
     if (der) {
       doblar(p, sh, hz, (pose.brazoD ?? pose.brazo) + z * 0.7);
       // (Fase 73) …y girar de lado (hacia la cara): así de frente se ve que la mano sube a la boca.
@@ -219,22 +233,24 @@ export function pintar(M, pose, o) {
       }
     }
     // (Fase 98) Los brazos hacia adentro (hacia el regazo), cada uno desde su hombro.
-    if ((izq || der) && pose.junta && !(der && pose.brazoDz)) {
-      const hx = izq ? M.hxI ?? 6.5 : M.hxD ?? 18.5, a = rad(pose.junta * (izq ? -1 : 1)), c = Math.cos(a), s = Math.sin(a), dx = p[0] - hx, dy = p[1] - sh;
+    const jn = izq ? pose.juntaI ?? pose.junta : pose.juntaD ?? pose.junta;
+    if ((izq || der) && jn && !(der && pose.brazoDz)) {
+      const hx = izq ? M.hxI ?? 6.5 : M.hxD ?? 18.5, a = rad(jn * (izq ? -1 : 1)), c = Math.cos(a), s = Math.sin(a), dx = p[0] - hx, dy = p[1] - sh;
       p[0] = hx + dx * c - dy * s; p[1] = sh + dx * s + dy * c;
     }
     if (h === "t" || izq || der) doblar(p, hy, hz, pose.tronco);
+    // (Fase 103) Ladearse (recargarse en un descansabrazos): el cuerpo, los brazos y la cabeza, sobre la cadera.
+    if (pose.ladeo && (h === "t" || izq || der)) { const c = Math.cos(rad(pose.ladeo)), s2 = Math.sin(rad(pose.ladeo)), dx = p[0] - 12.5, dy = p[1] - hy; p[0] = 12.5 + dx * c - dy * s2; p[1] = hy + dx * s2 + dy * c; }
     // Acostarse de ladito: rueda sobre su centro (la cabeza hacia la izquierda con -90).
     if (pose.rodar) { const c = Math.cos(rad(pose.rodar)), s = Math.sin(rad(pose.rodar)), dx = p[0] - 12, dy = p[1] - M.centro; p[0] = 12 + dx * c - dy * s; p[1] = M.centro + dx * s + dy * c; }
   };
   // Del monito al mueble (mundo) y a la pantalla (la misma proyección de girar.js).
-  const alMundo = (p) => {
-    let x = (p[0] - ax) * cel, y = (p[1] - ay) * cel, z = (p[2] - az) * cel;
-    const x2 = x * cy - z * sy, z2 = x * sy + z * cy;
-    x = x2 + o.ancla[0]; y += o.ancla[1]; z = z2 + o.ancla[2];
-    const X = x * co - z * si, Z = x * si + z * co;
-    return [X, y - Z * E, Z];
+  const local = (p) => {
+    const x = (p[0] - ax) * cel, y = (p[1] - ay) * cel, z = (p[2] - az) * cel;
+    return [x * cy - z * sy + o.ancla[0], y + o.ancla[1], x * sy + z * cy + o.ancla[2]];
   };
+  const proyectar = (x, y, z) => { const X = x * co - z * si, Z = x * si + z * co; return [X, y - Z * E, Z]; };
+  const alMundo = (p) => { const [x, y, z] = local(p); return proyectar(x, y, z); };
   // Las caras de cada cubito: normal y dos ejes sobre la cara.
   const CARA = [[[0, 0, -1], [1, 0, 0], [0, 1, 0]], [[0, 0, 1], [1, 0, 0], [0, 1, 0]], [[-1, 0, 0], [0, 0, 1], [0, 1, 0]], [[1, 0, 0], [0, 0, 1], [0, 1, 0]], [[0, -1, 0], [1, 0, 0], [0, 0, 1]], [[0, 1, 0], [1, 0, 0], [0, 0, 1]]];
   const L = [0.42, -0.78, -0.46], pts = [], cp = cel / F;
@@ -242,6 +258,18 @@ export function pintar(M, pose, o) {
   const MUESTRAS = [];
   for (const a of [1 / 6, 0.5, 5 / 6]) for (const b of [1 / 6, 0.5, 5 / 6]) MUESTRAS.push([a, b]);
   let X0 = 1e9, Y0 = 1e9, X1 = -1e9, Y1 = -1e9;
+  // (Fase 103) La sombrita de contacto: donde la cadera, los muslos o los pies tocan (o casi) el cojín o el piso, ese
+  // pedacito del mueble se oscurece tantito (así se ve que se apoya, no que flota encima).
+  const sombras = [], sop = o.sombra && o.sop;
+  if (sop) for (const v of M.vox) {
+    if (!(v.h === "t" ? v.y >= M.cadera - 2 : v.h[0] === "m" || v.h[0] === "c")) continue;
+    const c = [v.x + 0.5, v.y + 0.5, v.z + 0.5]; xr(c, v.h);
+    const [x, y, z] = local(c), s0 = sop(x, z), gap = s0 - y;
+    if (gap > 1.4 * cel || gap < -0.9 * cel) continue;
+    const [X, Y, Z] = proyectar(x, s0, z);
+    sombras.push(X, Y, Z, Math.min(1, 1 - Math.max(0, gap) / (1.4 * cel)));
+    if (X - cel < X0) X0 = X - cel; if (X + cel > X1) X1 = X + cel; if (Y - cel < Y0) Y0 = Y - cel; if (Y + cel > Y1) Y1 = Y + cel;
+  }
   for (const v of M.vox) {
     const cols = v.c;
     for (let f = 0; f < 6; f++) {
@@ -321,6 +349,20 @@ export function pintar(M, pose, o) {
     borde.push([k, osc([out[q * 4], out[q * 4 + 1], out[q * 4 + 2]], vec[0] > i || vec[1] > j ? 0.56 : 0.37)]);
   }
   for (const [k, c] of borde) { out[k * 4] = c[0]; out[k * 4 + 1] = c[1]; out[k * 4 + 2] = c[2]; out[k * 4 + 3] = 255; }
+  if (sombras.length) {
+    const fuerza = new Float32Array(W * H), R = 3.4;
+    for (let q = 0; q < sombras.length; q += 4) {
+      const X = sombras[q], Y = sombras[q + 1], Z = sombras[q + 2], f = sombras[q + 3];
+      if (tapa(X, Y, Z)) continue;
+      const ci = (X - OX) / cp, cj = (Y - OY) / cp;
+      for (let j = Math.floor(cj - R); j <= cj + R; j++) for (let i = Math.floor(ci - R * 1.5); i <= ci + R * 1.5; i++) {
+        if (i < 0 || j < 0 || i >= W || j >= H) continue;
+        const dd = Math.hypot((i + 0.5 - ci) / 1.5, j + 0.5 - cj) / R;
+        if (dd < 1 && f * (1 - dd * dd) > fuerza[j * W + i] && !tapa(OX + (i + 0.5) * cp, OY + (j + 0.5) * cp, Z)) fuerza[j * W + i] = f * (1 - dd * dd);
+      }
+    }
+    for (let k = 0; k < W * H; k++) if (!out[k * 4 + 3] && fuerza[k] > 0.05) { out[k * 4] = 52; out[k * 4 + 1] = 26; out[k * 4 + 2] = 58; out[k * 4 + 3] = Math.round(96 * Math.min(1, fuerza[k] * 1.3)); }
+  }
   // La cabeza encima del cuerpo (con su propio contorno), y el mueble la tapa donde tiene algo más cerca.
   for (let q = 0; q < celdasCab.length; q += 3) {
     const X = celdasCab[q], Y = celdasCab[q + 1], col = celdasCab[q + 2], i = Math.floor((X - OX) / cp), j = Math.floor((Y - OY) / cp), k = j * W + i;
@@ -342,7 +384,73 @@ export function pintar(M, pose, o) {
  *   hay. Acostado: a lo largo, la cabeza del lado de la cabecera (el lado más alto), el cuerpo sobre el colchón.
  *   Devuelve { ancla, ancla3d, yaw, pose, frente (para pararse) }.
  */
-export function lugarEn(M, d, l, jx, vg, cel) {
+/* ═══ (Fase 103) SENTARSE DE VERDAD: medir el mueble y acomodar el cuerpo para que se apoye ═══
+   Del volumen del mueble (girar.js: lo alto de cada columna y hondura) sale lo que hay debajo de cada punto: el cojín,
+   los brazos, el respaldo o el piso. Con eso la cadera descansa en el cojín y la espalda en el respaldo, y las piernas
+   se buscan (muslo y rodilla, grado por grado) para que nada se meta en el mueble y los pies queden en algo: en el
+   piso, en el cojín (en un sofá hondo, con las rodillas arriba, como en la foto de referencia) o, si de plano no
+   alcanzan (el monito es chiquito), colgando con la rodilla en la orilla. Las manos van a las rodillas, a la panza o
+   al descansabrazos, también calculadas (hombro, codo y mano). */
+export const POSTURAS = {
+  normal: "Sentarme normal", abiertas: "Abrir las piernas", cruzadas: "Cruzar la pierna", estiradas: "Estirar las piernas",
+  brazo: "Recargarme en el brazo", atras: "Echarme para atrás", adelante: "Inclinarme", lado: "Sentarme de lado", acostado: "Acostarme aquí",
+};
+const grados = (r) => (r * 180) / Math.PI;
+/** Lo que hay debajo de cada punto del mueble (x desde el centro de su dibujo, z desde la mitad de lo hondo, + hacia
+ *  atrás): lo alto (y desde arriba del dibujo) de lo más alto en esa columna y hondura, o el piso si ahí no hay nada. */
+export function soporteDe(d, vg) {
+  if (!vg?.tope) return null;
+  const PX = 4, W = vg.W, D = vg.D, cz = vg.cz, piso = vg.H * PX;
+  const f = (x, z) => { const u = Math.floor((d.w / 2 + x) / PX), k = Math.floor(cz + z / PX); if (u < 0 || u >= W || k < 0 || k >= D) return piso; const t = vg.tope[u * D + k]; return t < 0 ? piso : t * PX; };
+  f.piso = piso;
+  return f;
+}
+/** Las piernas que se apoyan: desde la cadera H {x, y, z} viendo hacia f [x, z], el muslo y la rodilla con que nada se
+ *  mete en el mueble y los pies quedan en algo (`cojin`: también pueden subir al cojín). */
+function piernas(M, cel, sop, H, f, cojin) {
+  const A = M.rodilla - M.cadera, B = M.pie - M.rodilla + 0.5;
+  const Y = (s) => (sop(H.x + f[0] * s * cel, H.z + f[1] * s * cel) - H.y) / cel;
+  let mejor = null;
+  for (let m = 40; m <= 160; m += 5) for (let k = 0; k <= 160; k += 5) {
+    const sh = m - k;
+    if (sh < -35 || sh > 75) continue;
+    const sm = Math.sin(rad(m)), cm = Math.cos(rad(m)), ss = Math.sin(rad(sh)), cs = Math.cos(rad(sh));
+    const kx = A * sm, ky = A * cm, px = kx + B * ss, py = ky + B * cs;
+    // Que nada se meta: lo de abajo del muslo, lo de atrás de la canilla, la suela y la puntita del zapato.
+    let mal = 0;
+    const toca = (s, y) => { const g = y - Y(s); if (g > 0.55) mal += g - 0.55; };
+    for (const t of [0.45, 0.8, 1]) toca(kx * t - 1.8 * cm, ky * t + 1.8 * sm);
+    for (const t of [0.5, 0.85]) toca(kx + B * ss * t - 1.3 * cs, ky + B * cs * t + 1.3 * ss);
+    toca(px, py); toca(px + 2 * cs, py - 2 * ss);
+    if (mal > 0.4) continue;
+    const yp = Y(px), gap = yp - py, apoya = gap < 1 && gap > -0.7;
+    const enCojin = apoya && sop(H.x + f[0] * px * cel, H.z + f[1] * px * cel) < sop.piso - 2;
+    if (enCojin && !cojin) continue;
+    let c = apoya ? 0 : 5 + Math.min(gap, 30) * 0.05;
+    // El muslo descansa en el cojín (si hay cojín debajo de la rodilla).
+    const yk = Y(kx);
+    if (yk < 4) c += Math.abs(ky + 1.8 * sm - yk) * (enCojin ? 0.08 : 0.5);
+    c += Math.abs(m - 90) * 0.012 + Math.max(0, k - 125) * 0.05 + Math.max(0, -sh - 15) * 0.03 + Math.max(0, sh - 25) * 0.04;
+    if (!apoya) c += Math.abs(sh - 6) * 0.03;
+    if (!mejor || c < mejor.c) mejor = { c, m, k, apoya, enCojin };
+  }
+  return mejor;
+}
+/** Hombro, codo y mano: lo que se dobla el brazo (de frente) para que la mano llegue a [al frente, abajo] (cuadritos,
+ *  desde el hombro). */
+function alcanzar(M, adelante, abajo) {
+  const U = (M.codo ?? 27) - M.hombro, F = 4.5, d0 = Math.hypot(adelante, abajo), d = Math.max(Math.abs(U - F) + 0.1, Math.min(U + F - 0.05, d0));
+  const phi = Math.atan2(adelante, abajo), a = Math.acos(Math.max(-1, Math.min(1, (U * U + d * d - F * F) / (2 * U * d))));
+  return { brazo: grados(phi - a), codo: 180 - grados(Math.acos(Math.max(-1, Math.min(1, (U * U + F * F - d * d) / (2 * U * F))))) };
+}
+/** Un punto [al frente, abajo] desde la cadera, visto desde el tronco inclinado `tronco` grados: desde el hombro. */
+function desdeHombro(M, tronco, adelante, abajo) {
+  const p = [12, M.cadera + abajo, M.zc - adelante];
+  doblar(p, M.cadera, M.zc, -tronco);
+  return [-(p[2] - M.zc), p[1] - M.hombro];
+}
+
+export function lugarEn(M, d, l, jx, vg, cel, postura = "normal", libre = false) {
   const PX = 4, Wc = vg ? vg.W : Math.ceil(d.w / PX), D = vg ? vg.D : 20, cz = vg ? vg.cz : (D - 1) / 2;
   const topeEn = (u, z) => { if (!vg) return -1; u = Math.max(0, Math.min(Wc - 1, Math.round(u))); z = Math.max(0, Math.min(D - 1, Math.round(z))); return vg.tope[u * D + z]; };
   const u0 = (d.w / 2 + (l.dx || 0)) / PX;
@@ -372,6 +480,10 @@ export function lugarEn(M, d, l, jx, vg, cel) {
     return { ancla: [xc, colchon - (M.medio - 3.8) * cel + subida, dz], ancla3d: "centro", yaw: 0, pose: { ...POSES.acostado, rodar: cabeza < 0 ? -90 : 90 }, cabeza };
   }
   const yaw = l.mira ? (l.mira > 0 ? 90 : -90) : 0;
+  // (Fase 103) Sentado de verdad, apoyado (lo de antes queda para lo que no se puede medir).
+  const sop = !l.mira && l.pose === "sentado" ? soporteDe(d, vg) : null;
+  if (sop && l.suelo) { const r = enElPiso(M, d, l, vg, cel, sop); if (r) return r; }
+  else if (sop) { const r = sentarse(M, d, l, vg, cel, sop, postura, libre); if (r) return r; }
   // (Fase 100) Sentado en el suelo, enfrente del mueble (el cojín de la entrada del tipi): no se mide su asiento.
   if (l.suelo) return { ancla: [l.dx || 0, cadera2d, Math.min(0, -(D * PX) / 2 - 1.2 * cel)], ancla3d: "cadera", yaw, pose: POSES.sentado };
   // En la tina: sentado con las piernas estiradas al frente (adentro del agua) y los brazos en la orilla.
@@ -392,3 +504,118 @@ export function lugarEn(M, d, l, jx, vg, cel) {
   return { ancla: [l.dx || 0, y, l.mira ? 0 : zRes >= D ? orilla : atras], ancla3d: "cadera", yaw, pose: l.pose === "columpio" ? POSES.columpio : POSES.sentado };
 }
 export { CEL };
+
+/** (Fase 103) Sentado en un mueble que se puede medir, en la postura que toque (si no se puede, la normal). */
+function sentarse(M, d, l, vg, cel, sop, postura, libre) {
+  const PX = 4, D = vg.D, cz = vg.cz, A = M.rodilla - M.cadera, B = M.pie - M.rodilla + 0.5;
+  const topeEn = (u, z) => { u = Math.max(0, Math.min(vg.W - 1, Math.round(u))); z = Math.max(0, Math.min(D - 1, Math.round(z))); return vg.tope[u * D + z]; };
+  const x0 = l.dx || 0, u0 = (d.w / 2 + x0) / PX, zq = Math.floor(D * 0.25);
+  // El cojín (lo alto donde va la cadera), su orilla de enfrente, el respaldo y los brazos.
+  const tAs = topeEn(u0, zq);
+  if (tAs < 0) return null;
+  let zRes = D; for (let z = zq; z < D; z++) { const t = topeEn(u0, z); if (t >= 0 && t < tAs - 3) { zRes = z; break; } }
+  let zFr = zq; while (zFr > 0) { const t = topeEn(u0, zFr - 1); if (t < 0 || Math.abs(t - tAs) > 2) break; zFr--; }
+  const conRes = zRes < D && d.respaldo !== false, frenteZ = (zFr - cz) * PX, resZ = (zRes - cz) * PX, asientoY = tAs * PX;
+  const zMed = Math.max(0, Math.min(D - 1, Math.floor((zFr + Math.min(zRes, D)) / 2)));
+  const brazoA = (paso) => {
+    for (let u = Math.floor(u0) + paso, n = 0; u >= 0 && u < vg.W && n < 40; u += paso, n++) {
+      const t = topeEn(u, zMed);
+      if (t < 0) return null;
+      if (t < tAs - 2) return t < tAs - 14 ? null : { x: (paso < 0 ? u + 1 : u) * PX - d.w / 2, y: t * PX, lado: paso };
+    }
+    return null;
+  };
+  const brazos = [brazoA(-1), brazoA(1)].filter(Boolean);
+  const hipY = asientoY - 1.5 * cel, hipZ0 = conRes ? resZ - 2.7 * cel : frenteZ + 3.4 * cel;
+  const hondo = (hipZ0 - frenteZ) / cel;                       // de la cadera a la orilla (cuadritos)
+  const cojin = hondo >= A + 0.55 * B;                          // ¿cabe subir los pies? (un sofá hondo)
+  // Lo que se puede en este lugar (para el menú).
+  const largo = (FILAS - 6) * cel, bI = brazos.find((b) => b.lado < 0), bD = brazos.find((b) => b.lado > 0);
+  const tramo = (bD ? bD.x : d.w / 2 - 6) - (bI ? bI.x : -d.w / 2 + 6);
+  const posturas = ["normal", "abiertas", "cruzadas", "adelante"];
+  if (hondo >= A + 0.5) posturas.push("estiradas");
+  if (conRes) posturas.push("atras");
+  if (brazos.length) posturas.push("brazo");
+  if (brazos.length && tramo >= (A + B) * cel * 0.8 && hondo >= 5) posturas.push("lado");
+  if ((d.lugares?.length || 0) >= 2 && tramo >= largo * 0.9) posturas.push("acostado");
+  // (Acostarse a lo largo o sentarse de lado ocupa el otro lugar: sólo si está libre.)
+  if (!posturas.includes(postura) || ((postura === "acostado" || (postura === "lado" && (d.lugares?.length || 0) >= 2)) && !libre)) postura = "normal";
+  const P = { ...POSES.sentado, tronco: 4, junta: 0 };
+  // ── Acostado a lo largo del sofá (la cabeza del lado de este lugar, junto a su brazo).
+  if (postura === "acostado") {
+    const xc = ((bI ? bI.x : -d.w / 2 + 6) + (bD ? bD.x : d.w / 2 - 6)) / 2, zz = conRes ? (frenteZ + resZ) / 2 : 0, cab = x0 <= 0 ? -1 : 1;
+    const y = sop(xc, zz);
+    return { ancla: [xc, y - (M.medio - 3.8) * cel, zz], ancla3d: "centro", yaw: 0, pose: { ...POSES.acostado, rodar: cab < 0 ? -90 : 90, brazo: 18, codo: 80 }, cabeza: cab, sop, postura, posturas };
+  }
+  // ── De lado: la espalda en el descansabrazos y las piernas a lo largo del cojín.
+  let yaw = 0, f = [0, -1], H = { x: x0, y: hipY, z: hipZ0 };
+  if (postura === "lado") {
+    const b = bI && (!bD || Math.abs(x0 - bI.x) <= Math.abs(x0 - bD.x)) ? bI : bD;
+    yaw = b.lado < 0 ? 90 : -90; f = [b.lado < 0 ? 1 : -1, 0];
+    const zz = conRes ? (frenteZ + resZ) / 2 : frenteZ / 2;
+    H = { x: b.x - b.lado * 2.7 * cel, y: sop(b.x - b.lado * 6 * cel, zz) - 1.5 * cel, z: zz };
+    P.tronco = 6;
+  }
+  // ── Las piernas: deslizándose hacia la orilla sólo lo que haga falta (y entonces se recarga para atrás).
+  const extra = postura === "atras" ? 2 : 0, maxS = postura === "lado" ? 0 : Math.max(0, Math.floor(hondo - 2.4));
+  let mejor = null;
+  for (let s0 = Math.min(extra, maxS); s0 <= maxS; s0++) {
+    const h = { ...H, x: H.x + f[0] * s0 * cel, z: H.z + f[1] * s0 * cel };
+    let pr;
+    if (postura === "estiradas") {
+      // Las piernas derechitas sobre el cojín (si el muslo cabe en él).
+      pr = { c: 0, m: 90, k: 6, apoya: true };
+    } else pr = piernas(M, cel, sop, h, f, cojin || postura === "lado");
+    if (!pr) continue;
+    const c = pr.c + (s0 - extra) * 0.3;
+    if (!mejor || c < mejor.c) mejor = { ...pr, c, s0, h };
+  }
+  if (!mejor) return null;
+  P.muslo = mejor.m; P.rodilla = mejor.k; H = mejor.h;
+  if (conRes && postura !== "lado") P.tronco += Math.min(16, grados(Math.atan2(mejor.s0, 9)));
+  if (postura === "atras") P.tronco += 9;
+  if (postura === "adelante") P.tronco = -14;
+  if (postura === "abiertas") P.abre = 16;
+  // La pierna cruzada: la derecha (del dibujo) sube encima de la otra y su canilla cuelga.
+  if (postura === "cruzadas") { P.musloD = Math.min(mejor.m + 14, 150); P.rodillaD = P.musloD - (mejor.enCojin ? 20 : 4); P.cruza = 22; P.alzaD = 1.8; }
+  // ── Las manos: en las rodillas (o en la de encima), en la panza, o el codo en el descansabrazos.
+  const rodillaArriba = (m, abre = 0) => [A * Math.sin(rad(m)) * 0.82 + 1.5 * Math.cos(rad(m)), A * Math.cos(rad(m)) * 0.82 - 1.5 * Math.sin(rad(m)), abre];
+  const mano = (lado, [adel, abj], dentro) => {
+    const [fa, fb] = desdeHombro(M, P.tronco, adel, abj), r = alcanzar(M, fa, fb);
+    P["brazo" + lado] = r.brazo; P["codo" + lado] = r.codo; P["junta" + lado] = grados(Math.atan2(dentro, Math.max(2.5, fb)));
+  };
+  const kI = rodillaArriba(P.muslo), kD = postura === "cruzadas" ? rodillaArriba(P.musloD) : kI, dentro = postura === "abiertas" ? 1.4 : 3.1;
+  if (postura === "atras") { mano("I", [2.6, -4.6], 4.2); mano("D", [2.6, -4.6], 4.2); }
+  else if (postura === "cruzadas") { mano("I", [kD[0], kD[1] - (P.alzaD || 0)], 4.6); mano("D", [kD[0], kD[1] - (P.alzaD || 0)], 1.4); }
+  else { mano("I", kI, dentro); mano("D", kD, dentro); }
+  let ladeo = 0;
+  if (postura === "brazo") {
+    // El codo en lo de arriba del descansabrazos más cercano: el brazo de ese lado se abre hasta su altura, y si no
+    // alcanza de lado a lado, se recorre hacia él (sin meterse en el brazo del mueble).
+    const b = brazos.reduce((a, q) => (!a || Math.abs(q.x - x0) < Math.abs(a.x - x0) ? q : a), null);
+    const U = (M.codo ?? 27) - M.hombro, hombroY = H.y - (M.cadera - M.hombro) * cel, baja = (b.y - hombroY) / cel - 1;
+    if (baja > 1 && baja < U + 0.6) {
+      const ab = Math.acos(Math.min(1, baja / U)), lado = b.lado < 0 ? "I" : "D", hx = (b.lado < 0 ? M.hxI : M.hxD) - 12;
+      const codoX = H.x + (hx + b.lado * U * Math.sin(ab)) * cel, quiere = b.x + b.lado * 1.4 * cel;
+      let mueve = (quiere - codoX) * b.lado;
+      const cabe = (b.x - b.lado * 5 * cel - H.x) * b.lado;                 // (lo que le falta al cuerpo para tocar el brazo)
+      mueve = Math.max(0, Math.min(mueve, cabe));
+      H = { ...H, x: H.x + b.lado * mueve };
+      P["brazo" + lado] = 4; P["codo" + lado] = 84; P["junta" + lado] = -grados(ab); ladeo = b.lado * 4;
+    }
+  }
+  if (ladeo) P.ladeo = ladeo;
+  return { ancla: [H.x, H.y, H.z], ancla3d: "cadera", yaw, pose: P, sop, postura, posturas, apoyo: mejor.apoya ? (mejor.enCojin ? "cojin" : "piso") : "cuelga" };
+}
+
+/** (Fase 103) Sentado en el piso, enfrente del mueble y recargado en él (el tipi, el fuerte de cobijas): las piernas
+ *  se buscan igual, con los pies en el piso. */
+function enElPiso(M, d, l, vg, cel, sop) {
+  const PX = 4, x0 = l.dx || 0, H = { x: x0, y: sop.piso - 1.5 * cel, z: -(vg.D * PX) / 2 - 2.8 * cel };
+  const pr = piernas(M, cel, sop, H, [0, -1], false);
+  if (!pr) return null;
+  const P = { ...POSES.sentado, muslo: pr.m, rodilla: pr.k, tronco: 8, junta: 0 }, A = M.rodilla - M.cadera;
+  const k = [A * Math.sin(rad(pr.m)) * 0.82 + 1.5 * Math.cos(rad(pr.m)), A * Math.cos(rad(pr.m)) * 0.82 - 1.5 * Math.sin(rad(pr.m))];
+  for (const lado of ["I", "D"]) { const [fa, fb] = desdeHombro(M, P.tronco, k[0], k[1]), r = alcanzar(M, fa, fb); P["brazo" + lado] = r.brazo; P["codo" + lado] = r.codo; P["junta" + lado] = grados(Math.atan2(3.1, Math.max(2.5, fb))); }
+  return { ancla: [H.x, H.y, H.z], ancla3d: "cadera", yaw: 0, pose: P, sop, postura: "normal", posturas: ["normal"], apoyo: "piso" };
+}

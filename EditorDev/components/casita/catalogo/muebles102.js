@@ -8,6 +8,7 @@
 import { pix } from "./pixel.js";
 import { lienzo, hash } from "./lienzo.js";
 
+const BRAZO = 9;   // (el renglón de arriba de los brazos)
 const sello = (L, x, y, filas) => filas.forEach((f, j) => [...f].forEach((c, i) => { if (c !== ".") L.pon(x + i, y + j, c); }));
 
 function sillonGrande() {
@@ -35,32 +36,33 @@ function sillonGrande() {
   sello(L, 11, 7, [
     "..DCCCCCCD..", ".DC#CCCCCCD.", "DC#CCIICIICD", "DCCCIIIIIIDE", "DCCCCIIIIDCE", "DCCCCCIIDCCE", "DCCCCCCDCCCE", ".DCCCCCCCCE.", "..EEEEEEEE..",
   ]);
-  // ── Los brazos enrollados: el rollo de arriba con su espiral en la cara, y el brazo.
+  // ── Los brazos enrollados: el rollo de arriba con su espiral en la cara, y el brazo. (Fase 103: a la altura del
+  // codo de quien se sienta —6 cuadritos arriba del cojín—, para que de veras pueda recargar el brazo.)
   for (const [x0, izq] of [[0, true], [47, false]]) {
-    for (let y = 6; y <= 25; y++) for (let x = x0; x <= x0 + 8; x++) {
-      const dx = x + 0.5 - (x0 + 4.5), r = Math.hypot(dx, y + 0.5 - 9.5);
-      if (y < 10 && r > 4.6) continue;
+    for (let y = BRAZO; y <= 25; y++) for (let x = x0; x <= x0 + 8; x++) {
+      const dx = x + 0.5 - (x0 + 4.5), r = Math.hypot(dx, y + 0.5 - (BRAZO + 3.5));
+      if (y < BRAZO + 4 && r > 4.6) continue;
       const luz = izq ? dx < -2.4 : dx < -3.2, sombra = izq ? dx > 3.2 : dx > 2.4;
-      L.pon(x, y, y <= 6 ? "{" : y === 7 && Math.abs(dx) < 3 ? "{" : luz ? "]" : sombra ? ")" : "[");
+      L.pon(x, y, y <= BRAZO ? "{" : y === BRAZO + 1 && Math.abs(dx) < 3 ? "{" : luz ? "]" : sombra ? ")" : "[");
     }
     // La cara del rollo: un remolino (aro en sombra, su luz y el centro hundido).
-    const cx = x0 + 4.5, cy = 9.5;
-    for (let y = 6; y <= 13; y++) for (let x = x0; x <= x0 + 8; x++) {
+    const cx = x0 + 4.5, cy = BRAZO + 3.5;
+    for (let y = BRAZO; y <= BRAZO + 7; y++) for (let x = x0; x <= x0 + 8; x++) {
       const r = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
       if (r > 3.6) continue;
       L.pon(x, y, r > 2.9 ? ")" : r < 1.1 ? "(" : x + 0.5 < cx && y + 0.5 < cy ? "{" : r < 2 ? ")" : "]");
     }
     // La costura de la orilla del brazo y su pliegue de abajo.
-    for (let y = 13; y <= 24; y += 2) L.pon(izq ? x0 + 7 : x0 + 1, y, ")");
+    for (let y = BRAZO + 7; y <= 24; y += 2) L.pon(izq ? x0 + 7 : x0 + 1, y, ")");
     L.caja(x0, 25, x0 + 8, 25, ")");
   }
   // ── La mantita tejida sobre el brazo derecho (rosita con rayas, puntos de tejido y flecos).
-  for (let y = 5; y <= 20; y++) for (let x = 46; x <= 53; x++) {
-    if (y < 7 && (x < 47 || x > 52)) continue;
-    const k = (y - 5) % 6;
+  for (let y = BRAZO; y <= BRAZO + 13; y++) for (let x = 46; x <= 53; x++) {
+    if (y < BRAZO + 2 && (x < 47 || x > 52)) continue;
+    const k = (y - BRAZO) % 6;
     L.pon(x, y, x === 53 ? "H" : k === 0 ? "J" : k === 3 ? "C" : x === 46 ? "J" : k === 4 && x % 2 ? "H" : "I");
   }
-  for (const x of [47, 49, 51, 53]) { L.pon(x, 21, "J"); L.pon(x, 22, "I"); }
+  for (const x of [47, 49, 51, 53]) { L.pon(x, BRAZO + 14, "J"); L.pon(x, BRAZO + 15, "I"); }
   // ── Los cojines del asiento: su tapa con brillo, su ribete y su cara de enfrente.
   for (const [x0, x1] of [[9, 27], [28, 46]]) {
     L.caja(x0 + 1, 15, x1 - 1, 15, "{");
@@ -84,7 +86,47 @@ function sillonGrande() {
   return L.filas();
 }
 
+/* ── (Fase 103) Su volumen, dibujado a mano (como los de vistas.js): de lado, los brazos van de enfrente hasta atrás
+   (y tapan la cadera y los muslos de quien está sentado), el cojín del asiento ocupa lo de enfrente y el respaldo
+   —sus cojines y el marco— lo de atrás. Renglones: los mismos de su dibujo de frente; z de 0 (enfrente) a 23. ── */
+const ASIENTO = 15, RES = 13, MARCO = 17, D = 24;
+function abajo(v, z) {
+  if (v >= 28) return z === 1 || z === 2 || z === 21 || z === 22 ? (v === 28 ? "d" : v === 29 ? "c" : "b") : null;
+  if (v >= 22) return v === 22 ? "]" : v >= 26 ? ")" : "[";
+  return undefined;
+}
+function respaldoDe(v, z) {
+  if (v >= 3 && z >= RES && z < MARCO) return v === 3 ? "{" : v === 4 ? "]" : z === RES ? "]" : "[";
+  if (z < MARCO) return null;
+  if (v === 1) return z > MARCO && z < D - 1 ? "]" : null;
+  if (v === 2) return "{";
+  return z === D - 1 ? ")" : "[";
+}
+const VISTAS_SOFA = {
+  D, brazos: 9,
+  lado(v, z) {
+    const a = abajo(v, z); if (a !== undefined) return a;
+    if (v >= BRAZO) {
+      if (v === BRAZO) return z >= 1 && z <= D - 2 ? "{" : null;
+      return v === BRAZO + 1 ? "]" : z === D - 1 ? ")" : "[";
+    }
+    return v >= 1 ? respaldoDe(v, z) : null;
+  },
+  centro(v, z) {
+    const a = abajo(v, z); if (a !== undefined) return a;
+    if (v >= ASIENTO && z < RES) return v === ASIENTO ? (z ? "{" : null) : v === ASIENTO + 1 ? "]" : v >= 20 ? ")" : "[";
+    return v >= 1 ? respaldoDe(v, z) : null;
+  },
+  atras(u, v) {
+    if (v >= 28) return null;
+    if (v >= 22) return v === 22 ? "]" : v >= 26 ? ")" : "[";
+    if ((u < 9 || u >= 47) && v >= BRAZO) return v <= BRAZO + 1 ? "]" : "[";
+    if (v <= 2) return "]";
+    return u === 27 || u === 28 ? ")" : v >= 20 ? ")" : "[";
+  },
+};
+
 /** Los redibujos (se aplican sobre el catálogo en index.js; lo que hace cada cosa se queda igual). */
 export const MUEBLES102 = {
-  sofa: () => pix({ filas: sillonGrande(), hondo: 96 }),
+  sofa: () => ({ ...pix({ filas: sillonGrande(), hondo: 96 }), vistas: VISTAS_SOFA }),
 };
