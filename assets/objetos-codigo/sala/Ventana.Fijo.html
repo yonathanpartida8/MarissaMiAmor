@@ -1,0 +1,2402 @@
+```html
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Ventana Acogedora en Pixel Art (184×156) — Día/Noche, Clima y Cortinas</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* Reset y bloqueo de scroll para vista inmersiva limpia */
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: transparent;
+      font-family: 'Inter', sans-serif;
+    }
+
+    /* Cuadrícula de transparencia opcional en el body */
+    body.checker-bg {
+      background-color: #141219;
+      background-image:
+        linear-gradient(45deg, #1e1a26 25%, transparent 25%),
+        linear-gradient(-45deg, #1e1a26 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #1e1a26 75%),
+        linear-gradient(-45deg, transparent 75%, #1e1a26 75%);
+      background-size: 28px 28px;
+      background-position: 0 0, 0 14px, 14px -14px, -14px 0;
+    }
+
+    /* Renderizado nítido en pixel art sin interpolación borrosa */
+    canvas#windowCanvas {
+      image-rendering: -moz-crisp-edges;
+      image-rendering: -webkit-crisp-edges;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      touch-action: none;
+      cursor: pointer;
+      background: transparent;
+    }
+
+    /* Slider de ciclo continuo 0.00 - 1.00 */
+    input[type="range"].cycle-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 10px;
+      border-radius: 999px;
+      outline: none;
+      cursor: pointer;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+
+    input[type="range"].cycle-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      background: #fde68a;
+      border: 2px solid #2b1e24;
+      box-shadow: 0 0 0 2px rgba(253, 230, 138, 0.35), 0 2px 6px rgba(0, 0, 0, 0.5);
+      cursor: grab;
+      transition: transform 0.12s ease;
+    }
+
+    input[type="range"].cycle-slider::-webkit-slider-thumb:active {
+      cursor: grabbing;
+      transform: scale(1.12);
+    }
+
+    input[type="range"].cycle-slider::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      background: #fde68a;
+      border: 2px solid #2b1e24;
+      box-shadow: 0 0 0 2px rgba(253, 230, 138, 0.35), 0 2px 6px rgba(0, 0, 0, 0.5);
+      cursor: grab;
+    }
+  </style>
+</head>
+<body class="checker-bg flex items-center justify-center relative">
+
+  <!-- Escenario principal sin fondo opaco propio -->
+  <main id="stage" class="w-full h-full flex items-center justify-center p-4 pb-60 sm:pb-52">
+    <canvas id="windowCanvas" width="184" height="156" aria-label="Ventana Acogedora en Pixel Art de 184×156 con Ciclo Día a Noche, Clima, Hojas y Cortinas"></canvas>
+  </main>
+
+  <!-- Botón discreto flotante cuando la UI está oculta -->
+  <button id="showUiBtn"
+    title="Mostrar controles (Tecla H)"
+    class="hidden fixed top-3 right-3 z-40 px-3 py-1.5 rounded-xl bg-stone-900/85 hover:bg-stone-900 text-amber-100 border border-white/15 backdrop-blur-md text-xs font-medium shadow-lg transition">
+    Mostrar UI (H)
+  </button>
+
+  <!-- Barra superior minimalista -->
+  <header id="topHud" class="fixed top-3 left-3 right-3 z-20 flex items-center justify-between gap-2 pointer-events-none">
+    <div class="pointer-events-auto flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-stone-900/90 border border-white/10 backdrop-blur-md shadow-xl text-stone-100">
+      <span id="phaseDot" class="w-2.5 h-2.5 rounded-full bg-amber-300 shadow-[0_0_8px_rgba(252,211,77,0.85)] transition-colors"></span>
+      <span class="text-xs sm:text-sm font-semibold tracking-tight">Ventana Acogedora</span>
+      <span id="clockBadge" class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-white/10 text-amber-200">06:00 · Amanecer</span>
+      <span id="weatherBadge" class="hidden md:inline-block text-[11px] font-mono px-2 py-0.5 rounded-md bg-sky-500/15 text-sky-200 border border-sky-400/20">☀️ Despejado</span>
+    </div>
+
+    <div class="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
+      <button id="apiModalBtn"
+        title="Ver API window.WindowCycleObject para videojuego o integración"
+        class="px-3 py-2 rounded-xl bg-stone-900/90 hover:bg-stone-800 text-amber-300 border border-amber-400/25 backdrop-blur-md text-xs font-semibold shadow-lg transition flex items-center gap-1.5">
+        <span>{ }</span>
+        <span>API Juego</span>
+      </button>
+
+      <button id="toggleBgBtn"
+        title="Alternar fondo transparente y cuadrícula de prueba"
+        class="px-3 py-2 rounded-xl bg-stone-900/90 hover:bg-stone-800 text-stone-200 border border-white/10 backdrop-blur-md text-xs font-medium shadow-lg transition">
+        Fondo: Cuadrícula
+      </button>
+
+      <button id="hideUiBtn"
+        title="Ocultar toda la interfaz (Tecla H)"
+        class="px-3 py-2 rounded-xl bg-stone-900/90 hover:bg-stone-800 text-stone-200 border border-white/10 backdrop-blur-md text-xs font-medium shadow-lg transition">
+        Ocultar UI
+      </button>
+    </div>
+  </header>
+
+  <!-- Notificación flotante (Toast) -->
+  <div id="toastMsg"
+    class="pointer-events-none fixed top-16 left-1/2 -translate-x-1/2 z-30 opacity-0 transition-opacity duration-200 px-3.5 py-1.5 rounded-xl bg-stone-900/95 text-amber-100 border border-white/15 text-xs font-medium shadow-xl">
+  </div>
+
+  <!-- Modal de API de Integración (window.WindowCycleObject) -->
+  <div id="apiModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="w-full max-w-2xl rounded-2xl bg-stone-900 border border-white/15 shadow-2xl overflow-hidden text-stone-100">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-white/10 bg-stone-950/70">
+        <div class="flex items-center gap-2">
+          <span class="text-amber-400 font-mono font-bold text-sm">{ }</span>
+          <h2 class="text-sm font-semibold">API del Objeto <code class="text-amber-300">window.WindowCycleObject</code></h2>
+        </div>
+        <button id="closeApiModalBtn" class="px-2.5 py-1 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-300 text-xs font-medium">
+          Cerrar
+        </button>
+      </div>
+
+      <div class="p-5 space-y-3 text-xs text-stone-300 max-h-[75vh] overflow-y-auto">
+        <p class="leading-relaxed text-stone-400">
+          La ventana acogedora en pixel art (<code class="text-stone-200">184×156</code> px) está encapsulada en <code class="text-stone-200">PixelDayNightWindow</code> y expuesta en <code class="text-amber-300">window.WindowCycleObject</code>. Controla tiempo, fases, clima (<code class="text-stone-200">clear</code>, <code class="text-stone-200">rain</code>, <code class="text-stone-200">storm</code>, <code class="text-stone-200">thunderstorm</code>), rayos, hojas de ventana, cortinas hasta cerrar del todo, velita, sonido y exportación.
+        </p>
+
+        <div class="relative">
+          <button id="copyApiCodeBtn"
+            class="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 text-[11px] font-bold shadow transition active:scale-95">
+            Copiar código
+          </button>
+          <pre id="apiSnippetBox" class="p-4 rounded-xl bg-stone-950 border border-white/10 font-mono text-[11px] text-amber-200 overflow-x-auto select-all">// 1. Tiempo y ciclo día -&gt; noche (0.0 a 1.0)
+window.WindowCycleObject.setTime(0.73);
+const t = window.WindowCycleObject.getTime();
+window.WindowCycleObject.setPhase('atardecer'); // 'amanecer' | 'dia' | 'atardecer' | 'anochecer' | 'noche'
+window.WindowCycleObject.play();
+window.WindowCycleObject.pause();
+window.WindowCycleObject.togglePlay();
+window.WindowCycleObject.setSpeed(0.045);
+
+// 2. Clima dinámico y rayos ('clear' | 'rain' | 'storm' | 'thunderstorm')
+window.WindowCycleObject.setWeather('thunderstorm');
+window.WindowCycleObject.triggerLightning(1.0); // Rayo inmediato + trueno retardado
+
+// 3. Hojas de ventana (true abierta / false cerrada) y cortinas (0.0 abiertas .. 1.0 cerradas)
+window.WindowCycleObject.setWindowOpen(false);
+window.WindowCycleObject.setCurtainsClosed(1.0);
+
+// 4. Sonido, transparencia, exportación y render en juego
+window.WindowCycleObject.setSoundEnabled(true);
+window.WindowCycleObject.setTransparentBackground(true);
+window.WindowCycleObject.exportPNG(4);
+const state = window.WindowCycleObject.getState();
+
+function gameLoop(ctx) {
+  window.WindowCycleObject.update(1 / 60);
+  window.WindowCycleObject.drawToContext(ctx, 140, 80, 3);
+}
+
+// 5. Modo embebido limpio: ?ui=0&amp;embed=1&amp;weather=thunderstorm&amp;time=0.88</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Panel Inferior Compacto para Tiempo, Clima, Ventana y Cortinas -->
+  <aside id="controlPanel"
+    class="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 w-[96vw] max-w-6xl rounded-2xl bg-stone-900/92 border border-white/10 backdrop-blur-xl shadow-2xl p-2.5 sm:p-3 text-stone-100 transition-all duration-300">
+
+    <div class="flex flex-col gap-2">
+      <!-- Fila 1: Reproducir/Pausar + Slider continuo 0.00..1.00 + Vela y Audio -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-1.5 border-b border-white/10">
+        <div class="flex items-center gap-1.5">
+          <button id="playPauseBtn"
+            class="px-3 py-1 rounded-xl bg-amber-400 hover:bg-amber-300 text-stone-950 font-bold border border-amber-200 text-xs transition active:scale-95 flex items-center gap-1 shrink-0">
+            <span id="playPauseIcon">▶</span>
+            <span id="playPauseLabel">Reproducir</span>
+          </button>
+
+          <button id="speedBtn" title="Cambiar velocidad del ciclo automático"
+            class="px-2 py-1 rounded-xl bg-stone-800 hover:bg-stone-700 text-amber-200 border border-white/10 text-xs font-mono font-semibold transition active:scale-95 shrink-0">
+            1×
+          </button>
+        </div>
+
+        <div class="flex-1 flex items-center gap-2">
+          <span id="timeValLabel" class="text-[11px] font-mono text-amber-300 w-10 text-right shrink-0">0.25</span>
+          <input id="timeSlider" type="range" min="0" max="1" step="0.001" value="0.25"
+            aria-label="Progreso del ciclo día a noche"
+            class="cycle-slider flex-1"
+            style="background: linear-gradient(90deg, #121738 0%, #24346b 16%, #f4978e 25%, #f9c784 31%, #5ab2e8 50%, #f4a261 70%, #e76f51 76%, #3d2c63 83%, #111636 100%);" />
+          <span id="phaseNameLabel" class="text-[11px] font-semibold text-stone-200 w-24 shrink-0">Amanecer</span>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="candleBtn" title="Encender o apagar la velita del alféizar"
+            class="px-2.5 py-1 rounded-xl bg-stone-800 hover:bg-stone-700 text-amber-200 border border-amber-400/25 text-xs font-semibold transition active:scale-95">
+            🕯️ <span id="candleLabel">Vela: ON</span>
+          </button>
+
+          <button id="muteBtn" title="Activar o silenciar audio ambiental y truenos"
+            class="px-2.5 py-1 rounded-xl bg-stone-800 hover:bg-stone-700 text-emerald-300 border border-emerald-500/30 text-xs font-semibold transition active:scale-95 flex items-center gap-1">
+            <span id="muteIcon">🔊</span>
+            <span id="muteLabel">Audio</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Fila 2: Estados Climáticos + Rayo + Hojas + Cortinas -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-white/10">
+        <!-- Clima -->
+        <div class="flex items-center gap-1 flex-wrap">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-stone-400 mr-0.5">Clima:</span>
+          <button data-weather="clear" class="weather-btn px-2 py-1 rounded-xl bg-amber-400 text-stone-950 font-bold border border-amber-200 text-[11px] transition active:scale-95">☀️ Despejado</button>
+          <button data-weather="rain" class="weather-btn px-2 py-1 rounded-xl bg-stone-800 hover:bg-stone-700 text-sky-200 border border-white/10 text-[11px] font-medium transition active:scale-95">🌧️ Lluvia</button>
+          <button data-weather="storm" class="weather-btn px-2 py-1 rounded-xl bg-stone-800 hover:bg-stone-700 text-indigo-200 border border-white/10 text-[11px] font-medium transition active:scale-95">⛈️ Tormenta</button>
+          <button data-weather="thunderstorm" class="weather-btn px-2 py-1 rounded-xl bg-stone-800 hover:bg-stone-700 text-purple-200 border border-white/10 text-[11px] font-medium transition active:scale-95">⚡ Eléctrica</button>
+          <button id="lightningBtn" title="Disparar rayo y trueno ahora (Tecla L)"
+            class="px-2 py-1 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/35 text-[11px] font-bold transition active:scale-95">
+            ⚡ Rayo
+          </button>
+        </div>
+
+        <!-- Hojas de ventana y cortinas (con control deslizante de cierre 0..1) -->
+        <div class="flex items-center gap-2 flex-wrap">
+          <button id="windowCycleBtn" title="Alternar hojas de ventana: Abiertas / Entreabiertas / Cerradas"
+            class="px-2.5 py-1 rounded-xl bg-stone-800 hover:bg-stone-700 text-sky-200 border border-sky-400/25 text-[11px] font-semibold transition active:scale-95">
+            🪟 <span id="windowStateLabel">Hojas: Abiertas</span>
+          </button>
+
+          <div class="flex items-center gap-1.5 px-2 py-1 rounded-xl bg-stone-800/90 border border-rose-400/25">
+            <button id="curtainsCycleBtn" title="Alternar cortinas: Abiertas / Entrecerradas / Cerradas"
+              class="text-rose-200 hover:text-rose-100 text-[11px] font-semibold transition active:scale-95">
+              Cortinas: <span id="curtainsStateLabel">Abiertas</span>
+            </button>
+            <input id="curtainSlider" type="range" min="0" max="1" step="0.01" value="0"
+              title="Cierre de cortinas (0 = abiertas, 1 = cerradas del todo)"
+              aria-label="Cierre de cortinas"
+              class="w-16 h-1.5 accent-rose-400 cursor-pointer" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Fila 3: Fases rápidas + Exportación PNG y Sprite Sheet -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-1 flex-wrap">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-stone-400 mr-0.5">Hora:</span>
+          <button data-phase="amanecer" class="phase-btn px-2 py-1 rounded-xl bg-stone-800 hover:bg-stone-700 text-amber-200 border border-white/10 text-[11px] font-medium transition active:scale-95">🌅 Amanecer</button>
+          <button data-phase="dia" class="phase-btn px-2 py-1 rounded-xl bg-stone-800 hover:bg-stone-700 text-sky-200 border border-white/10 text-[11px] font-medium transition active:scale-95">☀️ Día</button>
+          <button data-phase="atardecer" class="phase-btn px-2 py-1 rounded-xl bg-stone-800 hover:bg-stone-700 text-orange-200 border border-white/10 text-[11px] font-medium transition active:scale-95">🌇 Atardecer</button>
+          <button data-phase="anochecer" class="phase-btn px-2 py-1 rounded-xl bg-stone-800 hover:bg-stone-700 text-purple-200 border border-white/10 text-[11px] font-medium transition active:scale-95">🌆 Anochecer</button>
+          <button data-phase="noche" class="phase-btn px-2 py-1 rounded-xl bg-stone-800 hover:bg-stone-700 text-indigo-200 border border-white/10 text-[11px] font-medium transition active:scale-95">🌙 Noche</button>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <button id="exportSheetBtn" title="Descargar Sprite Sheet de estados climáticos/cortinas en PNG transparente"
+            class="px-2.5 py-1 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-semibold shadow-lg shadow-indigo-950/50 transition active:scale-95">
+            Sprite Sheet
+          </button>
+          <button id="export1xBtn" title="Descargar PNG transparente 1× (184×156)"
+            class="px-2.5 py-1 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-200 border border-white/10 text-[11px] font-semibold transition active:scale-95">
+            PNG 1×
+          </button>
+          <button id="export4xBtn" title="Descargar PNG transparente 4× (736×624)"
+            class="px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold shadow-lg shadow-emerald-950/50 flex items-center gap-1 transition active:scale-95">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span>PNG 4×</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Pie de ayuda compacto -->
+      <div class="text-[11px] text-stone-400 flex items-center justify-between">
+        <span>💡 Clic en <strong class="text-stone-200">cortinas</strong> alterna cierre · Clic en <strong class="text-stone-200">hojas/cristal</strong> alterna hojas · Clic en <strong class="text-stone-200">alféizar</strong> alterna vela · <kbd class="px-1 py-0.5 rounded bg-stone-800 text-stone-200 font-mono">L</kbd> rayo · <kbd class="px-1 py-0.5 rounded bg-stone-800 text-stone-200 font-mono">H</kbd> oculta UI.</span>
+        <span class="hidden sm:inline font-mono text-stone-500">184×156 px · RGBA32</span>
+      </div>
+    </div>
+  </aside>
+
+  <script>
+    /**
+     * =========================================================================
+     * VENTANA DE ESTILO ACOGEDOR EN PIXEL ART — DÍA/NOCHE, CLIMA Y CORTINAS
+     * =========================================================================
+     * Resolución nativa: 184×156 px en buffer RGBA32 ('Uint32Array') 100%
+     * transparente con 'imageSmoothingEnabled = false', dithering 2x2 y 4x4,
+     * iluminación dinámica de relámpagos, lluvia exterior y condensación en
+     * cristales, hojas de ventana abatibles con pestillo, cortinas de tela con
+     * pliegues y física suave hasta cerrar del todo, y audio Web Audio API.
+     */
+
+    const PHASE_PRESETS = {
+      amanecer:  { time: 0.25, label: 'Amanecer' },
+      dia:       { time: 0.50, label: 'Día' },
+      atardecer: { time: 0.73, label: 'Atardecer' },
+      anochecer: { time: 0.82, label: 'Anochecer' },
+      noche:     { time: 0.94, label: 'Noche' }
+    };
+
+    const WEATHER_MODES = ['clear', 'rain', 'storm', 'thunderstorm'];
+    const WEATHER_META = {
+      clear:        { icon: '☀️', label: 'Despejado' },
+      rain:         { icon: '🌧️', label: 'Lluvia' },
+      storm:        { icon: '⛈️', label: 'Tormenta' },
+      thunderstorm: { icon: '⚡', label: 'Tormenta eléctrica' }
+    };
+
+    const BAYER_2X2 = [
+      [0, 2],
+      [3, 1]
+    ];
+
+    const BAYER_4X4 = [
+      [ 0,  8,  2, 10],
+      [12,  4, 14,  6],
+      [ 3, 11,  1,  9],
+      [15,  7, 13,  5]
+    ];
+
+    function packColor(r, g, b, a = 255) {
+      return (
+        ((Math.max(0, Math.min(255, Math.round(a))) & 255) << 24) |
+        ((Math.max(0, Math.min(255, Math.round(b))) & 255) << 16) |
+        ((Math.max(0, Math.min(255, Math.round(g))) & 255) << 8) |
+        (Math.max(0, Math.min(255, Math.round(r))) & 255)
+      );
+    }
+
+    function lerp(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    function clamp01(v) {
+      return Math.max(0, Math.min(1, v));
+    }
+
+    function smoothstep(edge0, edge1, x) {
+      const t = clamp01((x - edge0) / Math.max(1e-6, edge1 - edge0));
+      return t * t * (3 - 2 * t);
+    }
+
+    function lerpRgb(c1, c2, t) {
+      const k = clamp01(t);
+      return {
+        r: lerp(c1.r, c2.r, k),
+        g: lerp(c1.g, c2.g, k),
+        b: lerp(c1.b, c2.b, k)
+      };
+    }
+
+    function mixPacked(colA, colB, t, alphaOverride = null) {
+      const k = clamp01(t);
+      const rA = colA & 255, gA = (colA >>> 8) & 255, bA = (colA >>> 16) & 255, aA = (colA >>> 24) & 255;
+      const rB = colB & 255, gB = (colB >>> 8) & 255, bB = (colB >>> 16) & 255, aB = (colB >>> 24) & 255;
+      const a = alphaOverride !== null ? alphaOverride : lerp(aA, aB, k);
+      return packColor(lerp(rA, rB, k), lerp(gA, gB, k), lerp(bA, bB, k), a);
+    }
+
+    const SKY_KEYFRAMES = [
+      {
+        t: 0.00,
+        zenith:  { r: 15,  g: 21,  b: 52 },
+        mid:     { r: 27,  g: 39,  b: 84 },
+        horizon: { r: 50,  g: 66,  b: 114 },
+        cloud:   { r: 64,  g: 82,  b: 130 },
+        hillFar: { r: 21,  g: 31,  b: 62 },
+        hillNear:{ r: 14,  g: 21,  b: 44 }
+      },
+      {
+        t: 0.20,
+        zenith:  { r: 34,  g: 46,  b: 98 },
+        mid:     { r: 112, g: 82,  b: 128 },
+        horizon: { r: 238, g: 132, b: 118 },
+        cloud:   { r: 252, g: 176, b: 148 },
+        hillFar: { r: 62,  g: 56,  b: 94 },
+        hillNear:{ r: 38,  g: 36,  b: 66 }
+      },
+      {
+        t: 0.27,
+        zenith:  { r: 78,  g: 134, b: 204 },
+        mid:     { r: 168, g: 196, b: 224 },
+        horizon: { r: 252, g: 206, b: 148 },
+        cloud:   { r: 255, g: 236, b: 196 },
+        hillFar: { r: 102, g: 132, b: 152 },
+        hillNear:{ r: 68,  g: 104, b: 108 }
+      },
+      {
+        t: 0.50,
+        zenith:  { r: 72,  g: 160, b: 232 },
+        mid:     { r: 134, g: 202, b: 244 },
+        horizon: { r: 204, g: 236, b: 250 },
+        cloud:   { r: 255, g: 252, b: 246 },
+        hillFar: { r: 110, g: 172, b: 144 },
+        hillNear:{ r: 76,  g: 142, b: 94 }
+      },
+      {
+        t: 0.70,
+        zenith:  { r: 72,  g: 124, b: 196 },
+        mid:     { r: 214, g: 138, b: 112 },
+        horizon: { r: 248, g: 178, b: 102 },
+        cloud:   { r: 255, g: 204, b: 146 },
+        hillFar: { r: 96,  g: 108, b: 136 },
+        hillNear:{ r: 62,  g: 84,  b: 88 }
+      },
+      {
+        t: 0.76,
+        zenith:  { r: 44,  g: 46,  b: 98 },
+        mid:     { r: 148, g: 76,  b: 116 },
+        horizon: { r: 236, g: 116, b: 92 },
+        cloud:   { r: 232, g: 128, b: 124 },
+        hillFar: { r: 54,  g: 48,  b: 86 },
+        hillNear:{ r: 34,  g: 34,  b: 60 }
+      },
+      {
+        t: 0.85,
+        zenith:  { r: 18,  g: 24,  b: 58 },
+        mid:     { r: 34,  g: 44,  b: 92 },
+        horizon: { r: 68,  g: 74,  b: 124 },
+        cloud:   { r: 84,  g: 92,  b: 142 },
+        hillFar: { r: 26,  g: 36,  b: 68 },
+        hillNear:{ r: 16,  g: 24,  b: 48 }
+      },
+      {
+        t: 1.00,
+        zenith:  { r: 15,  g: 21,  b: 52 },
+        mid:     { r: 27,  g: 39,  b: 84 },
+        horizon: { r: 50,  g: 66,  b: 114 },
+        cloud:   { r: 64,  g: 82,  b: 130 },
+        hillFar: { r: 21,  g: 31,  b: 62 },
+        hillNear:{ r: 14,  g: 21,  b: 44 }
+      }
+    ];
+
+    function sampleSkyPalette(t) {
+      const wrapped = ((t % 1) + 1) % 1;
+      let k0 = SKY_KEYFRAMES[0];
+      let k1 = SKY_KEYFRAMES[SKY_KEYFRAMES.length - 1];
+      for (let i = 0; i < SKY_KEYFRAMES.length - 1; i++) {
+        if (wrapped >= SKY_KEYFRAMES[i].t && wrapped <= SKY_KEYFRAMES[i + 1].t) {
+          k0 = SKY_KEYFRAMES[i];
+          k1 = SKY_KEYFRAMES[i + 1];
+          break;
+        }
+      }
+      const span = Math.max(1e-6, k1.t - k0.t);
+      const localT = smoothstep(0, 1, (wrapped - k0.t) / span);
+
+      return {
+        zenith:   lerpRgb(k0.zenith, k1.zenith, localT),
+        mid:      lerpRgb(k0.mid, k1.mid, localT),
+        horizon:  lerpRgb(k0.horizon, k1.horizon, localT),
+        cloud:    lerpRgb(k0.cloud, k1.cloud, localT),
+        hillFar:  lerpRgb(k0.hillFar, k1.hillFar, localT),
+        hillNear: lerpRgb(k0.hillNear, k1.hillNear, localT)
+      };
+    }
+
+    function getPhaseInfo(t) {
+      const w = ((t % 1) + 1) % 1;
+      if (w >= 0.18 && w < 0.34) return { key: 'amanecer', label: 'Amanecer', dot: '#fda4af' };
+      if (w >= 0.34 && w < 0.65) return { key: 'dia', label: 'Día', dot: '#7dd3fc' };
+      if (w >= 0.65 && w < 0.79) return { key: 'atardecer', label: 'Atardecer', dot: '#fb923c' };
+      if (w >= 0.79 && w < 0.87) return { key: 'anochecer', label: 'Anochecer', dot: '#c084fc' };
+      return { key: 'noche', label: 'Noche', dot: '#818cf8' };
+    }
+
+    function formatClock(t) {
+      const w = ((t % 1) + 1) % 1;
+      const totalMinutes = Math.floor(w * 24 * 60) % (24 * 60);
+      const hh = String(Math.floor(totalMinutes / 60)).padStart(2, '0');
+      const mm = String(totalMinutes % 60).padStart(2, '0');
+      return `${hh}:${mm}`;
+    }
+
+    // =========================================================================
+    // MOTOR DE AUDIO AMBIENTAL Y EFECTOS CON WEB AUDIO API
+    // =========================================================================
+
+    class WindowWeatherAudio {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.masterGain = null;
+        this.rainGain = null;
+        this.windGain = null;
+        this.windFilter = null;
+        this.noiseBuffer = null;
+        this.lastChirpTime = 0;
+        this.lastCricketTime = 0;
+        this.lastCrackleTime = 0;
+        this.pendingThunders = [];
+      }
+
+      _ensureContext() {
+        if (this.muted) return null;
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return null;
+          this.ctx = new AudioCtx();
+
+          this.masterGain = this.ctx.createGain();
+          this.masterGain.gain.value = 0.65;
+          this.masterGain.connect(this.ctx.destination);
+
+          // Buffer de ruido rosa/marrón de 3 segundos para lluvia, viento y truenos
+          const len = this.ctx.sampleRate * 3;
+          this.noiseBuffer = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+          const data = this.noiseBuffer.getChannelData(0);
+          let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+          for (let i = 0; i < len; i++) {
+            const white = Math.random() * 2 - 1;
+            b0 = 0.99886 * b0 + white * 0.0555179;
+            b1 = 0.99332 * b1 + white * 0.0750759;
+            b2 = 0.96900 * b2 + white * 0.1538520;
+            b3 = 0.86650 * b3 + white * 0.3104856;
+            b4 = 0.55000 * b4 + white * 0.5329522;
+            b5 = -0.7616 * b5 - white * 0.0168980;
+            data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.04;
+            b6 = white * 0.115926;
+          }
+
+          // Capa continua de lluvia
+          const rainSrc = this.ctx.createBufferSource();
+          rainSrc.buffer = this.noiseBuffer;
+          rainSrc.loop = true;
+          const rainFilter = this.ctx.createBiquadFilter();
+          rainFilter.type = 'bandpass';
+          rainFilter.frequency.value = 1350;
+          rainFilter.Q.value = 0.75;
+          this.rainGain = this.ctx.createGain();
+          this.rainGain.gain.value = 0.0001;
+          rainSrc.connect(rainFilter);
+          rainFilter.connect(this.rainGain);
+          this.rainGain.connect(this.masterGain);
+          rainSrc.start();
+
+          // Capa continua de viento
+          const windSrc = this.ctx.createBufferSource();
+          windSrc.buffer = this.noiseBuffer;
+          windSrc.loop = true;
+          this.windFilter = this.ctx.createBiquadFilter();
+          this.windFilter.type = 'lowpass';
+          this.windFilter.frequency.value = 280;
+          this.windGain = this.ctx.createGain();
+          this.windGain.gain.value = 0.0001;
+          windSrc.connect(this.windFilter);
+          this.windFilter.connect(this.windGain);
+          this.windGain.connect(this.masterGain);
+          windSrc.start();
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        return this.ctx;
+      }
+
+      setSoundEnabled(enabled) {
+        this.setMuted(!Boolean(enabled));
+        return this;
+      }
+
+      setMuted(m) {
+        this.muted = Boolean(m);
+        if (!this.muted) {
+          this._ensureContext();
+        }
+        if (this.masterGain && this.ctx) {
+          this.masterGain.gain.setTargetAtTime(this.muted ? 0.0001 : 0.65, this.ctx.currentTime, 0.06);
+        }
+      }
+
+      scheduleThunder(intensity = 1.0, delaySeconds = 0.45) {
+        if (this.muted) return;
+        this.pendingThunders.push({
+          timer: Math.max(0.05, delaySeconds),
+          intensity: Math.max(0.3, Math.min(1.4, intensity))
+        });
+      }
+
+      _playThunderNow(intensity = 1.0) {
+        const ctx = this._ensureContext();
+        if (!ctx || !this.noiseBuffer) return;
+        const now = ctx.currentTime;
+        const dur = 1.35 + intensity * 0.55;
+
+        const src = ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        src.loop = true;
+
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(360 * intensity, now);
+        lp.frequency.exponentialRampToValueAtTime(68, now + dur);
+
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.55 * intensity, now + 0.05);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+
+        src.connect(lp);
+        lp.connect(gain);
+        gain.connect(this.masterGain);
+        src.start(now);
+        src.stop(now + dur + 0.05);
+
+        const sub = ctx.createOscillator();
+        const subGain = ctx.createGain();
+        sub.type = 'sine';
+        sub.frequency.setValueAtTime(76, now);
+        sub.frequency.exponentialRampToValueAtTime(32, now + 0.85);
+        subGain.gain.setValueAtTime(0.28 * intensity, now);
+        subGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.9);
+        sub.connect(subGain);
+        subGain.connect(this.masterGain);
+        sub.start(now);
+        sub.stop(now + 0.92);
+      }
+
+      playMechanicalClick(pitch = 520, opening = true) {
+        const ctx = this._ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(opening ? pitch * 0.85 : pitch * 1.15, now);
+        osc.frequency.exponentialRampToValueAtTime(opening ? pitch * 1.25 : pitch * 0.65, now + 0.07);
+        gain.gain.setValueAtTime(0.11, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+        osc.start(now);
+        osc.stop(now + 0.08);
+      }
+
+      playCurtainRustle(closing = true) {
+        const ctx = this._ensureContext();
+        if (!ctx || !this.noiseBuffer) return;
+        const now = ctx.currentTime;
+        const dur = 0.22;
+        const src = ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(closing ? 680 : 920, now);
+        bp.frequency.exponentialRampToValueAtTime(closing ? 920 : 620, now + dur);
+        bp.Q.value = 1.1;
+
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.26, now + 0.04);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+        src.connect(bp);
+        bp.connect(gain);
+        gain.connect(this.masterGain);
+        src.start(now);
+        src.stop(now + dur + 0.02);
+      }
+
+      playChimePulse(isNight = false) {
+        const ctx = this._ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const notes = isNight ? [523.25, 659.25, 783.99] : [587.33, 783.99, 987.77];
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.055);
+          gain.gain.setValueAtTime(0.07, now + idx * 0.055);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.055 + 0.24);
+          osc.connect(gain);
+          gain.connect(this.masterGain);
+          osc.start(now + idx * 0.055);
+          osc.stop(now + idx * 0.055 + 0.25);
+        });
+      }
+
+      playCandleToggle(lit = true) {
+        const ctx = this._ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(lit ? 420 : 620, now);
+        osc.frequency.exponentialRampToValueAtTime(lit ? 760 : 280, now + 0.08);
+        gain.gain.setValueAtTime(0.09, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+        osc.start(now);
+        osc.stop(now + 0.095);
+      }
+
+      update(dt, simTime, weather, daylightFactor, nightFactor, windowOpenness, curtainOpenness, candleLit = false) {
+        for (let i = this.pendingThunders.length - 1; i >= 0; i--) {
+          this.pendingThunders[i].timer -= dt;
+          if (this.pendingThunders[i].timer <= 0) {
+            const item = this.pendingThunders[i];
+            this.pendingThunders.splice(i, 1);
+            this._playThunderNow(item.intensity);
+          }
+        }
+
+        if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+        const now = this.ctx.currentTime;
+
+        const muffle = lerp(0.32, 1.0, clamp01(windowOpenness * 0.7 + curtainOpenness * 0.3));
+
+        let targetRain = 0.0001;
+        if (weather === 'rain') targetRain = 0.22 * muffle;
+        else if (weather === 'storm') targetRain = 0.42 * muffle;
+        else if (weather === 'thunderstorm') targetRain = 0.48 * muffle;
+
+        let targetWind = 0.0001;
+        let windCutoff = 220;
+        if (weather === 'clear') {
+          targetWind = 0.025 * muffle;
+          windCutoff = 190;
+        } else if (weather === 'rain') {
+          targetWind = 0.09 * muffle;
+          windCutoff = 280;
+        } else if (weather === 'storm' || weather === 'thunderstorm') {
+          const gust = 0.65 + 0.35 * Math.sin(simTime * 1.45);
+          targetWind = 0.28 * gust * muffle;
+          windCutoff = 340 + gust * 220;
+        }
+
+        if (this.rainGain) this.rainGain.gain.setTargetAtTime(targetRain, now, 0.14);
+        if (this.windGain) this.windGain.gain.setTargetAtTime(targetWind, now, 0.14);
+        if (this.windFilter) this.windFilter.frequency.setTargetAtTime(windCutoff, now, 0.14);
+
+        // Chasquido sutil de vela encendida
+        if (candleLit && simTime - this.lastCrackleTime > 2.8) {
+          this.lastCrackleTime = simTime;
+          if (Math.random() < 0.45) {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(1950 + Math.random() * 900, now);
+            gain.gain.setValueAtTime(0.008, now);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.025);
+            osc.connect(gain);
+            gain.connect(this.masterGain);
+            osc.start(now);
+            osc.stop(now + 0.03);
+          }
+        }
+
+        // Pájaros de día despejado o grillos de noche despejada
+        if (weather === 'clear' && daylightFactor > 0.5 && windowOpenness > 0.35 && simTime - this.lastChirpTime > 4.4) {
+          this.lastChirpTime = simTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          const baseF = 1650 + Math.sin(simTime * 3.1) * 180;
+          osc.frequency.setValueAtTime(baseF, now);
+          osc.frequency.exponentialRampToValueAtTime(baseF * 1.28, now + 0.05);
+          osc.frequency.exponentialRampToValueAtTime(baseF * 0.92, now + 0.11);
+          gain.gain.setValueAtTime(0.025 * daylightFactor, now);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+          osc.connect(gain);
+          gain.connect(this.masterGain);
+          osc.start(now);
+          osc.stop(now + 0.13);
+        }
+
+        if (weather === 'clear' && nightFactor > 0.55 && windowOpenness > 0.35 && simTime - this.lastCricketTime > 3.6) {
+          this.lastCricketTime = simTime;
+          for (let i = 0; i < 2; i++) {
+            const t0 = now + i * 0.075;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(2480, t0);
+            gain.gain.setValueAtTime(0.02 * nightFactor, t0);
+            gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.045);
+            osc.connect(gain);
+            gain.connect(this.masterGain);
+            osc.start(t0);
+            osc.stop(t0 + 0.05);
+          }
+        }
+      }
+    }
+
+    // =========================================================================
+    // CLASE PRINCIPAL: PixelDayNightWindow (184×156 px RGBA32)
+    // =========================================================================
+
+    class PixelDayNightWindow {
+      constructor(canvasElement, audioSynth) {
+        this.width = 184;
+        this.height = 156;
+        this.canvas = canvasElement;
+        this.ctx = canvasElement.getContext('2d', { alpha: true });
+        this.ctx.imageSmoothingEnabled = false;
+
+        this.imgData = this.ctx.createImageData(this.width, this.height);
+        this.pixels = new Uint32Array(this.imgData.data.buffer);
+
+        this.audio = audioSynth;
+
+        // Tiempo y reproducción
+        this.timeOfDay = 0.25;
+        this.playing = false;
+        this.speed = 0.045;
+        this.simTime = 0;
+
+        // Clima ('clear' | 'rain' | 'storm' | 'thunderstorm')
+        this.weather = 'clear';
+        this.lightningFlash = 0;
+        this.lightningCooldown = 2.4;
+        this.activeBolt = null;
+
+        // Apertura de ventana (1.0 abierta -> 0.0 cerrada) y cortinas (0.0 abiertas -> 1.0 cerradas del todo)
+        this.windowTarget = 1.0;
+        this.windowOpenness = 1.0;
+        this.windowVel = 0;
+
+        this.curtainClosedTarget = 0.0;
+        this.curtainClosedness = 0.0;
+        this.curtainVel = 0;
+
+        // Elementos del alféizar y apariencia
+        this.transparentBackground = true;
+        this.sillExtras = true;
+        this.candleLit = true;
+        this.pulseBoost = 0;
+
+        // Estrellas, nubes, lluvia, salpicaduras y luciérnagas
+        this.stars = [
+          { x: 40, y: 28, phase: 0.2, big: true },
+          { x: 55, y: 37, phase: 1.4, big: false },
+          { x: 70, y: 26, phase: 2.7, big: true },
+          { x: 86, y: 42, phase: 0.9, big: false },
+          { x: 103, y: 29, phase: 3.5, big: true },
+          { x: 119, y: 36, phase: 1.9, big: false },
+          { x: 135, y: 27, phase: 4.2, big: true },
+          { x: 47, y: 53, phase: 2.1, big: false },
+          { x: 92, y: 51, phase: 0.5, big: false },
+          { x: 127, y: 55, phase: 3.1, big: false },
+          { x: 63, y: 62, phase: 4.8, big: false },
+          { x: 112, y: 64, phase: 1.2, big: false }
+        ];
+
+        this.clouds = [
+          { baseX: 42,  y: 42, w: 28, h: 7, speed: 3.0 },
+          { baseX: 100, y: 34, w: 32, h: 8, speed: 2.1 },
+          { baseX: 76,  y: 54, w: 24, h: 6, speed: 2.6 },
+          { baseX: 130, y: 46, w: 26, h: 7, speed: 2.4 }
+        ];
+
+        this.rainDrops = [];
+        for (let i = 0; i < 74; i++) {
+          this.rainDrops.push({
+            x: 34 + ((i * 23) % 116),
+            y: 24 + ((i * 19) % 88),
+            len: 3 + (i % 3),
+            speedFactor: 0.8 + (i % 5) * 0.12
+          });
+        }
+
+        this.splashes = [];
+
+        this.fireflies = [
+          { x: 50, y: 92, speed: 1.7, ampX: 4, ampY: 2.5, phase: 0.3 },
+          { x: 90, y: 89, speed: 2.1, ampX: 5, ampY: 2.0, phase: 1.8 },
+          { x: 128, y: 93, speed: 1.5, ampX: 4, ampY: 2.2, phase: 3.4 }
+        ];
+
+        this._listeners = new Set();
+      }
+
+      // -----------------------------------------------------------------------
+      // API PÚBLICA EN window.WindowCycleObject
+      // -----------------------------------------------------------------------
+
+      setTime(t) {
+        const num = Number(t);
+        if (!Number.isFinite(num)) return this;
+        this.timeOfDay = ((num % 1) + 1) % 1;
+        this._emitChange('time', { time: this.timeOfDay });
+        return this;
+      }
+
+      getTime() {
+        return this.timeOfDay;
+      }
+
+      setPhase(phaseName) {
+        const key = String(phaseName || '').toLowerCase().trim();
+        const preset = PHASE_PRESETS[key];
+        if (!preset) return this;
+        this.setTime(preset.time);
+        this._emitChange('phase', { phase: key, time: this.timeOfDay });
+        return this;
+      }
+
+      play() {
+        if (!this.playing) {
+          this.playing = true;
+          this._emitChange('play', { playing: true });
+        }
+        return this;
+      }
+
+      pause() {
+        if (this.playing) {
+          this.playing = false;
+          this._emitChange('pause', { playing: false });
+        }
+        return this;
+      }
+
+      togglePlay() {
+        return this.playing ? this.pause() : this.play();
+      }
+
+      setSpeed(s) {
+        const num = Number(s);
+        if (Number.isFinite(num) && num > 0) {
+          this.speed = Math.max(0.005, Math.min(0.6, num));
+          this._emitChange('speed', { speed: this.speed });
+        }
+        return this;
+      }
+
+      setWeather(mode) {
+        const w = String(mode || '').toLowerCase().trim();
+        if (!WEATHER_MODES.includes(w)) return this;
+        this.weather = w;
+        if (w === 'thunderstorm') {
+          this.lightningCooldown = 0.65;
+          this.triggerLightning(0.95);
+        }
+        this._emitChange('weather', { weather: this.weather });
+        return this;
+      }
+
+      getWeather() {
+        return this.weather;
+      }
+
+      triggerLightning(intensity = 1.0) {
+        const k = Math.max(0.4, Math.min(1.4, Number(intensity) || 1.0));
+        this.lightningFlash = Math.min(1.25, 0.92 * k);
+
+        // Generar rayo ramificado en pixel art dentro del cielo visible (x: 34..150, y: 24..92)
+        let bx = Math.round(46 + Math.random() * 92);
+        let by = 24;
+        const points = [{ x: bx, y: by }];
+        const branches = [];
+
+        while (by < 90) {
+          by += 6 + Math.floor(Math.random() * 7);
+          bx += Math.round((Math.random() - 0.5) * 14);
+          bx = Math.max(36, Math.min(148, bx));
+          points.push({ x: bx, y: Math.min(91, by) });
+
+          if (by < 80 && Math.random() < 0.42) {
+            const br = [{ x: bx, y: by }];
+            let sx = bx;
+            let sy = by;
+            const dir = Math.random() < 0.5 ? -1 : 1;
+            for (let s = 0; s < 3; s++) {
+              sy += 5 + Math.floor(Math.random() * 5);
+              sx = Math.max(35, Math.min(149, sx + dir * (3 + Math.floor(Math.random() * 5))));
+              br.push({ x: sx, y: Math.min(91, sy) });
+            }
+            branches.push(br);
+          }
+        }
+
+        this.activeBolt = {
+          points,
+          branches,
+          life: 0.22,
+          maxLife: 0.22
+        };
+
+        // Trueno con retardo realista proporcional a la distancia simulada
+        const delay = 0.28 + Math.random() * 0.65;
+        this.audio.scheduleThunder(k, delay);
+        this._emitChange('lightning', { intensity: k, delay });
+        return this;
+      }
+
+      setWindowOpen(isOpen) {
+        return this.setWindowOpenness(isOpen ? 1.0 : 0.0);
+      }
+
+      setWindowOpenness(val) {
+        const clamped = Math.max(0, Math.min(1, Number(val)));
+        if (!Number.isFinite(clamped)) return this;
+        const opening = clamped > this.windowTarget;
+        this.windowTarget = clamped;
+        this.windowVel += (opening ? 2.4 : -2.4);
+        this.audio.playMechanicalClick(490, opening);
+        this._emitChange('window', { openness: this.windowTarget, open: this.windowTarget > 0.05, closed: this.windowTarget <= 0.05 });
+        return this;
+      }
+
+      setWindowClosed(closed) {
+        return this.setWindowOpenness(closed ? 0.0 : 1.0);
+      }
+
+      getWindowState() {
+        const t = this.windowTarget;
+        const mode = t <= 0.05 ? 'closed' : (t >= 0.85 ? 'open' : 'ajar');
+        return {
+          mode,
+          open: t > 0.05,
+          openness: Number(this.windowOpenness.toFixed(3)),
+          targetOpenness: Number(this.windowTarget.toFixed(3)),
+          closed: t <= 0.05
+        };
+      }
+
+      setCurtainsClosed(closedOrRatio) {
+        const ratio = typeof closedOrRatio === 'boolean'
+          ? (closedOrRatio ? 1.0 : 0.0)
+          : Math.max(0, Math.min(1, Number(closedOrRatio)));
+        if (!Number.isFinite(ratio)) return this;
+        const closing = ratio > this.curtainClosedTarget;
+        this.curtainClosedTarget = ratio;
+        this.curtainVel += (closing ? 2.2 : -2.2);
+        this.audio.playCurtainRustle(closing);
+        this._emitChange('curtains', {
+          closedness: this.curtainClosedTarget,
+          openness: 1 - this.curtainClosedTarget,
+          closed: this.curtainClosedTarget >= 0.95
+        });
+        return this;
+      }
+
+      setCurtainOpenness(val) {
+        const clamped = Math.max(0, Math.min(1, Number(val)));
+        if (!Number.isFinite(clamped)) return this;
+        return this.setCurtainsClosed(1 - clamped);
+      }
+
+      getCurtainsState() {
+        const c = this.curtainClosedTarget;
+        const mode = c >= 0.95 ? 'closed' : (c <= 0.15 ? 'open' : 'half');
+        return {
+          mode,
+          closedness: Number(this.curtainClosedness.toFixed(3)),
+          targetClosedness: Number(c.toFixed(3)),
+          openness: Number((1 - this.curtainClosedness).toFixed(3)),
+          closed: c >= 0.95
+        };
+      }
+
+      setCandleLit(flag) {
+        this.candleLit = Boolean(flag);
+        this.audio.playCandleToggle(this.candleLit);
+        this._emitChange('candle', { lit: this.candleLit });
+        return this;
+      }
+
+      toggleCandle() {
+        return this.setCandleLit(!this.candleLit);
+      }
+
+      setTransparentBackground(flag) {
+        this.transparentBackground = Boolean(flag);
+        this._emitChange('transparentBackground', { value: this.transparentBackground });
+        return this;
+      }
+
+      setSillExtras(flag) {
+        this.sillExtras = Boolean(flag);
+        this._emitChange('sillExtras', { value: this.sillExtras });
+        return this;
+      }
+
+      setSoundEnabled(enabled) {
+        this.audio.setSoundEnabled(Boolean(enabled));
+        this._emitChange('muted', { muted: this.audio.muted });
+        return this;
+      }
+
+      setMuted(flag) {
+        this.audio.setMuted(Boolean(flag));
+        this._emitChange('muted', { muted: this.audio.muted });
+        return this;
+      }
+
+      pulseAmbient() {
+        this.pulseBoost = 1.0;
+        const nightFactor = this._computeNightFactor(this.timeOfDay);
+        this.audio.playChimePulse(nightFactor > 0.5);
+        this._emitChange('pulse', {});
+        return this;
+      }
+
+      drawToContext(targetCtx, destX = 0, destY = 0, scale = 1) {
+        this.render();
+        targetCtx.save();
+        targetCtx.imageSmoothingEnabled = false;
+        targetCtx.drawImage(
+          this.canvas,
+          Math.round(destX),
+          Math.round(destY),
+          Math.round(this.width * scale),
+          Math.round(this.height * scale)
+        );
+        targetCtx.restore();
+      }
+
+      getState() {
+        const info = getPhaseInfo(this.timeOfDay);
+        return {
+          width: this.width,
+          height: this.height,
+          time: Number(this.timeOfDay.toFixed(4)),
+          clock: formatClock(this.timeOfDay),
+          phase: info.key,
+          phaseLabel: info.label,
+          weather: this.weather,
+          window: this.getWindowState(),
+          curtains: this.getCurtainsState(),
+          candleLit: this.candleLit,
+          sillExtras: this.sillExtras,
+          playing: this.playing,
+          speed: this.speed,
+          transparentBackground: this.transparentBackground,
+          soundEnabled: !this.audio.muted,
+          muted: this.audio.muted
+        };
+      }
+
+      exportPNG(scaleFactor = 4) {
+        const sc = Math.max(1, Math.min(8, Math.round(Number(scaleFactor) || 4)));
+        const prevTransparent = this.transparentBackground;
+        this.setTransparentBackground(true);
+        this.render();
+
+        const exp = document.createElement('canvas');
+        exp.width = this.width * sc;
+        exp.height = this.height * sc;
+        const ectx = exp.getContext('2d');
+        ectx.imageSmoothingEnabled = false;
+        ectx.drawImage(this.canvas, 0, 0, exp.width, exp.height);
+
+        this.setTransparentBackground(prevTransparent);
+        this.render();
+
+        const info = getPhaseInfo(this.timeOfDay);
+        const link = document.createElement('a');
+        link.download = `ventana-pixel-art-184x156-${info.key}-${this.weather}-${sc}x.png`;
+        link.href = exp.toDataURL('image/png');
+        link.click();
+        return this;
+      }
+
+      exportSpriteSheet(scaleFactor = 4) {
+        const sc = Math.max(1, Math.min(6, Math.round(Number(scaleFactor) || 4)));
+        const origWeather = this.weather;
+        const origCurtainClosed = this.curtainClosedTarget;
+        const origTransparent = this.transparentBackground;
+
+        const frames = [
+          { weather: 'clear',        closed: 0.0 },
+          { weather: 'rain',         closed: 0.0 },
+          { weather: 'storm',        closed: 0.5 },
+          { weather: 'thunderstorm', closed: 1.0 }
+        ];
+
+        const sheet = document.createElement('canvas');
+        sheet.width = this.width * frames.length * sc;
+        sheet.height = this.height * sc;
+        const sctx = sheet.getContext('2d');
+        sctx.imageSmoothingEnabled = false;
+
+        this.transparentBackground = true;
+        frames.forEach((fr, idx) => {
+          this.weather = fr.weather;
+          this.curtainClosedness = fr.closed;
+          this.curtainClosedTarget = fr.closed;
+          this.render();
+          sctx.drawImage(this.canvas, idx * this.width * sc, 0, this.width * sc, this.height * sc);
+        });
+
+        this.weather = origWeather;
+        this.curtainClosedness = origCurtainClosed;
+        this.curtainClosedTarget = origCurtainClosed;
+        this.transparentBackground = origTransparent;
+        this.render();
+
+        const link = document.createElement('a');
+        link.download = `ventana-pixel-art-184x156-spritesheet-${sc}x.png`;
+        link.href = sheet.toDataURL('image/png');
+        link.click();
+        return this;
+      }
+
+      setUIHidden(hidden) {
+        setUIVisibility(!hidden);
+        return this;
+      }
+
+      onChange(fn) {
+        if (typeof fn === 'function') this._listeners.add(fn);
+        return () => this._listeners.delete(fn);
+      }
+
+      _emitChange(event, payload) {
+        this._listeners.forEach(fn => {
+          try { fn(event, payload, this); } catch (_) {}
+        });
+      }
+
+      // -----------------------------------------------------------------------
+      // PRIMITIVAS DE PÍXELES Y DITHERING
+      // -----------------------------------------------------------------------
+
+      _setPix(x, y, col) {
+        x = Math.round(x);
+        y = Math.round(y);
+        if (x < 0 || x >= this.width || y < 0 || y >= this.height) return;
+        this.pixels[y * this.width + x] = col;
+      }
+
+      _blendPix(x, y, col, alpha) {
+        x = Math.round(x);
+        y = Math.round(y);
+        if (x < 0 || x >= this.width || y < 0 || y >= this.height) return;
+        const a = clamp01(alpha);
+        if (a <= 0.01) return;
+        const idx = y * this.width + x;
+        const dst = this.pixels[idx];
+        const dstA = (dst >>> 24) & 255;
+        if (dstA === 0) {
+          this.pixels[idx] = mixPacked(0, col, a, Math.round(a * 255));
+        } else {
+          this.pixels[idx] = mixPacked(dst, col, a, Math.max(dstA, Math.round(a * 255)));
+        }
+      }
+
+      _fillRect(x, y, w, h, col) {
+        const x0 = Math.max(0, Math.round(x));
+        const y0 = Math.max(0, Math.round(y));
+        const x1 = Math.min(this.width, Math.round(x + w));
+        const y1 = Math.min(this.height, Math.round(y + h));
+        for (let py = y0; py < y1; py++) {
+          const row = py * this.width;
+          for (let px = x0; px < x1; px++) {
+            this.pixels[row + px] = col;
+          }
+        }
+      }
+
+      _drawLinePix(x0, y0, x1, y1, col) {
+        let ix0 = Math.round(x0), iy0 = Math.round(y0);
+        const ix1 = Math.round(x1), iy1 = Math.round(y1);
+        const dx = Math.abs(ix1 - ix0);
+        const dy = Math.abs(iy1 - iy0);
+        const sx = ix0 < ix1 ? 1 : -1;
+        const sy = iy0 < iy1 ? 1 : -1;
+        let err = dx - dy;
+
+        while (true) {
+          this._setPix(ix0, iy0, col);
+          if (ix0 === ix1 && iy0 === iy1) break;
+          const e2 = 2 * err;
+          if (e2 > -dy) { err -= dy; ix0 += sx; }
+          if (e2 < dx) { err += dx; iy0 += sy; }
+        }
+      }
+
+      _computeDaylightFactor(t) {
+        const w = ((t % 1) + 1) % 1;
+        const sunWave = Math.cos((w - 0.5) * Math.PI * 2);
+        return smoothstep(-0.35, 0.55, sunWave);
+      }
+
+      _computeNightFactor(t) {
+        return 1 - this._computeDaylightFactor(t);
+      }
+
+      _computeGoldenFactor(t) {
+        const w = ((t % 1) + 1) % 1;
+        const dawn = Math.exp(-Math.pow((w - 0.24) / 0.065, 2));
+        const dusk = Math.exp(-Math.pow((w - 0.74) / 0.075, 2));
+        return clamp01(dawn + dusk);
+      }
+
+      _getWindStrength() {
+        if (this.weather === 'clear') return 0.22;
+        if (this.weather === 'rain') return 0.52;
+        if (this.weather === 'storm') return 0.92;
+        return 1.15;
+      }
+
+      // -----------------------------------------------------------------------
+      // ACTUALIZACIÓN DE SIMULACIÓN FÍSICA (CLIMA, RAYOS, VENTANA Y CORTINAS)
+      // -----------------------------------------------------------------------
+
+      update(dt = 1 / 60) {
+        const step = Math.min(0.05, Math.max(0.004, dt));
+        this.simTime += step;
+
+        if (this.pulseBoost > 0) {
+          this.pulseBoost = Math.max(0, this.pulseBoost - step * 1.5);
+        }
+
+        if (this.playing) {
+          this.timeOfDay = (this.timeOfDay + this.speed * step) % 1.0;
+          this._emitChange('tick', { time: this.timeOfDay });
+        }
+
+        // Resorte suave para hojas de ventana y cortinas
+        const wForce = (this.windowTarget - this.windowOpenness) * 110 - this.windowVel * 14;
+        this.windowVel += wForce * step;
+        this.windowOpenness = clamp01(this.windowOpenness + this.windowVel * step);
+
+        const cForce = (this.curtainClosedTarget - this.curtainClosedness) * 95 - this.curtainVel * 13;
+        this.curtainVel += cForce * step;
+        this.curtainClosedness = clamp01(this.curtainClosedness + this.curtainVel * step);
+
+        // Relámpagos y rayos en tormenta eléctrica
+        if (this.lightningFlash > 0) {
+          this.lightningFlash = Math.max(0, this.lightningFlash - step * 3.2);
+        }
+        if (this.activeBolt) {
+          this.activeBolt.life -= step;
+          if (this.activeBolt.life <= 0) {
+            this.activeBolt = null;
+          }
+        }
+        if (this.weather === 'thunderstorm') {
+          this.lightningCooldown -= step;
+          if (this.lightningCooldown <= 0) {
+            this.triggerLightning(0.75 + Math.random() * 0.55);
+            this.lightningCooldown = 2.6 + Math.random() * 3.8;
+          }
+        }
+
+        // Lluvia inclinada por el viento y salpicaduras
+        const hasRain = this.weather === 'rain' || this.weather === 'storm' || this.weather === 'thunderstorm';
+        const wind = this._getWindStrength();
+        const tiltVx = (18 + Math.sin(this.simTime * 1.6) * 8) * wind;
+        const vy = this.weather === 'rain' ? 135 : 175;
+
+        if (hasRain) {
+          const activeCount = this.weather === 'rain' ? 36 : 68;
+          for (let i = 0; i < activeCount; i++) {
+            const drop = this.rainDrops[i];
+            drop.x += tiltVx * drop.speedFactor * step;
+            drop.y += vy * drop.speedFactor * step;
+
+            if (drop.y >= 112 || drop.x > 146 || drop.x < 30) {
+              if (drop.y >= 106 && drop.y <= 114 && Math.random() < 0.35) {
+                this.splashes.push({
+                  x: Math.max(35, Math.min(148, Math.round(drop.x))),
+                  y: drop.y >= 111 ? 112 : 108,
+                  life: 0.22,
+                  maxLife: 0.22
+                });
+              }
+              drop.x = 35 + Math.random() * 113;
+              drop.y = 25 + Math.random() * 10;
+            }
+          }
+        }
+
+        for (let i = this.splashes.length - 1; i >= 0; i--) {
+          this.splashes[i].life -= step;
+          if (this.splashes[i].life <= 0) {
+            this.splashes.splice(i, 1);
+          }
+        }
+
+        // En tormenta fuerte con ventana abierta, una ráfaga puede apagar la velita
+        if (this.candleLit && this.windowOpenness > 0.65 && this.curtainClosedness < 0.5) {
+          if ((this.weather === 'storm' || this.weather === 'thunderstorm') && Math.random() < step * 0.22) {
+            this.candleLit = false;
+            this.audio.playCandleToggle(false);
+            this._emitChange('candle', { lit: false, reason: 'wind' });
+          }
+        }
+
+        const dayF = this._computeDaylightFactor(this.timeOfDay);
+        const nightF = this._computeNightFactor(this.timeOfDay);
+        const curtainOpenness = 1 - this.curtainClosedness;
+        this.audio.update(step, this.simTime, this.weather, dayF, nightF, this.windowOpenness, curtainOpenness, this.candleLit);
+      }
+
+      // -----------------------------------------------------------------------
+      // RENDERIZADO EXTERIOR, CLIMA, RAYOS, VENTANA Y CORTINAS (184×156)
+      // -----------------------------------------------------------------------
+
+      _renderExteriorAndWeather(sky, dayF, nightF, goldenF) {
+        const winX0 = 34, winY0 = 24, winW = 116, winH = 89;
+        const horizonY = 92;
+        const isStormy = this.weather === 'rain' || this.weather === 'storm' || this.weather === 'thunderstorm';
+        const hasRain = isStormy;
+        const stormDim = this.weather === 'rain' ? 0.25 : (isStormy ? 0.55 : 0);
+        const flash = this.lightningFlash;
+
+        // 1. Gradiente pixelado del cielo con dithering 2x2 y 4x4 + destello de rayo
+        for (let y = winY0; y < horizonY; y++) {
+          const v = (y - winY0) / Math.max(1, horizonY - winY0);
+          let colRgb = v < 0.52
+            ? lerpRgb(sky.zenith, sky.mid, v / 0.52)
+            : lerpRgb(sky.mid, sky.horizon, (v - 0.52) / 0.48);
+
+          let nextRgb = v < 0.52
+            ? lerpRgb(sky.zenith, sky.mid, Math.min(1, (v + 0.04) / 0.52))
+            : lerpRgb(sky.mid, sky.horizon, Math.min(1, (v + 0.04 - 0.52) / 0.48));
+
+          if (stormDim > 0) {
+            const moody = { r: 42, g: 48, b: 68 };
+            colRgb = lerpRgb(colRgb, moody, stormDim);
+            nextRgb = lerpRgb(nextRgb, moody, stormDim);
+          }
+
+          if (flash > 0.01) {
+            const boltTint = { r: 226, g: 238, b: 255 };
+            colRgb = lerpRgb(colRgb, boltTint, Math.min(0.85, flash * 0.78));
+            nextRgb = lerpRgb(nextRgb, boltTint, Math.min(0.85, flash * 0.78));
+          }
+
+          const cA = packColor(colRgb.r, colRgb.g, colRgb.b, 255);
+          const cB = packColor(nextRgb.r, nextRgb.g, nextRgb.b, 255);
+
+          for (let x = winX0; x < winX0 + winW; x++) {
+            const b2 = BAYER_2X2[y & 1][x & 1] / 4;
+            const b4 = BAYER_4X4[y & 3][x & 3] / 16;
+            const useB = ((b2 + b4) * 0.5) < 0.5;
+            this._setPix(x, y, useB ? cB : cA);
+          }
+        }
+
+        // 2. Estrellas parpadeantes (ocultas por nubes densas de tormenta)
+        const starVisibility = smoothstep(0.32, 0.85, nightF) * (1 - stormDim * 1.4);
+        if (starVisibility > 0.02) {
+          this.stars.forEach((st) => {
+            const twinkle = 0.55 + 0.45 * Math.sin(this.simTime * 2.8 + st.phase);
+            const alpha = starVisibility * twinkle;
+            const starCol = packColor(255, 250, 224, 255);
+            this._blendPix(st.x, st.y, starCol, alpha);
+            if (st.big && alpha > 0.45) {
+              this._blendPix(st.x - 1, st.y, starCol, alpha * 0.45);
+              this._blendPix(st.x + 1, st.y, starCol, alpha * 0.45);
+              this._blendPix(st.x, st.y - 1, starCol, alpha * 0.45);
+              this._blendPix(st.x, st.y + 1, starCol, alpha * 0.45);
+            }
+          });
+        }
+
+        // 3. Sol con rayos escalonados y halo
+        const w = this.timeOfDay;
+        const sunActive = (w >= 0.17 && w <= 0.83) && this.weather === 'clear';
+        if (sunActive) {
+          const sunProgress = (w - 0.17) / (0.83 - 0.17);
+          const sunX = Math.round(winX0 + 14 + sunProgress * (winW - 28));
+          const arcHeight = Math.sin(sunProgress * Math.PI);
+          const sunY = Math.round(horizonY - 4 - arcHeight * 56);
+
+          const haloCol = packColor(255, lerp(155, 226, dayF), lerp(95, 145, dayF), 255);
+          for (let dy = -10; dy <= 10; dy++) {
+            for (let dx = -10; dx <= 10; dx++) {
+              const dist = Math.sqrt(dx * dx + dy * dy);
+              if (dist > 4.5 && dist <= 10) {
+                const falloff = (1 - (dist - 4.5) / 5.5) * (0.28 + 0.22 * goldenF) * clamp01(arcHeight * 2.2);
+                this._blendPix(sunX + dx, sunY + dy, haloCol, falloff);
+              }
+            }
+          }
+
+          const rayCol = packColor(255, 238, 155, 255);
+          const rayPulse = Math.round(Math.sin(this.simTime * 3.5) * 1);
+          const rays = [
+            [0, -7 - rayPulse], [0, 7 + rayPulse], [-7 - rayPulse, 0], [7 + rayPulse, 0],
+            [-5, -5], [5, -5], [-5, 5], [5, 5]
+          ];
+          rays.forEach(([rx, ry]) => {
+            this._blendPix(sunX + rx, sunY + ry, rayCol, 0.72 * clamp01(arcHeight * 2));
+          });
+
+          const sunCore = packColor(255, lerp(185, 248, dayF), lerp(110, 175, dayF), 255);
+          const sunBright = packColor(255, 252, 224, 255);
+          for (let dy = -4; dy <= 4; dy++) {
+            for (let dx = -4; dx <= 4; dx++) {
+              if (dx * dx + dy * dy <= 18) {
+                this._setPix(sunX + dx, sunY + dy, (dx <= 1 && dy <= 1) ? sunBright : sunCore);
+              }
+            }
+          }
+        }
+
+        // 4. Luna con cráteres y halo suave
+        if (nightF > 0.12 && this.weather !== 'thunderstorm') {
+          const moonPhaseT = w >= 0.5 ? ((w - 0.72) / 0.56 + 0.5) : ((w + 0.28) / 0.56);
+          const mProg = clamp01(moonPhaseT);
+          const moonX = Math.round(winX0 + 18 + mProg * (winW - 36));
+          const moonArc = Math.sin(mProg * Math.PI);
+          const moonY = Math.round(horizonY - 8 - moonArc * 52);
+          const moonVis = clamp01(nightF * 1.15) * (1 - stormDim * 0.75);
+
+          const moonHalo = packColor(186, 212, 255, 255);
+          for (let dy = -8; dy <= 8; dy++) {
+            for (let dx = -8; dx <= 8; dx++) {
+              const d = Math.sqrt(dx * dx + dy * dy);
+              if (d > 4 && d <= 8) {
+                this._blendPix(moonX + dx, moonY + dy, moonHalo, (1 - (d - 4) / 4) * 0.26 * moonVis);
+              }
+            }
+          }
+
+          const moonLight = packColor(246, 250, 255, 255);
+          const moonShade = packColor(176, 194, 226, 255);
+          for (let dy = -4; dy <= 4; dy++) {
+            for (let dx = -4; dx <= 4; dx++) {
+              if (dx * dx + dy * dy <= 17) {
+                const isCrater = (dx === -1 && dy === -1) || (dx === 2 && dy === 1) || (dx === 0 && dy === 2);
+                this._blendPix(moonX + dx, moonY + dy, isCrater ? moonShade : moonLight, moonVis);
+              }
+            }
+          }
+        }
+
+        // 5. Nubes estratificadas (cumulonimbos oscuros iluminados por relámpagos)
+        const cBaseRgb = isStormy
+          ? lerpRgb({ r: 62, g: 68, b: 92 }, { r: 224, g: 238, b: 255 }, flash * 0.85)
+          : sky.cloud;
+        const cShadowRgb = isStormy
+          ? lerpRgb({ r: 34, g: 38, b: 58 }, { r: 158, g: 184, b: 224 }, flash * 0.8)
+          : { r: sky.cloud.r * 0.76, g: sky.cloud.g * 0.76, b: sky.cloud.b * 0.88 };
+        const cTopRgb = isStormy
+          ? lerpRgb({ r: 96, g: 106, b: 136 }, { r: 255, g: 255, b: 255 }, flash * 0.9)
+          : { r: Math.min(255, sky.cloud.r + 18), g: Math.min(255, sky.cloud.g + 18), b: Math.min(255, sky.cloud.b + 14) };
+
+        const cloudMain = packColor(cBaseRgb.r, cBaseRgb.g, cBaseRgb.b, 255);
+        const cloudShadow = packColor(cShadowRgb.r, cShadowRgb.g, cShadowRgb.b, 255);
+        const cloudTop = packColor(cTopRgb.r, cTopRgb.g, cTopRgb.b, 255);
+
+        const cloudSpeedMult = this.weather === 'clear' ? 1 : (this.weather === 'rain' ? 1.5 : 2.6);
+        this.clouds.forEach((cl) => {
+          const spanRange = winW + cl.w + 18;
+          const rawX = ((cl.baseX + this.simTime * cl.speed * cloudSpeedMult) % spanRange);
+          const cx = Math.round(winX0 - 9 + rawX - cl.w * 0.5);
+          const cy = isStormy ? cl.y - 4 : cl.y;
+          const ch = isStormy ? cl.h + 3 : cl.h;
+
+          for (let dy = 0; dy < ch; dy++) {
+            for (let dx = 0; dx < cl.w; dx++) {
+              const px = cx + dx;
+              if (px < winX0 || px >= winX0 + winW) continue;
+              const edgeDist = Math.min(dx, cl.w - 1 - dx);
+              if (dy === 0 && edgeDist < 3) continue;
+              if (!isStormy && dy === ch - 1 && edgeDist < 1) continue;
+
+              const col = dy === 0 ? cloudTop : (dy >= ch - 2 ? cloudShadow : cloudMain);
+              this._blendPix(px, cy + dy, col, isStormy ? 0.96 : 0.9);
+            }
+          }
+        });
+
+        // 6. Rayo ramificado en pixel art (tormenta eléctrica)
+        if (this.activeBolt) {
+          const boltAlpha = clamp01(this.activeBolt.life / this.activeBolt.maxLife);
+          const glowCol = packColor(145, 195, 255, 255);
+          const coreCol = packColor(255, 254, 240, 255);
+
+          const drawChain = (pts, isBranch) => {
+            for (let i = 0; i < pts.length - 1; i++) {
+              const pA = pts[i];
+              const pB = pts[i + 1];
+              if (!isBranch) {
+                this._blendPix(pA.x - 1, pA.y, glowCol, boltAlpha * 0.55);
+                this._blendPix(pA.x + 1, pA.y, glowCol, boltAlpha * 0.55);
+                this._drawLinePix(pA.x - 1, pA.y, pB.x - 1, pB.y, mixPacked(glowCol, coreCol, boltAlpha));
+                this._drawLinePix(pA.x + 1, pA.y, pB.x + 1, pB.y, mixPacked(glowCol, coreCol, boltAlpha));
+              }
+              this._drawLinePix(pA.x, pA.y, pB.x, pB.y, coreCol);
+            }
+          };
+
+          drawChain(this.activeBolt.points, false);
+          this.activeBolt.branches.forEach((b) => drawChain(b, true));
+        }
+
+        // 7. Colinas lejanas y cercanas + casita iluminada en la noche + luciérnagas
+        let farRgb = isStormy ? lerpRgb(sky.hillFar, { r: 28, g: 34, b: 52 }, stormDim) : sky.hillFar;
+        let nearRgb = isStormy ? lerpRgb(sky.hillNear, { r: 18, g: 24, b: 36 }, stormDim) : sky.hillNear;
+        if (flash > 0.01) {
+          farRgb = lerpRgb(farRgb, { r: 170, g: 198, b: 235 }, flash * 0.65);
+          nearRgb = lerpRgb(nearRgb, { r: 125, g: 158, b: 198 }, flash * 0.55);
+        }
+        const farCol = packColor(farRgb.r, farRgb.g, farRgb.b, 255);
+        const nearCol = packColor(nearRgb.r, nearRgb.g, nearRgb.b, 255);
+        const grassEdge = packColor(
+          Math.min(255, nearRgb.r + 22),
+          Math.min(255, nearRgb.g + 32),
+          Math.min(255, nearRgb.b + 16),
+          255
+        );
+
+        for (let x = winX0; x < winX0 + winW; x++) {
+          const nx = (x - winX0) / winW;
+          const farH = Math.round(13 + Math.sin(nx * Math.PI * 2.3 + 0.6) * 5 + Math.cos(nx * Math.PI * 4.1) * 2);
+          const farTop = horizonY - farH + 6;
+          for (let y = farTop; y < winY0 + winH; y++) {
+            this._setPix(x, y, farCol);
+          }
+
+          const nearH = Math.round(9 + Math.cos(nx * Math.PI * 1.9 - 0.5) * 4 + Math.sin(nx * Math.PI * 3.7 + 1.2) * 2);
+          const nearTop = horizonY - nearH + 10;
+          for (let y = nearTop; y < winY0 + winH; y++) {
+            this._setPix(x, y, y === nearTop ? grassEdge : nearCol);
+          }
+        }
+
+        const windSway = Math.round(Math.sin(this.simTime * (2.2 + this._getWindStrength() * 4.5)) * (1 + this._getWindStrength() * 1.8));
+        [46, 62, 118, 130].forEach((tx, idx) => {
+          const baseTy = horizonY - 1 + (idx % 2);
+          this._fillRect(tx, baseTy - 4, 2, 4, packColor(58, 38, 32, 255));
+          const swayShift = idx < 2 ? windSway : -windSway;
+          this._fillRect(tx - 3 + swayShift, baseTy - 8, 8, 4, nearCol);
+          this._fillRect(tx - 2 + swayShift, baseTy - 10, 6, 2, grassEdge);
+        });
+
+        // Casita lejana con chimenea y ventana cálida
+        const cottageX = winX0 + 48;
+        const cottageY = horizonY - 4;
+        this._fillRect(cottageX, cottageY, 13, 8, nearCol);
+        this._fillRect(cottageX + 9, cottageY - 6, 3, 4, nearCol);
+        for (let ry = 0; ry < 4; ry++) {
+          this._fillRect(cottageX - 1 + ry, cottageY - 4 + ry, 15 - ry * 2, 1, nearCol);
+        }
+        const litWarmth = smoothstep(0.32, 0.85, nightF);
+        if (litWarmth > 0.05) {
+          const warmWin = packColor(255, 214, 118, 255);
+          this._blendPix(cottageX + 3, cottageY + 2, warmWin, litWarmth);
+          this._blendPix(cottageX + 4, cottageY + 2, warmWin, litWarmth);
+          this._blendPix(cottageX + 8, cottageY + 2, warmWin, litWarmth);
+        }
+
+        // Luciérnagas en noches despejadas o lluvia ligera
+        if (nightF > 0.45 && (this.weather === 'clear' || this.weather === 'rain')) {
+          const ffAlphaBase = smoothstep(0.45, 0.9, nightF);
+          this.fireflies.forEach((ff) => {
+            const fx = Math.round(ff.x + Math.sin(this.simTime * ff.speed + ff.phase) * ff.ampX);
+            const fy = Math.round(ff.y + Math.cos(this.simTime * ff.speed * 0.8 + ff.phase) * ff.ampY);
+            const blink = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(this.simTime * 5.2 + ff.phase * 2));
+            const glow = packColor(210, 255, 130, 255);
+            this._blendPix(fx, fy, glow, ffAlphaBase * blink);
+            this._blendPix(fx + 1, fy, glow, ffAlphaBase * blink * 0.4);
+          });
+        }
+
+        // 8. Lluvia exterior inclinada y salpicaduras
+        if (hasRain) {
+          const wind = this._getWindStrength();
+          const tiltDx = (18 + Math.sin(this.simTime * 1.6) * 8) * wind * 0.022;
+          const dropCol = packColor(205, 232, 255, 255);
+          const activeCount = this.weather === 'rain' ? 36 : 68;
+
+          for (let i = 0; i < activeCount; i++) {
+            const d = this.rainDrops[i];
+            if (d.x < winX0 || d.x >= winX0 + winW || d.y < winY0 || d.y >= winY0 + winH) continue;
+            for (let s = 0; s < d.len; s++) {
+              this._blendPix(d.x - s * tiltDx, d.y - s * 1.1, dropCol, 0.72);
+            }
+          }
+
+          this.splashes.forEach((sp) => {
+            const a = clamp01(sp.life / sp.maxLife) * 0.85;
+            this._blendPix(sp.x - 2, sp.y - 1, dropCol, a);
+            this._blendPix(sp.x + 2, sp.y - 1, dropCol, a);
+            this._blendPix(sp.x, sp.y - 2, dropCol, a * 0.9);
+          });
+        }
+
+        // Iluminación de relámpago sobre el vano y resplandor interior cálido
+        if (flash > 0.02) {
+          const flashCol = packColor(235, 244, 255, 255);
+          for (let y = winY0; y < winY0 + winH; y += 2) {
+            for (let x = winX0; x < winX0 + winW; x += 2) {
+              this._blendPix(x, y, flashCol, flash * 0.14);
+            }
+          }
+        }
+
+        if (this.candleLit && (nightF > 0.35 || isStormy)) {
+          const warmInterior = packColor(255, 188, 96, 255);
+          const warmthStrength = clamp01((nightF * 0.65 + (isStormy ? 0.35 : 0)) * (1 - this.curtainClosedness * 0.45));
+          for (let y = 78; y < winY0 + winH; y += 2) {
+            for (let x = winX0; x < winX0 + winW; x += 2) {
+              this._blendPix(x, y, warmInterior, warmthStrength * 0.11);
+            }
+          }
+        }
+      }
+
+      _renderWindowFrameLeavesCurtainsAndSill(dayF, nightF, goldenF) {
+        const flash = this.lightningFlash;
+        const woodBase = lerpRgb(
+          lerpRgb({ r: 122, g: 82, b: 64 }, { r: 214, g: 158, b: 104 }, dayF),
+          { r: 236, g: 162, b: 96 },
+          goldenF * 0.55
+        );
+        const woodLight = lerpRgb(
+          lerpRgb({ r: 164, g: 124, b: 128 }, { r: 240, g: 196, b: 144 }, dayF),
+          { r: 255, g: 204, b: 132 },
+          goldenF * 0.65
+        );
+        const woodShadow = lerpRgb(
+          lerpRgb({ r: 78, g: 52, b: 48 }, { r: 162, g: 112, b: 70 }, dayF),
+          { r: 178, g: 108, b: 68 },
+          goldenF * 0.45
+        );
+        const woodDeep = lerpRgb(
+          lerpRgb({ r: 52, g: 34, b: 36 }, { r: 118, g: 76, b: 48 }, dayF),
+          { r: 126, g: 74, b: 50 },
+          goldenF * 0.35
+        );
+
+        const cOutline = packColor(42, 27, 32, 255);
+        const cBase = packColor(woodBase.r, woodBase.g, woodBase.b, 255);
+        const cLight = packColor(woodLight.r, woodLight.g, woodLight.b, 255);
+        const cShadow = packColor(woodShadow.r, woodShadow.g, woodShadow.b, 255);
+        const cDeep = packColor(woodDeep.r, woodDeep.g, woodDeep.b, 255);
+
+        // 1. Condensación / rastros de humedad en el cristal cuando llueve y la ventana está cerrada o entreabierta
+        const isRainy = this.weather === 'rain' || this.weather === 'storm' || this.weather === 'thunderstorm';
+        if (isRainy && this.windowOpenness < 0.75) {
+          const condAlpha = (1 - this.windowOpenness) * 0.22;
+          const mistCol = packColor(225, 240, 255, 255);
+          for (let y = 26; y < 108; y += 2) {
+            for (let x = 35; x < 141; x += 3) {
+              if (((x * 7 + y * 13) % 11) === 0) {
+                this._blendPix(x, y, mistCol, condAlpha);
+              }
+            }
+          }
+          for (let r = 0; r < 7; r++) {
+            const rx = 38 + r * 16;
+            const ry = 28 + ((r * 11 + Math.floor(this.simTime * 18)) % 74);
+            this._blendPix(rx, ry, mistCol, condAlpha * 1.4);
+            this._blendPix(rx, ry + 1, mistCol, condAlpha * 1.1);
+          }
+        }
+
+        // Reflejos diagonales en el cristal
+        const glassTint = nightF > 0.5 ? packColor(140, 175, 235, 255) : packColor(255, 250, 235, 255);
+        const glassAlpha = nightF > 0.5 ? 0.08 : 0.14;
+        for (let i = 0; i < 20; i++) {
+          this._blendPix(38 + i, 28 + i, glassTint, glassAlpha);
+          this._blendPix(39 + i, 28 + i, glassTint, glassAlpha * 0.65);
+          this._blendPix(94 + i, 32 + i, glassTint, glassAlpha * 0.85);
+        }
+
+        // 2. Hojas de ventana abatibles (windowOpenness: 1.0 = abiertas hacia los lados, 0.0 = cerradas en el centro con pestillo)
+        const leafClosedness = 1 - this.windowOpenness;
+        if (leafClosedness > 0.02) {
+          const leftLeafX = 34;
+          const leftLeafW = Math.round(6 + leafClosedness * 51);
+          this._fillRect(leftLeafX, 24, leftLeafW, 89, cOutline);
+          this._fillRect(leftLeafX + 1, 25, Math.max(1, leftLeafW - 2), 87, cBase);
+          this._fillRect(leftLeafX + 1, 25, 2, 87, cLight);
+          if (leftLeafW > 10) {
+            this._fillRect(leftLeafX + 5, 29, leftLeafW - 9, 34, packColor(175, 215, 245, 70));
+            this._fillRect(leftLeafX + 5, 69, leftLeafW - 9, 36, packColor(175, 215, 245, 70));
+          }
+
+          const rightLeafW = Math.round(6 + leafClosedness * 51);
+          const rightLeafX = 150 - rightLeafW;
+          this._fillRect(rightLeafX, 24, rightLeafW, 89, cOutline);
+          this._fillRect(rightLeafX + 1, 25, Math.max(1, rightLeafW - 2), 87, cShadow);
+          this._fillRect(rightLeafX + rightLeafW - 3, 25, 2, 87, cDeep);
+          if (rightLeafW > 10) {
+            this._fillRect(rightLeafX + 4, 29, rightLeafW - 9, 34, packColor(175, 215, 245, 70));
+            this._fillRect(rightLeafX + 4, 69, rightLeafW - 9, 36, packColor(175, 215, 245, 70));
+          }
+
+          if (leafClosedness > 0.85) {
+            this._fillRect(89, 66, 6, 5, cOutline);
+            this._fillRect(90, 67, 4, 3, packColor(245, 198, 92, 255));
+          }
+        }
+
+        // 3. Marco exterior y cuarterones fijos de la ventana (centrados en 184×156)
+        const fx0 = 26, fy0 = 16, fw = 132, fh = 99;
+        this._fillRect(fx0, fy0, fw, 8, cOutline);
+        this._fillRect(fx0 + 1, fy0 + 1, fw - 2, 6, cBase);
+        this._fillRect(fx0 + 1, fy0 + 1, fw - 2, 2, cLight);
+        this._fillRect(fx0 + 1, fy0 + 5, fw - 2, 2, cShadow);
+
+        this._fillRect(fx0, fy0 + 8, 8, fh - 9, cOutline);
+        this._fillRect(fx0 + 1, fy0 + 8, 6, fh - 10, cBase);
+        this._fillRect(fx0 + 1, fy0 + 8, 2, fh - 10, cLight);
+        this._fillRect(fx0 + 6, fy0 + 8, 1, fh - 10, cDeep);
+
+        this._fillRect(fx0 + fw - 8, fy0 + 8, 8, fh - 9, cOutline);
+        this._fillRect(fx0 + fw - 7, fy0 + 8, 6, fh - 10, cShadow);
+        this._fillRect(fx0 + fw - 6, fy0 + 8, 2, fh - 10, cBase);
+        this._fillRect(fx0 + fw - 2, fy0 + 8, 1, fh - 10, cDeep);
+
+        // Montante central y travesaño horizontal
+        this._fillRect(90, 24, 4, 89, cOutline);
+        this._fillRect(91, 24, 2, 89, cBase);
+        this._setPix(91, 26, cLight);
+
+        this._fillRect(34, 66, 116, 4, cOutline);
+        this._fillRect(34, 67, 116, 2, cBase);
+        this._fillRect(34, 67, 56, 1, cLight);
+        this._fillRect(94, 67, 56, 1, cShadow);
+
+        // 4. Cortinas interactivas (curtainClosedness: 0.0 = abiertas a los lados, 1.0 = cerradas del todo cubriendo el vano 34..150)
+        const closedRatio = this.curtainClosedness;
+        const openRatio = 1 - closedRatio;
+        const maxSideSpan = 58;
+        const minSideSpan = 10;
+        const sideSpan = Math.round(minSideSpan + closedRatio * (maxSideSpan - minSideSpan));
+
+        const curtainBaseRgb = lerpRgb({ r: 214, g: 112, b: 124 }, { r: 255, g: 226, b: 234 }, flash * 0.45);
+        const curtainFoldRgb = lerpRgb({ r: 158, g: 68, b: 84 }, { r: 212, g: 168, b: 184 }, flash * 0.45);
+        const curtainHiRgb = lerpRgb({ r: 246, g: 164, b: 174 }, { r: 255, g: 245, b: 248 }, flash * 0.5);
+
+        const cCurtBase = packColor(curtainBaseRgb.r, curtainBaseRgb.g, curtainBaseRgb.b, 255);
+        const cCurtFold = packColor(curtainFoldRgb.r, curtainFoldRgb.g, curtainFoldRgb.b, 255);
+        const cCurtHi = packColor(curtainHiRgb.r, curtainHiRgb.g, curtainHiRgb.b, 255);
+
+        const windOsc = Math.sin(this.simTime * (1.8 + this._getWindStrength() * 4.2)) * (0.6 + this._getWindStrength() * 1.4);
+
+        // Cortina izquierda
+        for (let y = 24; y < 113; y++) {
+          const wave = Math.round(Math.sin(y * 0.13 + this.simTime * 1.6) * (0.8 + this._getWindStrength()));
+          const wHere = Math.max(6, Math.min(60, sideSpan + wave));
+          const endX = 34 + wHere;
+          this._setPix(endX, y, cOutline);
+          for (let dx = 0; dx < wHere; dx++) {
+            const px = 34 + dx;
+            const pleat = (dx % 5 === 2);
+            const col = dx === 0 ? cCurtHi : (pleat ? cCurtFold : cCurtBase);
+            this._setPix(px, y, col);
+          }
+          if (y === 112) {
+            this._fillRect(34, y, wHere, 1, cCurtHi);
+          }
+        }
+
+        // Cortina derecha
+        for (let y = 24; y < 113; y++) {
+          const wave = Math.round(Math.cos(y * 0.13 + this.simTime * 1.6 + 1.1) * (0.8 + this._getWindStrength()));
+          const wHere = Math.max(6, Math.min(60, sideSpan + wave));
+          const startX = 150 - wHere;
+          this._setPix(startX - 1, y, cOutline);
+          for (let dx = 0; dx < wHere; dx++) {
+            const px = startX + dx;
+            const pleat = (dx % 5 === 2);
+            const col = dx === wHere - 1 ? cCurtHi : (pleat ? cCurtFold : cCurtBase);
+            this._setPix(px, y, col);
+          }
+          if (y === 112) {
+            this._fillRect(startX, y, wHere, 1, cCurtHi);
+          }
+        }
+
+        // Lazos laterales cuando las cortinas están abiertas
+        if (openRatio > 0.35) {
+          const tieAlpha = clamp01((openRatio - 0.35) / 0.5);
+          const tieCol = packColor(253, 224, 130, 255);
+          const lTieX = 34 + sideSpan - 2;
+          const rTieX = 150 - sideSpan - 1;
+          this._fillRect(lTieX, 79, 3, 4, cOutline);
+          this._blendPix(lTieX + 1, 80, tieCol, tieAlpha);
+          this._fillRect(rTieX, 79, 3, 4, cOutline);
+          this._blendPix(rTieX + 1, 80, tieCol, tieAlpha);
+        }
+
+        // Atenuación del destello de rayo a través de las cortinas cerradas
+        if (flash > 0.05 && closedRatio > 0.2) {
+          const veilAlpha = flash * closedRatio * 0.35;
+          const veilCol = packColor(245, 232, 240, 255);
+          for (let y = 24; y < 112; y += 2) {
+            for (let x = 35; x < 149; x += 2) {
+              this._blendPix(x, y, veilCol, veilAlpha);
+            }
+          }
+        }
+
+        // 5. Alféizar inferior (Y: 114..122)
+        const sy0 = 114;
+        this._fillRect(22, sy0, 140, 9, cOutline);
+        this._fillRect(23, sy0 + 1, 138, 7, cBase);
+        this._fillRect(23, sy0 + 1, 108, 2, cLight);
+        this._fillRect(23, sy0 + 5, 138, 3, cShadow);
+        for (let y = sy0 + 6; y < sy0 + 8; y++) {
+          for (let x = 24; x < 160; x++) {
+            if (((x + y) & 1) === 0) this._setPix(x, y, cDeep);
+          }
+        }
+
+        // 6. Macetita con flor/hoja y velita cálida interactiva en el alféizar
+        if (this.sillExtras) {
+          const potCol = packColor(212, 116, 86, 255);
+          const potDark = packColor(156, 76, 56, 255);
+          const leafCol = packColor(102, 184, 108, 255);
+          const leafHi = packColor(158, 224, 132, 255);
+          const plantTilt = Math.round(windOsc * (0.3 + this.windowOpenness * 0.7));
+
+          this._fillRect(45, 109, 9, 5, cOutline);
+          this._fillRect(46, 110, 7, 3, potCol);
+          this._fillRect(50, 110, 3, 3, potDark);
+          this._fillRect(44, 108, 11, 2, cOutline);
+          this._fillRect(45, 108, 9, 1, potCol);
+
+          this._fillRect(47 + plantTilt, 104, 5, 4, cOutline);
+          this._fillRect(48 + plantTilt, 105, 3, 2, leafCol);
+          this._setPix(46 + plantTilt, 104, leafHi);
+          this._setPix(52 + plantTilt, 105, leafCol);
+          this._setPix(49 + plantTilt, 103, packColor(255, 165, 185, 255));
+
+          const waxCol = packColor(255, 246, 224, 255);
+          const waxShadow = packColor(216, 198, 174, 255);
+          this._fillRect(126, 108, 6, 6, cOutline);
+          this._fillRect(127, 109, 4, 4, waxCol);
+          this._fillRect(130, 109, 1, 4, waxShadow);
+
+          const isStormy = this.weather === 'rain' || this.weather === 'storm' || this.weather === 'thunderstorm';
+          const stormDim = this.weather === 'rain' ? 0.25 : (isStormy ? 0.55 : 0);
+          const candleGlowStrength = this.candleLit ? clamp01(0.35 + nightF * 0.75 + stormDim * 0.25) : 0;
+          if (candleGlowStrength > 0.05) {
+            const flicker = Math.round(Math.sin(this.simTime * (11 + this._getWindStrength() * 9)) * 0.8);
+            const flameY = 106;
+            const flameX = 128 + flicker;
+            const glowCol = packColor(255, 196, 92, 255);
+            for (let dy = -6; dy <= 6; dy++) {
+              for (let dx = -6; dx <= 6; dx++) {
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                if (dist <= 6) {
+                  this._blendPix(flameX + dx, flameY + dy, glowCol, (1 - dist / 6) * 0.3 * candleGlowStrength);
+                }
+              }
+            }
+            this._setPix(flameX, flameY - 1, packColor(255, 140, 66, 255));
+            this._setPix(flameX, flameY, packColor(255, 244, 150, 255));
+          }
+        }
+
+        if (this.pulseBoost > 0.01) {
+          const pulseCol = packColor(255, 232, 160, 255);
+          for (let y = 25; y < 113; y += 2) {
+            for (let x = 35; x < 149; x += 2) {
+              this._blendPix(x, y, pulseCol, this.pulseBoost * 0.12);
+            }
+          }
+        }
+      }
+
+      render() {
+        this.pixels.fill(0);
+
+        const sky = sampleSkyPalette(this.timeOfDay);
+        const dayF = this._computeDaylightFactor(this.timeOfDay);
+        const nightF = this._computeNightFactor(this.timeOfDay);
+        const goldenF = this._computeGoldenFactor(this.timeOfDay);
+
+        if (!this.transparentBackground) {
+          const bgCol = packColor(sky.zenith.r * 0.55, sky.zenith.g * 0.55, sky.zenith.b * 0.65, 255);
+          this.pixels.fill(bgCol);
+        }
+
+        this._renderExteriorAndWeather(sky, dayF, nightF, goldenF);
+        this._renderWindowFrameLeavesCurtainsAndSill(dayF, nightF, goldenF);
+
+        this.ctx.putImageData(this.imgData, 0, 0);
+      }
+    }
+
+    // =========================================================================
+    // INICIALIZACIÓN, INTERACCIÓN DIRECTA Y CONTROLES DE UI
+    // =========================================================================
+
+    const canvas = document.getElementById('windowCanvas');
+    const audioSynth = new WindowWeatherAudio();
+    const winObj = new PixelDayNightWindow(canvas, audioSynth);
+
+    window.WindowCycleObject = winObj;
+    window.PixelDayNightWindow = PixelDayNightWindow;
+
+    const params = new URLSearchParams(window.location.search);
+    const startEmbedded = params.get('ui') === '0' || params.get('embed') === '1';
+
+    if (params.has('phase')) winObj.setPhase(params.get('phase'));
+    if (params.has('time')) winObj.setTime(params.get('time'));
+    if (params.has('weather')) winObj.setWeather(params.get('weather'));
+    if (params.get('window') === 'closed' || params.get('window') === '0') winObj.setWindowOpenness(0);
+    if (params.get('curtains') === 'closed' || params.get('curtains') === '1') winObj.setCurtainsClosed(1.0);
+    if (params.get('play') === '1' || params.get('play') === 'true') winObj.play();
+    if (params.get('transparent') === '0' || params.get('transparent') === 'false') {
+      winObj.setTransparentBackground(false);
+    }
+
+    const uiState = {
+      visible: !startEmbedded,
+      checkerBg: !startEmbedded && winObj.transparentBackground
+    };
+
+    const toastEl = document.getElementById('toastMsg');
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.style.opacity = '1';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { toastEl.style.opacity = '0'; }, 2000);
+    }
+
+    canvas.addEventListener('click', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const lx = ((e.clientX - rect.left) / rect.width) * winObj.width;
+      const ly = ((e.clientY - rect.top) / rect.height) * winObj.height;
+
+      // Clic en la velita del alféizar
+      if (winObj.sillExtras && lx >= 123 && lx <= 135 && ly >= 99 && ly <= 115) {
+        winObj.toggleCandle();
+        showToast(winObj.candleLit ? 'Velita encendida' : 'Velita apagada');
+        return;
+      }
+
+      // Clic en cortinas
+      const closedRatio = winObj.curtainClosedTarget;
+      const sideSpan = Math.round(10 + closedRatio * 48);
+      const clickedCurtain = ly >= 24 && ly <= 113 && (lx <= 34 + sideSpan || lx >= 150 - sideSpan);
+      if (clickedCurtain) {
+        const nextClosed = closedRatio < 0.25 ? 0.5 : (closedRatio < 0.85 ? 1.0 : 0.0);
+        winObj.setCurtainsClosed(nextClosed);
+        syncUI();
+        showToast(nextClosed >= 0.95 ? 'Cortinas cerradas del todo' : (nextClosed > 0.1 ? 'Cortinas entrecerradas' : 'Cortinas abiertas'));
+        return;
+      }
+
+      // Clic en el cielo durante tormenta eléctrica dispara un rayo
+      if (winObj.weather === 'thunderstorm' && ly >= 24 && ly <= 92 && winObj.windowOpenness > 0.25) {
+        winObj.triggerLightning(1.0);
+        showToast('⚡ ¡Rayo y trueno!');
+        return;
+      }
+
+      // Clic sobre las hojas / cristal alterna apertura de hojas
+      if (lx >= 34 && lx <= 150 && ly >= 24 && ly <= 113) {
+        const nextOpen = winObj.windowTarget > 0.75 ? 0.45 : (winObj.windowTarget > 0.15 ? 0.0 : 1.0);
+        winObj.setWindowOpenness(nextOpen);
+        syncUI();
+        showToast(nextOpen === 0 ? 'Hojas de ventana cerradas' : (nextOpen < 0.75 ? 'Hojas entreabiertas' : 'Hojas abiertas'));
+        return;
+      }
+
+      winObj.pulseAmbient();
+      const info = getPhaseInfo(winObj.timeOfDay);
+      showToast(`${formatClock(winObj.timeOfDay)} · ${info.label}`);
+    });
+
+    const speedSteps = [
+      { mult: '0.5×', rate: 0.022 },
+      { mult: '1×',   rate: 0.045 },
+      { mult: '2×',   rate: 0.095 },
+      { mult: '4×',   rate: 0.190 }
+    ];
+    let speedIdx = 1;
+
+    function syncUI() {
+      const info = getPhaseInfo(winObj.timeOfDay);
+      const clockStr = formatClock(winObj.timeOfDay);
+      const wMeta = WEATHER_META[winObj.weather] || WEATHER_META.clear;
+
+      document.getElementById('clockBadge').textContent = `${clockStr} · ${info.label}`;
+      document.getElementById('weatherBadge').textContent = `${wMeta.icon} ${wMeta.label}`;
+      document.getElementById('phaseDot').style.backgroundColor = info.dot;
+      document.getElementById('timeValLabel').textContent = winObj.timeOfDay.toFixed(2);
+      document.getElementById('phaseNameLabel').textContent = info.label;
+
+      const slider = document.getElementById('timeSlider');
+      if (document.activeElement !== slider) {
+        slider.value = String(winObj.timeOfDay);
+      }
+
+      document.getElementById('playPauseIcon').textContent = winObj.playing ? '⏸' : '▶';
+      document.getElementById('playPauseLabel').textContent = winObj.playing ? 'Pausar' : 'Reproducir';
+
+      document.getElementById('candleLabel').textContent = winObj.candleLit ? 'Vela: ON' : 'Vela: OFF';
+
+      const winSt = winObj.getWindowState();
+      document.getElementById('windowStateLabel').textContent =
+        winSt.mode === 'closed' ? 'Hojas: Cerradas' : (winSt.mode === 'ajar' ? 'Hojas: Entreabiertas' : 'Hojas: Abiertas');
+
+      const curtSt = winObj.getCurtainsState();
+      document.getElementById('curtainsStateLabel').textContent =
+        curtSt.mode === 'closed' ? 'Cerradas' : (curtSt.mode === 'half' ? 'Entrecerradas' : 'Abiertas');
+      const curtainSlider = document.getElementById('curtainSlider');
+      if (curtainSlider && document.activeElement !== curtainSlider) {
+        curtainSlider.value = String(winObj.curtainClosedTarget);
+      }
+
+      const muteIcon = document.getElementById('muteIcon');
+      const muteLabel = document.getElementById('muteLabel');
+      const muteBtn = document.getElementById('muteBtn');
+      if (winObj.audio.muted) {
+        muteIcon.textContent = '🔇';
+        muteLabel.textContent = 'Silencio';
+        muteBtn.classList.remove('text-emerald-300', 'border-emerald-500/30');
+        muteBtn.classList.add('text-rose-300', 'border-rose-500/30');
+      } else {
+        muteIcon.textContent = '🔊';
+        muteLabel.textContent = 'Audio';
+        muteBtn.classList.remove('text-rose-300', 'border-rose-500/30');
+        muteBtn.classList.add('text-emerald-300', 'border-emerald-500/30');
+      }
+
+      document.querySelectorAll('.weather-btn').forEach((btn) => {
+        const active = btn.dataset.weather === winObj.weather;
+        if (active) {
+          btn.classList.add('ring-2', 'ring-amber-300', 'bg-amber-400', 'text-stone-950', 'font-bold');
+          btn.classList.remove('bg-stone-800', 'text-sky-200', 'text-indigo-200', 'text-purple-200', 'font-medium');
+        } else {
+          btn.classList.remove('ring-2', 'ring-amber-300', 'bg-amber-400', 'text-stone-950', 'font-bold');
+          btn.classList.add('bg-stone-800', 'font-medium');
+          if (btn.dataset.weather === 'clear') btn.classList.add('text-amber-200');
+          if (btn.dataset.weather === 'rain') btn.classList.add('text-sky-200');
+          if (btn.dataset.weather === 'storm') btn.classList.add('text-indigo-200');
+          if (btn.dataset.weather === 'thunderstorm') btn.classList.add('text-purple-200');
+        }
+      });
+
+      document.querySelectorAll('.phase-btn').forEach((btn) => {
+        const active = btn.dataset.phase === info.key;
+        if (active) {
+          btn.classList.add('ring-2', 'ring-amber-300', 'bg-stone-700');
+        } else {
+          btn.classList.remove('ring-2', 'ring-amber-300', 'bg-stone-700');
+        }
+      });
+    }
+
+    winObj.onChange(() => syncUI());
+
+    const timeSlider = document.getElementById('timeSlider');
+    timeSlider.addEventListener('input', (e) => {
+      winObj.pause();
+      winObj.setTime(parseFloat(e.target.value));
+      syncUI();
+    });
+
+    document.getElementById('playPauseBtn').addEventListener('click', () => {
+      winObj.togglePlay();
+      syncUI();
+    });
+
+    document.getElementById('speedBtn').addEventListener('click', () => {
+      speedIdx = (speedIdx + 1) % speedSteps.length;
+      const st = speedSteps[speedIdx];
+      winObj.setSpeed(st.rate);
+      document.getElementById('speedBtn').textContent = st.mult;
+      showToast(`Velocidad del ciclo: ${st.mult}`);
+    });
+
+    document.getElementById('candleBtn').addEventListener('click', () => {
+      winObj.toggleCandle();
+      syncUI();
+      showToast(winObj.candleLit ? 'Velita encendida' : 'Velita apagada');
+    });
+
+    document.getElementById('muteBtn').addEventListener('click', () => {
+      winObj.setSoundEnabled(winObj.audio.muted);
+      syncUI();
+      showToast(winObj.audio.muted ? 'Audio silenciado' : 'Audio activado');
+    });
+
+    document.querySelectorAll('.weather-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        winObj.setWeather(btn.dataset.weather);
+        syncUI();
+        showToast(`Clima: ${btn.textContent.trim()}`);
+      });
+    });
+
+    document.getElementById('lightningBtn').addEventListener('click', () => {
+      if (winObj.weather !== 'thunderstorm') {
+        winObj.setWeather('thunderstorm');
+      } else {
+        winObj.triggerLightning(1.1);
+      }
+      syncUI();
+      showToast('⚡ ¡Rayo disparado!');
+    });
+
+    document.getElementById('windowCycleBtn').addEventListener('click', () => {
+      const next = winObj.windowTarget > 0.75 ? 0.45 : (winObj.windowTarget > 0.15 ? 0.0 : 1.0);
+      winObj.setWindowOpenness(next);
+      syncUI();
+      showToast(next === 0 ? 'Hojas cerradas' : (next < 0.75 ? 'Hojas entreabiertas' : 'Hojas abiertas'));
+    });
+
+    document.getElementById('curtainsCycleBtn').addEventListener('click', () => {
+      const c = winObj.curtainClosedTarget;
+      const nextClosed = c < 0.25 ? 0.5 : (c < 0.85 ? 1.0 : 0.0);
+      winObj.setCurtainsClosed(nextClosed);
+      syncUI();
+      showToast(nextClosed >= 0.95 ? 'Cortinas cerradas del todo' : (nextClosed > 0.1 ? 'Cortinas entrecerradas' : 'Cortinas abiertas'));
+    });
+
+    document.getElementById('curtainSlider').addEventListener('input', (e) => {
+      winObj.setCurtainsClosed(parseFloat(e.target.value));
+      syncUI();
+    });
+
+    document.querySelectorAll('.phase-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        winObj.pause();
+        winObj.setPhase(btn.dataset.phase);
+        syncUI();
+        showToast(`Hora: ${btn.textContent.trim()}`);
+      });
+    });
+
+    const toggleBgBtn = document.getElementById('toggleBgBtn');
+    function applyBackgroundMode() {
+      if (uiState.checkerBg && winObj.transparentBackground) {
+        document.body.classList.add('checker-bg');
+        toggleBgBtn.textContent = 'Fondo: Cuadrícula';
+      } else {
+        document.body.classList.remove('checker-bg');
+        toggleBgBtn.textContent = 'Fondo: Transparente';
+      }
+    }
+    toggleBgBtn.addEventListener('click', () => {
+      uiState.checkerBg = !uiState.checkerBg;
+      applyBackgroundMode();
+    });
+
+    const topHud = document.getElementById('topHud');
+    const controlPanel = document.getElementById('controlPanel');
+    const showUiBtn = document.getElementById('showUiBtn');
+    const stageEl = document.getElementById('stage');
+
+    function setUIVisibility(visible) {
+      uiState.visible = visible;
+      if (visible) {
+        topHud.classList.remove('hidden');
+        controlPanel.classList.remove('hidden');
+        showUiBtn.classList.add('hidden');
+        stageEl.classList.add('p-4', 'pb-60', 'sm:pb-52');
+        stageEl.classList.remove('p-0');
+      } else {
+        topHud.classList.add('hidden');
+        controlPanel.classList.add('hidden');
+        showUiBtn.classList.remove('hidden');
+        stageEl.classList.remove('p-4', 'pb-60', 'sm:pb-52');
+        stageEl.classList.add('p-0');
+        uiState.checkerBg = false;
+        applyBackgroundMode();
+      }
+      resizeCanvasDisplay();
+    }
+
+    document.getElementById('hideUiBtn').addEventListener('click', () => setUIVisibility(false));
+    showUiBtn.addEventListener('click', () => setUIVisibility(true));
+
+    window.addEventListener('keydown', (e) => {
+      if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+      const k = e.key.toLowerCase();
+      if (k === 'h') setUIVisibility(!uiState.visible);
+      else if (k === 'l') {
+        if (winObj.weather !== 'thunderstorm') winObj.setWeather('thunderstorm');
+        else winObj.triggerLightning(1.1);
+        syncUI();
+      } else if (e.code === 'Space') {
+        e.preventDefault();
+        winObj.togglePlay();
+        syncUI();
+      }
+    });
+
+    function resizeCanvasDisplay() {
+      const topOffset = uiState.visible ? 72 : 16;
+      const bottomOffset = uiState.visible ? 244 : 16;
+      const availW = Math.max(184, window.innerWidth - 32);
+      const availH = Math.max(156, window.innerHeight - topOffset - bottomOffset);
+      const rawScale = Math.min(availW / winObj.width, availH / winObj.height);
+      const finalScale = rawScale >= 2 ? Math.floor(rawScale * 2) / 2 : Math.max(1, rawScale);
+      canvas.style.width = `${Math.round(winObj.width * finalScale)}px`;
+      canvas.style.height = `${Math.round(winObj.height * finalScale)}px`;
+    }
+    window.addEventListener('resize', resizeCanvasDisplay);
+
+    const apiModal = document.getElementById('apiModal');
+    document.getElementById('apiModalBtn').addEventListener('click', () => apiModal.classList.remove('hidden'));
+    document.getElementById('closeApiModalBtn').addEventListener('click', () => apiModal.classList.add('hidden'));
+    apiModal.addEventListener('click', (e) => { if (e.target === apiModal) apiModal.classList.add('hidden'); });
+
+    document.getElementById('copyApiCodeBtn').addEventListener('click', () => {
+      const text = document.getElementById('apiSnippetBox').textContent;
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('Código API copiado');
+    });
+
+    document.getElementById('export1xBtn').addEventListener('click', () => {
+      winObj.exportPNG(1);
+      showToast('PNG transparente 1× descargado');
+    });
+    document.getElementById('export4xBtn').addEventListener('click', () => {
+      winObj.exportPNG(4);
+      showToast('PNG transparente 4× descargado');
+    });
+    document.getElementById('exportSheetBtn').addEventListener('click', () => {
+      winObj.exportSpriteSheet(4);
+      showToast('Sprite Sheet descargado');
+    });
+
+    window.addEventListener('message', (e) => {
+      const d = e.data;
+      if (!d || typeof d !== 'object') return;
+      if (d.type === 'setTime') winObj.setTime(d.time);
+      if (d.type === 'setPhase' && d.phase) winObj.setPhase(d.phase);
+      if (d.type === 'play') winObj.play();
+      if (d.type === 'pause') winObj.pause();
+      if (d.type === 'togglePlay') winObj.togglePlay();
+      if (d.type === 'setSpeed') winObj.setSpeed(d.speed);
+      if (d.type === 'setWeather' && d.weather) winObj.setWeather(d.weather);
+      if (d.type === 'triggerLightning') winObj.triggerLightning(d.intensity ?? 1.0);
+      if (d.type === 'setWindowOpen') winObj.setWindowOpen(Boolean(d.open));
+      if (d.type === 'setWindowOpenness') winObj.setWindowOpenness(d.value);
+      if (d.type === 'setWindowClosed') winObj.setWindowClosed(Boolean(d.closed));
+      if (d.type === 'setCurtainOpenness') winObj.setCurtainOpenness(d.value);
+      if (d.type === 'setCurtainsClosed') winObj.setCurtainsClosed(d.closed);
+      if (d.type === 'setSoundEnabled') winObj.setSoundEnabled(Boolean(d.enabled));
+      if (d.type === 'setCandleLit') winObj.setCandleLit(Boolean(d.lit));
+      if (d.type === 'toggleCandle') winObj.toggleCandle();
+      if (d.type === 'setTransparentBackground') winObj.setTransparentBackground(Boolean(d.value));
+      if (d.type === 'setUIHidden') winObj.setUIHidden(Boolean(d.hidden));
+    });
+
+    let lastTime = performance.now();
+    function mainLoop(now) {
+      const dt = (now - lastTime) / 1000;
+      lastTime = now;
+      winObj.update(dt);
+      winObj.render();
+      requestAnimationFrame(mainLoop);
+    }
+
+    window.onload = function () {
+      applyBackgroundMode();
+      setUIVisibility(!startEmbedded);
+      syncUI();
+      resizeCanvasDisplay();
+      requestAnimationFrame(mainLoop);
+    };
+  </script>
+</body>
+</html>
+```
