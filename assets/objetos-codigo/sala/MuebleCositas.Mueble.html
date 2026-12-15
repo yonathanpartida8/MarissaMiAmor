@@ -1,0 +1,1658 @@
+```html
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Mueble Cute con Cajoncitos Pixel Art 4D — Objeto para Videojuego</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: transparent;
+      font-family: 'Inter', sans-serif;
+    }
+
+    /* Cuadrícula oscura cálida para verificar transparencia real (desactivable) */
+    body.checker-bg {
+      background-color: #161316;
+      background-image:
+        linear-gradient(45deg, #211c21 25%, transparent 25%),
+        linear-gradient(-45deg, #211c21 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #211c21 75%),
+        linear-gradient(-45deg, transparent 75%, #211c21 75%);
+      background-size: 28px 28px;
+      background-position: 0 0, 0 14px, 14px -14px, -14px 0;
+    }
+
+    canvas#cabinetCanvas {
+      image-rendering: -moz-crisp-edges;
+      image-rendering: -webkit-crisp-edges;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      touch-action: none;
+      cursor: pointer;
+      background: transparent;
+    }
+  </style>
+</head>
+<body class="checker-bg flex items-center justify-center relative">
+
+  <!-- Escenario principal 100% transparente -->
+  <main id="stage" class="w-full h-full flex items-center justify-center p-4 pb-48 sm:pb-40">
+    <canvas id="cabinetCanvas" width="160" height="136" aria-label="Mueble Cute con Cajoncitos en Pixel Art"></canvas>
+  </main>
+
+  <!-- Botón discreto flotante cuando la UI está oculta -->
+  <button id="showUiBtn"
+    title="Mostrar controles (Tecla H)"
+    class="hidden fixed top-3 right-3 z-40 px-3 py-1.5 rounded-xl bg-stone-900/80 hover:bg-stone-900 text-amber-100 border border-white/15 backdrop-blur-md text-xs font-medium shadow-lg transition">
+    Mostrar UI (H)
+  </button>
+
+  <!-- Barra superior minimalista -->
+  <header id="topHud" class="fixed top-3 left-3 right-3 z-20 flex items-center justify-between gap-2 pointer-events-none">
+    <div class="pointer-events-auto flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-stone-900/90 border border-white/10 backdrop-blur-md shadow-xl text-stone-100">
+      <span class="w-2.5 h-2.5 rounded-full bg-amber-300 shadow-[0_0_8px_rgba(252,211,77,0.85)]"></span>
+      <span class="text-xs sm:text-sm font-semibold tracking-tight">Cómoda Cute 4D</span>
+      <span id="viewBadge" class="hidden sm:inline-block text-[11px] font-mono px-2 py-0.5 rounded-md bg-white/10 text-amber-200">FRONT · 160×136</span>
+    </div>
+
+    <div class="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
+      <button id="apiModalBtn"
+        title="Ver código y API window.CabinetObject para videojuego o Claude"
+        class="px-3 py-2 rounded-xl bg-stone-900/90 hover:bg-stone-800 text-amber-300 border border-amber-400/25 backdrop-blur-md text-xs font-semibold shadow-lg transition flex items-center gap-1.5">
+        <span>{ }</span>
+        <span>API Juego</span>
+      </button>
+
+      <button id="toggleBgBtn"
+        title="Alternar cuadrícula y transparencia pura"
+        class="px-3 py-2 rounded-xl bg-stone-900/90 hover:bg-stone-800 text-stone-200 border border-white/10 backdrop-blur-md text-xs font-medium shadow-lg transition">
+        Fondo: Cuadrícula
+      </button>
+
+      <button id="hideUiBtn"
+        title="Ocultar toda la interfaz (Tecla H)"
+        class="px-3 py-2 rounded-xl bg-stone-900/90 hover:bg-stone-800 text-stone-200 border border-white/10 backdrop-blur-md text-xs font-medium shadow-lg transition">
+        Ocultar UI
+      </button>
+    </div>
+  </header>
+
+  <!-- Notificación flotante (Toast) -->
+  <div id="toastMsg"
+    class="pointer-events-none fixed top-16 left-1/2 -translate-x-1/2 z-30 opacity-0 transition-opacity duration-200 px-3.5 py-1.5 rounded-xl bg-stone-900/95 text-amber-100 border border-white/15 text-xs font-medium shadow-xl">
+  </div>
+
+  <!-- Modal de API de Integración para Videojuego y Claude -->
+  <div id="apiModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="w-full max-w-2xl rounded-2xl bg-stone-900 border border-white/15 shadow-2xl overflow-hidden text-stone-100">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-white/10 bg-stone-950/70">
+        <div class="flex items-center gap-2">
+          <span class="text-amber-400 font-mono font-bold text-sm">{ }</span>
+          <h2 class="text-sm font-semibold">API del Objeto <code class="text-amber-300">window.CabinetObject</code></h2>
+        </div>
+        <button id="closeApiModalBtn" class="px-2.5 py-1 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-300 text-xs font-medium">
+          Cerrar
+        </button>
+      </div>
+
+      <div class="p-5 space-y-3 text-xs text-stone-300 max-h-[75vh] overflow-y-auto">
+        <p class="leading-relaxed text-stone-400">
+          El mueble cute está encapsulado en <code class="text-stone-200">CuteDrawerCabinet</code> y expuesto globalmente en <code class="text-amber-300">window.CabinetObject</code>. Permite abrir/cerrar individualmente cada uno de los 4 cajoncitos, consultar los puntos de apoyo de la cornisa y el nicho, cambiar colores o dibujarlo directo en tu canvas.
+        </p>
+
+        <div class="relative">
+          <button id="copyApiCodeBtn"
+            class="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 text-[11px] font-bold shadow transition active:scale-95">
+            Copiar código
+          </button>
+          <pre id="apiSnippetBox" class="p-4 rounded-xl bg-stone-950 border border-white/10 font-mono text-[11px] text-amber-200 overflow-x-auto select-all">// 1. Cambiar orientación ('front' | 'right' | 'left' | 'back')
+window.CabinetObject.setView('front');
+window.CabinetObject.rotate(1); // Rota 90° en sentido horario
+
+// 2. Cambiar color o preset cute
+window.CabinetObject.setColor('#e4a86f');
+window.CabinetObject.setPreset('Fresa Pastel');
+
+// 3. Controlar los 4 cajoncitos individualmente (índices 0..3)
+// 0: sup-izq, 1: sup-der, 2: inf-izq, 3: inf-der
+window.CabinetObject.openDrawer(0);
+window.CabinetObject.closeDrawer(0);
+window.CabinetObject.toggleDrawer(2);
+window.CabinetObject.openAllDrawers();
+window.CabinetObject.closeAllDrawers();
+
+// 4. Decoración de muestra y visualización de anclajes
+window.CabinetObject.setDecorPreview(true);
+window.CabinetObject.setShowAnchors(true);
+
+// 5. Obtener puntos exactos (x, y) para colocar cositas encima o en el nicho
+const anchors = window.CabinetObject.getSurfaceAnchors();
+// -&gt; [{ id: 'top_left', x: 44, y: 24, width: 28, zLayer: 2, area: 'top' }, ...]
+const bounds = window.CabinetObject.getBounds();
+const state = window.CabinetObject.getState();
+
+// 6. Dibujar directamente en el &lt;canvas&gt; de tu videojuego
+function gameLoop(ctx) {
+  window.CabinetObject.update(1 / 60);
+  window.CabinetObject.drawToContext(ctx, 180, 140, 3);
+}
+
+// 7. Modo embebido sin UI: ?ui=0&amp;preset=Salvia%20Suave&amp;decor=1</pre>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-[11px]">
+          <div class="p-2.5 rounded-xl bg-stone-800/60 border border-white/5">
+            <span class="font-semibold text-stone-100 block mb-0.5">Parámetros URL</span>
+            Usa <code class="text-amber-300">?ui=0</code> / <code class="text-amber-300">?embed=1</code>, <code class="text-amber-300">?view=right</code>, <code class="text-amber-300">?decor=1</code>, <code class="text-amber-300">?anchors=1</code> o <code class="text-amber-300">?color=#f2a6b8</code>.
+          </div>
+          <div class="p-2.5 rounded-xl bg-stone-800/60 border border-white/5">
+            <span class="font-semibold text-stone-100 block mb-0.5">Eventos postMessage</span>
+            Acepta <code>{ type: 'setView', view: 'front' }</code>, <code>{ type: 'toggleDrawer', index: 0 }</code>, <code>{ type: 'openAllDrawers' }</code>, <code>{ type: 'setDecorPreview', value: true }</code> o <code>{ type: 'setColor', hex: '#9ecbb8' }</code>.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Panel Inferior de Pruebas y Exportación -->
+  <aside id="controlPanel"
+    class="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 w-[96vw] max-w-5xl rounded-2xl bg-stone-900/92 border border-white/10 backdrop-blur-xl shadow-2xl p-3 sm:p-3.5 text-stone-100 transition-all duration-300">
+
+    <div class="flex flex-col gap-2.5">
+      <!-- Fila 1: 4 Vistas + Cajones + Cositas de muestra + Anclajes + Sonido -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/10">
+        <!-- Vistas direccionales -->
+        <div class="flex items-center gap-1 flex-wrap">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-stone-400 mr-1">Vista:</span>
+          <button data-view="front" class="view-btn px-2.5 py-1 rounded-xl bg-amber-400 text-stone-950 font-bold border border-amber-200 text-xs transition active:scale-95">Frontal</button>
+          <button data-view="right" class="view-btn px-2.5 py-1 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-200 border border-white/10 text-xs font-medium transition active:scale-95">Derecha</button>
+          <button data-view="left" class="view-btn px-2.5 py-1 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-200 border border-white/10 text-xs font-medium transition active:scale-95">Izquierda</button>
+          <button data-view="back" class="view-btn px-2.5 py-1 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-200 border border-white/10 text-xs font-medium transition active:scale-95">Trasera</button>
+          <button id="rotateBtn" title="Rotar 90° (Flechas ← / →)" class="ml-0.5 px-2 py-1 rounded-xl bg-stone-800 hover:bg-stone-700 text-amber-300 border border-white/10 text-xs font-semibold transition active:scale-95">⟳ 90°</button>
+        </div>
+
+        <!-- Acciones interactivas del mueble -->
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button id="toggleAllDrawersBtn"
+            class="px-2.5 py-1 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 text-amber-200 border border-amber-300/30 text-xs font-semibold transition active:scale-95 flex items-center gap-1">
+            <span>🗄️</span>
+            <span id="allDrawersLabel">Abrir Cajones</span>
+          </button>
+
+          <button id="decorToggleBtn"
+            class="px-2.5 py-1 rounded-xl bg-stone-800 hover:bg-stone-700 text-rose-200 border border-rose-400/25 text-xs font-semibold transition active:scale-95 flex items-center gap-1">
+            <span>🪴</span>
+            <span id="decorLabel">Cositas: OFF</span>
+          </button>
+
+          <button id="anchorsToggleBtn"
+            class="px-2.5 py-1 rounded-xl bg-stone-800 hover:bg-stone-700 text-sky-200 border border-sky-400/25 text-xs font-semibold transition active:scale-95 flex items-center gap-1">
+            <span>📍</span>
+            <span id="anchorsLabel">Anclajes: OFF</span>
+          </button>
+
+          <button id="muteBtn"
+            class="px-2.5 py-1 rounded-xl bg-stone-800 hover:bg-stone-700 text-emerald-300 border border-emerald-500/30 text-xs font-semibold transition active:scale-95 flex items-center gap-1">
+            <span id="muteIcon">🔊</span>
+            <span id="muteLabel">Sonido</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Fila 2: Presets de color + Exportación PNG / Sprite Sheet 4D -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-stone-400 mr-1">Acabado:</span>
+          <div id="cabinetPalette" class="flex items-center gap-1.5 flex-wrap"></div>
+          <label title="Color personalizado"
+            class="relative w-6 h-6 rounded-lg overflow-hidden border border-white/25 cursor-pointer hover:scale-105 transition flex items-center justify-center bg-gradient-to-tr from-amber-300 via-rose-300 to-emerald-300">
+            <input type="color" id="customCabinetColor" value="#e4a86f" class="opacity-0 absolute inset-0 w-full h-full cursor-pointer" />
+            <span class="text-[10px] font-bold text-stone-950">+</span>
+          </label>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="exportSheetBtn" title="Exportar las 4 vistas en un solo PNG transparente"
+            class="px-3 py-1 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-lg shadow-indigo-950/50 transition active:scale-95">
+            Sprite Sheet 4D
+          </button>
+
+          <button id="exportPngBtn"
+            class="px-3 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-lg shadow-emerald-950/50 flex items-center gap-1 transition active:scale-95">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span>PNG Vista</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Pie de ayuda compacto -->
+      <div class="text-[11px] text-stone-400 flex items-center justify-between">
+        <span>💡 Haz clic sobre <strong class="text-stone-200">cualquier cajoncito</strong> para abrirlo o cerrarlo · Teclas <kbd class="px-1 py-0.5 rounded bg-stone-800 text-stone-200 font-mono">1-4</kbd> / <kbd class="px-1 py-0.5 rounded bg-stone-800 text-stone-200 font-mono">← →</kbd> rotan · <kbd class="px-1 py-0.5 rounded bg-stone-800 text-stone-200 font-mono">H</kbd> oculta UI.</span>
+        <span id="resTag" class="hidden sm:inline font-mono text-stone-500">160×136 px (front)</span>
+      </div>
+    </div>
+  </aside>
+
+  <script>
+    /**
+     * =========================================================================
+     * OBJETO PIXEL ART PARA VIDEOJUEGO — MUEBLE CUTE CON CAJONCITOS (4D)
+     * =========================================================================
+     * Renderizado directo en buffer RGBA32 ('Uint32Array') con alpha = 0 en el
+     * fondo y renderizado nítido ('imageSmoothingEnabled = false').
+     *
+     * Interfaz pública principal: `window.CabinetObject` (`CuteDrawerCabinet`)
+     */
+
+    const CABINET_VIEWS = ['front', 'right', 'left', 'back'];
+
+    const CABINET_PRESETS = [
+      { name: 'Roble Miel',     hex: '#e4a86f', accent: '#f08ca2', hardware: '#e5be58' },
+      { name: 'Fresa Pastel',   hex: '#f2a6b8', accent: '#ffe7b3', hardware: '#f5d076' },
+      { name: 'Salvia Suave',   hex: '#9ecbb8', accent: '#f4a28c', hardware: '#e8c468' },
+      { name: 'Crema Vainilla', hex: '#eedec4', accent: '#e5989b', hardware: '#d4a359' },
+      { name: 'Lavanda Dulce',  hex: '#c3b1e1', accent: '#ffd6a5', hardware: '#f2cc6b' },
+      { name: 'Nogal Cálido',   hex: '#a66d48', accent: '#e9967a', hardware: '#dfb252' }
+    ];
+
+    // =========================================================================
+    // UTILIDADES DE COLOR Y RAMPA DE ILUMINACIÓN DE 6 TONOS
+    // =========================================================================
+
+    function hexToRgb(hex) {
+      const clean = String(hex || '#e4a86f').replace('#', '').trim();
+      const full = clean.length === 3
+        ? clean.split('').map(c => c + c).join('')
+        : clean.padEnd(6, '0').slice(0, 6);
+      const num = parseInt(full, 16) || 0xe4a86f;
+      return {
+        r: (num >> 16) & 255,
+        g: (num >> 8) & 255,
+        b: num & 255
+      };
+    }
+
+    function rgbToHsl(r, g, b) {
+      r /= 255; g /= 255; b /= 255;
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      let h = 0, s = 0;
+      const l = (max + min) / 2;
+      if (max !== min) {
+        const d = max - min;
+        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+        switch (max) {
+          case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+          case g: h = (b - r) / d + 2; break;
+          case b: h = (r - g) / d + 4; break;
+        }
+        h /= 6;
+      }
+      return { h: h * 360, s, l };
+    }
+
+    function hslToRgb(h, s, l) {
+      h = ((h % 360) + 360) % 360;
+      s = Math.max(0, Math.min(1, s));
+      l = Math.max(0, Math.min(1, l));
+      const c = (1 - Math.abs(2 * l - 1)) * s;
+      const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+      const m = l - c / 2;
+      let r1 = 0, g1 = 0, b1 = 0;
+      if (h < 60) { r1 = c; g1 = x; b1 = 0; }
+      else if (h < 120) { r1 = x; g1 = c; b1 = 0; }
+      else if (h < 180) { r1 = 0; g1 = c; b1 = x; }
+      else if (h < 240) { r1 = 0; g1 = x; b1 = c; }
+      else if (h < 300) { r1 = x; g1 = 0; b1 = c; }
+      else { r1 = c; g1 = 0; b1 = x; }
+      return {
+        r: Math.round((r1 + m) * 255),
+        g: Math.round((g1 + m) * 255),
+        b: Math.round((b1 + m) * 255)
+      };
+    }
+
+    function packColor(r, g, b, a = 255) {
+      return ((a & 255) << 24) | ((b & 255) << 16) | ((g & 255) << 8) | (r & 255);
+    }
+
+    /**
+     * Calcula dinámicamente una rampa de 6 tonos con contorno oscuro cálido (#2b1e23),
+     * sombras frías y luces cálidas desde arriba-izquierda.
+     */
+    function buildCabinetRamp(baseHex) {
+      const { r, g, b } = hexToRgb(baseHex);
+      const { h, s, l } = rgbToHsl(r, g, b);
+
+      const shiftWarm = (deg) => (h > 45 && h < 210) ? h - deg : h + deg;
+      const shiftCool = (deg) => (h > 45 && h < 230) ? h + deg : h - deg;
+
+      const cOutline    = { r: 43, g: 30, b: 35 }; // #2b1e23 contorno oscuro cálido
+      const cDeepShadow = hslToRgb(shiftCool(14), Math.min(1, s * 0.90 + 0.08), Math.max(0.14, l * 0.45));
+      const cShadow     = hslToRgb(shiftCool(8),  Math.min(1, s * 0.95 + 0.04), Math.max(0.22, l * 0.72));
+      const cBase       = { r, g, b };
+      const cLight      = hslToRgb(shiftWarm(6),  Math.max(0.06, s * 0.90),    Math.min(0.88, l * 1.15 + 0.04));
+      const cHighlight  = hslToRgb(shiftWarm(12), Math.max(0.04, s * 0.76),    Math.min(0.97, l * 1.30 + 0.07));
+
+      return {
+        outline:    packColor(cOutline.r, cOutline.g, cOutline.b, 255),
+        deepShadow: packColor(cDeepShadow.r, cDeepShadow.g, cDeepShadow.b, 255),
+        shadow:     packColor(cShadow.r, cShadow.g, cShadow.b, 255),
+        base:       packColor(cBase.r, cBase.g, cBase.b, 255),
+        light:      packColor(cLight.r, cLight.g, cLight.b, 255),
+        highlight:  packColor(cHighlight.r, cHighlight.g, cHighlight.b, 255)
+      };
+    }
+
+    // =========================================================================
+    // SINTETIZADOR DE SONIDO WEB AUDIO API (SIN ARCHIVOS EXTERNOS)
+    // =========================================================================
+
+    class DrawerSoundSynthesizer {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.volume = 0.42;
+      }
+
+      _ensureContext() {
+        if (this.muted) return null;
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return null;
+          this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        return this.ctx;
+      }
+
+      /** Deslizamiento suave de madera al abrir o cerrar un cajoncito */
+      playSlide(opening = true, drawerIndex = 0) {
+        const ctx = this._ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const duration = 0.13;
+
+        // Ruido filtrado cálido simulando guía de madera
+        const len = Math.floor(ctx.sampleRate * duration);
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) {
+          const env = Math.sin((i / len) * Math.PI);
+          data[i] = (Math.random() * 2 - 1) * env;
+        }
+
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        const basePitch = 420 + drawerIndex * 45;
+        filter.frequency.setValueAtTime(opening ? basePitch : basePitch * 1.25, now);
+        filter.frequency.exponentialRampToValueAtTime(opening ? basePitch * 1.35 : basePitch * 0.85, now + duration);
+        filter.Q.value = 1.6;
+
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.18 * this.volume, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+        src.start(now);
+
+        // Pequeño tope de madera/cerámica al final del recorrido
+        const pop = ctx.createOscillator();
+        const popGain = ctx.createGain();
+        pop.type = 'triangle';
+        const tone = opening ? (520 + drawerIndex * 40) : (320 + drawerIndex * 30);
+        pop.frequency.setValueAtTime(tone, now + 0.06);
+        pop.frequency.exponentialRampToValueAtTime(tone * 0.55, now + 0.12);
+
+        popGain.gain.setValueAtTime(0.12 * this.volume, now + 0.06);
+        popGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.125);
+
+        pop.connect(popGain);
+        popGain.connect(ctx.destination);
+        pop.start(now + 0.06);
+        pop.stop(now + 0.13);
+      }
+    }
+
+    // =========================================================================
+    // CLASE PRINCIPAL DEL OBJETO: CuteDrawerCabinet
+    // =========================================================================
+
+    class CuteDrawerCabinet {
+      constructor(canvasElement, soundSynth) {
+        this.view = 'front';
+        this.width = 160;
+        this.height = 136;
+        this.canvas = canvasElement;
+        this.ctx = canvasElement.getContext('2d', { alpha: true });
+        this.ctx.imageSmoothingEnabled = false;
+
+        this.imgData = this.ctx.createImageData(this.width, this.height);
+        this.pixels = new Uint32Array(this.imgData.data.buffer);
+
+        this.sound = soundSynth;
+
+        // Estado estético
+        this.presetName = 'Roble Miel';
+        this.colorHex = '#e4a86f';
+        this.woodRamp = buildCabinetRamp(this.colorHex);
+        this.accentRamp = buildCabinetRamp('#f08ca2');
+        this.brassRamp = buildCabinetRamp('#e5be58');
+        this.ceramicRamp = buildCabinetRamp('#fff7eb');
+
+        // 4 Cajoncitos interactivos:
+        // [0] Superior Izquierdo (pequeño), [1] Superior Derecho (pequeño),
+        // [2] Inferior Izquierdo (ancho),   [3] Inferior Derecho (ancho)
+        this.drawers = [
+          { id: 0, label: 'Sup-Izq', target: 0, value: 0, vel: 0, itemType: 'letters' },
+          { id: 1, label: 'Sup-Der', target: 0, value: 0, vel: 0, itemType: 'ribbon' },
+          { id: 2, label: 'Inf-Izq', target: 0, value: 0, vel: 0, itemType: 'books' },
+          { id: 3, label: 'Inf-Der', target: 0, value: 0, vel: 0, itemType: 'yarn' }
+        ];
+
+        // Opciones de visualización en sandbox/juego
+        this.decorPreview = false;
+        this.showAnchors = false;
+        this.time = 0;
+
+        this._listeners = new Set();
+      }
+
+      // -----------------------------------------------------------------------
+      // API PÚBLICA PARA VIDEOJUEGO Y CLAUDE (window.CabinetObject)
+      // -----------------------------------------------------------------------
+
+      setView(dir) {
+        const v = String(dir || '').toLowerCase();
+        if (!CABINET_VIEWS.includes(v)) return this;
+        if (this.view === v) return this;
+
+        this.view = v;
+        this.width = (v === 'left' || v === 'right') ? 120 : 160;
+        this.height = 136;
+
+        this.canvas.width = this.width;
+        this.canvas.height = this.height;
+        this.ctx.imageSmoothingEnabled = false;
+        this.imgData = this.ctx.createImageData(this.width, this.height);
+        this.pixels = new Uint32Array(this.imgData.data.buffer);
+
+        this._emitChange('view', { view: this.view, width: this.width, height: this.height });
+        return this;
+      }
+
+      rotate(delta = 1) {
+        const order = ['front', 'right', 'back', 'left'];
+        const idx = order.indexOf(this.view);
+        const step = Math.round(Number(delta) || 0);
+        const nextIdx = (((idx + step) % order.length) + order.length) % order.length;
+        return this.setView(order[nextIdx]);
+      }
+
+      setColor(hex) {
+        if (!hex || typeof hex !== 'string') return this;
+        const normalized = hex.startsWith('#') ? hex : `#${hex}`;
+        this.colorHex = normalized;
+        this.woodRamp = buildCabinetRamp(normalized);
+        this._emitChange('color', { hex: this.colorHex, preset: this.presetName });
+        return this;
+      }
+
+      setPreset(name) {
+        const found = CABINET_PRESETS.find(
+          p => p.name.toLowerCase() === String(name).toLowerCase()
+        );
+        if (found) {
+          this.presetName = found.name;
+          this.accentRamp = buildCabinetRamp(found.accent);
+          this.brassRamp = buildCabinetRamp(found.hardware);
+          this.setColor(found.hex);
+        }
+        return this;
+      }
+
+      openDrawer(index) {
+        const d = this.drawers[index];
+        if (!d) return this;
+        if (d.target !== 1) {
+          d.target = 1;
+          d.vel += 4.5;
+          this.sound.playSlide(true, index);
+          this._emitChange('drawer', { index, open: true });
+        }
+        return this;
+      }
+
+      closeDrawer(index) {
+        const d = this.drawers[index];
+        if (!d) return this;
+        if (d.target !== 0) {
+          d.target = 0;
+          d.vel -= 4.5;
+          this.sound.playSlide(false, index);
+          this._emitChange('drawer', { index, open: false });
+        }
+        return this;
+      }
+
+      toggleDrawer(index) {
+        const d = this.drawers[index];
+        if (!d) return this;
+        return d.target === 0 ? this.openDrawer(index) : this.closeDrawer(index);
+      }
+
+      openAllDrawers() {
+        this.drawers.forEach((d, idx) => {
+          if (d.target !== 1) {
+            d.target = 1;
+            d.vel += 3.8 + idx * 0.4;
+          }
+        });
+        this.sound.playSlide(true, 1);
+        this._emitChange('drawersAll', { open: true });
+        return this;
+      }
+
+      closeAllDrawers() {
+        this.drawers.forEach((d, idx) => {
+          if (d.target !== 0) {
+            d.target = 0;
+            d.vel -= 3.8 + idx * 0.4;
+          }
+        });
+        this.sound.playSlide(false, 1);
+        this._emitChange('drawersAll', { open: false });
+        return this;
+      }
+
+      setDecorPreview(flag) {
+        this.decorPreview = Boolean(flag);
+        this._emitChange('decorPreview', { value: this.decorPreview });
+        return this;
+      }
+
+      setShowAnchors(flag) {
+        this.showAnchors = Boolean(flag);
+        this._emitChange('showAnchors', { value: this.showAnchors });
+        return this;
+      }
+
+      setMuted(flag) {
+        this.sound.muted = Boolean(flag);
+        this._emitChange('muted', { muted: this.sound.muted });
+        return this;
+      }
+
+      /**
+       * Devuelve las coordenadas locales exactas (x, y, width, zLayer, area)
+       * para colocar objetos encima de la cornisa ('top') o dentro del nicho ('shelf').
+       */
+      getSurfaceAnchors() {
+        if (this.view === 'right') {
+          return [
+            { id: 'side_top_back',  x: 42, y: 24, width: 22, zLayer: 2, area: 'top' },
+            { id: 'side_top_front', x: 74, y: 24, width: 22, zLayer: 2, area: 'top' },
+            { id: 'side_shelf',     x: 68, y: 55, width: 20, zLayer: 1, area: 'shelf' }
+          ];
+        }
+        if (this.view === 'left') {
+          return [
+            { id: 'side_top_front', x: 46, y: 24, width: 22, zLayer: 2, area: 'top' },
+            { id: 'side_top_back',  x: 78, y: 24, width: 22, zLayer: 2, area: 'top' },
+            { id: 'side_shelf',     x: 52, y: 55, width: 20, zLayer: 1, area: 'shelf' }
+          ];
+        }
+        if (this.view === 'back') {
+          return [
+            { id: 'back_top_left',   x: 44,  y: 24, width: 28, zLayer: 2, area: 'top' },
+            { id: 'back_top_center', x: 80,  y: 24, width: 32, zLayer: 2, area: 'top' },
+            { id: 'back_top_right',  x: 116, y: 24, width: 28, zLayer: 2, area: 'top' }
+          ];
+        }
+        return [
+          { id: 'top_left',     x: 44,  y: 24, width: 28, zLayer: 2, area: 'top' },
+          { id: 'top_center',   x: 80,  y: 24, width: 32, zLayer: 2, area: 'top' },
+          { id: 'top_right',    x: 116, y: 24, width: 28, zLayer: 2, area: 'top' },
+          { id: 'shelf_left',   x: 54,  y: 55, width: 38, zLayer: 1, area: 'shelf' },
+          { id: 'shelf_right',  x: 106, y: 55, width: 38, zLayer: 1, area: 'shelf' }
+        ];
+      }
+
+      getBounds() {
+        if (this.view === 'right' || this.view === 'left') {
+          return { x: 24, y: 24, width: 72, height: 97, view: this.view };
+        }
+        return { x: 18, y: 24, width: 124, height: 97, view: this.view };
+      }
+
+      drawToContext(targetCtx, destX = 0, destY = 0, scale = 1) {
+        this.render();
+        targetCtx.save();
+        targetCtx.imageSmoothingEnabled = false;
+        targetCtx.drawImage(
+          this.canvas,
+          Math.round(destX),
+          Math.round(destY),
+          Math.round(this.width * scale),
+          Math.round(this.height * scale)
+        );
+        targetCtx.restore();
+      }
+
+      getState() {
+        return {
+          view: this.view,
+          width: this.width,
+          height: this.height,
+          preset: this.presetName,
+          colorHex: this.colorHex,
+          drawers: this.drawers.map(d => ({
+            id: d.id,
+            label: d.label,
+            open: d.target === 1,
+            progress: Number(d.value.toFixed(3))
+          })),
+          decorPreview: this.decorPreview,
+          showAnchors: this.showAnchors,
+          muted: this.sound.muted
+        };
+      }
+
+      setUIHidden(hidden) {
+        setUIVisibility(!hidden);
+        return this;
+      }
+
+      onChange(fn) {
+        if (typeof fn === 'function') this._listeners.add(fn);
+        return () => this._listeners.delete(fn);
+      }
+
+      _emitChange(event, payload) {
+        this._listeners.forEach(fn => {
+          try { fn(event, payload, this); } catch (_) {}
+        });
+      }
+
+      // -----------------------------------------------------------------------
+      // PRIMITIVAS DE PÍXELES
+      // -----------------------------------------------------------------------
+
+      _setPix(x, y, col) {
+        x = Math.round(x);
+        y = Math.round(y);
+        if (x < 0 || x >= this.width || y < 0 || y >= this.height) return;
+        this.pixels[y * this.width + x] = col;
+      }
+
+      _fillRect(x, y, w, h, col) {
+        const x0 = Math.max(0, Math.round(x));
+        const y0 = Math.max(0, Math.round(y));
+        const x1 = Math.min(this.width, Math.round(x + w));
+        const y1 = Math.min(this.height, Math.round(y + h));
+        for (let py = y0; py < y1; py++) {
+          const row = py * this.width;
+          for (let px = x0; px < x1; px++) {
+            this.pixels[row + px] = col;
+          }
+        }
+      }
+
+      _fillDither(x, y, w, h, colA, colB) {
+        const x0 = Math.max(0, Math.round(x));
+        const y0 = Math.max(0, Math.round(y));
+        const x1 = Math.min(this.width, Math.round(x + w));
+        const y1 = Math.min(this.height, Math.round(y + h));
+        for (let py = y0; py < y1; py++) {
+          const row = py * this.width;
+          for (let px = x0; px < x1; px++) {
+            this.pixels[row + px] = (((px + py) & 1) === 0) ? colA : colB;
+          }
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // ACTUALIZACIÓN DE FÍSICA DE RESORTE ELÁSTICO EN LOS 4 CAJONCITOS
+      // -----------------------------------------------------------------------
+
+      update(dt = 1 / 60) {
+        const step = Math.min(0.05, Math.max(0.004, dt));
+        this.time += step;
+
+        const stiffness = 155;
+        const damping = 15.5;
+
+        for (let i = 0; i < this.drawers.length; i++) {
+          const d = this.drawers[i];
+          const force = (d.target - d.value) * stiffness - d.vel * damping;
+          d.vel += force * step;
+          d.value += d.vel * step;
+
+          if (Math.abs(d.target - d.value) < 0.002 && Math.abs(d.vel) < 0.01) {
+            d.value = d.target;
+            d.vel = 0;
+          }
+          d.value = Math.max(-0.08, Math.min(1.16, d.value));
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // COMPONENTES ESTRUCTURALES COMPARTIDOS (PATITAS TORNEADAS Y CORNISA)
+      // -----------------------------------------------------------------------
+
+      _drawTurnedBunFoot(fx, topY, isDepth = false) {
+        const W = this.woodRamp;
+        const B = this.brassRamp;
+        // Patita cortita torneada cute de 10x10 px
+        const rows = [
+          { y: 0, hw: 4 },
+          { y: 1, hw: 4 },
+          { y: 2, hw: 3 },
+          { y: 3, hw: 4 },
+          { y: 4, hw: 5 },
+          { y: 5, hw: 5 },
+          { y: 6, hw: 4 },
+          { y: 7, hw: 3 },
+          { y: 8, hw: 3 },
+          { y: 9, hw: 2 }
+        ];
+        const cx = fx + 5;
+        rows.forEach((r) => {
+          const py = topY + r.y;
+          for (let dx = -r.hw; dx <= r.hw; dx++) {
+            const px = cx + dx;
+            if (dx === -r.hw || dx === r.hw || r.y === 9) {
+              this._setPix(px, py, W.outline);
+            } else if (r.y >= 8) {
+              // Remate metálico/latón en la punta de la patita
+              this._setPix(px, py, isDepth ? B.shadow : B.base);
+            } else if (dx <= -r.hw + 2) {
+              this._setPix(px, py, isDepth ? W.base : (r.y === 4 ? W.highlight : W.light));
+            } else if (dx >= r.hw - 1) {
+              this._setPix(px, py, isDepth ? W.deepShadow : W.shadow);
+            } else {
+              this._setPix(px, py, isDepth ? W.shadow : W.base);
+            }
+          }
+        });
+      }
+
+      /** Cornisa superior biselada donde se apoyan objetos (Y: 24..33) */
+      _drawCornice(x0, w, isLeftLit = true) {
+        const W = this.woodRamp;
+        const y0 = 24;
+        const h = 10;
+
+        for (let y = y0; y < y0 + h; y++) {
+          for (let x = x0; x < x0 + w; x++) {
+            const lx = x - x0;
+            const ly = y - y0;
+
+            // Esquinas superiores redondeadas
+            if ((lx === 0 || lx === w - 1) && ly === 0) continue;
+
+            if (lx === 0 || lx === w - 1 || ly === 0 || ly === h - 1) {
+              this._setPix(x, y, W.outline);
+            } else if (ly === 1) {
+              // Superficie superior iluminada desde arriba-izquierda
+              const bright = isLeftLit ? (lx < w * 0.65) : (lx > w * 0.35);
+              this._setPix(x, y, bright ? W.highlight : W.light);
+            } else if (ly === 2) {
+              this._setPix(x, y, W.light);
+            } else if (ly === 3) {
+              // Bisel de transición
+              this._setPix(x, y, W.base);
+            } else if (ly === 4) {
+              this._setPix(x, y, W.shadow);
+            } else if (ly >= h - 2) {
+              this._setPix(x, y, ((lx + ly) & 1) ? W.shadow : W.deepShadow);
+            } else {
+              if (lx <= 2) this._setPix(x, y, W.light);
+              else if (lx >= w - 3) this._setPix(x, y, W.shadow);
+              else {
+                const grain = ((lx * 7 + ly * 11) % 19) === 0;
+                this._setPix(x, y, grain ? W.light : W.base);
+              }
+            }
+          }
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // VISTA FRONTAL ('front' — 160x136 px)
+      // -----------------------------------------------------------------------
+
+      _drawFrontView() {
+        const W = this.woodRamp;
+        const A = this.accentRamp;
+        const B = this.brassRamp;
+        const C = this.ceramicRamp;
+
+        // 1. Sombra suave de contacto en el suelo (Y: 120..122)
+        this._fillRect(24, 120, 112, 3, packColor(18, 12, 16, 95));
+        this._fillRect(20, 121, 120, 2, packColor(18, 12, 16, 45));
+
+        // 2. Patas traseras (en profundidad) y delanteras torneadas (Y: 111..120)
+        this._drawTurnedBunFoot(34, 110, true);
+        this._drawTurnedBunFoot(116, 110, true);
+        this._drawTurnedBunFoot(24, 111, false);
+        this._drawTurnedBunFoot(126, 111, false);
+
+        // 3. Cuerpo principal de la cómoda (X: 22..137, Y: 33..107)
+        const bx0 = 22, by0 = 33, bw = 116, bh = 74;
+        this._fillRect(bx0, by0, bw, bh, W.outline);
+        this._fillRect(bx0 + 1, by0 + 1, bw - 2, bh - 2, W.base);
+        // Pilastras laterales iluminadas a la izquierda y sombreadas a la derecha
+        this._fillRect(bx0 + 1, by0 + 1, 5, bh - 2, W.light);
+        this._fillRect(bx0 + 2, by0 + 1, 1, bh - 2, W.highlight);
+        this._fillRect(bx0 + bw - 6, by0 + 1, 5, bh - 2, W.shadow);
+        this._fillDither(bx0 + 6, by0 + 1, bw - 12, 2, W.deepShadow, W.shadow);
+
+        // 4. Nicho / Estante abierto superior con arcos suaves (X: 29..130, Y: 36..57)
+        const sx0 = 29, sy0 = 36, sw = 102, sh = 21;
+        this._fillRect(sx0, sy0, sw, sh, W.outline);
+        this._fillRect(sx0 + 1, sy0 + 1, sw - 2, sh - 2, W.deepShadow);
+        // Fondo interior del nicho con tablillas verticales cálidas
+        for (let x = sx0 + 2; x < sx0 + sw - 2; x++) {
+          const isPlank = ((x - sx0) % 10 === 0);
+          for (let y = sy0 + 3; y < sy0 + sh - 3; y++) {
+            let col = isPlank ? W.deepShadow : W.shadow;
+            if (y <= sy0 + 5) col = W.deepShadow;
+            this._setPix(x, y, col);
+          }
+        }
+        // Repisa inferior del nicho iluminada
+        this._fillRect(sx0 + 1, sy0 + sh - 3, sw - 2, 2, W.light);
+        this._setPix(sx0 + 2, sy0 + sh - 3, W.highlight);
+
+        // Enjutas / esquinas superiores arqueadas cute en el nicho + divisor central fino
+        const drawArchCorner = (ax, ay, dirX) => {
+          for (let dy = 0; dy < 5; dy++) {
+            for (let dx = 0; dx < 5; dx++) {
+              if (dx + dy > 5) continue;
+              const px = ax + dx * dirX;
+              const py = ay + dy;
+              const isRim = (dx + dy === 5);
+              this._setPix(px, py, isRim ? W.outline : W.base);
+            }
+          }
+        };
+        drawArchCorner(sx0 + 1, sy0 + 1, 1);
+        drawArchCorner(sx0 + sw - 2, sy0 + 1, -1);
+
+        // Divisor central del nicho con arco doble
+        this._fillRect(79, sy0 + 1, 2, sh - 4, W.base);
+        this._setPix(79, sy0 + 1, W.light);
+        drawArchCorner(78, sy0 + 1, -1);
+        drawArchCorner(81, sy0 + 1, 1);
+
+        // 5. Faldón inferior ondulado / festoneado cute (Y: 106..112)
+        const skirtY = 106;
+        this._fillRect(bx0 + 1, skirtY, bw - 2, 4, W.base);
+        this._fillRect(bx0, skirtY, 1, 5, W.outline);
+        this._fillRect(bx0 + bw - 1, skirtY, 1, 5, W.outline);
+        for (let x = bx0 + 1; x < bx0 + bw - 1; x++) {
+          const wave = Math.round(Math.sin(((x - bx0) / (bw - 2)) * Math.PI * 5) * 1.4);
+          const bottomY = skirtY + 4 + wave;
+          for (let y = skirtY; y <= bottomY; y++) {
+            if (y === bottomY) this._setPix(x, y, W.outline);
+            else if (y >= bottomY - 1) this._setPix(x, y, W.shadow);
+            else this._setPix(x, y, W.base);
+          }
+        }
+        // Corazoncito / medallón central tallado en el faldón
+        this._fillRect(78, skirtY + 1, 4, 3, A.base);
+        this._setPix(79, skirtY + 1, A.highlight);
+
+        // 6. Cornisa superior sobresaliente (X: 18..141, Y: 24..33)
+        this._drawCornice(18, 124, true);
+
+        // 7. Cuadrícula de 4 cajoncitos interactivos (2 pequeños arriba, 2 anchos abajo)
+        // Geometría base de cada hueco de cajón
+        const drawerSpecs = [
+          { idx: 0, x: 29, y: 60, w: 49, h: 19, style: 'label_knob' },
+          { idx: 1, x: 82, y: 60, w: 49, h: 19, style: 'label_knob' },
+          { idx: 2, x: 29, y: 83, w: 49, h: 20, style: 'dual_pull' },
+          { idx: 3, x: 82, y: 83, w: 49, h: 20, style: 'dual_pull' }
+        ];
+
+        // Dibujar en orden de arriba hacia abajo para que los cajones abiertos proyecten sombra natural
+        drawerSpecs.forEach((spec) => {
+          this._drawFrontDrawer(spec, this.drawers[spec.idx]);
+        });
+      }
+
+      /** Dibuja un cajoncito frontal con interior revelado al abrirse, moldura y tiradores cute */
+      _drawFrontDrawer(spec, drawerState) {
+        const W = this.woodRamp;
+        const A = this.accentRamp;
+        const B = this.brassRamp;
+        const C = this.ceramicRamp;
+
+        const pull = Math.max(0, drawerState.value);
+        const shiftY = Math.round(pull * 6);
+        const shiftX = Math.round(pull * 1);
+
+        // 1. Hueco oscuro de la caja del mueble
+        this._fillRect(spec.x, spec.y, spec.w, spec.h, W.outline);
+        this._fillRect(spec.x + 1, spec.y + 1, spec.w - 2, spec.h - 2, W.deepShadow);
+
+        // 2. Interior del cajón y objetos guardados dentro cuando se desliza hacia afuera
+        if (shiftY > 0) {
+          const boxTop = spec.y + 1;
+          const boxH = shiftY + 5;
+          // Laterales interiores de madera clara
+          this._fillRect(spec.x + 2, boxTop, spec.w - 4, boxH, W.shadow);
+          this._fillRect(spec.x + 2, boxTop, 2, boxH, W.light);
+          this._fillRect(spec.x + spec.w - 4, boxTop, 2, boxH, W.deepShadow);
+
+          // Cositas asomando dentro del cajón abierto según itemType
+          const innerY = boxTop + 1;
+          if (drawerState.itemType === 'letters') {
+            // Sobres de cartas con sello rosa
+            this._fillRect(spec.x + 7, innerY, 14, Math.min(5, shiftY + 1), C.highlight);
+            this._setPix(spec.x + 13, innerY + 1, A.base);
+            this._fillRect(spec.x + 25, innerY + 1, 13, Math.min(4, shiftY), C.base);
+          } else if (drawerState.itemType === 'ribbon') {
+            // Carretes de hilo y tijerita
+            this._fillRect(spec.x + 8, innerY, 8, Math.min(5, shiftY + 1), A.base);
+            this._fillRect(spec.x + 20, innerY + 1, 9, Math.min(4, shiftY), B.highlight);
+            this._fillRect(spec.x + 33, innerY, 7, Math.min(5, shiftY + 1), C.light);
+          } else if (drawerState.itemType === 'books') {
+            // Libritos y cuadernos apilados
+            this._fillRect(spec.x + 6, innerY, 16, Math.min(5, shiftY + 1), A.shadow);
+            this._fillRect(spec.x + 24, innerY + 1, 18, Math.min(4, shiftY), C.light);
+          } else {
+            // Ovillos de lana pastel
+            this._fillRect(spec.x + 8, innerY, 9, Math.min(5, shiftY + 1), A.light);
+            this._fillRect(spec.x + 21, innerY + 1, 8, Math.min(4, shiftY), C.highlight);
+            this._fillRect(spec.x + 33, innerY, 8, Math.min(5, shiftY + 1), B.base);
+          }
+        }
+
+        // 3. Frente del cajón desplazado
+        const fx = spec.x + shiftX;
+        const fy = spec.y + shiftY;
+        const fw = spec.w;
+        const fh = spec.h;
+
+        // Sombra proyectada debajo del frente del cajón
+        this._fillRect(fx + 1, fy + fh, fw - 1, shiftY > 0 ? 2 : 1, packColor(43, 30, 35, 140));
+
+        // Cuerpo principal del frente
+        this._fillRect(fx, fy, fw, fh, W.outline);
+        this._fillRect(fx + 1, fy + 1, fw - 2, fh - 2, W.base);
+        this._fillRect(fx + 1, fy + 1, fw - 2, 1, W.highlight);
+        this._fillRect(fx + 1, fy + 2, 1, fh - 4, W.light);
+        this._fillRect(fx + fw - 2, fy + 2, 1, fh - 3, W.shadow);
+        this._fillDither(fx + 1, fy + fh - 3, fw - 2, 2, W.shadow, W.deepShadow);
+
+        // Panel rebajado decorativo interior
+        const px0 = fx + 4;
+        const py0 = fy + 4;
+        const pw = fw - 8;
+        const ph = fh - 8;
+        this._fillRect(px0, py0, pw, 1, W.shadow);
+        this._fillRect(px0, py0, 1, ph, W.shadow);
+        this._fillRect(px0, py0 + ph - 1, pw, 1, W.light);
+        this._fillRect(px0 + pw - 1, py0, 1, ph, W.light);
+
+        // 4. Tiradores cute (cerámica / latón / portaetiquetas)
+        const midX = fx + Math.floor(fw / 2);
+        const midY = fy + Math.floor(fh / 2);
+
+        if (spec.style === 'label_knob') {
+          // Portaetiquetas metálico superior + pomo de cerámica redondo con brillo
+          this._fillRect(midX - 6, fy + 3, 12, 4, B.outline);
+          this._fillRect(midX - 5, fy + 4, 10, 2, C.highlight);
+          this._setPix(midX - 6, fy + 4, B.highlight);
+          this._setPix(midX + 5, fy + 4, B.highlight);
+
+          // Pomo redondo cute
+          this._fillRect(midX - 3, midY + 1, 6, 5, W.outline);
+          this._fillRect(midX - 2, midY + 2, 4, 3, A.base);
+          this._setPix(midX - 2, midY + 2, A.highlight);
+          this._setPix(midX + 1, midY + 4, A.shadow);
+        } else {
+          // Doble tirador de latón con colgante cute en cajones inferiores
+          [fx + 14, fx + fw - 18].forEach((kx) => {
+            this._fillRect(kx, midY - 2, 5, 5, B.outline);
+            this._fillRect(kx + 1, midY - 1, 3, 3, B.base);
+            this._setPix(kx + 1, midY - 1, B.highlight);
+            this._setPix(kx + 3, midY + 1, B.shadow);
+          });
+          // Detalle central en forma de corazón/flor entre ambos tiradores
+          this._setPix(midX - 1, midY, A.base);
+          this._setPix(midX + 1, midY, A.base);
+          this._setPix(midX, midY + 1, A.base);
+          this._setPix(midX - 1, midY - 1, A.highlight);
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // VISTAS LATERALES ('right' y 'left' — 120x136 px)
+      // -----------------------------------------------------------------------
+
+      _drawSideProfile(side) {
+        const W = this.woodRamp;
+        const A = this.accentRamp;
+        const B = this.brassRamp;
+        const isRight = (side === 'right');
+
+        // En 'right', el frente del mueble mira hacia la derecha (rx: 28..91).
+        // En 'left', se refleja horizontalmente alrededor del centro del lienzo 120px (x = 119 - rx).
+        const mapX = (rx) => (isRight ? rx : (119 - rx));
+        const fillM = (rx, y, w, h, col) => {
+          const x0 = isRight ? rx : (120 - rx - w);
+          this._fillRect(x0, y, w, h, col);
+        };
+        const ditherM = (rx, y, w, h, colA, colB) => {
+          const x0 = isRight ? rx : (120 - rx - w);
+          this._fillDither(x0, y, w, h, colA, colB);
+        };
+
+        // 1. Sombra en el suelo (Y: 120..122)
+        fillM(26, 120, 68, 3, packColor(18, 12, 16, 95));
+        fillM(22, 121, 76, 2, packColor(18, 12, 16, 45));
+
+        // 2. Patas trasera y delantera torneadas
+        const rearFootX = isRight ? 30 : (120 - 30 - 10);
+        const frontFootX = isRight ? 80 : (120 - 80 - 10);
+        this._drawTurnedBunFoot(rearFootX, 111, true);
+        this._drawTurnedBunFoot(frontFootX, 111, false);
+
+        // 3. Cuerpo lateral del mueble (rx: 28..91, Y: 33..109)
+        const rx0 = 28, by0 = 33, rw = 64, bh = 76;
+        fillM(rx0, by0, rw, bh, W.outline);
+        fillM(rx0 + 1, by0 + 1, rw - 2, bh - 2, W.base);
+
+        // Iluminación coherente desde arriba-izquierda en pantalla
+        const leftScreenRx = isRight ? (rx0 + 1) : (rx0 + rw - 4);
+        const rightScreenRx = isRight ? (rx0 + rw - 4) : (rx0 + 1);
+        fillM(leftScreenRx, by0 + 1, 3, bh - 2, W.light);
+        fillM(rightScreenRx, by0 + 1, 3, bh - 2, W.shadow);
+        ditherM(rx0 + 1, by0 + bh - 4, rw - 2, 3, W.shadow, W.deepShadow);
+
+        // 4. Nicho lateral abierto en la zona superior delantera (rx: 56..90, Y: 36..56)
+        fillM(56, 36, 35, 20, W.outline);
+        fillM(57, 37, 34, 18, W.deepShadow);
+        fillM(58, 39, 33, 14, W.shadow);
+        fillM(57, 53, 34, 2, W.light);
+
+        // 5. Panel decorativo rebajado en el costado inferior (rx: 35..84, Y: 61..102)
+        fillM(35, 61, 50, 41, W.shadow);
+        fillM(36, 62, 48, 39, W.base);
+        // Moldura interior iluminada
+        fillM(39, 65, 42, 33, W.deepShadow);
+        fillM(40, 66, 40, 31, W.base);
+        fillM(isRight ? 40 : 78, 66, 2, 31, W.light);
+        fillM(40, 66, 40, 2, W.light);
+
+        // 6. Cajoncitos sobresaliendo lateralmente al abrirse
+        const topOpen = Math.max(this.drawers[0].value, this.drawers[1].value);
+        const botOpen = Math.max(this.drawers[2].value, this.drawers[3].value);
+
+        const drawSideDrawerExtension = (yTop, h, openVal) => {
+          const ext = Math.round(openVal * 11);
+          if (ext <= 0) return;
+          const startRx = rx0 + rw - 1;
+          fillM(startRx, yTop, ext + 2, h, W.outline);
+          // Costado de la caja del cajón abierto
+          fillM(startRx, yTop + 1, ext, h - 2, W.light);
+          fillM(startRx, yTop + h - 3, ext, 2, W.shadow);
+          // Frente del cajón + pomo sobresaliendo
+          fillM(startRx + ext - 1, yTop, 3, h, W.base);
+          fillM(startRx + ext + 1, yTop, 1, h, W.outline);
+          const knobY = yTop + Math.floor(h / 2) - 2;
+          fillM(startRx + ext + 2, knobY, 3, 4, B.outline);
+          fillM(startRx + ext + 2, knobY + 1, 2, 2, A.highlight);
+        };
+
+        drawSideDrawerExtension(60, 19, topOpen);
+        drawSideDrawerExtension(83, 20, botOpen);
+
+        // 7. Cornisa lateral sobresaliente (rx: 24..95, Y: 24..33)
+        const corniceX = isRight ? 24 : (120 - 24 - 72);
+        this._drawCornice(corniceX, 72, true);
+      }
+
+      // -----------------------------------------------------------------------
+      // VISTA TRASERA ('back' — 160x136 px)
+      // -----------------------------------------------------------------------
+
+      _drawBackView() {
+        const W = this.woodRamp;
+        const B = this.brassRamp;
+
+        // 1. Sombra en el suelo
+        this._fillRect(24, 120, 112, 3, packColor(18, 12, 16, 95));
+        this._fillRect(20, 121, 120, 2, packColor(18, 12, 16, 45));
+
+        // 2. Patas traseras principales
+        this._drawTurnedBunFoot(34, 110, true);
+        this._drawTurnedBunFoot(116, 110, true);
+        this._drawTurnedBunFoot(24, 111, false);
+        this._drawTurnedBunFoot(126, 111, false);
+
+        // 3. Panel trasero machihembrado (X: 22..137, Y: 33..109)
+        const bx0 = 22, by0 = 33, bw = 116, bh = 76;
+        this._fillRect(bx0, by0, bw, bh, W.outline);
+        this._fillRect(bx0 + 1, by0 + 1, bw - 2, bh - 2, W.base);
+
+        // Tablones verticales machihembrados con vetas e iluminación suave
+        for (let x = bx0 + 5; x < bx0 + bw - 5; x++) {
+          const rel = x - (bx0 + 5);
+          const isGroove = (rel % 12 === 0);
+          for (let y = by0 + 4; y < by0 + bh - 4; y++) {
+            if (isGroove) {
+              this._setPix(x, y, W.deepShadow);
+            } else if (rel % 12 === 1) {
+              this._setPix(x, y, W.light);
+            } else {
+              const grain = ((x * 9 + y * 7) % 23) === 0;
+              this._setPix(x, y, grain ? W.light : W.base);
+            }
+          }
+        }
+
+        // Marco perimetral y travesaños horizontales de refuerzo
+        this._fillRect(bx0 + 1, by0 + 1, 4, bh - 2, W.light);
+        this._fillRect(bx0 + bw - 5, by0 + 1, 4, bh - 2, W.shadow);
+        [by0 + 23, by0 + 48, by0 + bh - 5].forEach((ry) => {
+          this._fillRect(bx0 + 4, ry, bw - 8, 4, W.shadow);
+          this._fillRect(bx0 + 4, ry, bw - 8, 1, W.light);
+          this._fillRect(bx0 + 4, ry + 3, bw - 8, 1, W.deepShadow);
+        });
+
+        // Tornillos / clavos de latón en los refuerzos
+        [bx0 + 8, bx0 + bw - 9].forEach((sx) => {
+          [by0 + 24, by0 + 49].forEach((sy) => {
+            this._setPix(sx, sy, B.highlight);
+            this._setPix(sx, sy + 1, B.outline);
+          });
+        });
+
+        // 4. Cornisa superior trasera
+        this._drawCornice(18, 124, true);
+      }
+
+      // -----------------------------------------------------------------------
+      // MINI OBJETOS DECORATIVOS DE MUESTRA (PLANTITA, VELITA, TACITA, LIBRITO)
+      // -----------------------------------------------------------------------
+
+      _drawSampleDecor() {
+        const A = this.accentRamp;
+        const B = this.brassRamp;
+        const C = this.ceramicRamp;
+        const leafDark = packColor(45, 112, 74, 255);
+        const leafLight = packColor(102, 187, 106, 255);
+        const outline = packColor(43, 30, 35, 255);
+
+        if (this.view === 'front') {
+          // 1. Macetita cute con plantita en la esquina izquierda de la cornisa (x~44, y=24)
+          this._fillRect(39, 17, 10, 7, outline);
+          this._fillRect(40, 18, 8, 5, A.base);
+          this._fillRect(38, 16, 12, 2, A.highlight);
+          // Hojas verdes
+          this._fillRect(41, 11, 6, 5, leafDark);
+          this._fillRect(42, 10, 4, 4, leafLight);
+          this._fillRect(38, 13, 3, 2, leafLight);
+          this._fillRect(47, 12, 3, 2, leafLight);
+
+          // 2. Velita aromática encendida en el centro de la cornisa (x~80, y=24)
+          this._fillRect(77, 18, 7, 6, outline);
+          this._fillRect(78, 19, 5, 4, C.highlight);
+          this._setPix(80, 17, outline);
+          const flicker = Math.sin(this.time * 8) > 0 ? 0 : 1;
+          this._setPix(80, 15, packColor(255, 183, 77, 255));
+          this._setPix(80 + flicker, 14, packColor(255, 245, 157, 255));
+
+          // 3. Tacita de té humeante en la derecha de la cornisa (x~116, y=24)
+          this._fillRect(112, 18, 8, 6, outline);
+          this._fillRect(113, 19, 6, 4, C.base);
+          this._setPix(113, 19, C.highlight);
+          this._fillRect(120, 19, 2, 3, outline);
+          const steamY = 14 - (Math.floor(this.time * 3) % 2);
+          this._setPix(115, steamY, packColor(255, 255, 255, 180));
+          this._setPix(117, steamY - 2, packColor(255, 255, 255, 130));
+
+          // 4. Libritos apilados dentro del nicho izquierdo (x~54, y=55)
+          this._fillRect(44, 51, 18, 4, outline);
+          this._fillRect(45, 52, 16, 2, A.base);
+          this._fillRect(46, 47, 15, 4, outline);
+          this._fillRect(47, 48, 13, 2, B.highlight);
+        } else if (this.view === 'right' || this.view === 'left') {
+          const cx = this.view === 'right' ? 74 : 46;
+          this._fillRect(cx - 5, 17, 10, 7, outline);
+          this._fillRect(cx - 4, 18, 8, 5, A.base);
+          this._fillRect(cx - 3, 11, 6, 5, leafLight);
+        } else if (this.view === 'back') {
+          this._fillRect(77, 18, 7, 6, outline);
+          this._fillRect(78, 19, 5, 4, C.highlight);
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // INDICADORES VISUALES DE PUNTOS DE ANCLAJE ('getSurfaceAnchors')
+      // -----------------------------------------------------------------------
+
+      _drawAnchorGizmos() {
+        const anchors = this.getSurfaceAnchors();
+        const colOuter = packColor(14, 116, 144, 240);
+        const colInner = packColor(56, 189, 248, 255);
+        const colGlow  = packColor(186, 230, 253, 160);
+
+        anchors.forEach((a) => {
+          const half = Math.floor(a.width / 2);
+          // Línea de superficie de apoyo
+          for (let dx = -half; dx <= half; dx += 2) {
+            this._setPix(a.x + dx, a.y - 1, colGlow);
+          }
+          // Marcador central tipo mira pixel art
+          this._fillRect(a.x - 2, a.y - 4, 5, 5, colOuter);
+          this._fillRect(a.x - 1, a.y - 3, 3, 3, colInner);
+          this._setPix(a.x, a.y - 2, 0xffffffff);
+        });
+      }
+
+      render() {
+        // 1. Limpiar buffer a 100% transparente (RGBA = 0,0,0,0)
+        this.pixels.fill(0);
+
+        // 2. Dibujar la vista seleccionada
+        if (this.view === 'right' || this.view === 'left') {
+          this._drawSideProfile(this.view);
+        } else if (this.view === 'back') {
+          this._drawBackView();
+        } else {
+          this._drawFrontView();
+        }
+
+        // 3. Opcional: cositas decorativas de muestra sobre cornisa/nicho
+        if (this.decorPreview) {
+          this._drawSampleDecor();
+        }
+
+        // 4. Opcional: gizmos de puntos de anclaje para colocación en el juego
+        if (this.showAnchors) {
+          this._drawAnchorGizmos();
+        }
+
+        this.ctx.putImageData(this.imgData, 0, 0);
+      }
+    }
+
+    // =========================================================================
+    // INICIALIZACIÓN DEL OBJETO GLOBAL, INTERACCIÓN Y UI
+    // =========================================================================
+
+    const canvas = document.getElementById('cabinetCanvas');
+    const soundSynth = new DrawerSoundSynthesizer();
+    const cabinet = new CuteDrawerCabinet(canvas, soundSynth);
+
+    window.CabinetObject = cabinet;
+    window.CuteDrawerCabinet = CuteDrawerCabinet;
+
+    const params = new URLSearchParams(window.location.search);
+    const startEmbedded = params.get('ui') === '0' || params.get('embed') === '1';
+
+    if (params.has('preset')) cabinet.setPreset(params.get('preset'));
+    if (params.has('color')) cabinet.setColor(params.get('color'));
+    if (params.has('view')) cabinet.setView(params.get('view'));
+    if (params.get('decor') === '1' || params.get('decor') === 'true') cabinet.setDecorPreview(true);
+    if (params.get('anchors') === '1' || params.get('anchors') === 'true') cabinet.setShowAnchors(true);
+    if (params.get('open') === '1') cabinet.openAllDrawers();
+
+    const uiState = {
+      visible: !startEmbedded,
+      checkerBg: !startEmbedded
+    };
+
+    const toastEl = document.getElementById('toastMsg');
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.style.opacity = '1';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { toastEl.style.opacity = '0'; }, 2000);
+    }
+
+    // Hit-testing sobre el canvas para abrir o cerrar cada cajoncito individualmente
+    canvas.addEventListener('click', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const lx = ((e.clientX - rect.left) / rect.width) * cabinet.width;
+      const ly = ((e.clientY - rect.top) / rect.height) * cabinet.height;
+
+      if (cabinet.view === 'front') {
+        const hitBoxes = [
+          { idx: 0, x: 28, y: 59, w: 51, h: 25 },
+          { idx: 1, x: 81, y: 59, w: 51, h: 25 },
+          { idx: 2, x: 28, y: 82, w: 51, h: 26 },
+          { idx: 3, x: 81, y: 82, w: 51, h: 26 }
+        ];
+        for (const hb of hitBoxes) {
+          if (lx >= hb.x && lx <= hb.x + hb.w && ly >= hb.y && ly <= hb.y + hb.h) {
+            cabinet.toggleDrawer(hb.idx);
+            const d = cabinet.drawers[hb.idx];
+            showToast(`Cajón ${d.label}: ${d.target === 1 ? 'Abierto' : 'Cerrado'}`);
+            return;
+          }
+        }
+      } else if (cabinet.view === 'right' || cabinet.view === 'left') {
+        if (ly >= 58 && ly <= 81) {
+          const next = cabinet.drawers[0].target === 0 ? 1 : 0;
+          next ? (cabinet.openDrawer(0), cabinet.openDrawer(1)) : (cabinet.closeDrawer(0), cabinet.closeDrawer(1));
+          showToast(next ? 'Cajones superiores abiertos' : 'Cajones superiores cerrados');
+          return;
+        }
+        if (ly >= 82 && ly <= 106) {
+          const next = cabinet.drawers[2].target === 0 ? 1 : 0;
+          next ? (cabinet.openDrawer(2), cabinet.openDrawer(3)) : (cabinet.closeDrawer(2), cabinet.closeDrawer(3));
+          showToast(next ? 'Cajones inferiores abiertos' : 'Cajones inferiores cerrados');
+          return;
+        }
+      }
+    });
+
+    // Construir paleta de acabados cute
+    const paletteEl = document.getElementById('cabinetPalette');
+    CABINET_PRESETS.forEach((p) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.title = p.name;
+      btn.dataset.hex = p.hex.toLowerCase();
+      btn.className = 'cab-swatch w-6 h-6 rounded-lg border-2 border-white/20 transition transform hover:scale-110 active:scale-95 shadow';
+      btn.style.backgroundColor = p.hex;
+      btn.addEventListener('click', () => {
+        cabinet.setPreset(p.name);
+        document.getElementById('customCabinetColor').value = p.hex;
+        showToast(`Acabado: ${p.name}`);
+      });
+      paletteEl.appendChild(btn);
+    });
+
+    function syncUI() {
+      // Vistas
+      document.querySelectorAll('.view-btn').forEach((btn) => {
+        const active = btn.dataset.view === cabinet.view;
+        btn.className = active
+          ? 'view-btn px-2.5 py-1 rounded-xl bg-amber-400 text-stone-950 font-bold border border-amber-200 text-xs transition active:scale-95'
+          : 'view-btn px-2.5 py-1 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-200 border border-white/10 text-xs font-medium transition active:scale-95';
+      });
+
+      document.getElementById('viewBadge').textContent = `${cabinet.view.toUpperCase()} · ${cabinet.width}×${cabinet.height}`;
+      document.getElementById('resTag').textContent = `${cabinet.width}×${cabinet.height} px (${cabinet.view})`;
+
+      // Estado general de cajones
+      const anyOpen = cabinet.drawers.some(d => d.target === 1);
+      document.getElementById('allDrawersLabel').textContent = anyOpen ? 'Cerrar Cajones' : 'Abrir Cajones';
+
+      // Decoración de muestra
+      const decorBtn = document.getElementById('decorToggleBtn');
+      document.getElementById('decorLabel').textContent = cabinet.decorPreview ? 'Cositas: ON' : 'Cositas: OFF';
+      decorBtn.className = cabinet.decorPreview
+        ? 'px-2.5 py-1 rounded-xl bg-rose-400 text-stone-950 font-bold border border-rose-200 text-xs transition active:scale-95 flex items-center gap-1'
+        : 'px-2.5 py-1 rounded-xl bg-stone-800 hover:bg-stone-700 text-rose-200 border border-rose-400/25 text-xs font-semibold transition active:scale-95 flex items-center gap-1';
+
+      // Anclajes visuales
+      const anchorsBtn = document.getElementById('anchorsToggleBtn');
+      document.getElementById('anchorsLabel').textContent = cabinet.showAnchors ? 'Anclajes: ON' : 'Anclajes: OFF';
+      anchorsBtn.className = cabinet.showAnchors
+        ? 'px-2.5 py-1 rounded-xl bg-sky-400 text-stone-950 font-bold border border-sky-200 text-xs transition active:scale-95 flex items-center gap-1'
+        : 'px-2.5 py-1 rounded-xl bg-stone-800 hover:bg-stone-700 text-sky-200 border border-sky-400/25 text-xs font-semibold transition active:scale-95 flex items-center gap-1';
+
+      // Sonido
+      const muteBtn = document.getElementById('muteBtn');
+      document.getElementById('muteIcon').textContent = soundSynth.muted ? '🔇' : '🔊';
+      document.getElementById('muteLabel').textContent = soundSynth.muted ? 'Silencio' : 'Sonido';
+      muteBtn.className = soundSynth.muted
+        ? 'px-2.5 py-1 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-400 border border-white/10 text-xs font-semibold transition active:scale-95 flex items-center gap-1'
+        : 'px-2.5 py-1 rounded-xl bg-stone-800 hover:bg-stone-700 text-emerald-300 border border-emerald-500/30 text-xs font-semibold transition active:scale-95 flex items-center gap-1';
+
+      // Swatches
+      const targetHex = cabinet.colorHex.toLowerCase();
+      document.querySelectorAll('.cab-swatch').forEach((s) => {
+        if (s.dataset.hex === targetHex) s.classList.add('ring-2', 'ring-amber-300', 'scale-110');
+        else s.classList.remove('ring-2', 'ring-amber-300', 'scale-110');
+      });
+    }
+
+    cabinet.onChange((ev) => {
+      syncUI();
+      if (ev === 'view') resizeCanvasDisplay();
+    });
+
+    document.querySelectorAll('.view-btn').forEach((btn) => {
+      btn.addEventListener('click', () => cabinet.setView(btn.dataset.view));
+    });
+    document.getElementById('rotateBtn').addEventListener('click', () => cabinet.rotate(1));
+
+    document.getElementById('toggleAllDrawersBtn').addEventListener('click', () => {
+      const anyOpen = cabinet.drawers.some(d => d.target === 1);
+      if (anyOpen) cabinet.closeAllDrawers();
+      else cabinet.openAllDrawers();
+      syncUI();
+    });
+
+    document.getElementById('decorToggleBtn').addEventListener('click', () => {
+      cabinet.setDecorPreview(!cabinet.decorPreview);
+      syncUI();
+      showToast(cabinet.decorPreview ? 'Cositas de muestra visibles' : 'Cositas ocultas');
+    });
+
+    document.getElementById('anchorsToggleBtn').addEventListener('click', () => {
+      cabinet.setShowAnchors(!cabinet.showAnchors);
+      syncUI();
+      showToast(cabinet.showAnchors ? 'Puntos de anclaje visibles' : 'Puntos de anclaje ocultos');
+    });
+
+    document.getElementById('muteBtn').addEventListener('click', () => {
+      cabinet.setMuted(!soundSynth.muted);
+      syncUI();
+      showToast(soundSynth.muted ? 'Sonido silenciado' : 'Sonido activado');
+    });
+
+    document.getElementById('customCabinetColor').addEventListener('input', (e) => {
+      cabinet.setColor(e.target.value);
+    });
+
+    // Fondo cuadrícula / transparente
+    const toggleBgBtn = document.getElementById('toggleBgBtn');
+    function applyBackgroundMode() {
+      if (uiState.checkerBg) {
+        document.body.classList.add('checker-bg');
+        toggleBgBtn.textContent = 'Fondo: Cuadrícula';
+      } else {
+        document.body.classList.remove('checker-bg');
+        toggleBgBtn.textContent = 'Fondo: Transparente';
+      }
+    }
+    toggleBgBtn.addEventListener('click', () => {
+      uiState.checkerBg = !uiState.checkerBg;
+      applyBackgroundMode();
+    });
+
+    // Ocultar / mostrar toda la UI
+    const topHud = document.getElementById('topHud');
+    const controlPanel = document.getElementById('controlPanel');
+    const showUiBtn = document.getElementById('showUiBtn');
+    const stageEl = document.getElementById('stage');
+
+    function setUIVisibility(visible) {
+      uiState.visible = visible;
+      if (visible) {
+        topHud.classList.remove('hidden');
+        controlPanel.classList.remove('hidden');
+        showUiBtn.classList.add('hidden');
+        stageEl.classList.add('p-4', 'pb-48', 'sm:pb-40');
+        stageEl.classList.remove('p-0');
+      } else {
+        topHud.classList.add('hidden');
+        controlPanel.classList.add('hidden');
+        showUiBtn.classList.remove('hidden');
+        stageEl.classList.remove('p-4', 'pb-48', 'sm:pb-40');
+        stageEl.classList.add('p-0');
+        uiState.checkerBg = false;
+        applyBackgroundMode();
+      }
+      resizeCanvasDisplay();
+    }
+
+    document.getElementById('hideUiBtn').addEventListener('click', () => setUIVisibility(false));
+    showUiBtn.addEventListener('click', () => setUIVisibility(true));
+
+    window.addEventListener('keydown', (e) => {
+      if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+      const k = e.key.toLowerCase();
+      if (k === 'h') setUIVisibility(!uiState.visible);
+      else if (k === '1') cabinet.setView('front');
+      else if (k === '2') cabinet.setView('right');
+      else if (k === '3') cabinet.setView('left');
+      else if (k === '4') cabinet.setView('back');
+      else if (e.key === 'ArrowRight') cabinet.rotate(1);
+      else if (e.key === 'ArrowLeft') cabinet.rotate(-1);
+    });
+
+    // Escalado pixel-perfect responsivo
+    function resizeCanvasDisplay() {
+      const topOffset = uiState.visible ? 72 : 16;
+      const bottomOffset = uiState.visible ? 186 : 16;
+      const availW = Math.max(120, window.innerWidth - 32);
+      const availH = Math.max(104, window.innerHeight - topOffset - bottomOffset);
+      const rawScale = Math.min(availW / cabinet.width, availH / cabinet.height);
+      const finalScale = rawScale >= 2 ? Math.floor(rawScale * 2) / 2 : Math.max(1, rawScale);
+      canvas.style.width = `${Math.round(cabinet.width * finalScale)}px`;
+      canvas.style.height = `${Math.round(cabinet.height * finalScale)}px`;
+    }
+    window.addEventListener('resize', resizeCanvasDisplay);
+
+    // Modal API
+    const apiModal = document.getElementById('apiModal');
+    document.getElementById('apiModalBtn').addEventListener('click', () => apiModal.classList.remove('hidden'));
+    document.getElementById('closeApiModalBtn').addEventListener('click', () => apiModal.classList.add('hidden'));
+    apiModal.addEventListener('click', (e) => { if (e.target === apiModal) apiModal.classList.add('hidden'); });
+
+    document.getElementById('copyApiCodeBtn').addEventListener('click', () => {
+      const text = document.getElementById('apiSnippetBox').textContent;
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('Código API copiado');
+    });
+
+    // Exportar PNG transparente vista actual (4x nítido)
+    document.getElementById('exportPngBtn').addEventListener('click', () => {
+      cabinet.render();
+      const expScale = 4;
+      const exp = document.createElement('canvas');
+      exp.width = cabinet.width * expScale;
+      exp.height = cabinet.height * expScale;
+      const ectx = exp.getContext('2d');
+      ectx.imageSmoothingEnabled = false;
+      ectx.drawImage(canvas, 0, 0, exp.width, exp.height);
+
+      const link = document.createElement('a');
+      link.download = `mueble-cute-cajoncitos-${cabinet.view}-${cabinet.colorHex.replace('#', '')}.png`;
+      link.href = exp.toDataURL('image/png');
+      link.click();
+      showToast(`PNG (${cabinet.view}) descargado`);
+    });
+
+    // Exportar Sprite Sheet 4D (Frontal, Derecha, Izquierda, Trasera) en PNG transparente
+    document.getElementById('exportSheetBtn').addEventListener('click', () => {
+      const origView = cabinet.view;
+      const expScale = 4;
+      const cellW = 160;
+      const cellH = 136;
+      const order = ['front', 'right', 'left', 'back'];
+
+      const sheet = document.createElement('canvas');
+      sheet.width = cellW * order.length * expScale;
+      sheet.height = cellH * expScale;
+      const sctx = sheet.getContext('2d');
+      sctx.imageSmoothingEnabled = false;
+
+      order.forEach((v, idx) => {
+        cabinet.setView(v);
+        cabinet.render();
+        const ox = idx * cellW + Math.floor((cellW - cabinet.width) / 2);
+        sctx.drawImage(canvas, ox * expScale, 0, cabinet.width * expScale, cabinet.height * expScale);
+      });
+
+      cabinet.setView(origView);
+      cabinet.render();
+
+      const link = document.createElement('a');
+      link.download = `mueble-cute-cajoncitos-4dir-${cabinet.colorHex.replace('#', '')}.png`;
+      link.href = sheet.toDataURL('image/png');
+      link.click();
+      showToast('Sprite Sheet 4D descargado');
+    });
+
+    // Puente postMessage para integración con juegos padres vía iframe
+    window.addEventListener('message', (e) => {
+      const d = e.data;
+      if (!d || typeof d !== 'object') return;
+      if (d.type === 'setView' && d.view) cabinet.setView(d.view);
+      if (d.type === 'rotate') cabinet.rotate(d.delta ?? 1);
+      if (d.type === 'setColor' && d.hex) cabinet.setColor(d.hex);
+      if (d.type === 'setPreset' && d.name) cabinet.setPreset(d.name);
+      if (d.type === 'openDrawer') cabinet.openDrawer(d.index);
+      if (d.type === 'closeDrawer') cabinet.closeDrawer(d.index);
+      if (d.type === 'toggleDrawer') cabinet.toggleDrawer(d.index);
+      if (d.type === 'openAllDrawers') cabinet.openAllDrawers();
+      if (d.type === 'closeAllDrawers') cabinet.closeAllDrawers();
+      if (d.type === 'setDecorPreview') cabinet.setDecorPreview(Boolean(d.value));
+      if (d.type === 'setShowAnchors') cabinet.setShowAnchors(Boolean(d.value));
+      if (d.type === 'setUIHidden') cabinet.setUIHidden(Boolean(d.hidden));
+    });
+
+    // Bucle principal de animación
+    let lastTime = performance.now();
+    function mainLoop(now) {
+      const dt = (now - lastTime) / 1000;
+      lastTime = now;
+      cabinet.update(dt);
+      cabinet.render();
+      requestAnimationFrame(mainLoop);
+    }
+
+    window.onload = function () {
+      applyBackgroundMode();
+      setUIVisibility(!startEmbedded);
+      syncUI();
+      resizeCanvasDisplay();
+      requestAnimationFrame(mainLoop);
+    };
+  </script>
+</body>
+</html>
+```
