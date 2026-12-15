@@ -26,52 +26,93 @@ const enCorazon = (u, z, x, y) => [[0, 0], [2, 0], [0, 1], [1, 1], [2, 1], [1, 2
 /** Una estrellita de 5 × 5. */
 function estrella(L, x, y, c) { for (const [dx, dy] of [[2, 0], [1, 1], [2, 1], [3, 1], [0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [1, 3], [2, 3], [3, 3], [0, 4], [4, 4]]) L.pon(x + dx, y + dy, c); }
 
-/* ═════════════ LA CAMA (63 × 34, 20 de hondo): cabecera acolchada en un extremo, colchón visto desde arriba con sus
-   dos almohadas y la cobija del color elegido, marco de madera y patitas. ═════════════ */
+/* ═════════════ LA CAMA (63 × 34, 20 de hondo): cabecera capitoné en su marco, colchón acolchado visto desde arriba con
+   dos almohadas de olán (con su corazón bordado), la sábana doblada y la cobija del color elegido, pespunteada en rombos
+   con su orilla de encaje; el marco de madera con su veta y un corazón tallado, y patitas. (Fase 102: con más detalle.) ═════════════ */
 const PAL_CAMA = (C) => ({ "<": tono(C, 0.86), ">": tono(C, 0.64) });
+/** ¿Pespunte de la cobija (los rombos)? Lo mismo de frente, desde arriba y en la cobija que tapa a los monitos. */
+const pespunte = (a, b) => (a + b) % 6 === 0 || (a - b + 600) % 6 === 0;
+const centroRombo = (a, b) => (a + b) % 6 === 3 && (a - b + 600) % 6 === 3;
 function cama() {
   const L = lienzo(63, 34);
-  // La cabecera: acolchada del color, con su orilla redondita, botoncitos y su corazón.
+  // La cabecera: su silueta redondita, acolchada capitoné (botones hundidos y su bullón entre ellos) y un corazón.
   L.caja(0, 3, 9, 28, "<"); L.caja(1, 2, 8, 2, "<"); L.caja(2, 1, 7, 1, "<");
-  for (let y = 3; y <= 27; y++) L.pon(0, y, "["); L.caja(2, 1, 7, 1, "["); L.pon(1, 2, "[");
-  for (let y = 2; y <= 28; y++) L.pon(9, y, ">"); L.caja(0, 28, 9, 28, ">");
-  for (const [x, y] of [[3, 6], [6, 6], [3, 11], [6, 11], [3, 21], [6, 21], [3, 26], [6, 26]]) L.pon(x, y, ">");
-  corazon(L, 2, 14, "#");
-  // El colchón con su sábana (de frente: su costado blanco), y abajo el marco de madera.
+  for (let y = 4; y <= 27; y++) for (let x = 1; x <= 8; x++) {
+    L.pon(x, y, "[");
+    const k = (x + y) % 4, m = (x - y + 400) % 4;
+    if (k === 1 && m === 1) L.pon(x, y, "]");                 // lo más alto del bullón
+  }
+  // Los botones hundidos (con su pliegue que baja hacia ellos).
+  for (let y = 5; y <= 27; y += 2) for (let x = (y - 5) % 4 ? 4 : 2; x <= 8; x += 4) {
+    if (y >= 11 && y <= 23) continue;
+    L.pon(x, y, ">"); L.pon(x - 1, y - 1, "<"); L.pon(x + 1, y + 1, "<"); if (x + 1 <= 8) L.pon(x + 1, y - 1, "<");
+  }
+  for (let y = 3; y <= 27; y++) L.pon(0, y, "]"); L.caja(2, 1, 7, 1, "]"); L.pon(1, 2, "]"); L.caja(3, 0, 6, 0, "{");
+  for (let y = 2; y <= 28; y++) L.pon(9, y, ">"); L.caja(0, 28, 9, 28, ">"); L.pon(8, 2, ">");
+  // El corazón (blanco con su sombrita) en medio de la cabecera (abajo de las almohadas: ese renglón va más adentro).
+  [" ## ## ", "#######", "#######", " ##### ", "  ###  ", "   #   "].forEach((f, j) => [...f].forEach((c, i) => { if (c === "#") L.pon(1 + i, 16 + j, i >= 5 || j >= 4 ? "C" : "#"); }));
+  for (let y = 15; y <= 22; y++) for (let x = 1; x <= 8; x++) if (L.en(x, y) === "[" && ["#", "C"].some((c) => L.en(x - 1, y) === c || L.en(x + 1, y) === c || L.en(x, y - 1) === c || L.en(x, y + 1) === c)) L.pon(x, y, ">");
+  L.pon(2, 17, "{");
+  // El colchón: su ribete arriba, acolchado (pespuntes y botoncitos) y su costado, con la sombra de las almohadas.
   L.caja(10, 15, 59, 24, "#"); L.caja(10, 15, 59, 15, "C"); L.caja(10, 24, 59, 24, "k"); for (let y = 16; y <= 23; y++) L.pon(59, y, "k");
+  for (let x = 11; x <= 58; x++) { if (x % 2) { L.pon(x, 17, "k"); L.pon(x, 22, "k"); } if (x % 6 === 2) L.pon(x, 19, "j"), L.pon(x, 20, "k"); }
+  L.caja(11, 16, 24, 16, "k");
+  // El marco de madera: su canto, la veta y un corazoncito tallado; abajo, el zoclo.
   L.caja(10, 25, 59, 28, "d"); L.caja(10, 25, 59, 25, "e"); L.caja(10, 28, 59, 28, "c");
-  // Las almohadas (de frente se ve su orillita gordita).
-  L.caja(11, 13, 24, 14, "#"); L.caja(11, 14, 24, 14, "j"); L.pon(11, 13, "k"); L.pon(24, 13, "j");
-  // La cobija que cae por el frente desde la orilla del colchón, con su doblez y sus corazoncitos.
-  L.caja(27, 15, 59, 27, "["); L.caja(27, 15, 59, 15, "]"); L.caja(27, 27, 59, 27, ")"); for (let y = 16; y <= 26; y++) L.pon(27, y, ")");
-  for (const [x, y] of [[33, 21], [43, 23], [53, 21]]) corazonChico(L.pon, x, y, "{");
+  for (let x = 10; x <= 59; x++) for (const y of [26, 27]) if (hash(x * 3, y) < 0.18) L.pon(x, y, "c");
+  corazonChico(L.pon, 17, 26, "c"); L.pon(18, 26, "b"); L.pon(17, 25, "f"); L.pon(19, 25, "f");
+  // Las almohadas (de frente, su orillita de olán).
+  L.caja(11, 13, 24, 14, "#"); for (let x = 11; x <= 24; x++) L.pon(x, 14, x % 2 ? "k" : "C"); L.pon(11, 13, "k"); L.pon(24, 13, "j");
+  // La cobija que cae por el frente: su doblez, los pespuntes en rombo con florecitas, y su orilla de encaje.
+  L.caja(27, 15, 59, 27, "[");
+  for (let y = 16; y <= 25; y++) for (let x = 28; x <= 58; x++) {
+    if (pespunte(x, y)) L.pon(x, y, "<");
+    else if (centroRombo(x, y)) L.pon(x, y, "{");
+  }
+  L.caja(27, 15, 59, 15, "]"); L.caja(28, 16, 59, 16, "{"); L.caja(27, 26, 59, 26, ")");
+  for (let x = 27; x <= 59; x++) L.pon(x, 27, x % 3 === 1 ? "C" : "#");
+  for (let y = 16; y <= 26; y++) { L.pon(27, y, ")"); L.pon(59, y, ">"); }
+  for (const [x, y] of [[33, 20], [51, 20]]) corazonChico(L.pon, x, y, "{");
   // Las patitas, en las esquinas.
   L.patas([11, 56], 29, 33, "c", "b", "a");
   return L.filas();
 }
+/** La cobija vista desde arriba (u de izquierda a derecha, z de enfrente a atrás). */
+function cobijaArriba(u, z, D) {
+  if (u === 27) return "#";                                                                // la sábana doblada encima
+  if (u === 28) return "C";
+  if (u === 29) return ">";
+  if (z === D - 1 || u === 59) return ")";
+  if (z === 0) return "]";
+  if (pespunte(u, z)) return "<";
+  if (centroRombo(u, z)) return "{";
+  return "[";
+}
 function tapaCama(u, z, W, D, v) {
-  if (u <= 9) return u === 0 || u === 9 || z === 0 || z === D - 1 ? "<" : "[";          // la cabecera (su canto)
+  if (u <= 9) return u === 0 || u === 9 || z === 0 || z === D - 1 ? "<" : u === 1 || z === 1 ? "]" : "[";   // la cabecera (su canto)
   if (v === 13) {                                                                          // las almohadas (dos, a lo hondo)
     const a = z <= 9, z0 = a ? 2 : 10, z1 = a ? 9 : 17;
-    if (u === 11 || u === 24 || z === z0 || z === z1) return "j";
+    if (z < z0 || z > z1) return "#";
+    if (u === 11 || u === 24 || z === z0 || z === z1) return (u + z) % 2 ? "C" : "k";     // el olán
+    if (enCorazon(u, z, 16, z0 + 2)) return "H";                               // el corazón bordado
     if (u === 23 || z === z1 - 1) return "k";
-    return u <= 13 && z <= z0 + 2 ? "C" : "#";
+    return u <= 13 && z <= z0 + 2 ? "C" : u === 19 ? "C" : "#";
   }
-  if (u >= 27) {                                                                           // la cobija
-    if (u === 27) return ")";
-    if (u === 28) return "]";
-    if (z === D - 1) return ")";
-    for (const [x, y] of [[33, 4], [44, 12], [55, 4], [38, 15], [50, 16]]) if (enCorazon(u, z, x, y)) return "{";
-    return "[";
-  }
-  if (u === 25 || u === 26) return "C";                                                    // la sábana doblada
-  return z === D - 1 ? "k" : "#";
+  if (u >= 27) return cobijaArriba(u, z, D);
+  if (u === 25) return "#";                                                                // la sábana doblada
+  if (u === 26) return "C";
+  if (z === D - 1) return "k";
+  return (u * 7 + z * 3) % 13 === 0 ? "C" : "#";
 }
-/** La cobija por encima (viva, en su capa de enfrente): tapa a los monitos acostados hasta el pecho. */
+/** La cobija por encima (viva, en su capa de enfrente): tapa a los monitos acostados hasta el pecho. La misma cobija de
+ *  arriba (sus rombos y su doblez), cuadrito por cuadrito, para que no se note dónde empieza. */
 function frenteCama(e, C) {
-  const y = (z) => 60 - Math.round(z * 1.44);
-  let s = R(108, 32, 132, 28, C) + R(108, 32, 4, 28, tono(C, 0.72)) + R(112, 32, 4, 28, tono(C, 1.22)) + R(116, 56, 124, 4, tono(C, 1.2));
-  for (const [x, z] of [[33, 4], [44, 12], [55, 4], [38, 15], [50, 16]]) { const px = x * 4, py = y(z + 2); s += R(px, py, 4, 2, tono(C, 1.45)) + R(px + 8, py, 4, 2, tono(C, 1.45)) + R(px, py + 2, 12, 2, tono(C, 1.45)) + R(px + 4, py + 4, 4, 2, tono(C, 1.45)); }
+  const pal = { ...PAL, ...rampa(C), ...PAL_CAMA(C) }, D = 20, y = (z) => 60 - Math.round(z * 1.44);
+  let s = "";
+  for (let z = 0; z < D; z++) {
+    const top = y(z + 1), h = y(z) - top; if (h <= 0) continue;
+    for (let u = 27; u <= 59;) { const ch = cobijaArriba(u, z, D); let n = 1; while (u + n <= 59 && cobijaArriba(u + n, z, D) === ch) n++; s += R(u * 4, top, n * 4, h, pal[ch]); u += n; }
+  }
   return svg(252, 136, `<g class="cobija" shape-rendering="crispEdges">${s}</g>`);
 }
 

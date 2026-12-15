@@ -1010,6 +1010,7 @@ export class Vista3D {
           this._hit("obj", r, -v.ax, -v.ay, v.w, v.h, img);
           this._vivo(ctx, r, v, true);
           for (const m of monos.sort((x, y) => (y._3dUlt?.[1]?.[2] ?? 0) - (x._3dUlt?.[1]?.[2] ?? 0))) this._sentado(ctx, m, v, gv, null);
+          if (monos.length && gv === 0 && v.frente && v.matriz) { const M = v.matriz; this._encima(ctx, r, [M[0], M[1], M[2], M[3], M[4] - v.ax, M[5] - v.ay]); }
         } });
       } else {
         // (Fase 97) Un objeto de código: vivo (su HTML corriendo) entre sus capas, visto desde el lado de la cámara.
@@ -1082,6 +1083,18 @@ export class Vista3D {
       if (girada && S.v?.H) this._sentado(ctx, m, S.v, S.g, null);
       else this._sentado(ctx, m, S.v, S.g, { x: bx - ax, y: by - ay });
     }
+    if (!girada && monos.some((m) => m._3d)) this._encima(ctx, r, [1, 0, 0, 1, bx - ax, by - ay]);
+  }
+  /** (Fase 102) Lo que en la cajita va ENCIMA de quien está adentro (la cobija de la cama, la espuma de la tina), visto
+   *  de frente, también aquí (antes en el 3D el monito dormía encima de la cobija). `m`: del dibujo a donde se pinta. */
+  _encima(ctx, r, m) {
+    const d = r.d, e = r.o.e || {};
+    if (!d.frente || !m) return;
+    const C = colorDe(d, e), k = "frente|" + d.k + "|" + C + "|" + JSON.stringify(e);
+    let url = VIVOS.get(k);
+    if (url == null) { url = svgUrl(d.frente(e, C), d.w, d.h); VIVOS.set(k, url); }
+    const fi = imagen(url, () => (this.sucio = true));
+    if (fi) { ctx.save(); ctx.transform(...m); ctx.drawImage(fi, 0, 0, d.w, d.h); ctx.restore(); }
   }
   /** Las partes vivas de una cosa vista de frente, encima de su dibujo de siempre (que empieza en x, y): una «foto» del
    *  dibujo tal como se ve ahorita en la cajita (la cortina abierta o cerrada, el cielo de la ventana según la hora, las
