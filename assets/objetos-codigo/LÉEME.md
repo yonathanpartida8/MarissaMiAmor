@@ -80,6 +80,7 @@ Si tu archivo trae un objeto global con sus botones —`hideUI`, `setSmooth`, `o
 | recamara | Ropero de estrellitas | mueble | 120×170 | `recamara/ropero-de-estrellitas@170.mueble.svg` |
 | sala | Aire Acondicionado | mueble · pared | 34×40 | `sala/Aire Acondicionado.Editable.mueble.html` |
 | sala | Lámpara de lava | vidrio · brilla | 70×150 | `sala/lampara-de-lava.vidrio.brilla.html` |
+| sala | Mueble con Cajoncitos | mueble | 102×120 | `sala/MuebleCositas.Mueble.html` |
 | sala | Sofá Chesterfield | mueble | 105×124 | `sala/sofá.EDITABLE.mueble.html` |
 | sala | Televisor | mueble | 119×140 | `sala/TV.Mueble.html` |
 

@@ -91,6 +91,16 @@
    "brillo": "#ff8fc8"
   },
   {
+   "id": "sala/mueblecositas-html",
+   "carpeta": "sala",
+   "ruta": "assets/objetos-codigo/sala/MuebleCositas.Mueble.html",
+   "tipo": "html",
+   "nombre": "Mueble con Cajoncitos",
+   "material": "mueble",
+   "ancho": 102,
+   "alto": 120
+  },
+  {
    "id": "sala/sofa-html",
    "carpeta": "sala",
    "ruta": "assets/objetos-codigo/sala/sofá.EDITABLE.mueble.html",
