@@ -2,6 +2,16 @@
  "version": 1,
  "objetos": [
   {
+   "id": "adornos/libroeditable-html",
+   "carpeta": "adornos",
+   "ruta": "assets/objetos-codigo/adornos/libroEditable.Objeto.html",
+   "tipo": "html",
+   "nombre": "Libro Mágico",
+   "material": "decoracion",
+   "ancho": 48,
+   "alto": 56
+  },
+  {
    "id": "bano/lavadora-html",
    "carpeta": "bano",
    "ruta": "assets/objetos-codigo/bano/Lavadora.Mueble.html",

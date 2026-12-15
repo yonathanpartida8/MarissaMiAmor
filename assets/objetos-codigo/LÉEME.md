@@ -73,6 +73,7 @@ Si tu archivo trae un objeto global con sus botones —`hideUI`, `setSmooth`, `o
 
 | Lugar | Nombre | Material | Tamaño | Archivo |
 | --- | --- | --- | --- | --- |
+| adornos | Libro Mágico | decoracion | 48×56 | `adornos/libroEditable.Objeto.html` |
 | bano | Lavadora | mueble | 105×124 | `bano/Lavadora.Mueble.html` |
 | bano | Lavadero | mueble | 109×128 | `bano/lavamanos.Mueble.html` |
 | pared | Corazón de neón | decoracion · brilla · pared | 150×110 | `pared/corazon-neon.decoracion.brilla.html` |
