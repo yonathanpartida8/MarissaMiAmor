@@ -1,0 +1,2020 @@
+```html
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Libro Mágico Pixel Art — Objeto Interactivo para Videojuego</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: transparent;
+      font-family: 'Inter', sans-serif;
+    }
+
+    /* Cuadrícula decorativa solo visible fuera del modo embebido para verificar transparencia */
+    body.checker-bg {
+      background-color: #131118;
+      background-image:
+        linear-gradient(45deg, #1d1924 25%, transparent 25%),
+        linear-gradient(-45deg, #1d1924 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #1d1924 75%),
+        linear-gradient(-45deg, transparent 75%, #1d1924 75%);
+      background-size: 28px 28px;
+      background-position: 0 0, 0 14px, 14px -14px, -14px 0;
+    }
+
+    canvas#bookCanvas {
+      image-rendering: -moz-crisp-edges;
+      image-rendering: -webkit-crisp-edges;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      touch-action: none;
+      cursor: pointer;
+      background: transparent;
+    }
+  </style>
+</head>
+<body class="checker-bg flex items-center justify-center relative">
+
+  <!-- Escenario principal 100% transparente -->
+  <main id="stage" class="w-full h-full flex items-center justify-center p-4 pb-48 sm:pb-40">
+    <canvas id="bookCanvas" width="128" height="112" aria-label="Objeto Libro Mágico en Pixel Art"></canvas>
+  </main>
+
+  <!-- Botón discreto flotante cuando la UI está oculta -->
+  <button id="showUiBtn"
+    title="Mostrar controles (Tecla H)"
+    class="hidden fixed top-3 right-3 z-40 px-3 py-1.5 rounded-xl bg-zinc-900/80 hover:bg-zinc-900 text-amber-100 border border-white/15 backdrop-blur-md text-xs font-medium shadow-lg transition">
+    Mostrar UI (H)
+  </button>
+
+  <!-- Barra superior minimalista -->
+  <header id="topHud" class="fixed top-3 left-3 right-3 z-20 flex items-center justify-between gap-2 pointer-events-none">
+    <div class="pointer-events-auto flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-zinc-900/90 border border-white/10 backdrop-blur-md shadow-xl text-zinc-100">
+      <span id="stateDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.85)] transition-colors"></span>
+      <span class="text-xs sm:text-sm font-semibold tracking-tight">Grimorio Pixel Art</span>
+      <span id="statusBadge" class="hidden sm:inline-block text-[11px] font-mono px-2 py-0.5 rounded-md bg-white/10 text-amber-300">CERRADO · 128×112</span>
+    </div>
+
+    <div class="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
+      <button id="apiModalBtn"
+        title="Ver código y API window.BookObject para integrar en tu videojuego o Claude"
+        class="px-3 py-2 rounded-xl bg-zinc-900/90 hover:bg-zinc-800 text-amber-300 border border-amber-400/25 backdrop-blur-md text-xs font-semibold shadow-lg transition flex items-center gap-1.5">
+        <span>{ }</span>
+        <span>API Juego / Claude</span>
+      </button>
+
+      <button id="toggleBgBtn"
+        title="Alternar cuadrícula y transparencia pura"
+        class="px-3 py-2 rounded-xl bg-zinc-900/90 hover:bg-zinc-800 text-zinc-200 border border-white/10 backdrop-blur-md text-xs font-medium shadow-lg transition">
+        Fondo: Cuadrícula
+      </button>
+
+      <button id="hideUiBtn"
+        title="Ocultar toda la interfaz (Tecla H)"
+        class="px-3 py-2 rounded-xl bg-zinc-900/90 hover:bg-zinc-800 text-zinc-200 border border-white/10 backdrop-blur-md text-xs font-medium shadow-lg transition">
+        Ocultar UI
+      </button>
+    </div>
+  </header>
+
+  <!-- Notificación flotante (Toast) -->
+  <div id="toastMsg"
+    class="pointer-events-none fixed top-16 left-1/2 -translate-x-1/2 z-30 opacity-0 transition-opacity duration-200 px-3.5 py-1.5 rounded-xl bg-zinc-900/95 text-amber-100 border border-white/15 text-xs font-medium shadow-xl">
+  </div>
+
+  <!-- Modal de API de Integración para Videojuego y Claude -->
+  <div id="apiModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="w-full max-w-2xl rounded-2xl bg-zinc-900 border border-white/15 shadow-2xl overflow-hidden text-zinc-100">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-white/10 bg-zinc-950/70">
+        <div class="flex items-center gap-2">
+          <span class="text-amber-400 font-mono font-bold text-sm">{ }</span>
+          <h2 class="text-sm font-semibold">API del Objeto <code class="text-amber-300">window.BookObject</code></h2>
+        </div>
+        <button id="closeApiModalBtn" class="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-medium">
+          Cerrar
+        </button>
+      </div>
+
+      <div class="p-5 space-y-3 text-xs text-zinc-300 max-h-[75vh] overflow-y-auto">
+        <p class="leading-relaxed text-zinc-400">
+          El libro mágico está encapsulado en <code class="text-zinc-200">PixelMagicBook</code> y expuesto globalmente en <code class="text-amber-300">window.BookObject</code>. Controla apertura, paso de páginas, caídas con física, flotación mágica, color y renderizado directo en el canvas de tu videojuego.
+        </p>
+
+        <div class="relative">
+          <button id="copyApiCodeBtn"
+            class="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 text-[11px] font-bold shadow transition active:scale-95">
+            Copiar código
+          </button>
+          <pre id="apiSnippetBox" class="p-4 rounded-xl bg-zinc-950 border border-white/10 font-mono text-[11px] text-amber-200 overflow-x-auto select-all">// 1. Abrir, cerrar o ajustar progreso (0.0 cerrado a 1.0 abierto)
+window.BookObject.open();
+window.BookObject.close();
+window.BookObject.toggle();
+window.BookObject.setOpenProgress(0.75);
+
+// 2. Pasar páginas ilustradas con animación curvada
+window.BookObject.nextPage();
+window.BookObject.prevPage();
+window.BookObject.setPage(2);
+
+// 3. Física de caída desde altura, lanzamiento y rebote elástico
+window.BookObject.drop(52);       // Suelta el libro desde altura en px
+window.BookObject.throwBook();      // Lanzamiento parabólico con giro
+window.BookObject.bounce();         // Impulso de rebote en el sitio
+
+// 4. Apariencia, vistas de presentación, flotación y audio
+window.BookObject.setColor('#8b1e3f');
+window.BookObject.setPreset('Enciclopedia Azul Cobalto');
+window.BookObject.setViewMode('auto'); // 'auto' | 'closed' | 'open' | 'back'
+window.BookObject.setFloating(true);
+window.BookObject.setMuted(false);
+
+// 5. Consultas de estado y límites para colisiones del juego
+const bounds = window.BookObject.getBounds();
+const state = window.BookObject.getState();
+
+// 6. Dibujar directamente en el &lt;canvas&gt; de tu videojuego
+function gameLoop(ctx) {
+  window.BookObject.update(1 / 60);
+  window.BookObject.drawToContext(ctx, 240, 180, 3);
+}
+
+// 7. Modo embebido sin UI: ?ui=0&amp;preset=Tomo%20Amatista&amp;float=1</pre>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-[11px]">
+          <div class="p-2.5 rounded-xl bg-zinc-800/60 border border-white/5">
+            <span class="font-semibold text-zinc-100 block mb-0.5">Parámetros URL</span>
+            Usa <code class="text-amber-300">?ui=0</code> / <code class="text-amber-300">?embed=1</code>, <code class="text-amber-300">?open=1</code>, <code class="text-amber-300">?float=1</code> y <code class="text-amber-300">?color=#8b1e3f</code>.
+          </div>
+          <div class="p-2.5 rounded-xl bg-zinc-800/60 border border-white/5">
+            <span class="font-semibold text-zinc-100 block mb-0.5">Eventos postMessage</span>
+            Acepta <code>{ type: 'toggle' }</code>, <code>{ type: 'nextPage' }</code>, <code>{ type: 'drop', height: 50 }</code>, <code>{ type: 'setColor', hex: '#234b8e' }</code> o <code>{ type: 'setFloating', floating: true }</code>.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Panel Inferior de Pruebas y Exportación -->
+  <aside id="controlPanel"
+    class="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 w-[96vw] max-w-5xl rounded-2xl bg-zinc-900/92 border border-white/10 backdrop-blur-xl shadow-2xl p-3 sm:p-3.5 text-zinc-100 transition-all duration-300">
+
+    <div class="flex flex-col gap-2.5">
+      <!-- Fila 1: Acciones de apertura, páginas, física de caída y vistas -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/10">
+        <!-- Abrir/Cerrar + Pasar página -->
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button id="toggleOpenBtn"
+            class="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-zinc-950 font-bold border border-amber-200 text-xs transition active:scale-95 flex items-center gap-1.5">
+            <span>📖</span>
+            <span id="toggleOpenLabel">Abrir Libro</span>
+          </button>
+
+          <button id="prevPageBtn" title="Página anterior (Flecha ←)"
+            class="px-2.5 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-white/10 text-xs font-semibold transition active:scale-95">
+            ◀ Pág
+          </button>
+
+          <button id="nextPageBtn" title="Pasar página (Flecha →)"
+            class="px-2.5 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-white/10 text-xs font-semibold transition active:scale-95">
+            Pasar Pág ▶
+          </button>
+
+          <span id="pageIndicator" class="text-[11px] font-mono px-2 py-1 rounded-lg bg-zinc-950/70 text-amber-200 border border-white/5">
+            Pág 1/4
+          </span>
+        </div>
+
+        <!-- Física de Caída, Rebote, Flotación y Vista Trasera -->
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button id="dropBtn"
+            class="px-2.5 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-400/30 text-xs font-semibold transition active:scale-95 flex items-center gap-1">
+            <span>⬇️</span>
+            <span>Soltar / Caer</span>
+          </button>
+
+          <button id="bounceBtn"
+            class="px-2.5 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-white/10 text-xs font-semibold transition active:scale-95">
+            🏀 Rebote
+          </button>
+
+          <button id="floatBtn"
+            class="px-2.5 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-purple-200 border border-purple-400/25 text-xs font-semibold transition active:scale-95 flex items-center gap-1">
+            <span>✨</span>
+            <span id="floatLabel">Flotar: OFF</span>
+          </button>
+
+          <button id="backViewBtn" title="Alternar vista trasera del lomo y contraportada"
+            class="px-2.5 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-white/10 text-xs font-semibold transition active:scale-95">
+            🔄 Contraportada
+          </button>
+
+          <button id="muteBtn"
+            class="px-2.5 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-emerald-300 border border-emerald-500/30 text-xs font-semibold transition active:scale-95 flex items-center gap-1">
+            <span id="muteIcon">🔊</span>
+            <span id="muteLabel">Sonido</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Fila 2: Paleta de encuadernación + Exportaciones PNG / Sprite Sheet -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mr-1">Tomo:</span>
+          <div id="bookPalette" class="flex items-center gap-1.5 flex-wrap"></div>
+          <label title="Color personalizado"
+            class="relative w-6 h-6 rounded-lg overflow-hidden border border-white/25 cursor-pointer hover:scale-105 transition flex items-center justify-center bg-gradient-to-tr from-rose-500 via-amber-300 to-indigo-400">
+            <input type="color" id="customBookColor" value="#8b1e3f" class="opacity-0 absolute inset-0 w-full h-full cursor-pointer" />
+            <span class="text-[10px] font-bold text-zinc-950">+</span>
+          </label>
+        </div>
+
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button id="exportClosedBtn" title="Descargar PNG transparente cerrado"
+            class="px-2.5 py-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-white/10 text-xs font-semibold transition active:scale-95">
+            PNG Cerrado
+          </button>
+          <button id="exportOpenBtn" title="Descargar PNG transparente abierto"
+            class="px-2.5 py-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-white/10 text-xs font-semibold transition active:scale-95">
+            PNG Abierto
+          </button>
+          <button id="exportSheetBtn" title="Descargar Sprite Sheet de 6 fotogramas de apertura"
+            class="px-3 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-lg shadow-emerald-950/50 transition active:scale-95">
+            Sprite Sheet
+          </button>
+        </div>
+      </div>
+
+      <!-- Pie de ayuda compacto -->
+      <div class="text-[11px] text-zinc-400 flex items-center justify-between">
+        <span>💡 Clic en el libro para <strong class="text-zinc-200">Abrir/Cerrar</strong> · <kbd class="px-1 py-0.5 rounded bg-zinc-800 text-zinc-200 font-mono">Espacio</kbd> abre · <kbd class="px-1 py-0.5 rounded bg-zinc-800 text-zinc-200 font-mono">D</kbd> suelta · <kbd class="px-1 py-0.5 rounded bg-zinc-800 text-zinc-200 font-mono">← →</kbd> pasa páginas · <kbd class="px-1 py-0.5 rounded bg-zinc-800 text-zinc-200 font-mono">H</kbd> oculta UI.</span>
+        <span class="hidden sm:inline font-mono text-zinc-500">128×112 px · RGBA32</span>
+      </div>
+    </div>
+  </aside>
+
+  <script>
+    /**
+     * =========================================================================
+     * OBJETO PIXEL ART PARA VIDEOJUEGO — LIBRO MÁGICO / COLECCIONABLE (128x112)
+     * =========================================================================
+     * Renderizado directo en buffer RGBA32 offscreen con fondo 100% transparente.
+     * Incluye:
+     * - Tapa dura con lomo nervado, esquineras metálicas doradas/bronce, emblema
+     *   central arcano, broche lateral articulado y canto de hojas con dithering.
+     * - Transición continua (openProgress 0.0 -> 1.0) desde tomo vertical/inclinado
+     *   hasta libro abierto mostrando doble página con caligrafía rúnica,
+     *   ilustraciones miniatura (astrolabio, poción, cristal, mapa estelar) y
+     *   marcapáginas de cinta con física de péndulo.
+     * - Vista trasera con contraportada y nervios del lomo.
+     * - Física de caída con gravedad, rotación aérea, squash & stretch al
+     *   impactar el suelo, apertura parcial por impacto y chispas doradas.
+     */
+
+    const BOOK_PRESETS = [
+      { name: 'Grimorio Carmesí',         hex: '#8b1e3f', metal: '#e0b145', ribbon: '#f43f5e', emblem: 'star' },
+      { name: 'Enciclopedia Azul Cobalto', hex: '#234b8e', metal: '#e5be58', ribbon: '#38bdf8', emblem: 'moon' },
+      { name: 'Diario Bosque Esmeralda',   hex: '#1e664b', metal: '#d9a441', ribbon: '#f59e0b', emblem: 'leaf' },
+      { name: 'Tomo Amatista',            hex: '#5c2d82', metal: '#f0c869', ribbon: '#c084fc', emblem: 'eye' },
+      { name: 'Códice Cuero Antiguo',      hex: '#7a4928', metal: '#c98a3c', ribbon: '#b91c1c', emblem: 'crest' },
+      { name: 'Pergamino Marfil',          hex: '#d9ccb4', metal: '#b88332', ribbon: '#9f1239', emblem: 'sun' }
+    ];
+
+    // =========================================================================
+    // UTILIDADES DE COLOR Y RAMPA DE ILUMINACIÓN PIXEL ART
+    // =========================================================================
+
+    function hexToRgb(hex) {
+      const clean = String(hex || '#8b1e3f').replace('#', '').trim();
+      const full = clean.length === 3
+        ? clean.split('').map(c => c + c).join('')
+        : clean.padEnd(6, '0').slice(0, 6);
+      const num = parseInt(full, 16) || 0x8b1e3f;
+      return {
+        r: (num >> 16) & 255,
+        g: (num >> 8) & 255,
+        b: num & 255
+      };
+    }
+
+    function rgbToHsl(r, g, b) {
+      r /= 255; g /= 255; b /= 255;
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      let h = 0, s = 0;
+      const l = (max + min) / 2;
+      if (max !== min) {
+        const d = max - min;
+        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+        switch (max) {
+          case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+          case g: h = (b - r) / d + 2; break;
+          case b: h = (r - g) / d + 4; break;
+        }
+        h /= 6;
+      }
+      return { h: h * 360, s, l };
+    }
+
+    function hslToRgb(h, s, l) {
+      h = ((h % 360) + 360) % 360;
+      s = Math.max(0, Math.min(1, s));
+      l = Math.max(0, Math.min(1, l));
+      const c = (1 - Math.abs(2 * l - 1)) * s;
+      const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+      const m = l - c / 2;
+      let r1 = 0, g1 = 0, b1 = 0;
+      if (h < 60) { r1 = c; g1 = x; b1 = 0; }
+      else if (h < 120) { r1 = x; g1 = c; b1 = 0; }
+      else if (h < 180) { r1 = 0; g1 = c; b1 = x; }
+      else if (h < 240) { r1 = 0; g1 = x; b1 = c; }
+      else if (h < 300) { r1 = x; g1 = 0; b1 = c; }
+      else { r1 = c; g1 = 0; b1 = x; }
+      return {
+        r: Math.round((r1 + m) * 255),
+        g: Math.round((g1 + m) * 255),
+        b: Math.round((b1 + m) * 255)
+      };
+    }
+
+    function packColor(r, g, b, a = 255) {
+      return ((a & 255) << 24) | ((b & 255) << 16) | ((g & 255) << 8) | (r & 255);
+    }
+
+    /**
+     * Genera una rampa de 7 tonos con hue-shifting: sombras frías y luces cálidas.
+     */
+    function buildColorRamp(baseHex) {
+      const { r, g, b } = hexToRgb(baseHex);
+      const { h, s, l } = rgbToHsl(r, g, b);
+
+      const shiftWarm = (deg) => (h > 45 && h < 210) ? h - deg : h + deg;
+      const shiftCool = (deg) => (h > 45 && h < 230) ? h + deg : h - deg;
+
+      const cOutline    = hslToRgb(shiftCool(16), Math.min(1, s * 0.85 + 0.14), Math.max(0.06, l * 0.22));
+      const cDeepShadow = hslToRgb(shiftCool(12), Math.min(1, s * 0.92 + 0.08), Math.max(0.11, l * 0.44));
+      const cShadow     = hslToRgb(shiftCool(7),  Math.min(1, s * 0.98),       Math.max(0.18, l * 0.70));
+      const cBase       = { r, g, b };
+      const cLight      = hslToRgb(shiftWarm(6),  Math.max(0.06, s * 0.92),    Math.min(0.86, l * 1.18 + 0.04));
+      const cHighlight  = hslToRgb(shiftWarm(11), Math.max(0.05, s * 0.80),    Math.min(0.94, l * 1.34 + 0.06));
+      const cSpecular   = hslToRgb(shiftWarm(15), Math.max(0.03, s * 0.60),    Math.min(0.98, l * 1.50 + 0.09));
+
+      return {
+        outline:    packColor(cOutline.r, cOutline.g, cOutline.b, 255),
+        deepShadow: packColor(cDeepShadow.r, cDeepShadow.g, cDeepShadow.b, 255),
+        shadow:     packColor(cShadow.r, cShadow.g, cShadow.b, 255),
+        base:       packColor(cBase.r, cBase.g, cBase.b, 255),
+        light:      packColor(cLight.r, cLight.g, cLight.b, 255),
+        highlight:  packColor(cHighlight.r, cHighlight.g, cHighlight.b, 255),
+        specular:   packColor(cSpecular.r, cSpecular.g, cSpecular.b, 255)
+      };
+    }
+
+    // =========================================================================
+    // SINTETIZADOR DE SONIDO WEB AUDIO API (SIN ARCHIVOS EXTERNOS)
+    // =========================================================================
+
+    class BookSoundSynthesizer {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.volume = 0.45;
+      }
+
+      _ensureContext() {
+        if (this.muted) return null;
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return null;
+          this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        return this.ctx;
+      }
+
+      /** Clic metálico del broche al abrir/cerrar */
+      playClasp(opening = true) {
+        const ctx = this._ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(opening ? 980 : 620, now);
+        osc.frequency.exponentialRampToValueAtTime(opening ? 1480 : 340, now + 0.045);
+
+        gain.gain.setValueAtTime(0.16 * this.volume, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.055);
+      }
+
+      /** Roce cálido de papel al abrir, cerrar o pasar página */
+      playPaperRustle(duration = 0.16, pitch = 1150) {
+        const ctx = this._ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        const len = Math.floor(ctx.sampleRate * duration);
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) {
+          const env = Math.sin((i / len) * Math.PI);
+          data[i] = (Math.random() * 2 - 1) * env;
+        }
+
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(pitch * 0.7, now);
+        filter.frequency.exponentialRampToValueAtTime(pitch * 1.4, now + duration);
+        filter.Q.value = 1.4;
+
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.24 * this.volume, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+        src.start(now);
+      }
+
+      /** Golpe seco con cuerpo al aterrizar o rebotar contra el suelo */
+      playThud(intensity = 1.0) {
+        const ctx = this._ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const clamped = Math.max(0.15, Math.min(1.4, intensity));
+
+        // Cuerpo grave del tomo pesado
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(118 + clamped * 28, now);
+        osc.frequency.exponentialRampToValueAtTime(36, now + 0.13);
+
+        gain.gain.setValueAtTime(0.38 * clamped * this.volume, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.15);
+
+        // Micro-crujido de cubierta y páginas
+        this.playPaperRustle(0.07, 680);
+      }
+
+      /** Destello mágico sutil al activar flotación */
+      playSparkle() {
+        const ctx = this._ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        [660, 990, 1320].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.04);
+          gain.gain.setValueAtTime(0.09 * this.volume, now + idx * 0.04);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.04 + 0.16);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.04);
+          osc.stop(now + idx * 0.04 + 0.17);
+        });
+      }
+    }
+
+    // =========================================================================
+    // CLASE PRINCIPAL DEL OBJETO: PixelMagicBook (128x112 px)
+    // =========================================================================
+
+    class PixelMagicBook {
+      constructor(canvasElement, soundSynth) {
+        this.width = 128;
+        this.height = 112;
+        this.canvas = canvasElement;
+        this.ctx = canvasElement.getContext('2d', { alpha: true });
+        this.ctx.imageSmoothingEnabled = false;
+
+        // Buffer offscreen primario (128x112) donde se dibuja el libro antes de aplicar
+        // transformaciones físicas (squash & stretch, caída, rotación aérea)
+        this.baseBuffer = new Uint32Array(this.width * this.height);
+
+        // Buffer final presentado al canvas
+        this.imgData = this.ctx.createImageData(this.width, this.height);
+        this.pixels = new Uint32Array(this.imgData.data.buffer);
+
+        this.sound = soundSynth;
+
+        // Apariencia y paletas dinámicas
+        this.presetName = 'Grimorio Carmesí';
+        this.colorHex = '#8b1e3f';
+        this.emblemType = 'star';
+        this.coverRamp = buildColorRamp(this.colorHex);
+        this.metalRamp = buildColorRamp('#e0b145');
+        this.ribbonRamp = buildColorRamp('#f43f5e');
+        this.paperRamp = buildColorRamp('#efe4cc');
+
+        // Estado de apertura (0.0 = cerrado, 1.0 = totalmente abierto)
+        this.targetOpen = 0.0;
+        this.openProgress = 0.0;
+        this.openVel = 0.0;
+
+        // Modo de presentación ('auto' | 'closed' | 'open' | 'back')
+        this.viewMode = 'auto';
+
+        // Paginación interna (4 pliegos ilustrados: 0..3)
+        this.totalPages = 4;
+        this.currentPage = 0;
+        this.pageFlipProgress = 0; // 0 = reposo, >0 = pasando página
+        this.pageFlipDir = 1;      // 1 = avanzar (der->izq), -1 = retroceder (izq->der)
+        this.pendingPage = 0;
+
+        // Física de caída, rebote, rotación y squash & stretch
+        this.groundY = 96;         // Línea base del suelo en el lienzo de 112px
+        this.posY = 0;             // Altura sobre el suelo (0 = apoyado, >0 = en el aire)
+        this.velY = 0;
+        this.posX = 0;             // Desplazamiento horizontal sutil al lanzar
+        this.velX = 0;
+        this.angle = 0;            // Ángulo de inclinación en radianes
+        this.angVel = 0;
+        this.squashX = 1.0;        // Deformación elástica horizontal
+        this.squashY = 1.0;        // Deformación elástica vertical
+        this.squashVel = 0;
+        this.isAirborne = false;
+
+        // Flotación mágica y péndulo del marcapáginas
+        this.floating = false;
+        this.time = 0;
+        this.ribbonAngle = 0.12;
+        this.ribbonVel = 0;
+
+        // Partículas pixel art (polvo al aterrizar + chispas arcanas)
+        this.particles = [];
+
+        this._listeners = new Set();
+      }
+
+      // -----------------------------------------------------------------------
+      // API PÚBLICA PARA VIDEOJUEGOS Y CLAUDE (window.BookObject)
+      // -----------------------------------------------------------------------
+
+      open() {
+        if (this.viewMode === 'back') this.viewMode = 'auto';
+        this.targetOpen = 1.0;
+        this.openVel += 2.2;
+        this.ribbonVel += 2.6;
+        this.sound.playClasp(true);
+        this.sound.playPaperRustle(0.18, 1200);
+        this._spawnSparkles(64, 58, 14, true);
+        this._emitChange('open', { open: true, openProgress: this.openProgress });
+        return this;
+      }
+
+      close() {
+        if (this.viewMode === 'back') this.viewMode = 'auto';
+        this.targetOpen = 0.0;
+        this.openVel -= 2.4;
+        this.ribbonVel -= 2.2;
+        this.sound.playPaperRustle(0.14, 920);
+        setTimeout(() => this.sound.playClasp(false), 110);
+        this._emitChange('close', { open: false, openProgress: this.openProgress });
+        return this;
+      }
+
+      toggle() {
+        return this.targetOpen > 0.5 ? this.close() : this.open();
+      }
+
+      setOpenProgress(val) {
+        const clamped = Math.max(0, Math.min(1, Number(val) || 0));
+        this.targetOpen = clamped;
+        this.openProgress = clamped;
+        this.openVel = 0;
+        this._emitChange('openProgress', { openProgress: clamped });
+        return this;
+      }
+
+      nextPage() {
+        if (this.openProgress < 0.65) {
+          this.open();
+          return this;
+        }
+        if (this.pageFlipProgress > 0.05) return this;
+        this.pageFlipDir = 1;
+        this.pendingPage = (this.currentPage + 1) % this.totalPages;
+        this.pageFlipProgress = 0.01;
+        this.ribbonVel += 1.5;
+        this.sound.playPaperRustle(0.16, 1340);
+        this._spawnSparkles(64, 56, 7, false);
+        this._emitChange('page', { page: this.pendingPage, totalPages: this.totalPages });
+        return this;
+      }
+
+      prevPage() {
+        if (this.openProgress < 0.65) {
+          this.open();
+          return this;
+        }
+        if (this.pageFlipProgress > 0.05) return this;
+        this.pageFlipDir = -1;
+        this.pendingPage = (this.currentPage - 1 + this.totalPages) % this.totalPages;
+        this.pageFlipProgress = 0.01;
+        this.ribbonVel -= 1.5;
+        this.sound.playPaperRustle(0.16, 1260);
+        this._spawnSparkles(64, 56, 7, false);
+        this._emitChange('page', { page: this.pendingPage, totalPages: this.totalPages });
+        return this;
+      }
+
+      setPage(pageIndex) {
+        const idx = ((Math.round(Number(pageIndex) || 0) % this.totalPages) + this.totalPages) % this.totalPages;
+        this.currentPage = idx;
+        this.pendingPage = idx;
+        this.pageFlipProgress = 0;
+        this._emitChange('page', { page: this.currentPage, totalPages: this.totalPages });
+        return this;
+      }
+
+      /**
+       * Suelta el libro desde una altura `height` (px) para simular caída libre,
+       * rotación aérea, squash & stretch al aterrizar, rebote y apertura parcial
+       * accidental si el impacto es fuerte.
+       */
+      drop(height = 48) {
+        const h = Math.max(12, Math.min(72, Number(height) || 48));
+        this.floating = false;
+        this.posY = h;
+        this.velY = -12;
+        this.posX = (Math.random() - 0.5) * 6;
+        this.velX = -this.posX * 1.4;
+        this.angle = (Math.random() > 0.5 ? 1 : -1) * 0.24;
+        this.angVel = -this.angle * 2.2;
+        this.squashX = 0.92;
+        this.squashY = 1.10;
+        this.isAirborne = true;
+        this.ribbonVel += 4.5;
+        this._emitChange('drop', { height: h });
+        return this;
+      }
+
+      /** Lanza el libro ligeramente en arco para probar caída y rotación completa */
+      throwBook() {
+        this.drop(54);
+        this.velY = 58;
+        this.velX = (Math.random() > 0.5 ? 1 : -1) * 26;
+        this.angVel = (this.velX >= 0 ? 1 : -1) * 4.8;
+        this.sound.playPaperRustle(0.12, 980);
+        return this;
+      }
+
+      /** Impulso vertical de rebote elástico desde el suelo */
+      bounce() {
+        this.floating = false;
+        this.posY = Math.max(2, this.posY);
+        this.velY = 135;
+        this.angVel = (Math.random() - 0.5) * 2.8;
+        this.squashX = 0.84;
+        this.squashY = 1.18;
+        this.isAirborne = true;
+        this.ribbonVel += 3.8;
+        this.sound.playThud(0.65);
+        this._spawnDust(64, this.groundY, 8);
+        this._emitChange('bounce', {});
+        return this;
+      }
+
+      setColor(hex) {
+        if (!hex || typeof hex !== 'string') return this;
+        const normalized = hex.startsWith('#') ? hex : `#${hex}`;
+        this.colorHex = normalized;
+        this.coverRamp = buildColorRamp(normalized);
+        this._emitChange('color', { hex: this.colorHex, preset: this.presetName });
+        return this;
+      }
+
+      setPreset(name) {
+        const found = BOOK_PRESETS.find(
+          p => p.name.toLowerCase() === String(name).toLowerCase()
+        );
+        if (found) {
+          this.presetName = found.name;
+          this.emblemType = found.emblem;
+          this.metalRamp = buildColorRamp(found.metal);
+          this.ribbonRamp = buildColorRamp(found.ribbon);
+          this.setColor(found.hex);
+        }
+        return this;
+      }
+
+      setViewMode(mode) {
+        const allowed = ['auto', 'closed', 'open', 'back'];
+        if (!allowed.includes(mode)) return this;
+        this.viewMode = mode;
+        if (mode === 'closed') this.setOpenProgress(0);
+        if (mode === 'open') this.setOpenProgress(1);
+        this._emitChange('viewMode', { viewMode: this.viewMode });
+        return this;
+      }
+
+      setFloating(enabled) {
+        this.floating = Boolean(enabled);
+        if (this.floating) {
+          this.isAirborne = false;
+          this.angle = 0;
+          this.angVel = 0;
+          this.sound.playSparkle();
+          this._spawnSparkles(64, 62, 16, true);
+        }
+        this._emitChange('floating', { floating: this.floating });
+        return this;
+      }
+
+      setMuted(muted) {
+        this.sound.muted = Boolean(muted);
+        this._emitChange('muted', { muted: this.sound.muted });
+        return this;
+      }
+
+      drawToContext(targetCtx, destX = 0, destY = 0, scale = 1) {
+        this.render();
+        targetCtx.save();
+        targetCtx.imageSmoothingEnabled = false;
+        targetCtx.drawImage(
+          this.canvas,
+          Math.round(destX),
+          Math.round(destY),
+          Math.round(this.width * scale),
+          Math.round(this.height * scale)
+        );
+        targetCtx.restore();
+      }
+
+      getBounds() {
+        const isOpen = this.openProgress > 0.45 && this.viewMode !== 'back';
+        const w = isOpen ? 98 : 62;
+        const h = isOpen ? 56 : 70;
+        const cx = Math.round(64 + this.posX);
+        const cy = Math.round(this.groundY - this.posY - h / 2);
+        return {
+          x: Math.round(cx - w / 2),
+          y: Math.round(cy - h / 2),
+          width: w,
+          height: h,
+          centerX: cx,
+          centerY: cy,
+          isOpen
+        };
+      }
+
+      getState() {
+        return {
+          width: this.width,
+          height: this.height,
+          open: this.targetOpen > 0.5,
+          openProgress: Number(this.openProgress.toFixed(3)),
+          viewMode: this.viewMode,
+          currentPage: this.currentPage,
+          totalPages: this.totalPages,
+          preset: this.presetName,
+          colorHex: this.colorHex,
+          floating: this.floating,
+          isAirborne: this.isAirborne,
+          posY: Number(this.posY.toFixed(2)),
+          muted: this.sound.muted
+        };
+      }
+
+      setUIHidden(hidden) {
+        setUIVisibility(!hidden);
+        return this;
+      }
+
+      onChange(fn) {
+        if (typeof fn === 'function') this._listeners.add(fn);
+        return () => this._listeners.delete(fn);
+      }
+
+      _emitChange(event, payload) {
+        this._listeners.forEach(fn => {
+          try { fn(event, payload, this); } catch (_) {}
+        });
+      }
+
+      // -----------------------------------------------------------------------
+      // PRIMITIVAS DE PÍXELES SOBRE EL BUFFER OFFSCREEN
+      // -----------------------------------------------------------------------
+
+      _setPix(x, y, col) {
+        x = Math.round(x);
+        y = Math.round(y);
+        if (x < 0 || x >= this.width || y < 0 || y >= this.height) return;
+        this.baseBuffer[y * this.width + x] = col;
+      }
+
+      _fillRect(x, y, w, h, col) {
+        const x0 = Math.max(0, Math.round(x));
+        const y0 = Math.max(0, Math.round(y));
+        const x1 = Math.min(this.width, Math.round(x + w));
+        const y1 = Math.min(this.height, Math.round(y + h));
+        for (let py = y0; py < y1; py++) {
+          const row = py * this.width;
+          for (let px = x0; px < x1; px++) {
+            this.baseBuffer[row + px] = col;
+          }
+        }
+      }
+
+      _fillDither(x, y, w, h, colA, colB) {
+        const x0 = Math.max(0, Math.round(x));
+        const y0 = Math.max(0, Math.round(y));
+        const x1 = Math.min(this.width, Math.round(x + w));
+        const y1 = Math.min(this.height, Math.round(y + h));
+        for (let py = y0; py < y1; py++) {
+          const row = py * this.width;
+          for (let px = x0; px < x1; px++) {
+            this.baseBuffer[row + px] = (((px + py) & 1) === 0) ? colA : colB;
+          }
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // SISTEMA DE PARTÍCULAS PIXEL ART (POLVO Y CHISPAS MÁGICAS)
+      // -----------------------------------------------------------------------
+
+      _spawnDust(cx, cy, count = 10) {
+        for (let i = 0; i < count; i++) {
+          const dir = (i % 2 === 0 ? 1 : -1) * (0.4 + Math.random() * 0.9);
+          this.particles.push({
+            kind: 'dust',
+            x: cx + (Math.random() - 0.5) * 34,
+            y: cy - Math.random() * 3,
+            vx: dir * (18 + Math.random() * 24),
+            vy: -(10 + Math.random() * 22),
+            life: 0.35 + Math.random() * 0.25,
+            maxLife: 0.6,
+            size: Math.random() > 0.6 ? 2 : 1
+          });
+        }
+      }
+
+      _spawnSparkles(cx, cy, count = 12, burst = false) {
+        for (let i = 0; i < count; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = burst ? (14 + Math.random() * 28) : (4 + Math.random() * 12);
+          this.particles.push({
+            kind: 'sparkle',
+            x: cx + (Math.random() - 0.5) * 44,
+            y: cy + (Math.random() - 0.5) * 28,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 12,
+            life: 0.45 + Math.random() * 0.45,
+            maxLife: 0.9,
+            size: Math.random() > 0.72 ? 2 : 1
+          });
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // SIMULACIÓN FÍSICA COMPLETA (APERTURA, PÁGINAS, CAÍDA, SQUASH & PÉNDULO)
+      // -----------------------------------------------------------------------
+
+      update(dt = 1 / 60) {
+        const step = Math.min(0.05, Math.max(0.004, dt));
+        this.time += step;
+
+        // 1. Interpolación elástica de apertura/cierre (0.0 a 1.0)
+        const openStiff = 95;
+        const openDamp = 14;
+        const openForce = (this.targetOpen - this.openProgress) * openStiff - this.openVel * openDamp;
+        this.openVel += openForce * step;
+        this.openProgress += this.openVel * step;
+        if (Math.abs(this.targetOpen - this.openProgress) < 0.002 && Math.abs(this.openVel) < 0.01) {
+          this.openProgress = this.targetOpen;
+          this.openVel = 0;
+        }
+        this.openProgress = Math.max(0, Math.min(1.06, this.openProgress));
+
+        // 2. Animación de paso de página curvada
+        if (this.pageFlipProgress > 0) {
+          this.pageFlipProgress += step * 3.4;
+          if (this.pageFlipProgress >= 1.0) {
+            this.currentPage = this.pendingPage;
+            this.pageFlipProgress = 0;
+          }
+        }
+
+        // 3. Física de caída libre, impacto contra el suelo y rebote elástico
+        if (this.isAirborne || this.posY > 0 || Math.abs(this.velY) > 0.05) {
+          const gravity = 460;
+          this.velY -= gravity * step;
+          this.posY += this.velY * step;
+          this.posX += this.velX * step;
+          this.velX *= Math.pow(0.25, step);
+          this.angle += this.angVel * step;
+
+          // Estiramiento ligero al caer rápido
+          if (this.posY > 4) {
+            const stretch = Math.min(0.14, Math.abs(this.velY) * 0.00065);
+            this.squashX += ((1 - stretch * 0.7) - this.squashX) * 0.25;
+            this.squashY += ((1 + stretch) - this.squashY) * 0.25;
+          }
+
+          // Colisión con el suelo (posY <= 0)
+          if (this.posY <= 0) {
+            const impactSpeed = Math.abs(this.velY);
+            this.posY = 0;
+
+            if (impactSpeed > 34) {
+              // Impacto fuerte: aplastamiento (squash), rebote y polvo
+              const impactNorm = Math.min(1.25, impactSpeed / 195);
+              this.velY = impactSpeed * 0.44;
+              this.angVel = -this.angle * 5.5 + (Math.random() - 0.5) * 1.4;
+              this.squashX = 1 + 0.24 * impactNorm;
+              this.squashY = 1 - 0.22 * impactNorm;
+              this.ribbonVel += (Math.random() > 0.5 ? 1 : -1) * (3.5 * impactNorm);
+
+              this.sound.playThud(impactNorm);
+              this._spawnDust(64 + this.posX, this.groundY, Math.round(7 + impactNorm * 8));
+
+              // Apertura parcial accidental si el libro cae cerrado con fuerza
+              if (this.targetOpen < 0.2 && impactNorm > 0.55) {
+                this.openProgress = Math.min(0.32, 0.14 + impactNorm * 0.16);
+                this.openVel = 1.6;
+                this.sound.playPaperRustle(0.11, 1050);
+                this._spawnSparkles(64 + this.posX, this.groundY - 18, 6, false);
+              }
+            } else {
+              // Reposo definitivo en el suelo
+              this.velY = 0;
+              this.velX = 0;
+              this.angle = 0;
+              this.angVel = 0;
+              this.isAirborne = false;
+            }
+          }
+        } else {
+          // Estabilización suave en reposo
+          this.posX += (0 - this.posX) * Math.min(1, step * 8);
+          this.angle += (0 - this.angle) * Math.min(1, step * 12);
+        }
+
+        // 4. Resorte de recuperación de Squash & Stretch hacia (1.0, 1.0)
+        this.squashX += (1.0 - this.squashX) * Math.min(1, step * 16);
+        this.squashY += (1.0 - this.squashY) * Math.min(1, step * 16);
+
+        // 5. Péndulo del marcapáginas de cinta
+        const targetRibbon = Math.sin(this.time * (this.floating ? 2.4 : 1.3)) * 0.08;
+        const ribForce = (targetRibbon - this.ribbonAngle) * 38 - this.ribbonVel * 5.2;
+        this.ribbonVel += ribForce * step;
+        this.ribbonAngle += this.ribbonVel * step;
+
+        // 6. Chispas periódicas en modo flotación mágica
+        if (this.floating && Math.random() < step * 6.5) {
+          this._spawnSparkles(64, 58 + Math.sin(this.time * 2.5) * 4, 1, false);
+        }
+
+        // 7. Actualización de partículas
+        for (let i = this.particles.length - 1; i >= 0; i--) {
+          const p = this.particles[i];
+          p.life -= step;
+          if (p.life <= 0) {
+            this.particles.splice(i, 1);
+            continue;
+          }
+          if (p.kind === 'dust') {
+            p.vy += 65 * step;
+          } else {
+            p.vy -= 14 * step;
+          }
+          p.x += p.vx * step;
+          p.y += p.vy * step;
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // DIBUJO DE EMBLEMA ARCANO EN PORTADA (ESTRELLA, LUNA, HOJA, OJO, BLASÓN, SOL)
+      // -----------------------------------------------------------------------
+
+      _drawCoverEmblem(cx, cy, scaleX = 1) {
+        const M = this.metalRamp;
+        const put = (dx, dy, col) => {
+          const px = Math.round(cx + dx * scaleX);
+          const py = Math.round(cy + dy);
+          this._setPix(px, py, col);
+        };
+
+        // Marco romboidal dorado exterior
+        for (let d = -9; d <= 9; d++) {
+          const span = 9 - Math.abs(d);
+          put(-span, d, M.outline);
+          put(span, d, M.outline);
+          if (span > 1) {
+            put(-span + 1, d, d < 0 ? M.highlight : M.base);
+            put(span - 1, d, d < 0 ? M.base : M.shadow);
+          }
+        }
+
+        if (this.emblemType === 'moon') {
+          // Media luna arcana
+          for (let dy = -5; dy <= 5; dy++) {
+            for (let dx = -5; dx <= 5; dx++) {
+              const d1 = dx * dx + dy * dy;
+              const d2 = (dx - 2) * (dx - 2) + (dy + 1) * (dy + 1);
+              if (d1 <= 22 && d2 > 14) {
+                put(dx, dy, dy < 0 ? M.specular : M.highlight);
+              }
+            }
+          }
+        } else if (this.emblemType === 'eye') {
+          // Ojo místico
+          for (let dx = -5; dx <= 5; dx++) {
+            const h = Math.round((1 - (dx * dx) / 28) * 3);
+            for (let dy = -h; dy <= h; dy++) {
+              put(dx, dy, Math.abs(dy) === h ? M.highlight : M.specular);
+            }
+          }
+          put(0, -1, this.ribbonRamp.highlight);
+          put(0, 0, this.ribbonRamp.base);
+          put(0, 1, this.ribbonRamp.deepShadow);
+        } else {
+          // Estrella / Rosa de los vientos de 4 puntas (por defecto)
+          for (let i = -5; i <= 5; i++) {
+            put(i, 0, Math.abs(i) < 2 ? M.specular : M.highlight);
+            put(0, i, Math.abs(i) < 2 ? M.specular : M.highlight);
+          }
+          [[-2, -2], [2, -2], [-2, 2], [2, 2], [-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([dx, dy]) => {
+            put(dx, dy, dx < 0 && dy < 0 ? M.specular : M.base);
+          });
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // ESTADO 1: LIBRO CERRADO DE EXHIBICIÓN (0.0 <= openProgress < 0.28)
+      // -----------------------------------------------------------------------
+
+      _drawClosedBook(openAmount) {
+        const C = this.coverRamp;
+        const M = this.metalRamp;
+        const P = this.paperRamp;
+        const R = this.ribbonRamp;
+
+        // Geometría 3/4 de tapa dura vertical con grosor lateral de páginas
+        const x0 = 35;
+        const y0 = 24;
+        const coverW = 50;
+        const coverH = 66;
+        const depthW = 9; // Grosor del canto de hojas a la derecha
+
+        // 1. Contraportada trasera asomando por el borde derecho
+        this._fillRect(x0 + coverW + depthW - 2, y0 + 2, 3, coverH - 2, C.outline);
+        this._fillRect(x0 + coverW + depthW - 1, y0 + 3, 1, coverH - 4, C.shadow);
+
+        // 2. Bloque de canto de páginas (X: x0+coverW .. x0+coverW+depthW-2)
+        for (let py = y0 + 2; py < y0 + coverH - 1; py++) {
+          for (let dx = 0; dx < depthW - 1; dx++) {
+            const px = x0 + coverW + dx;
+            const isPageLine = ((dx & 1) === 1);
+            let col = isPageLine ? P.shadow : P.light;
+            if (py <= y0 + 4) col = P.deepShadow;
+            else if (py >= y0 + coverH - 4) col = P.deepShadow;
+            else if (dx === 0) col = P.deepShadow;
+            this._setPix(px, py, col);
+          }
+        }
+
+        // 3. Marcapáginas de cinta colgando por la parte inferior con física de péndulo
+        const ribBaseX = x0 + coverW + 2;
+        const ribBaseY = y0 + coverH - 1;
+        for (let ry = 0; ry < 11; ry++) {
+          const swing = Math.round(Math.sin(this.ribbonAngle) * ry * 1.4);
+          const rx = ribBaseX + swing;
+          const py = ribBaseY + ry;
+          if (ry < 9) {
+            this._setPix(rx - 1, py, R.outline);
+            this._setPix(rx, py, R.highlight);
+            this._setPix(rx + 1, py, R.base);
+            this._setPix(rx + 2, py, R.outline);
+          } else if (ry === 9) {
+            // Corte en V de la cinta
+            this._setPix(rx - 1, py, R.base);
+            this._setPix(rx + 1, py, R.shadow);
+          }
+        }
+
+        // 4. Tapa delantera principal (se estrecha sutilmente si empieza a entreabrirse)
+        const foreshorten = Math.max(0.68, 1 - openAmount * 0.9);
+        const w = Math.round(coverW * foreshorten);
+
+        for (let y = y0; y < y0 + coverH; y++) {
+          for (let x = x0; x < x0 + w; x++) {
+            const lx = x - x0;
+            const ly = y - y0;
+
+            // Esquinas redondeadas en el borde derecho
+            if ((lx >= w - 2) && (ly === 0 || ly === coverH - 1)) continue;
+
+            if (lx === 0 || lx === w - 1 || ly === 0 || ly === coverH - 1) {
+              this._setPix(x, y, C.outline);
+            } else if (ly === 1) {
+              this._setPix(x, y, lx < w * 0.6 ? C.specular : C.highlight);
+            } else if (ly === 2) {
+              this._setPix(x, y, C.highlight);
+            } else if (ly >= coverH - 3) {
+              this._setPix(x, y, ((x + y) & 1) ? C.shadow : C.deepShadow);
+            } else if (lx <= 7) {
+              // Lomo redondeado con sombreado cilíndrico (X: x0+1 .. x0+7)
+              if (lx <= 2) this._setPix(x, y, C.light);
+              else if (lx <= 4) this._setPix(x, y, C.highlight);
+              else if (lx === 6) this._setPix(x, y, C.shadow);
+              else if (lx === 7) this._setPix(x, y, C.deepShadow);
+              else this._setPix(x, y, C.base);
+            } else {
+              // Textura sutil de cuero/tela encuadernada + marco hundido
+              const inInnerFrame = (lx === 11 || lx === w - 5 || ly === 6 || ly === coverH - 7) &&
+                                   (lx >= 11 && lx <= w - 5 && ly >= 6 && ly <= coverH - 7);
+              if (inInnerFrame) {
+                this._setPix(x, y, C.shadow);
+              } else {
+                const grain = ((x * 7 + y * 13) % 19) === 0;
+                this._setPix(x, y, grain ? C.light : C.base);
+              }
+            }
+          }
+        }
+
+        // 5. Nervios horizontales en relieve sobre el lomo
+        [y0 + 11, y0 + 24, y0 + 41, y0 + 54].forEach((ny) => {
+          this._fillRect(x0 + 1, ny - 1, 7, 1, C.highlight);
+          this._fillRect(x0 + 1, ny, 7, 1, C.light);
+          this._fillRect(x0 + 1, ny + 1, 7, 1, C.deepShadow);
+        });
+
+        // 6. Esquineras metálicas doradas/bronce en las esquinas derechas
+        const drawCornerBracket = (bx, by, flipY) => {
+          for (let dy = 0; dy < 9; dy++) {
+            for (let dx = 0; dx < 9; dx++) {
+              if (dx + dy > 9) continue;
+              const px = bx - dx;
+              const py = flipY ? (by - dy) : (by + dy);
+              if (px <= x0 + 8) continue;
+              const isEdge = (dx === 0 || dy === 0 || dx + dy === 9);
+              if (isEdge) {
+                this._setPix(px, py, M.outline);
+              } else if (dx + dy <= 4) {
+                this._setPix(px, py, flipY ? M.base : M.specular);
+              } else {
+                this._setPix(px, py, M.highlight);
+              }
+            }
+          }
+          // Remache brillante
+          this._setPix(bx - 2, flipY ? by - 2 : by + 2, M.outline);
+        };
+
+        drawCornerBracket(x0 + w - 2, y0 + 1, false);
+        drawCornerBracket(x0 + w - 2, y0 + coverH - 2, true);
+
+        // 7. Emblema central arcano sobre la portada
+        const emblemCx = x0 + 8 + Math.floor((w - 8) / 2);
+        const emblemCy = y0 + Math.floor(coverH / 2);
+        this._drawCoverEmblem(emblemCx, emblemCy, foreshorten);
+
+        // 8. Broche metálico lateral (se desengancha al empezar a abrirse)
+        const claspSlide = Math.round(openAmount * 14);
+        const claspX = x0 + w - 4 - claspSlide;
+        const claspY = y0 + Math.floor(coverH / 2) - 4;
+        if (claspX > x0 + 10) {
+          this._fillRect(claspX, claspY, 12, 8, M.outline);
+          this._fillRect(claspX + 1, claspY + 1, 10, 6, M.base);
+          this._fillRect(claspX + 1, claspY + 1, 10, 2, M.specular);
+          this._fillDither(claspX + 1, claspY + 5, 10, 2, M.shadow, M.deepShadow);
+          // Hebilla / cerradura del broche
+          this._fillRect(claspX + 7, claspY + 2, 3, 4, M.outline);
+          this._setPix(claspX + 8, claspY + 3, M.highlight);
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // ESTADO 2: LIBRO ABIERTO EN PERSPECTIVA CON ILUSTRACIONES (0.28..1.0)
+      // -----------------------------------------------------------------------
+
+      _drawOpenBook(openAmount) {
+        const C = this.coverRamp;
+        const M = this.metalRamp;
+        const P = this.paperRamp;
+        const R = this.ribbonRamp;
+
+        // Apertura efectiva normalizada de 0.0 a 1.0
+        const t = Math.max(0, Math.min(1, (openAmount - 0.25) / 0.75));
+        const halfSpread = Math.round(24 + t * 23); // De 24px a 47px por lado
+        const spineX = 64;
+        const topY = 36;
+        const bookH = 52;
+
+        // 1. Tapas exteriores de encuadernación (izquierda y derecha)
+        const leftCoverX = spineX - halfSpread - 4;
+        const totalCoverW = (halfSpread + 4) * 2;
+        this._fillRect(leftCoverX, topY + 2, totalCoverW, bookH + 3, C.outline);
+        this._fillRect(leftCoverX + 1, topY + 3, totalCoverW - 2, bookH + 1, C.base);
+        this._fillRect(leftCoverX + 1, topY + 3, totalCoverW - 2, 1, C.highlight);
+        this._fillDither(leftCoverX + 1, topY + bookH + 1, totalCoverW - 2, 3, C.shadow, C.deepShadow);
+
+        // Esquineras doradas inferiores visibles en las tapas abiertas
+        this._fillRect(leftCoverX + 1, topY + bookH - 2, 4, 5, M.highlight);
+        this._fillRect(leftCoverX + totalCoverW - 5, topY + bookH - 2, 4, 5, M.shadow);
+
+        // 2. Lomo central inferior y superior
+        this._fillRect(spineX - 3, topY + bookH + 1, 7, 5, C.outline);
+        this._fillRect(spineX - 2, topY + bookH + 2, 5, 3, C.shadow);
+        this._setPix(spineX - 1, topY + bookH + 2, C.light);
+
+        // 3. Grosor escalonado de bloques de páginas (izquierda y derecha)
+        const stackLayers = 4;
+        for (let s = stackLayers; s >= 1; s--) {
+          const offset = s;
+          const col = (s % 2 === 0) ? P.shadow : P.deepShadow;
+          this._fillRect(spineX - halfSpread - offset + 1, topY + offset, halfSpread * 2 + offset * 2 - 2, bookH, P.outline);
+          this._fillRect(spineX - halfSpread - offset + 2, topY + offset, halfSpread * 2 + offset * 2 - 4, bookH - 1, col);
+        }
+
+        // 4. Superficie curvada de las dos páginas superiores (izquierda y derecha)
+        for (let side = -1; side <= 1; side += 2) {
+          for (let dx = 1; dx <= halfSpread; dx++) {
+            const norm = dx / halfSpread; // 0 en el pliegue central, 1 en el borde exterior
+            // Curvatura natural del papel cerca del lomo central
+            const arch = Math.round(Math.sin(norm * Math.PI) * 3.2 * t);
+            const px = spineX + side * dx;
+            const py0 = topY - arch;
+            const py1 = topY + bookH - arch;
+
+            for (let py = py0; py <= py1; py++) {
+              if (py === py0 || py === py1 || dx === halfSpread) {
+                this._setPix(px, py, P.outline);
+              } else if (dx <= 2) {
+                // Pliegue sombreado del lomo central
+                this._setPix(px, py, dx === 1 ? P.deepShadow : P.shadow);
+              } else if (side === -1 && norm > 0.35 && norm < 0.75 && py === py0 + 1) {
+                this._setPix(px, py, P.specular);
+              } else if (side === 1 && norm > 0.72) {
+                // Ligera sombra en el margen derecho
+                this._setPix(px, py, ((px + py) & 1) ? P.base : P.shadow);
+              } else {
+                const grain = ((px * 7 + py * 11) % 29) === 0;
+                this._setPix(px, py, grain ? P.highlight : P.light);
+              }
+            }
+          }
+        }
+
+        // Pliegue central vertical marcado
+        this._fillRect(spineX, topY - 1, 1, bookH + 2, P.outline);
+
+        // 5. Contenido ilustrado y caligrafía rúnica en las páginas (cuando está suficientemente abierto)
+        if (t > 0.55) {
+          this._drawPageSpreadContent(spineX, topY, halfSpread, bookH, this.currentPage);
+        }
+
+        // 6. Hoja curvada animándose al pasar página (nextPage / prevPage)
+        if (this.pageFlipProgress > 0 && t > 0.55) {
+          this._drawTurningPageSheet(spineX, topY, halfSpread, bookH);
+        }
+
+        // 7. Marcapáginas de cinta saliendo del lomo superior y cayendo por abajo
+        this._fillRect(spineX - 1, topY - 2, 3, 4, R.outline);
+        this._setPix(spineX, topY - 1, R.highlight);
+
+        const bottomRibY = topY + bookH + 4;
+        for (let ry = 0; ry < 9; ry++) {
+          const swing = Math.round(Math.sin(this.ribbonAngle) * ry * 1.5);
+          const rx = spineX + swing;
+          const py = bottomRibY + ry;
+          if (ry < 7) {
+            this._setPix(rx - 1, py, R.outline);
+            this._setPix(rx, py, R.highlight);
+            this._setPix(rx + 1, py, R.base);
+            this._setPix(rx + 2, py, R.outline);
+          } else if (ry === 7) {
+            this._setPix(rx - 1, py, R.base);
+            this._setPix(rx + 1, py, R.shadow);
+          }
+        }
+      }
+
+      /** Dibuja caligrafía pixelada e ilustraciones miniatura distintas por pliego */
+      _drawPageSpreadContent(spineX, topY, halfSpread, bookH, pageIdx) {
+        const inkDark = packColor(54, 38, 42, 235);
+        const inkMuted = packColor(115, 92, 82, 210);
+        const M = this.metalRamp;
+        const R = this.ribbonRamp;
+        const C = this.coverRamp;
+
+        const leftStart = spineX - halfSpread + 5;
+        const rightStart = spineX + 5;
+        const contentW = Math.max(12, halfSpread - 9);
+
+        // Líneas de texto / runas en la página izquierda
+        for (let row = 0; row < 7; row++) {
+          const ly = topY + 7 + row * 5;
+          if (ly > topY + bookH - 8) break;
+          const lineLen = contentW - ((row * 7 + pageIdx * 3) % 7);
+          for (let lx = 0; lx < lineLen; lx += 2) {
+            if (row === 0 && lx < 4) {
+              // Capitular iluminada
+              this._fillRect(leftStart, ly - 1, 3, 4, R.base);
+              this._setPix(leftStart, ly - 1, M.highlight);
+            } else {
+              const col = ((lx + row + pageIdx) % 5 === 0) ? inkMuted : inkDark;
+              this._setPix(leftStart + lx, ly, col);
+              if ((lx + pageIdx) % 3 === 0 && lx + 1 < lineLen) {
+                this._setPix(leftStart + lx + 1, ly, inkMuted);
+              }
+            }
+          }
+        }
+
+        // Ilustración miniatura temática en la página derecha según pageIdx (0..3)
+        const artCx = rightStart + Math.floor(contentW / 2);
+        const artCy = topY + 18;
+
+        // Marco fino de la ilustración
+        this._fillRect(artCx - 11, artCy - 10, 23, 21, inkMuted);
+        this._fillRect(artCx - 10, artCy - 9, 21, 19, this.paperRamp.light);
+
+        if (pageIdx === 0) {
+          // Pliego 0: Astrolabio / Círculo Rúnico Dorado
+          for (let dy = -6; dy <= 6; dy++) {
+            for (let dx = -6; dx <= 6; dx++) {
+              const d = Math.sqrt(dx * dx + dy * dy);
+              if (d >= 5.1 && d <= 6.2) this._setPix(artCx + dx, artCy + dy, M.base);
+            }
+          }
+          for (let i = -4; i <= 4; i++) {
+            this._setPix(artCx + i, artCy, M.highlight);
+            this._setPix(artCx, artCy + i, M.highlight);
+          }
+          this._fillRect(artCx - 1, artCy - 1, 3, 3, R.base);
+        } else if (pageIdx === 1) {
+          // Pliego 1: Frasco de Poción Mágica
+          this._fillRect(artCx - 2, artCy - 6, 5, 2, M.base);
+          this._fillRect(artCx - 1, artCy - 4, 3, 2, inkDark);
+          for (let dy = -2; dy <= 5; dy++) {
+            const hw = dy < 0 ? 3 : 5;
+            for (let dx = -hw; dx <= hw; dx++) {
+              const isGlass = (Math.abs(dx) === hw || dy === 5);
+              this._setPix(artCx + dx, artCy + dy, isGlass ? inkDark : (dy > 0 ? R.base : R.highlight));
+            }
+          }
+          this._setPix(artCx - 2, artCy + 1, 0xffffffff);
+        } else if (pageIdx === 2) {
+          // Pliego 2: Cristal Arcano Flotante
+          for (let dy = -6; dy <= 6; dy++) {
+            const hw = Math.max(0, 4 - Math.floor(Math.abs(dy) * 0.65));
+            for (let dx = -hw; dx <= hw; dx++) {
+              const col = dx < 0 ? C.highlight : (dx === hw ? C.deepShadow : C.base);
+              this._setPix(artCx + dx, artCy + dy, col);
+            }
+          }
+        } else {
+          // Pliego 3: Carta Estelar / Constelación
+          const stars = [[-6, -4], [-1, -6], [5, -3], [2, 3], [-5, 5]];
+          stars.forEach(([sx, sy], idx) => {
+            this._setPix(artCx + sx, artCy + sy, M.highlight);
+            this._setPix(artCx + sx + 1, artCy + sy, M.base);
+            if (idx > 0) {
+              const [px, py] = stars[idx - 1];
+              const mx = Math.round((sx + px) / 2);
+              const my = Math.round((sy + py) / 2);
+              this._setPix(artCx + mx, artCy + my, inkMuted);
+            }
+          });
+        }
+
+        // Pie de texto bajo la ilustración en la página derecha
+        for (let r = 0; r < 3; r++) {
+          const ly = topY + 32 + r * 4;
+          for (let lx = 0; lx < contentW - 2; lx += 2) {
+            this._setPix(rightStart + lx, ly, ((lx + r) % 4 === 0) ? inkMuted : inkDark);
+          }
+        }
+      }
+
+      /** Dibuja la hoja en movimiento curvándose de derecha a izquierda (o viceversa) */
+      _drawTurningPageSheet(spineX, topY, halfSpread, bookH) {
+        const P = this.paperRamp;
+        const prog = this.pageFlipDir === 1 ? this.pageFlipProgress : (1 - this.pageFlipProgress);
+        // prog = 0 (derecha) -> 0.5 (vertical al centro) -> 1.0 (izquierda)
+        const angle = prog * Math.PI;
+        const leafWidth = Math.max(2, Math.round(Math.abs(Math.cos(angle)) * (halfSpread - 2)));
+        const dir = Math.cos(angle) >= 0 ? 1 : -1;
+        const lift = Math.round(Math.sin(angle) * 7);
+
+        // Sombra proyectada de la hoja levantada sobre la página inferior
+        const shadowDir = dir;
+        for (let sx = 1; sx <= Math.min(halfSpread - 2, leafWidth + 4); sx++) {
+          const px = spineX + shadowDir * sx;
+          this._fillDither(px, topY + 2, 1, bookH - 3, P.shadow, P.base);
+        }
+
+        // Hoja curvada en el aire
+        for (let dx = 1; dx <= leafWidth; dx++) {
+          const norm = dx / Math.max(1, leafWidth);
+          const curveY = Math.round(Math.sin(norm * Math.PI) * (3 + lift));
+          const px = spineX + dir * dx;
+          const py0 = topY - curveY;
+          const py1 = topY + bookH - curveY;
+
+          for (let py = py0; py <= py1; py++) {
+            if (py === py0 || py === py1 || dx === leafWidth) {
+              this._setPix(px, py, P.outline);
+            } else if (norm > 0.7) {
+              this._setPix(px, py, P.specular);
+            } else {
+              this._setPix(px, py, P.highlight);
+            }
+          }
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // ESTADO 3: VISTA TRASERA / CONTRAPORTADA CON LOMO NERVADO
+      // -----------------------------------------------------------------------
+
+      _drawBackCover() {
+        const C = this.coverRamp;
+        const M = this.metalRamp;
+
+        const x0 = 37;
+        const y0 = 24;
+        const w = 54;
+        const h = 66;
+
+        // Contraportada con lomo nervado en el flanco derecho
+        for (let y = y0; y < y0 + h; y++) {
+          for (let x = x0; x < x0 + w; x++) {
+            const lx = x - x0;
+            const ly = y - y0;
+            if ((lx < 2) && (ly === 0 || ly === h - 1)) continue;
+
+            if (lx === 0 || lx === w - 1 || ly === 0 || ly === h - 1) {
+              this._setPix(x, y, C.outline);
+            } else if (ly === 1) {
+              this._setPix(x, y, lx < w * 0.65 ? C.specular : C.highlight);
+            } else if (ly === 2) {
+              this._setPix(x, y, C.highlight);
+            } else if (ly >= h - 3) {
+              this._setPix(x, y, ((x + y) & 1) ? C.shadow : C.deepShadow);
+            } else if (lx >= w - 9) {
+              // Lomo trasero redondeado a la derecha
+              const spineRel = lx - (w - 9);
+              if (spineRel === 0) this._setPix(x, y, C.deepShadow);
+              else if (spineRel <= 3) this._setPix(x, y, C.light);
+              else if (spineRel <= 6) this._setPix(x, y, C.base);
+              else this._setPix(x, y, C.shadow);
+            } else {
+              const inFrame = (lx === 5 || lx === w - 12 || ly === 6 || ly === h - 7) &&
+                              (lx >= 5 && lx <= w - 12 && ly >= 6 && ly <= h - 7);
+              if (inFrame) {
+                this._setPix(x, y, C.shadow);
+              } else {
+                const grain = ((x * 11 + y * 7) % 19) === 0;
+                this._setPix(x, y, grain ? C.light : C.base);
+              }
+            }
+          }
+        }
+
+        // Nervios del lomo trasero
+        [y0 + 11, y0 + 24, y0 + 41, y0 + 54].forEach((ny) => {
+          this._fillRect(x0 + w - 8, ny - 1, 7, 1, C.highlight);
+          this._fillRect(x0 + w - 8, ny, 7, 1, C.light);
+          this._fillRect(x0 + w - 8, ny + 1, 7, 1, C.deepShadow);
+        });
+
+        // Esquineras metálicas izquierdas de la contraportada
+        for (let dy = 0; dy < 9; dy++) {
+          for (let dx = 0; dx < 9; dx++) {
+            if (dx + dy > 9) continue;
+            const isEdge = (dx === 0 || dy === 0 || dx + dy === 9);
+            const col = isEdge ? M.outline : (dx + dy <= 4 ? M.specular : M.highlight);
+            this._setPix(x0 + 1 + dx, y0 + 1 + dy, col);
+            this._setPix(x0 + 1 + dx, y0 + h - 2 - dy, isEdge ? M.outline : M.base);
+          }
+        }
+
+        // Sello de lacre / placa metálica trasera centrada
+        const scx = x0 + Math.floor((w - 9) / 2);
+        const scy = y0 + Math.floor(h / 2);
+        for (let dy = -6; dy <= 6; dy++) {
+          for (let dx = -6; dx <= 6; dx++) {
+            const d = dx * dx + dy * dy;
+            if (d <= 36) {
+              const col = d > 25 ? M.outline : (dy < -1 ? M.specular : (dy > 2 ? M.shadow : M.base));
+              this._setPix(scx + dx, scy + dy, col);
+            }
+          }
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // RENDERIZADO FINAL CON TRANSFORMACIÓN FÍSICA (SQUASH, CAÍDA Y PARTÍCULAS)
+      // -----------------------------------------------------------------------
+
+      render() {
+        // 1. Limpiar buffers a 100% transparente (RGBA = 0,0,0,0)
+        this.baseBuffer.fill(0);
+        this.pixels.fill(0);
+
+        // 2. Dibujar el libro en baseBuffer según estado actual
+        if (this.viewMode === 'back') {
+          this._drawBackCover();
+        } else if (this.openProgress < 0.28) {
+          this._drawClosedBook(this.openProgress);
+        } else {
+          this._drawOpenBook(this.openProgress);
+        }
+
+        // 3. Sombra de contacto en el suelo (se encoge y aclara al elevarse el libro)
+        const floatOffset = this.floating ? (6 + Math.sin(this.time * 2.6) * 3.5) : 0;
+        const totalHeight = Math.max(0, this.posY + floatOffset);
+        const shadowScale = Math.max(0.32, 1 - totalHeight / 85);
+        const shadowAlpha = Math.round(95 * shadowScale);
+        const shadowHalfW = Math.round((this.openProgress > 0.45 ? 42 : 26) * shadowScale * this.squashX);
+        const shadowCx = Math.round(64 + this.posX);
+
+        if (shadowAlpha > 8) {
+          const sColCore = packColor(12, 10, 18, shadowAlpha);
+          const sColSoft = packColor(12, 10, 18, Math.round(shadowAlpha * 0.45));
+          for (let dx = -shadowHalfW; dx <= shadowHalfW; dx++) {
+            const px = shadowCx + dx;
+            if (px >= 0 && px < this.width) {
+              this.pixels[this.groundY * this.width + px] = sColCore;
+              if (Math.abs(dx) < shadowHalfW - 3 && this.groundY + 1 < this.height) {
+                this.pixels[(this.groundY + 1) * this.width + px] = sColSoft;
+              }
+            }
+          }
+        }
+
+        // 4. Volcar baseBuffer con transformaciones de squash & stretch, rotación y altura
+        // Pivote en la base del libro (cx=64, pivotY=92) para que el aplastamiento apoye en el suelo
+        const pivotX = 64;
+        const pivotY = 92;
+        const dstPivotX = 64 + this.posX;
+        const dstPivotY = this.groundY - totalHeight;
+
+        const invSx = 1 / Math.max(0.5, this.squashX);
+        const invSy = 1 / Math.max(0.5, this.squashY);
+        const cosA = Math.cos(-this.angle);
+        const sinA = Math.sin(-this.angle);
+
+        for (let dy = 0; dy < this.height; dy++) {
+          const relY = dy - dstPivotY;
+          for (let dx = 0; dx < this.width; dx++) {
+            const relX = dx - dstPivotX;
+
+            // Rotación inversa + escala inversa (nearest-neighbor nítido)
+            const rx = relX * cosA - relY * sinA;
+            const ry = relX * sinA + relY * cosA;
+            const srcX = Math.round(pivotX + rx * invSx);
+            const srcY = Math.round(pivotY + ry * invSy);
+
+            if (srcX >= 0 && srcX < this.width && srcY >= 0 && srcY < this.height) {
+              const col = this.baseBuffer[srcY * this.width + srcX];
+              if ((col >>> 24) > 0) {
+                this.pixels[dy * this.width + dx] = col;
+              }
+            }
+          }
+        }
+
+        // 5. Renderizar partículas pixel art (polvo y destellos dorados)
+        for (const p of this.particles) {
+          const ratio = Math.max(0, Math.min(1, p.life / p.maxLife));
+          const alpha = Math.round(ratio * 255);
+          const col = p.kind === 'dust'
+            ? packColor(214, 198, 178, Math.round(alpha * 0.75))
+            : packColor(255, 226, 112, alpha);
+
+          const px = Math.round(p.x);
+          const py = Math.round(p.y);
+          for (let oy = 0; oy < p.size; oy++) {
+            for (let ox = 0; ox < p.size; ox++) {
+              const tx = px + ox;
+              const ty = py + oy;
+              if (tx >= 0 && tx < this.width && ty >= 0 && ty < this.height) {
+                this.pixels[ty * this.width + tx] = col;
+              }
+            }
+          }
+        }
+
+        this.ctx.putImageData(this.imgData, 0, 0);
+      }
+    }
+
+    // =========================================================================
+    // INICIALIZACIÓN DEL OBJETO GLOBAL, INTERACCIÓN Y UI
+    // =========================================================================
+
+    const canvas = document.getElementById('bookCanvas');
+    const soundSynth = new BookSoundSynthesizer();
+    const book = new PixelMagicBook(canvas, soundSynth);
+
+    window.BookObject = book;
+    window.PixelMagicBook = PixelMagicBook;
+
+    const params = new URLSearchParams(window.location.search);
+    const startEmbedded = params.get('ui') === '0' || params.get('embed') === '1';
+
+    if (params.has('preset')) book.setPreset(params.get('preset'));
+    if (params.has('color')) book.setColor(params.get('color'));
+    if (params.get('open') === '1' || params.get('open') === 'true') book.setOpenProgress(1);
+    if (params.get('float') === '1' || params.get('float') === 'true') book.setFloating(true);
+    if (params.get('muted') === '1' || params.get('muted') === 'true') book.setMuted(true);
+
+    const uiState = {
+      visible: !startEmbedded,
+      checkerBg: !startEmbedded
+    };
+
+    const toastEl = document.getElementById('toastMsg');
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.style.opacity = '1';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { toastEl.style.opacity = '0'; }, 2000);
+    }
+
+    // Clic directo en el libro: abre o cierra; si ya está abierto en el lado derecho, pasa página
+    canvas.addEventListener('click', (e) => {
+      if (book.viewMode === 'back') {
+        book.setViewMode('auto');
+        showToast('Vista frontal restaurada');
+        return;
+      }
+      const rect = canvas.getBoundingClientRect();
+      const lx = ((e.clientX - rect.left) / rect.width) * book.width;
+      if (book.openProgress > 0.85 && lx > 74) {
+        book.nextPage();
+        showToast(`Página ${book.pendingPage + 1}/${book.totalPages}`);
+      } else if (book.openProgress > 0.85 && lx < 54) {
+        book.prevPage();
+        showToast(`Página ${book.pendingPage + 1}/${book.totalPages}`);
+      } else {
+        book.toggle();
+        showToast(book.targetOpen > 0.5 ? 'Grimorio abierto' : 'Grimorio cerrado');
+      }
+    });
+
+    // Construir paleta de encuadernación
+    const paletteEl = document.getElementById('bookPalette');
+    BOOK_PRESETS.forEach((p) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.title = p.name;
+      btn.dataset.hex = p.hex.toLowerCase();
+      btn.className = 'book-swatch w-6 h-6 rounded-lg border-2 border-white/20 transition transform hover:scale-110 active:scale-95 shadow';
+      btn.style.backgroundColor = p.hex;
+      btn.addEventListener('click', () => {
+        book.setPreset(p.name);
+        document.getElementById('customBookColor').value = p.hex;
+        showToast(p.name);
+      });
+      paletteEl.appendChild(btn);
+    });
+
+    function syncUI() {
+      const isOpen = book.targetOpen > 0.5;
+      document.getElementById('toggleOpenLabel').textContent = isOpen ? 'Cerrar Libro' : 'Abrir Libro';
+      document.getElementById('pageIndicator').textContent = `Pág ${book.currentPage + 1}/${book.totalPages}`;
+
+      const stateText = book.viewMode === 'back'
+        ? 'CONTRAPORTADA'
+        : (isOpen ? `ABIERTO · PÁG ${book.currentPage + 1}` : 'CERRADO');
+      document.getElementById('statusBadge').textContent = `${stateText} · 128×112`;
+
+      const floatBtn = document.getElementById('floatBtn');
+      document.getElementById('floatLabel').textContent = book.floating ? 'Flotar: ON' : 'Flotar: OFF';
+      floatBtn.className = book.floating
+        ? 'px-2.5 py-1.5 rounded-xl bg-purple-500 text-zinc-950 font-bold border border-purple-200 text-xs transition active:scale-95 flex items-center gap-1'
+        : 'px-2.5 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-purple-200 border border-purple-400/25 text-xs font-semibold transition active:scale-95 flex items-center gap-1';
+
+      const backBtn = document.getElementById('backViewBtn');
+      backBtn.className = book.viewMode === 'back'
+        ? 'px-2.5 py-1.5 rounded-xl bg-amber-400 text-zinc-950 font-bold border border-amber-200 text-xs transition active:scale-95'
+        : 'px-2.5 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-white/10 text-xs font-semibold transition active:scale-95';
+
+      const muteBtn = document.getElementById('muteBtn');
+      document.getElementById('muteIcon').textContent = soundSynth.muted ? '🔇' : '🔊';
+      document.getElementById('muteLabel').textContent = soundSynth.muted ? 'Silencio' : 'Sonido';
+      muteBtn.className = soundSynth.muted
+        ? 'px-2.5 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-400 border border-white/10 text-xs font-semibold transition active:scale-95 flex items-center gap-1'
+        : 'px-2.5 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-emerald-300 border border-emerald-500/30 text-xs font-semibold transition active:scale-95 flex items-center gap-1';
+
+      const targetHex = book.colorHex.toLowerCase();
+      document.querySelectorAll('.book-swatch').forEach((s) => {
+        if (s.dataset.hex === targetHex) s.classList.add('ring-2', 'ring-amber-300', 'scale-110');
+        else s.classList.remove('ring-2', 'ring-amber-300', 'scale-110');
+      });
+    }
+
+    book.onChange(() => syncUI());
+
+    document.getElementById('toggleOpenBtn').addEventListener('click', () => {
+      book.toggle();
+      syncUI();
+    });
+    document.getElementById('nextPageBtn').addEventListener('click', () => {
+      book.nextPage();
+      syncUI();
+    });
+    document.getElementById('prevPageBtn').addEventListener('click', () => {
+      book.prevPage();
+      syncUI();
+    });
+    document.getElementById('dropBtn').addEventListener('click', () => {
+      book.drop(50);
+      syncUI();
+      showToast('¡Libro soltado!');
+    });
+    document.getElementById('bounceBtn').addEventListener('click', () => {
+      book.bounce();
+      syncUI();
+    });
+    document.getElementById('floatBtn').addEventListener('click', () => {
+      book.setFloating(!book.floating);
+      syncUI();
+      showToast(book.floating ? 'Flotación mágica activada' : 'Gravedad normal');
+    });
+    document.getElementById('backViewBtn').addEventListener('click', () => {
+      book.setViewMode(book.viewMode === 'back' ? 'auto' : 'back');
+      syncUI();
+    });
+    document.getElementById('muteBtn').addEventListener('click', () => {
+      book.setMuted(!soundSynth.muted);
+      syncUI();
+      showToast(soundSynth.muted ? 'Sonido silenciado' : 'Sonido activado');
+    });
+
+    document.getElementById('customBookColor').addEventListener('input', (e) => {
+      book.setColor(e.target.value);
+    });
+
+    // Fondo cuadrícula / transparente
+    const toggleBgBtn = document.getElementById('toggleBgBtn');
+    function applyBackgroundMode() {
+      if (uiState.checkerBg) {
+        document.body.classList.add('checker-bg');
+        toggleBgBtn.textContent = 'Fondo: Cuadrícula';
+      } else {
+        document.body.classList.remove('checker-bg');
+        toggleBgBtn.textContent = 'Fondo: Transparente';
+      }
+    }
+    toggleBgBtn.addEventListener('click', () => {
+      uiState.checkerBg = !uiState.checkerBg;
+      applyBackgroundMode();
+    });
+
+    // Ocultar / mostrar toda la UI
+    const topHud = document.getElementById('topHud');
+    const controlPanel = document.getElementById('controlPanel');
+    const showUiBtn = document.getElementById('showUiBtn');
+    const stageEl = document.getElementById('stage');
+
+    function setUIVisibility(visible) {
+      uiState.visible = visible;
+      if (visible) {
+        topHud.classList.remove('hidden');
+        controlPanel.classList.remove('hidden');
+        showUiBtn.classList.add('hidden');
+        stageEl.classList.add('p-4', 'pb-48', 'sm:pb-40');
+        stageEl.classList.remove('p-0');
+      } else {
+        topHud.classList.add('hidden');
+        controlPanel.classList.add('hidden');
+        showUiBtn.classList.remove('hidden');
+        stageEl.classList.remove('p-4', 'pb-48', 'sm:pb-40');
+        stageEl.classList.add('p-0');
+        uiState.checkerBg = false;
+        applyBackgroundMode();
+      }
+      resizeCanvasDisplay();
+    }
+
+    document.getElementById('hideUiBtn').addEventListener('click', () => setUIVisibility(false));
+    showUiBtn.addEventListener('click', () => setUIVisibility(true));
+
+    window.addEventListener('keydown', (e) => {
+      if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+      const k = e.key.toLowerCase();
+      if (k === 'h') setUIVisibility(!uiState.visible);
+      else if (e.code === 'Space') { e.preventDefault(); book.toggle(); syncUI(); }
+      else if (k === 'd') { book.drop(50); syncUI(); }
+      else if (k === 'b') { book.bounce(); syncUI(); }
+      else if (k === 'f') { book.setFloating(!book.floating); syncUI(); }
+      else if (e.key === 'ArrowRight') { book.nextPage(); syncUI(); }
+      else if (e.key === 'ArrowLeft') { book.prevPage(); syncUI(); }
+    });
+
+    // Escalado pixel-perfect responsivo
+    function resizeCanvasDisplay() {
+      const topOffset = uiState.visible ? 72 : 16;
+      const bottomOffset = uiState.visible ? 186 : 16;
+      const availW = Math.max(112, window.innerWidth - 32);
+      const availH = Math.max(96, window.innerHeight - topOffset - bottomOffset);
+      const rawScale = Math.min(availW / book.width, availH / book.height);
+      const finalScale = rawScale >= 2 ? Math.floor(rawScale * 2) / 2 : Math.max(1, rawScale);
+      canvas.style.width = `${Math.round(book.width * finalScale)}px`;
+      canvas.style.height = `${Math.round(book.height * finalScale)}px`;
+    }
+    window.addEventListener('resize', resizeCanvasDisplay);
+
+    // Modal API
+    const apiModal = document.getElementById('apiModal');
+    document.getElementById('apiModalBtn').addEventListener('click', () => apiModal.classList.remove('hidden'));
+    document.getElementById('closeApiModalBtn').addEventListener('click', () => apiModal.classList.add('hidden'));
+    apiModal.addEventListener('click', (e) => { if (e.target === apiModal) apiModal.classList.add('hidden'); });
+
+    document.getElementById('copyApiCodeBtn').addEventListener('click', () => {
+      const text = document.getElementById('apiSnippetBox').textContent;
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('Código API copiado');
+    });
+
+    // Exportar PNG transparente (Cerrado / Abierto)
+    function exportSingleStatePng(targetProgress, label) {
+      const origView = book.viewMode;
+      const origProg = book.openProgress;
+      const origTarget = book.targetOpen;
+      const origPosY = book.posY;
+      const origAngle = book.angle;
+      const origFloat = book.floating;
+
+      book.viewMode = 'auto';
+      book.openProgress = targetProgress;
+      book.targetOpen = targetProgress;
+      book.posY = 0;
+      book.angle = 0;
+      book.floating = false;
+      book.squashX = 1;
+      book.squashY = 1;
+      book.render();
+
+      const expScale = 4;
+      const exp = document.createElement('canvas');
+      exp.width = book.width * expScale;
+      exp.height = book.height * expScale;
+      const ectx = exp.getContext('2d');
+      ectx.imageSmoothingEnabled = false;
+      ectx.drawImage(canvas, 0, 0, exp.width, exp.height);
+
+      // Restaurar estado original
+      book.viewMode = origView;
+      book.openProgress = origProg;
+      book.targetOpen = origTarget;
+      book.posY = origPosY;
+      book.angle = origAngle;
+      book.floating = origFloat;
+      book.render();
+
+      const link = document.createElement('a');
+      link.download = `libro-magico-${label}-${book.colorHex.replace('#', '')}.png`;
+      link.href = exp.toDataURL('image/png');
+      link.click();
+      showToast(`PNG (${label}) descargado`);
+    }
+
+    document.getElementById('exportClosedBtn').addEventListener('click', () => exportSingleStatePng(0, 'cerrado'));
+    document.getElementById('exportOpenBtn').addEventListener('click', () => exportSingleStatePng(1, 'abierto'));
+
+    // Exportar Sprite Sheet de 6 fotogramas de apertura + contraportada
+    document.getElementById('exportSheetBtn').addEventListener('click', () => {
+      const origView = book.viewMode;
+      const origProg = book.openProgress;
+      const origTarget = book.targetOpen;
+      const origPosY = book.posY;
+      const origAngle = book.angle;
+      const origFloat = book.floating;
+
+      const frames = [
+        { view: 'auto', prog: 0.0 },
+        { view: 'auto', prog: 0.25 },
+        { view: 'auto', prog: 0.5 },
+        { view: 'auto', prog: 0.75 },
+        { view: 'auto', prog: 1.0 },
+        { view: 'back', prog: 0.0 }
+      ];
+
+      const expScale = 4;
+      const sheet = document.createElement('canvas');
+      sheet.width = book.width * frames.length * expScale;
+      sheet.height = book.height * expScale;
+      const sctx = sheet.getContext('2d');
+      sctx.imageSmoothingEnabled = false;
+
+      book.posY = 0;
+      book.angle = 0;
+      book.floating = false;
+      book.squashX = 1;
+      book.squashY = 1;
+
+      frames.forEach((f, idx) => {
+        book.viewMode = f.view;
+        book.openProgress = f.prog;
+        book.targetOpen = f.prog;
+        book.render();
+        sctx.drawImage(canvas, idx * book.width * expScale, 0, book.width * expScale, book.height * expScale);
+      });
+
+      book.viewMode = origView;
+      book.openProgress = origProg;
+      book.targetOpen = origTarget;
+      book.posY = origPosY;
+      book.angle = origAngle;
+      book.floating = origFloat;
+      book.render();
+
+      const link = document.createElement('a');
+      link.download = `libro-magico-spritesheet-${book.colorHex.replace('#', '')}.png`;
+      link.href = sheet.toDataURL('image/png');
+      link.click();
+      showToast('Sprite Sheet (6 frames) descargado');
+    });
+
+    // Puente postMessage para integración con juegos padres vía iframe
+    window.addEventListener('message', (e) => {
+      const d = e.data;
+      if (!d || typeof d !== 'object') return;
+      if (d.type === 'open') book.open();
+      if (d.type === 'close') book.close();
+      if (d.type === 'toggle') book.toggle();
+      if (d.type === 'setOpenProgress') book.setOpenProgress(d.progress);
+      if (d.type === 'nextPage') book.nextPage();
+      if (d.type === 'prevPage') book.prevPage();
+      if (d.type === 'setPage') book.setPage(d.page);
+      if (d.type === 'drop') book.drop(d.height ?? 50);
+      if (d.type === 'throwBook') book.throwBook();
+      if (d.type === 'bounce') book.bounce();
+      if (d.type === 'setColor' && d.hex) book.setColor(d.hex);
+      if (d.type === 'setPreset' && d.name) book.setPreset(d.name);
+      if (d.type === 'setViewMode' && d.mode) book.setViewMode(d.mode);
+      if (d.type === 'setFloating') book.setFloating(Boolean(d.floating));
+      if (d.type === 'setMuted') book.setMuted(Boolean(d.muted));
+      if (d.type === 'setUIHidden') book.setUIHidden(Boolean(d.hidden));
+    });
+
+    // Bucle principal de animación
+    let lastTime = performance.now();
+    function mainLoop(now) {
+      const dt = (now - lastTime) / 1000;
+      lastTime = now;
+      book.update(dt);
+      book.render();
+      requestAnimationFrame(mainLoop);
+    }
+
+    window.onload = function () {
+      applyBackgroundMode();
+      setUIVisibility(!startEmbedded);
+      syncUI();
+      resizeCanvasDisplay();
+      requestAnimationFrame(mainLoop);
+    };
+  </script>
+</body>
+</html>
+```
