@@ -1894,6 +1894,34 @@ se ven en la casita, girados y en el 3D), y cada una sirve para algo:
 - `codigo-nombres.js` entiende el extra `.fijo` y quita las medidas del título («Ventana Acogedora en (184×156)» →
   «Ventana Acogedora»).
 
+### Fase 105: el monito mejor dibujado (volumen con color, anatomía y su bulto redondo)
+
+- **Volumen con color** (`monito.js`, `volumen` y `rampaDe`). Cada parte del cuerpo se sombrea en la rejilla fina
+  como un volumen redondo, con la luz de arriba a la derecha: la piel, la ropa, los zapatos y el pelo.
+  - Cada color tiene cinco tonos: sombra honda, sombra, base, luz y brillo.
+  - Las sombras no son gris ni negro: tiran al morado frío (en la piel, al rosita de siempre) y las luces al dorado.
+  - Hay un tramado suavecito de 2 × 2 entre tono y tono.
+  - Oclusión: la camisa se oscurece bajo los brazos.
+  - El pelo lleva su banda de brillo en mechoncitos.
+  - Sustituye a la sombra de una sola orilla de antes (`sombrea` guarda lo de antes y en fino se cambia por las
+    rampas). En el 3D sin rejilla fina (`fino: false`) queda como estaba.
+- **Anatomía y forma** (retoques en fino):
+  - hombros redondos que siguen hasta el brazo y cintura más angosta (el brazo se separa del cuerpo);
+  - antebrazo que se adelgaza hacia la muñeca;
+  - mano más llenita, con su pulgar hacia el cuerpo, nudillos y deditos;
+  - clavículas con escote, pliegues de la cintura y la entrepierna del pantalón;
+  - pliegues atrás de la rodilla y en el tobillo, y brillo de la rodilla sin pantalón;
+  - tenis con punta redonda, su raya de lado, la suela con orilla y el talón.
+
+  Vale para los cuatro lados, porque son las mismas partes.
+- **El monito de bulto** (`monito3d.js`, al sentarse, acostarse o bañarse):
+  - Se arma en la rejilla fina, con cubitos de medio cuadrito y del dibujo sin rampas (`monitoSVG(ropa, { plano:
+    true })`), porque la luz la pone el volumen.
+  - Cada renglón de cada parte es un óvalo: brazos y piernas son cilindros y el torso es redondo, ya no cajas.
+  - Su sombra también tiene color (fría) y su luz es cálida.
+- **Parado sin hacer nada**: los codos se doblan tantito a su ritmo y el peso pasa despacito de un pie al otro
+  (`caCodoQuieto`, `caPesoQuieto`, con las propiedades sueltas para no pelear con los gestos).
+
 ## Cómo está hecho
 
 ```

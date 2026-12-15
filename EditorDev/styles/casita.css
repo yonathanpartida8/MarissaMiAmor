@@ -2423,3 +2423,14 @@ html.ca-abierta .jt-capa, html.ca-abierta .jt-capa > .jt-secpanel { background: 
 .ca.fx1 .ca-obj.sillon_masaje.ocupado > .ca-obj-arte { animation: caMasaje .18s steps(2, end) infinite; }
 @keyframes caMasaje { 50% { translate: .5px 0; } }
 @media (prefers-reduced-motion: reduce) { .ca-obj.robot_aspiradora.limpiando > .ca-obj-arte, .ca-obj.sillon_masaje.ocupado > .ca-obj-arte { animation: none !important; } }
+
+/* ── (Fase 105) Parado sin hacer nada ya no es un maniquí: los brazos cuelgan relajados (los codos tantito doblados,
+   cada uno a su ritmo) y el peso pasa despacito de un pie al otro. Todo con las propiedades sueltas (rotate,
+   translate), así no pelea con los gestos ni con caminar. ── */
+.ca.fx1 .ca-monito:not(.camina):not(.corre):not(.cargado):not(.dormido):not(.banando):not(.sentado):not(.en3d):not([class*=" g-"]) .ca-bi .ca-antebrazo { animation: caCodoQuieto 5.2s ease-in-out infinite; }
+.ca.fx1 .ca-monito:not(.camina):not(.corre):not(.cargado):not(.dormido):not(.banando):not(.sentado):not(.en3d):not(.con-cosa):not([class*=" g-"]) .ca-bd .ca-antebrazo { animation: caCodoQuieto2 5.9s ease-in-out -1.7s infinite; }
+.ca.fx1 .ca-monito:not(.camina):not(.corre):not(.cargado):not(.dormido):not(.banando):not(.sentado):not(.en3d):not(.bostezo):not([class*=" g-"]) .ca-mono-cuerpo { animation: caPesoQuieto 7.4s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes caCodoQuieto { 0%, 100% { rotate: -3deg; } 50% { rotate: -9deg; } }
+@keyframes caCodoQuieto2 { 0%, 100% { rotate: 3deg; } 50% { rotate: 8deg; } }
+@keyframes caPesoQuieto { 0%, 100% { rotate: 0deg; translate: 0 0; } 30% { rotate: -.7deg; translate: -.4px 0; } 70% { rotate: .6deg; translate: .4px 0; } }
+@media (prefers-reduced-motion: reduce) { .ca-monito .ca-antebrazo, .ca-monito .ca-mono-cuerpo { animation: none !important; } }

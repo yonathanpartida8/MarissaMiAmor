@@ -37,12 +37,13 @@ const TONOS_CONTORNO = [0.42, 0.58, 0.36];
 const cerca = (a, b, t = 4) => Math.abs(a[0] - b[0]) <= t && Math.abs(a[1] - b[1]) <= t && Math.abs(a[2] - b[2]) <= t;
 
 /** Los cuadritos de una parte del monito (sin su contorno): [fila][columna] → [r, g, b] o null. */
-async function celdas(svg, vista, parte, cara = "normal", sinBorde = true) {
+async function celdas(svg, vista, parte, cara = "normal", sinBorde = true, f = 1) {
   const css = `${OCULTO}{display:none!important}${VISTAS[vista]}{display:none!important}${PARTES[parte]}{display:none!important}${CARAS[cara] || ""}`;
   const s = svg.replace('viewBox="0 0 100 170"', 'viewBox="0 -32 100 202"').replace(/^(<svg[^>]*>)/, `$1<style>${css}</style>`);
+  const CW = 25 * f, FILAS = 47 * f, u = 4 / f;
   const px = await rasterizar(s, 100, 202), col = new Array(FILAS * CW).fill(null);
   for (let r = 0; r < FILAS; r++) for (let c = 0; c < CW; c++) {
-    const i = ((r * 4 + 12) * 100 + c * 4 + 2) * 4;
+    const i = ((Math.floor(r * u + 10 + u / 2)) * 100 + Math.floor(c * u + u / 2)) * 4;
     if (px[i + 3] > 128) col[r * CW + c] = [px[i], px[i + 1], px[i + 2]];
   }
   // Fuera el contorno (cada orilla es el color de junto, mucho más oscuro): se vuelve a poner al final, ya girado.
@@ -81,14 +82,15 @@ export function modelo(ropa) {
   const clave = JSON.stringify(ropa || {});
   if (MODELOS.has(clave)) return MODELOS.get(clave);
   const p = (async () => {
-    const svg = monitoSVG(ropa || {}, { fino: false }), svgF = monitoSVG(ropa || {}), R = { ...ropaDe(""), ...(ropa || {}) };
+    // (Fase 105) El cuerpo, de la rejilla fina sin las rampas del dibujo (aquí la luz la pone el volumen de verdad).
+    const svgF = monitoSVG(ropa || {}), svgP = monitoSVG(ropa || {}, { plano: true }), R = { ...ropaDe(""), ...(ropa || {}) };
     // (Fase 67) La cabeza ya no es de cubitos: son los dibujos pixel de la cabeza (de frente, de tres cuartos y de
     // espaldas, con su carita y su peinado tal cual), y se escoge el que toca según hacia dónde ve el monito.
     const [hF, hFz, hFf, hL, hLz, hLf, hA, cu, bi, bd, pi, pd, hFc, hLc] = await Promise.all([
       celdasFinas(svgF, "frente", "normal"), celdasFinas(svgF, "frente", "dormido"), celdasFinas(svgF, "frente", "feliz"),
       celdasFinas(svgF, "lado", "normal"), celdasFinas(svgF, "lado", "dormido"), celdasFinas(svgF, "lado", "feliz"),
       celdasFinas(svgF, "atras", "normal"),
-      celdas(svg, "frente", "cuerpo"), celdas(svg, "frente", "bi"), celdas(svg, "frente", "bd"), celdas(svg, "frente", "pi"), celdas(svg, "frente", "pd"),
+      celdas(svgP, "frente", "cuerpo", "normal", true, F), celdas(svgP, "frente", "bi", "normal", true, F), celdas(svgP, "frente", "bd", "normal", true, F), celdas(svgP, "frente", "pi", "normal", true, F), celdas(svgP, "frente", "pd", "normal", true, F),
       celdasFinas(svgF, "frente", "come"), celdasFinas(svgF, "lado", "come"),
     ]);
     const en = (L, c, r) => (c < 0 || r < 0 || c >= CW || r >= FILAS ? null : L[r * CW + c]);
@@ -102,46 +104,59 @@ export function modelo(ropa) {
       for (let c = 4 * F; c <= 7 * F + 1; c++) { const a = enF(hA, c, r); if (esPiel(a)) a34[r * CWF + c] = enF(hA, c + F, r) && !esPiel(enF(hA, c + F, r)) ? enF(hA, c + F, r) : enF(hA, c + 2 * F, r) || a; }
     }
     const cabezas = { frente: { normal: hF, dormido: hFz, feliz: hFf, come: hFc }, tres: { normal: hL, dormido: hLz, feliz: hLf, come: hLc }, espalda34: { normal: a34 }, espalda: { normal: hA } };
-    const vox = [];   // { x, y, z, h (hueso), c: [frente, atrás, izq, der, arriba, abajo] }
-    const pon = (x, y, z, h, c, cz = null) => vox.push({ x, y, z, h, c, cz });
-    const zc = 5;
-    // Cuerpo, brazos y piernas: bloquecitos con su grosor (las orillas de lado, del color de la orilla de su fila).
-    // (Fase 67) Redonditos: las esquinas de lo hondo se recortan (el cuerpo y las piernas ya no son cajas).
-    const bloque = (L, h, z0, z1, extra = null, redondo = false) => {
-      const ancho = (x, r) => { let a = x, b = x; while (en(L, a - 1, r)) a--; while (en(L, b + 1, r)) b++; return [a, b]; };
-      const esquina = (x, r, z) => { if (!redondo || (z !== z0 && z !== z1)) return false; const [a, b] = ancho(x, r); return b - a >= 2 && (x === a || x === b); };
-      const lleno = (x, r, z) => (z >= z0 && z <= z1 && !!en(L, x, r) && !esquina(x, r, z)) || (extra && extra(x, r, z));
-      for (let r = 0; r < FILAS; r++) for (let x = 0; x < CW; x++) {
-        const v = en(L, x, r);
+    const vox = [];   // { x, y, z, s (lo que mide: medio cuadrito), h (hueso), c: [frente, atrás, izq, der, arriba, abajo] }
+    const zc = 5, zt = zc;
+    /* (Fase 105) EL CUERPO REDONDO: cada parte en la rejilla fina (cubitos de medio cuadrito) y, en cada renglón, su corte
+       es un óvalo (el ancho que tiene en el dibujo × su grosor): brazos y piernas son cilindros, el torso un óvalo con
+       hombros y cintura. Cada cubito toma el color de su pixel del dibujo (las rayas, el cierre, las agujetas siguen
+       ahí, también de lado). */
+    const S2 = 1 / F, WF = CW * F, HF = FILAS * F;
+    const enP = (L, c, r) => (c < 0 || r < 0 || c >= WF || r >= HF ? null : L[r * WF + c]);
+    const bloque = (L, h, z0, z1, extra = null) => {
+      const zf0 = z0 * F, zf1 = z1 * F + F - 1, czf = (zf0 + zf1 + 1) / 2, rzf = (zf1 - zf0 + 1) / 2;
+      // El tramo de cada renglón en cada columna (para saber qué hay junto, arriba y abajo).
+      const tramo = new Array(HF);
+      for (let r = 0; r < HF; r++) { const t = []; let a = -1; for (let c = 0; c <= WF; c++) { const hay = c < WF && enP(L, c, r); if (hay && a < 0) a = c; else if (!hay && a >= 0) { t.push([a, c - 1]); a = -1; } } tramo[r] = t; }
+      const dentro = (c, r, z) => {
+        if (r < 0 || r >= HF) return false;
+        if (extra && extra(c, r, z)) return true;
+        if (z < zf0 || z > zf1) return false;
+        const t = tramo[r].find(([a, b]) => c >= a && c <= b);
+        if (!t) return false;
+        const cx = (t[0] + t[1] + 1) / 2, rx = (t[1] - t[0] + 1) / 2;
+        if (rx <= 1.5) return Math.abs(z + 0.5 - czf) <= Math.max(1, rzf - 1) + 0.01;
+        return ((c + 0.5 - cx) / rx) ** 2 + ((z + 0.5 - czf) / rzf) ** 2 <= 1.08;
+      };
+      for (let r = 0; r < HF; r++) for (let c = 0; c < WF; c++) {
+        const v = enP(L, c, r);
         if (!v) continue;
-        const [a, b] = ancho(x, r);
-        for (let z = z0 - 1; z <= z1; z++) {
-          if (!lleno(x, r, z)) continue;
-          const ex = [!lleno(x, r, z - 1), !lleno(x, r, z + 1), !lleno(x - 1, r, z), !lleno(x + 1, r, z), !lleno(x, r - 1, z), !lleno(x, r + 1, z)];
+        const at = v.map((q) => q * 0.9);
+        for (let z = zf0 - 3; z <= zf1; z++) {
+          if (!dentro(c, r, z)) continue;
+          const ex = [!dentro(c, r, z - 1), !dentro(c, r, z + 1), !dentro(c - 1, r, z), !dentro(c + 1, r, z), !dentro(c, r - 1, z), !dentro(c, r + 1, z)];
           if (!ex.some(Boolean)) continue;
-          const at = v.map((q) => q * 0.92);
-          pon(x, r, z, typeof h === "function" ? h(r) : h, [ex[0] && v, ex[1] && at, ex[2] && en(L, a, r), ex[3] && en(L, b, r), ex[4] && v, ex[5] && v]);
+          const y = r * S2;
+          vox.push({ x: c * S2, y, z: z * S2, s: S2, h: typeof h === "function" ? h(y) : h, c: [ex[0] && v, ex[1] && at, ex[2] && v, ex[3] && v, ex[4] && v, ex[5] && v] });
         }
       }
     };
-    const filasDe = (L) => { let a = FILAS, b = -1; for (let r = 0; r < FILAS; r++) for (let c = 0; c < CW; c++) if (L[r * CW + c]) { a = Math.min(a, r); b = Math.max(b, r); } return [a, b]; };
-    const [pa, pb] = filasDe(pi.map((v, i) => v || pd[i])), [ba] = filasDe(bi.map((v, i) => v || bd[i]));
+    const filasDe = (L) => { let a = HF, b = -1; for (let r = 0; r < HF; r++) for (let c = 0; c < WF; c++) if (L[r * WF + c]) { a = Math.min(a, r); b = Math.max(b, r); } return [a * S2, b * S2]; };
+    const [pa, pbF] = filasDe(pi.map((v, i) => v || pd[i])), pb = Math.floor(pbF), [ba, bb] = filasDe(bi.map((v, i) => v || bd[i]));
     const cadera = pa - 0.5, rodilla = pa + Math.round((pb - pa) * 0.48) - 0.5, hombro = ba + 0.5;
     // (Fase 98) El codo: a la mitad del brazo (de ahí para abajo es el antebrazo, que se dobla aparte).
-    const [, bb] = filasDe(bi.map((v, i) => v || bd[i])), codoF = ba + Math.round((bb - ba + 1) / 2), codo = codoF;
-    const zt = zc;
-    bloque(cu, "t", zt - 2, zt + 2, null, true);
-    bloque(bi, (r) => (r < codoF ? "bi" : "ai"), zt - 1, zt);
-    bloque(bd, (r) => (r < codoF ? "bd" : "ad"), zt - 1, zt);
-    // Las piernas: el zapato con su puntita al frente.
-    const punta = (L) => (x, r, z) => z === zt - 2 && r >= pb - 1 && !!en(L, x, r);
-    bloque(pi, (r) => (r < rodilla ? "mi" : "ci"), zt - 1, zt + 1, punta(pi), true);
-    bloque(pd, (r) => (r < rodilla ? "md" : "cd"), zt - 1, zt + 1, punta(pd), true);
+    const codoF = ba + Math.round((Math.floor(bb) - ba + 1) / 2), codo = codoF;
+    bloque(cu, "t", zt - 2, zt + 2);
+    bloque(bi, (y) => (y < codoF ? "bi" : "ai"), zt - 1, zt);
+    bloque(bd, (y) => (y < codoF ? "bd" : "ad"), zt - 1, zt);
+    // Las piernas: el zapato con su puntita al frente (más larga que la pierna, hacia los dedos).
+    const punta = (L) => (c, r, z) => z >= (zt - 1) * F - 3 && z < (zt - 1) * F && r * S2 >= pb - 1.5 && !!enP(L, c, r);
+    bloque(pi, (y) => (y < rodilla ? "mi" : "ci"), zt - 1, zt + 1, punta(pi));
+    bloque(pd, (y) => (y < rodilla ? "md" : "cd"), zt - 1, zt + 1, punta(pd));
     const [cuello] = filasDe(cu);
     // (Lo ancho del cuerpo desde el centro: acostado de ladito, eso queda para arriba y para abajo.)
-    let medio = 0; for (const v of vox) if (v.h !== "t" || v.y > cadera - 14) medio = Math.max(medio, Math.abs(v.x + 0.5 - 12.5));
-    const hx = (h) => { let y0 = 1e9, sx = 0, n = 0; for (const v of vox) if (v.h === h && v.y < y0) y0 = v.y; for (const v of vox) if (v.h === h && v.y <= y0 + 1) { sx += v.x; n++; } return n ? sx / n + 0.5 : h === "bi" ? 6.5 : 18.5; };
-    return { vox, cabezas, cuello, cadera, rodilla, hombro, codo, hxI: hx("bi"), hxD: hx("bd"), pie: pb + 0.5, zc: zt, centro: (FILAS - 1) / 2 + 2, medio };
+    let medio = 0; for (const v of vox) if (v.h !== "t" || v.y > cadera - 14) medio = Math.max(medio, Math.abs(v.x + v.s / 2 - 12.5));
+    const hx = (h) => { let y0 = 1e9, sx = 0, n = 0; for (const v of vox) if (v.h === h && v.y < y0) y0 = v.y; for (const v of vox) if (v.h === h && v.y <= y0 + 1) { sx += v.x + v.s / 2; n++; } return n ? sx / n : h === "bi" ? 6.5 : 18.5; };
+    return { vox, cabezas, cuello, cadera, rodilla, hombro, codo, hxI: hx("bi"), hxD: hx("bd"), pie: pb + 0.5, zc: zt, centro: (FILAS - 1) / 2 + 2, medio, version: 105 };
   })();
   MODELOS.set(clave, p);
   if (MODELOS.size > 12) MODELOS.delete(MODELOS.keys().next().value);
@@ -255,15 +270,17 @@ export function pintar(M, pose, o) {
   const CARA = [[[0, 0, -1], [1, 0, 0], [0, 1, 0]], [[0, 0, 1], [1, 0, 0], [0, 1, 0]], [[-1, 0, 0], [0, 0, 1], [0, 1, 0]], [[1, 0, 0], [0, 0, 1], [0, 1, 0]], [[0, -1, 0], [1, 0, 0], [0, 0, 1]], [[0, 1, 0], [1, 0, 0], [0, 0, 1]]];
   const L = [0.42, -0.78, -0.46], pts = [], cp = cel / F;
   // (Fase 96) Al doble de resolución: 3 × 3 muestras por cara (así ninguna cara inclinada deja huequitos).
-  const MUESTRAS = [];
+  const MUESTRAS = [], MUESTRAS2 = [];
   for (const a of [1 / 6, 0.5, 5 / 6]) for (const b of [1 / 6, 0.5, 5 / 6]) MUESTRAS.push([a, b]);
+  // (Fase 105) Los cubitos de medio cuadrito: con 2 × 2 muestras basta.
+  for (const a of [0.25, 0.75]) for (const b of [0.25, 0.75]) MUESTRAS2.push([a, b]);
   let X0 = 1e9, Y0 = 1e9, X1 = -1e9, Y1 = -1e9;
   // (Fase 103) La sombrita de contacto: donde la cadera, los muslos o los pies tocan (o casi) el cojín o el piso, ese
   // pedacito del mueble se oscurece tantito (así se ve que se apoya, no que flota encima).
   const sombras = [], sop = o.sombra && o.sop;
   if (sop) for (const v of M.vox) {
     if (!(v.h === "t" ? v.y >= M.cadera - 2 : v.h[0] === "m" || v.h[0] === "c")) continue;
-    const c = [v.x + 0.5, v.y + 0.5, v.z + 0.5]; xr(c, v.h);
+    const sv = v.s || 1, c = [v.x + sv / 2, v.y + sv / 2, v.z + sv / 2]; xr(c, v.h);
     const [x, y, z] = local(c), s0 = sop(x, z), gap = s0 - y;
     if (gap > 1.4 * cel || gap < -0.9 * cel) continue;
     const [X, Y, Z] = proyectar(x, s0, z);
@@ -271,22 +288,24 @@ export function pintar(M, pose, o) {
     if (X - cel < X0) X0 = X - cel; if (X + cel > X1) X1 = X + cel; if (Y - cel < Y0) Y0 = Y - cel; if (Y + cel > Y1) Y1 = Y + cel;
   }
   for (const v of M.vox) {
-    const cols = v.c;
+    const cols = v.c, sv = v.s || 1, MU = sv < 1 ? MUESTRAS2 : MUESTRAS;
     for (let f = 0; f < 6; f++) {
       const col = cols[f];
       if (!col) continue;
       const [n, t1, t2] = CARA[f];
       // La normal ya girada (para saber si se ve y su luz).
-      const c0b = [v.x + 0.5, v.y + 0.5, v.z + 0.5], c0 = [...c0b], c1 = [c0[0] + n[0], c0[1] + n[1], c0[2] + n[2]];
+      const c0b = [v.x + sv / 2, v.y + sv / 2, v.z + sv / 2], c0 = [...c0b], c1 = [c0[0] + n[0], c0[1] + n[1], c0[2] + n[2]];
       xr(c0, v.h); xr(c1, v.h);
       const w0 = alMundo(c0), w1 = alMundo(c1), nx = w1[0] - w0[0], ny = w1[1] - w0[1] + (w1[2] - w0[2]) * E, nz = w1[2] - w0[2], nl = Math.hypot(nx, ny, nz) || 1;
       if (-E * ny - nz <= 0.02 * nl) continue;
-      const luz = Math.max(0, (nx * L[0] + ny * L[1] + nz * L[2]) / nl), k = Math.max(0.74, Math.min(1.12, 1 + 0.6 * (luz - 0.46)));
-      for (const [a, b] of MUESTRAS) {
-        const p = [0, 1, 2].map((q) => c0b[q] + n[q] * 0.5 + (a - 0.5) * t1[q] + (b - 0.5) * t2[q]);
+      const luz = Math.max(0, (nx * L[0] + ny * L[1] + nz * L[2]) / nl), k = Math.max(0.7, Math.min(1.14, 1 + 0.62 * (luz - 0.46)));
+      // (Fase 105) La sombra con color: hacia el morado frío; la luz, hacia lo cálido (no sólo más oscuro o más claro).
+      const cr = k < 1 ? col[0] * k + (1 - k) * 34 : col[0] * k + (k - 1) * 40, cg = k < 1 ? col[1] * k + (1 - k) * 10 : col[1] * k + (k - 1) * 24, cb = k < 1 ? col[2] * k + (1 - k) * 70 : col[2] * k;
+      for (const [a, b] of MU) {
+        const p = [0, 1, 2].map((q) => c0b[q] + n[q] * sv * 0.5 + (a - 0.5) * t1[q] * sv + (b - 0.5) * t2[q] * sv);
         xr(p, v.h);
         const [X, Y, Z] = alMundo(p);
-        pts.push(X, Y, Z, col[0] * k, col[1] * k, col[2] * k);
+        pts.push(X, Y, Z, cr, cg, cb);
         if (X < X0) X0 = X; if (X > X1) X1 = X; if (Y < Y0) Y0 = Y; if (Y > Y1) Y1 = Y;
       }
     }

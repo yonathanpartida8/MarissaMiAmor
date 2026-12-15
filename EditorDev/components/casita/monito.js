@@ -49,7 +49,7 @@ const cla = (h, t = 0.3) => { const [r, g, b] = rgb(h); return hex([r + (255 - r
 /* ── La rejilla ── */
 const U = 4, Y0 = 2, ANCHO = 25;
 /** (Fase 96) ¿Se dibuja fino (cuadritos de 2)? Lo decide monitoSVG mientras arma un monito. */
-let FINO = true;
+let FINO = true, PLANO = false;
 class Capa {
   /** f = 1: cuadritos de 4 (la rejilla de diseño); f = 2: la rejilla fina (cuadritos de 2). */
   constructor(f = 1) { this.m = new Map(); this.f = f; }
@@ -73,10 +73,104 @@ class Capa {
       if (!es(c - 1, r) || !es(c, r + 1)) cambios.push([c, r, o]);
       else if (luz && !es(c, r - 1) && es(c + 1, r)) cambios.push([c, r, l]);
     });
-    for (const [c, r, col] of cambios) this.pon(c, r, col);
+    // (Fase 105) Lo de antes se guarda: en fino, el volumen (rampas de color) sustituye a esta sombra de orilla.
+    this._antes ||= new Map();
+    for (const [c, r, col] of cambios) { const k = Capa.k(c, r); if (!this._antes.has(k)) this._antes.set(k, this.de(c, r)); this.pon(c, r, col); }
     return this;
   }
 }
+/* ── (Fase 105) VOLUMEN CON COLOR ──
+   Cada parte del cuerpo (piel, ropa, zapatos, pelo) se sombrea en la rejilla fina como un volumen redondo con la luz
+   de arriba a la derecha: cinco tonos por color (sombra honda, sombra, base, luz y brillo) que no son negro ni gris,
+   sino el mismo color corrido de tono —las sombras hacia el morado frío (en la piel, hacia el rosita cálido) y las
+   luces hacia el dorado—, con un tramado de 2 × 2 entre tono y tono, oclusión donde una parte tapa a otra (la camisa
+   bajo los brazos) y, en el pelo, su banda de brillo. */
+const hslDe = (h) => { const [r, g, b] = rgb(h).map((v) => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2; let H = 0, Sa = 0; if (mx !== mn) { const d = mx - mn; Sa = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn); H = (mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60; } return [H, Sa, l]; };
+const deHsl = (H, Sa, L) => { H = (((H % 360) + 360) % 360) / 360; const q = L < 0.5 ? L * (1 + Sa) : L + Sa - L * Sa, p = 2 * L - q, f = (t) => { t = (t + 1) % 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < 0.5 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; }; return hex([f(H + 1 / 3), f(H), f(H - 1 / 3)].map((v) => v * 255)); };
+const hacia = (h, meta, t) => h + ((((meta - h) % 360) + 540) % 360 - 180) * t;
+const RAMPAS = new Map();
+function rampaDe(col, tipo) {
+  const key = col + tipo;
+  if (RAMPAS.has(key)) return RAMPAS.get(key);
+  let r = [col, col, col, col, col];
+  // (La piel: su sombra rosita de siempre, más honda, y luces cremositas; nada de naranja.)
+  if (tipo === "piel" && /^#[0-9a-f]{6}$/i.test(col)) r = [sombraPiel(col, 0.36), sombraPiel(col, 0.19), col, cla(col, 0.14), cla(col, 0.28)];
+  else if (/^#[0-9a-f]{6}$/i.test(col)) {
+    const [H0, Sa, L] = hslDe(col), piel = tipo === "piel", H = Sa < 0.06 && !piel ? 262 : H0;
+    const frio = piel ? 345 : 262, calido = piel ? 32 : 46, k = L > 0.84 ? 1.25 : L < 0.22 ? 0.75 : 1, s0 = Sa < 0.06 && !piel ? 0.06 : Sa;
+    const so = (dl, dh, ds) => deHsl(hacia(H, frio, dh), Math.min(1, s0 + ds), Math.max(0.03, L - dl * k));
+    const lu = (dl, dh, ds) => deHsl(hacia(H, calido, dh), Math.max(0, Math.min(1, s0 + ds)), Math.min(0.97, L + dl * (L > 0.84 ? 0.4 : 1)));
+    r = [so(0.24, 0.2, piel ? 0.1 : 0.05), so(0.12, 0.11, piel ? 0.07 : 0.03), col, lu(0.07, 0.07, -0.02), lu(0.14, 0.13, -0.05)];
+  }
+  RAMPAS.set(key, r);
+  return r;
+}
+const BAYER = [[0, 2], [3, 1]];
+function volumen(L2, { tipo = "tela", ao = null, arriba = 0.14, abajo = 0.18, piel = null } = {}) {
+  const n = new Capa(2), hay = (c, r) => L2.hay(c, r);
+  for (const [c, r, col] of L2.m.values()) {
+    if (col[0] !== "#") { n.pon(c, r, col); continue; }
+    let a = c, b = c, t = r, d = r;
+    while (hay(a - 1, r)) a--; while (hay(b + 1, r)) b++; while (hay(c, t - 1)) t--; while (hay(c, d + 1)) d++;
+    const w = b - a, nx = w ? (2 * (c - a)) / w - 1 : 0, nz = Math.sqrt(Math.max(0, 1 - nx * nx)), v = d > t ? (r - t) / (d - t) : 0.5;
+    let I = w <= 1 ? 0.55 : 0.52 + 0.3 * nx + 0.2 * (nz - 0.55);
+    I += arriba * (1 - v) * (1 - v) - abajo * v * v;
+    // La oclusión: junto a lo que la tapa (un brazo sobre la camisa), más honda.
+    if (ao) for (let k = 1; k <= 2; k++) if (ao.hay(c - k, r) || ao.hay(c + k, r)) { I -= k === 1 ? 0.24 : 0.13; break; }
+    // El brillo del pelo: una banda cerca de la coronilla, cortada en mechoncitos.
+    if (tipo === "pelo" && v > 0.1 && v < 0.2 && nx > -0.4 && (c + (r >> 1)) % 4 !== 0) I += 0.24;
+    I += (BAYER[r & 1][c & 1] / 4 - 0.375) * (tipo === "pelo" ? 0.04 : 0.06);
+    n.pon(c, r, rampaDe(col, piel?.includes(col) ? "piel" : tipo)[I < 0.17 ? 0 : I < 0.36 ? 1 : I < 0.66 ? 2 : I < 0.86 ? 3 : 4]);
+  }
+  return n;
+}
+/* (Fase 105) Retoques de forma en la rejilla fina (x, y = el doble de la de diseño). */
+const pinta = (n, c, r, col) => { if (n.hay(c, r)) n.pon(c, r, col); };
+/** La mano: la muñeca más delgadita, el pulgar del lado de adentro, los nudillos y los deditos. */
+function manos(n, c0, dentro, piel) {
+  const x0 = c0 * 2, X = (c) => (dentro > 0 ? x0 + c : x0 + 3 - c), P2 = sombraPiel(piel, 0.3);
+  if (!n.hay(x0 + 1, 48) && !n.hay(x0 + 2, 48)) return;
+  formaBrazo(n, c0, dentro);
+  // La mano: más llenita que la muñeca, redondita abajo, con el pulgar hacia el cuerpo y los deditos.
+  for (const r of [48, 49, 50]) for (let c = 0; c <= 3; c++) n.pon(X(c), r, piel);
+  n.pon(X(4), 48, piel).pon(X(4), 49, piel).pon(X(4), 50, P2);
+  n.pon(X(1), 48, cla(piel, 0.2)).pon(X(2), 48, cla(piel, 0.2));
+  n.pon(X(1), 51, piel).pon(X(2), 51, P2).pon(X(3), 51, piel).quita(X(0), 51).pon(X(1), 50, P2);
+}
+/** La forma del brazo (piel y manga): el hombro redondito y el antebrazo que se adelgaza hacia la muñeca. */
+function formaBrazo(n, c0, dentro) {
+  const x0 = c0 * 2, X = (c) => (dentro > 0 ? x0 + c : x0 + 3 - c);   // (c: 0 = la orilla de afuera … 3 = la de adentro)
+  n.quita(X(0), 30).quita(X(1), 30).quita(X(0), 31);
+  for (const r of [44, 45, 46, 47]) n.quita(X(0), r);
+}
+/** Las piernas: la rodilla (su brillito sin pantalón) y la pantorrilla. */
+function rodillas(n, c0, piel) { const x0 = c0 * 2; pinta(n, x0 + 3, 64, cla(piel, 0.26)); pinta(n, x0 + 4, 64, cla(piel, 0.18)); pinta(n, x0 + 2, 66, sombraPiel(piel, 0.22)); }
+/** Los pliegues del pantalón: atrás de la rodilla y amontonados en el tobillo. */
+function pliegues(n, c0, B) {
+  const x0 = c0 * 2, o = osc(B, 0.8), l = cla(B, 0.2);
+  for (const [c, r] of [[1, 62], [2, 63], [4, 64], [1, 69], [2, 70], [4, 69], [3, 71]]) if (n.de(x0 + c, r) === B) n.pon(x0 + c, r, o);
+  for (const [c, r] of [[2, 62], [3, 63], [2, 69], [3, 70]]) if (n.de(x0 + c, r) === B) n.pon(x0 + c, r, l);
+}
+/** Los tenis: la puntita redonda, su raya de lado, la suela con su orilla y el talón. */
+function tenis(n, c0, Z, calzado) {
+  const x0 = c0 * 2;
+  if (calzado !== "botas" && calzado !== "flats") { n.quita(x0 + 7, 76); for (let c = x0 + 1; c <= x0 + 4; c++) pinta(n, c, 78, cla(Z, 0.55)); pinta(n, x0 + 5, 77, cla(Z, 0.55)); }
+  for (let c = x0; c <= x0 + 7; c++) if (n.hay(c, 81)) n.pon(c, 81, "#cfc6d8");
+  pinta(n, x0, 79, osc(Z, 0.7));
+}
+/** El torso: los pliegues de la cintura y, con escote, las clavículas. */
+function pecho(n, A, piel, B = null) {
+  const o = osc(A, 0.86);
+  // Los hombros siguen hasta el brazo y la cintura se redondea hacia la cadera.
+  for (const c of [17, 32]) if (n.hay(c + (c < 24 ? 1 : -1), 31)) n.pon(c, 31, n.de(c + (c < 24 ? 1 : -1), 31));
+  for (const r of [42, 43]) { n.quita(16, r); n.quita(33, r); }
+  for (const [c, r] of [[18, 44], [19, 45], [20, 46], [31, 44], [30, 45], [29, 46], [24, 47], [25, 46]]) if (n.de(c, r) === A) n.pon(c, r, o);
+  for (const [c, r] of [[20, 33], [21, 33], [22, 34], [27, 34], [28, 33], [29, 33]]) if (n.de(c, r) === piel) n.pon(c, r, sombraPiel(piel, 0.28));
+  // La entrepierna del pantalón (donde se separan los muslos) y su costura.
+  if (B) for (const [c, r] of [[24, 52], [25, 52], [24, 53], [25, 53], [23, 53], [26, 53]]) if (n.de(c, r) === B || n.de(c, r) === osc(B, 0.82)) n.pon(c, r, osc(B, 0.74));
+}
+/** (Fase 105) Marca una capa para que, en fino, lleve volumen (y sus retoques de forma: `pulir(capaFina)`). */
+const vol = (L, op) => { L._vol = op; return L; };
 /** El contorno de un grupo de capas: cada orilla, del color de lo que bordea pero mucho más oscuro. */
 function contorno(capas, k = 0.42, sin = null) {
   const todo = new Map();
@@ -118,7 +212,10 @@ const FINOS = new WeakMap();
 function fino(L) {
   if (!FINO || !L || L.f === 2) return L;
   if (FINOS.has(L)) return FINOS.get(L);
-  const n = new Capa(2), de = (c, r) => L.de(c, r) ?? null, vistos = new Set();
+  // (Fase 105) Con volumen: sin la sombra de orilla de antes (la sustituyen las rampas).
+  const V = L._vol, L0 = L;
+  if (V && L._antes?.size) { const c0 = new Capa(L.f); for (const [k, x] of L.m) c0.m.set(k, L._antes.has(k) ? [x[0], x[1], L._antes.get(k)] : x); L = c0; }
+  const n0 = new Capa(2), de = (c, r) => L.de(c, r) ?? null, vistos = new Set();
   for (const [c0, r0] of L.m.values()) for (const [dc, dr] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
     const c = c0 + dc, r = r0 + dr, k = Capa.k(c, r);
     if (vistos.has(k)) continue;
@@ -130,14 +227,19 @@ function fino(L) {
     if (D === C2 && D !== B && C2 !== A) e3 = C2;
     if (B === D && B !== A && D !== C2) e4 = D;
     const x = c * 2, y = r * 2;
-    if (e1) n.pon(x, y, e1);
-    if (e2) n.pon(x + 1, y, e2);
-    if (e3) n.pon(x, y + 1, e3);
-    if (e4) n.pon(x + 1, y + 1, e4);
+    if (e1) n0.pon(x, y, e1);
+    if (e2) n0.pon(x + 1, y, e2);
+    if (e3) n0.pon(x, y + 1, e3);
+    if (e4) n0.pon(x + 1, y + 1, e4);
   }
-  FINOS.set(L, n);
+  let n = n0;
+  // (`PLANO`: para el monito de bulto, que pone su propia luz: la forma sí, las rampas no.)
+  if (V) { V.pulir?.(n); if (!PLANO) n = volumen(n, { ...V, ao: V.ao ? unir(V.ao.map(fino)) : null }); }
+  FINOS.set(L0, n);
   return n;
 }
+/** (Fase 105) Varias capas finas en una (para la oclusión). */
+function unir(capas) { const n = new Capa(2); for (const L of capas) if (L) for (const [k, x] of L.m) n.m.set(k, x); return n; }
 /** (Fase 96) Los mechones (en la rejilla fina): rayitas más oscuras y destellos en lo que cae (y en la nuca, de la
  *  coronilla para abajo). Sólo por dentro (las orillas se quedan con su sombra). */
 function mechones(L2, P, modo = "cae") {
@@ -450,9 +552,9 @@ function accesorio(k, P) {
 
 /** El monito en SVG (100 × 170; los pies en y = 166). (Fase 96) `{ fino: false }`: en la rejilla de siempre (el 3D). */
 export function monitoSVG(r0, op = {}) {
-  const antes = FINO;
-  FINO = op.fino !== false;
-  try { return armarMonito(r0); } finally { FINO = antes; }
+  const antes = FINO, antesP = PLANO;
+  FINO = op.fino !== false; PLANO = !!op.plano;
+  try { return armarMonito(r0); } finally { FINO = antes; PLANO = antesP; }
 }
 function armarMonito(r0) {
   const r = { ...ropaDe(""), ...r0 };
@@ -476,6 +578,8 @@ function armarMonito(r0) {
     else if (r.calzado === "flats") { zap.fila(38, c0, c0 + 3, Z).fila(39, c0, c0 + 3, Z).fila(40, c0, c0 + 3, osc(Z, 0.7)).pon(c0 + 2, 38, cla(Z, 0.45)); }
     else { zap.fila(37, c0, c0 + 2, Z).fila(38, c0, c0 + 3, Z).fila(39, c0, c0 + 3, Z).fila(40, c0, c0 + 3, "#f4f1f6").pon(c0 + 2, 37, BLANCO).pon(c0 + 3, 39, cla(Z, 0.3)); }
     L.sombrea(piel, { o: piel2, luz: false }); ropa.sombrea(B, { luz: false }); zap.sombrea(Z);
+    // (Fase 105) Con volumen y su forma: rodilla, pliegues del pantalón y los tenis con suela.
+    vol(L, { tipo: "piel", pulir: (n) => rodillas(n, c0, piel) }); vol(ropa, { tipo: "tela", pulir: (n) => pliegues(n, c0, B) }); vol(zap, { tipo: "zapato", arriba: 0.2, pulir: (n) => tenis(n, c0, Z, r.calzado) });
     // (Fase 96) La raya del pantalón y las agujetas de los tenis (en fino).
     return [L, telaFina(ropa, B, { raya: tela0 ? c0 * 2 + 3 : null }), telaFina(zap, Z, { agujetas: r.calzado === "tenis" || !r.calzado ? c0 * 2 : null })];
   };
@@ -554,6 +658,8 @@ function armarMonito(r0) {
     if (manga) { M.caja(c0, 16, c0 + 1, manga, A).pon(c0 + (c0 < 12 ? 1 : 0), 15, A); if (manga === 23) M.fila(23, c0, c0 + 1, osc(A, 0.85)); if (r.arriba === "rayas") M.fila(17, c0, c0 + 1, cla(A, 0.7)); if (r.arriba === "pijama") M.pon(c0, 19, BLANCO); }
     L.sombrea(piel, { o: piel2, luz: false }); M.sombrea(A);
     L.pon(c0 + 1, 25, piel2);
+    // (Fase 105) Con volumen: la mano con su pulgar y sus deditos; la manga, redondita.
+    vol(L, { tipo: "piel", pulir: (n) => manos(n, c0, c0 < 12 ? 1 : -1, piel) }); vol(M, { tipo: "tela", arriba: 0.22, pulir: (n) => formaBrazo(n, c0, c0 < 12 ? 1 : -1) });
     let cu = "";
     if (cuchara) { const k = new Capa(); k.pon(c0 + 2, 23, "#d8d2dc").pon(c0 + 2, 22, "#d8d2dc").pon(c0 + 2, 21, "#ece8ef").pon(c0 + 3, 21, "#ece8ef").pon(c0 + 2, 20, "#ece8ef"); cu = `<g class="ca-cuchara">${svgDe(contorno([k]))}${svgDe(k)}</g>`; }
     return [L, M, cu];
@@ -565,7 +671,8 @@ function armarMonito(r0) {
   const D = new Capa();
   const torso = (espalda) => {
     const T = new Capa();
-    const torsoF = [[15, 9, 15], ...[16, 17, 18, 19, 20, 21, 22, 23].map((rr) => [rr, 8, 16]), [24, 9, 15]];
+    // (Fase 105) Hombros anchos y la cintura más angostita: el brazo se separa del cuerpo abajo.
+    const torsoF = [[15, 9, 15], ...[16, 17, 18, 19, 20, 21].map((rr) => [rr, 8, 16]), [22, 9, 15], [23, 9, 15], [24, 9, 15]];
     T.filas(torsoF, A);
     // Cadera.
     if (abajo && abajo !== "falda") T.filas([[25, 9, 15], [26, 9, 15]], B).fila(25, 9, 15, osc(B, 0.82));
@@ -597,6 +704,8 @@ function armarMonito(r0) {
     if (r.arriba === "pijama") for (const [c, rr] of [[10, 17], [14, 19], [11, 22], [15, 23], [9, 20]]) T.pon(espalda ? 24 - c : c, rr, BLANCO);
     if (r.arriba === "playera" && !espalda) for (const [c, rr] of [[11, 19], [13, 19], [11, 20], [12, 20], [13, 20], [12, 21]]) T.pon(c, rr, cla(A, 0.55));
     T.sombrea(A); if (abajo) T.sombrea(B, { luz: false });
+    // (Fase 105) Con volumen, la sombra de los brazos encima y sus pliegues.
+    vol(T, { tipo: "tela", ao: [bi[0], bi[1], bd[0], bd[1]], piel: [piel, piel2], pulir: (n) => pecho(n, A, piel, abajo && abajo !== "falda" ? B : null) });
     // (Fase 96) La tela en fino: pliegues en la cintura, la costura del dobladillo y los pliegues de la falda.
     let T2 = telaFina(T, A, { dobladillo: !vestido, falda: vestido ? [54, 62] : null });
     if (abajo === "falda") T2 = telaFina(T2, B, { falda: [52, 58] });
@@ -615,6 +724,8 @@ function armarMonito(r0) {
   if (r.pecas === "si") for (const [c, rr] of [[11, 11], [13, 11], [16, 11]]) cara.pon(c, rr, sombraPiel(piel, 0.42));
   const oreja = new Capa().pon(9, 8, piel).pon(9, 9, piel2).pon(9, 10, piel).pon(10, 9, sombraPiel(piel, 0.32));
   const { frente, atras } = pelo(r.pelo, P);
+  const VP = { tipo: "pelo", arriba: 0.2, abajo: 0.24, piel: [piel, piel2, sombraPiel(piel, 0.1)] };
+  vol(frente, VP); vol(atras, VP);
   // (El pelo no tapa los ojitos ni la boca.)
   for (const [c, rr] of [[13, 8], [14, 8], [13, 9], [14, 9], [13, 10], [14, 10], [16, 8], [16, 9], [16, 10], [15, 12], [16, 12]]) frente.quita(c, rr);
   const acc = r.accesorio === "bufanda" ? new Capa() : accesorio(r.accesorio, P);
@@ -626,6 +737,7 @@ function armarMonito(r0) {
   if (r.pecas === "si") for (const [c, rr] of [[9, 12], [11, 11], [13, 11], [15, 12]]) caraF.pon(c, rr, sombraPiel(piel, 0.42));
   const orejaF = new Capa().caja(6, 8, 6, 10, piel).pon(6, 9, piel2).caja(18, 8, 18, 10, piel).pon(18, 9, piel2);
   const pf = pelo(r.pelo, P), PF = peloFrente(r.pelo, P, pf), frenteF = PF.frente, atrasF = PF.atras;
+  vol(frenteF, VP); vol(atrasF, VP);
   if (!["rapado", "afro", "chino"].includes(r.pelo)) { const L2 = new Capa().filas([[5, 6, 7], [6, 6, 7], [7, 6, 7], [8, 6, 6]], P); L2.sombrea(P); for (const [c, rr, col] of L2.m.values()) frenteF.pon(c, rr, col).pon(24 - c, rr, col); }
   for (const c of [9, 10, 14, 15]) for (let rr = 8; rr <= 10; rr++) frenteF.quita(c, rr);
   for (const c of [11, 12, 13]) frenteF.quita(c, 12).quita(c, 13);
@@ -633,6 +745,7 @@ function armarMonito(r0) {
   // (Fase 63) De espaldas: la nuca, sus orejitas, lo que cae por la espalda y lo que traiga en la cabeza (moño,
   // gorrito…). Sin carita. (Fase 96) Con la forma de su peinado (antes era una bolita igual para todos) y sin lentes.
   const PE = peloEspalda(r.pelo, P, piel), accA = r.accesorio === "lentes" ? new Capa() : accF;
+  vol(PE.nuca, VP); vol(PE.cae, VP);
   // (Fase 96) Fino, los lentes van delgaditos (y sin contorno, que los haría gruesos otra vez).
   const lentes = FINO && r.accesorio === "lentes", accL = lentes ? lentesFinos(false) : acc, accFL = lentes ? lentesFinos(true) : accF;
   const sombra = new Capa();
