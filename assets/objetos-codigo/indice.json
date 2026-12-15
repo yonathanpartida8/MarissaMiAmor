@@ -119,6 +119,16 @@
    "material": "mueble",
    "ancho": 119,
    "alto": 140
+  },
+  {
+   "id": "sala/ventana-html",
+   "carpeta": "sala",
+   "ruta": "assets/objetos-codigo/sala/Ventana.Fijo.html",
+   "tipo": "html",
+   "nombre": "Ventana Acogedora en (184×156)",
+   "material": "mueble",
+   "ancho": 102,
+   "alto": 120
   }
  ]
 }
