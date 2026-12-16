@@ -2494,3 +2494,11 @@ html.ca-abierta .jt-capa, html.ca-abierta .jt-capa > .jt-secpanel { background: 
 .ca-vest-vista .ca-muneco-svg { display: block; width: 72%; height: auto; margin: 0 auto; image-rendering: pixelated; }
 .ca-vest-nota { display: block; margin-top: 6px; font-size: 12px; opacity: .72; }
 .ca-muneco-piso { position: absolute; inset: 0; pointer-events: none; }
+
+/* ═══ (Fase 111) Llenar o bajar todas las barritas: el botoncito al final de la tira y sus dos opciones. ═══ */
+.ca-nec-todas { flex: none; display: grid; place-items: center; width: 28px; height: 22px; padding: 0; border: 0; border-radius: 11px; background: #fdf3f7; color: #84557a; cursor: pointer; }
+.ca-nec-todas svg { width: 15px; height: 15px; }
+.ca-nec-menu { position: absolute; right: 4px; top: calc(100% + 6px); z-index: 2; display: flex; gap: 6px; padding: 6px; border-radius: 14px; background: #fff; box-shadow: 0 4px 14px rgba(110, 50, 90, .2); }
+.ca-nec-menu[hidden] { display: none; }
+.ca-nec-menu button { min-height: 36px; padding: 8px 12px; border: 0; border-radius: 10px; background: #fdf3f7; color: #4a3346; font: 700 13px/1 "Nunito", sans-serif; cursor: pointer; }
+.ca-nec-menu button:active { background: #f6dbe8; }

@@ -413,7 +413,7 @@ function peloEspalda(estilo, P, piel) {
 }
 
 /* ── Los ojitos (con color) y las caritas ── */
-const NEGRO = "#2a1d2b", BLANCO = "#ffffff", BOCA = "#b8325f";
+const NEGRO = "#2a1d2b", BLANCO = "#ffffff", BOCA = "#b8325f", BOCA_SUAVE = "#9a4458";
 function ojitos(estilo, I) {
   const n = new Capa();
   if (estilo === "grandes") n.caja(13, 8, 14, 8, NEGRO).caja(13, 9, 14, 9, I).pon(13, 10, BLANCO).pon(14, 10, osc(I, 0.7)).pon(16, 8, NEGRO).pon(16, 9, I).pon(16, 10, osc(I, 0.7));
@@ -430,27 +430,32 @@ const C = (lista, col, f = 1) => { const L = new Capa(f); for (const [c, r] of l
  * brillitos (el grande arriba y uno chiquito abajo). `ancho` 4 (de frente, o el de cerca de lado) o 2 (el de lejos).
  */
 function ojoFino(n, x, y, I, ancho, estilo) {
-  const os = osc(I, 0.66), K = osc(I, 0.36), cl = cla(I, 0.42), mini = cla(I, 0.82);
   if (estilo === "puntitos") { const x0 = x + (ancho > 2 ? 1 : 0); n.caja(x0, y + 1, x0 + 1, y + 4, NEGRO).pon(x0, y + 1, "#6a5470"); return n; }
+  // (Fase 111) EL ESTILO DULCE (el de la carita que mandaste): sin brillos blancos; el párpado oscuro, el ojo muy
+  // hondo arriba que se va aclarando hacia abajo (de tu color), las esquinas de abajo redonditas y un solo brillito
+  // suave del lado de la luz.
+  const K = osc(I, 0.3), os = osc(I, 0.52), md = osc(I, 0.78), cl = cla(I, 0.16), luz = cla(I, 0.5);
   const alto = estilo === "grandes" ? 8 : 6, y0 = y + 6 - alto, x1 = x + ancho - 1, yb = y0 + alto - 1;
   n.fila(y0, x, x1, NEGRO);
-  for (let r = y0 + 1; r <= yb; r++) n.fila(r, x, x1, I);
-  n.fila(y0 + 1, x, x1, os);
-  if (ancho >= 4) { n.caja(x + 1, y0 + 2, x + 2, yb - 2, K); n.quita(x, yb).quita(x1, yb).fila(yb, x + 1, x + 2, cl); n.pon(x, y0 + 1, BLANCO).pon(x + 1, y0 + 1, BLANCO).pon(x, y0 + 2, BLANCO).pon(x1, yb - 1, mini); }
-  else { n.caja(x + 1, y0 + 2, x + 1, yb - 2, K); n.quita(x1, yb).pon(x, yb, cl); n.pon(x, y0 + 1, BLANCO).pon(x1, yb - 1, mini); }
+  for (let r = y0 + 1; r <= yb; r++) { const t = (r - y0 - 1) / Math.max(1, alto - 2); n.fila(r, x, x1, t < 0.34 ? K : t < 0.6 ? os : t < 0.9 ? md : cl); }
+  if (ancho >= 4) { n.quita(x, yb).quita(x1, yb).pon(x1 - 1, y0 + 1, luz); }
+  else { n.quita(x1, yb).pon(x1, y0 + 1, luz); }
   return n;
 }
+/** (Fase 111) La fila del párpado de un ojito (para su orilla de afuera y sus pestañitas). */
+const parpado = (y, estilo) => y + 6 - (estilo === "grandes" ? 8 : 6);
 /** (Fase 96) Los ojitos finos, de frente y de lado (con sus pestañitas si las lleva). */
 function ojosFinosF(estilo, I) {
   const n = new Capa(2);
   ojoFino(n, 18, 16, I, 4, estilo); ojoFino(n, 28, 16, I, 4, estilo);
-  if (estilo === "pestanas") n.pon(17, 16, NEGRO).pon(16, 15, NEGRO).pon(32, 16, NEGRO).pon(33, 15, NEGRO);
+  // (Fase 111) El párpado se alarga tantito hacia afuera; con pestañitas, además, su colita hacia arriba.
+  if (estilo !== "puntitos") { const y0 = parpado(16, estilo); n.pon(17, y0, NEGRO).pon(32, y0, NEGRO); if (estilo === "pestanas") n.pon(16, y0 - 1, NEGRO).pon(33, y0 - 1, NEGRO); }
   return n;
 }
 function ojosFinosL(estilo, I) {
   const n = new Capa(2);
   ojoFino(n, 26, 16, I, 4, estilo); ojoFino(n, 32, 16, I, 2, estilo);
-  if (estilo === "pestanas") n.pon(25, 16, NEGRO).pon(24, 15, NEGRO).pon(34, 16, NEGRO).pon(35, 15, NEGRO);
+  if (estilo !== "puntitos") { const y0 = parpado(16, estilo); n.pon(25, y0, NEGRO).pon(34, y0, NEGRO); if (estilo === "pestanas") n.pon(24, y0 - 1, NEGRO).pon(35, y0 - 1, NEGRO); }
   return n;
 }
 function caritas(r, P, I, piel) {
@@ -467,7 +472,7 @@ function caritas(r, P, I, piel) {
     g("ojo-c", C([[12, 8], [14, 8], [12, 9], [13, 9], [14, 9], [13, 10], [16, 8], [16, 9]], "#ff4d8d"), C([[12, 8]], "#ffc2d6")),
     g("ojo-g", C([[13, 9], [14, 9]], NEGRO), C([[16, 8]], NEGRO), C([[16, 9]], I)),
     g("ojo-s", C([[13, 8], [14, 8], [13, 9], [13, 10], [14, 10], [16, 8], [16, 10]], BLANCO), C([[14, 9], [16, 9]], NEGRO)),
-    F ? g("bo-n", C([[30, 24], [33, 24], [31, 25], [32, 25]], BOCA, 2), C([[28, 22], [29, 23]], sombraPiel(piel, 0.26), 2)) : g("bo-n", C([[15, 12], [16, 12]], BOCA), C([[14, 11]], sombraPiel(piel, 0.3))),
+    F ? g("bo-n", C([[31, 25], [32, 25]], BOCA_SUAVE, 2), C([[29, 22]], sombraPiel(piel, 0.22), 2)) : g("bo-n", C([[15, 12], [16, 12]], BOCA), C([[14, 11]], sombraPiel(piel, 0.3))),
     g("bo-a", C([[15, 12], [16, 12]], "#7d1f42"), C([[15, 13]], "#ff6f9c")),
     g("bo-o", C([[15, 12], [15, 13]], "#7d1f42")),
     g("bo-t", C([[14, 13], [15, 12], [16, 12]], BOCA)),
@@ -503,7 +508,7 @@ function caritasF(r, P, I, piel) {
     g("ojo-c", C([[8, 8], [10, 8], [8, 9], [9, 9], [10, 9], [9, 10], [14, 8], [16, 8], [14, 9], [15, 9], [16, 9], [15, 10]], "#ff4d8d"), C([[8, 8], [14, 8]], "#ffc2d6")),
     g("ojo-g", C([[9, 9], [10, 9]], NEGRO), C([[14, 8], [15, 8]], NEGRO), C([[14, 9]], BLANCO), C([[15, 9]], I)),
     g("ojo-s", C([[9, 8], [10, 8], [9, 10], [10, 10], [8, 9], [14, 8], [15, 8], [14, 10], [15, 10], [16, 9]], BLANCO), C([[10, 9], [14, 9]], NEGRO)),
-    F ? g("bo-n", C([[22, 24], [27, 24], [23, 25], [24, 25], [25, 25], [26, 25]], BOCA, 2), C([[24, 26], [25, 26]], "#ff8fae", 2)) : g("bo-n", C([[11, 12], [13, 12]], BOCA), C([[12, 13]], BOCA)),
+    F ? g("bo-n", C([[23, 25], [26, 25], [24, 26], [25, 26]], BOCA_SUAVE, 2)) : g("bo-n", C([[11, 12], [13, 12]], BOCA), C([[12, 13]], BOCA)),
     g("bo-a", C([[11, 12], [12, 12], [13, 12]], "#7d1f42"), C([[12, 13]], "#ff6f9c")),
     g("bo-o", C([[12, 12], [12, 13]], "#7d1f42")),
     g("bo-t", C([[11, 13], [12, 12], [13, 13]], BOCA)),

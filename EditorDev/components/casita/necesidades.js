@@ -65,7 +65,14 @@ export class Necesidades {
       this.filas[k] = { f, b: barra.firstChild };
       return f;
     }));
-    this.n.addEventListener("click", (e) => { if (!e.target.closest(".ca-nec-f")) this.n.classList.toggle("abierta"); });
+    // (Fase 111) Llenar o bajar todas de una vez: el botoncito del final abre las dos opciones.
+    const menu = el("div.ca-nec-menu", { hidden: "", role: "menu" }, [
+      el("button", { type: "button", role: "menuitem", text: "Llenar todas", onClick: () => { this.todas(100); menu.hidden = true; } }),
+      el("button", { type: "button", role: "menuitem", text: "Bajar todas", onClick: () => { this.todas(0); menu.hidden = true; } }),
+    ]);
+    const todasB = el("button.ca-nec-todas", { type: "button", "aria-label": "Llenar o bajar todas las barritas", title: "Llenar o bajar todas", "aria-haspopup": "menu", html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 20V8M4 11l3-3 3 3M17 4v12M14 13l3 3 3-3"/></svg>', onClick: (e) => { e.stopPropagation(); menu.hidden = !menu.hidden; } });
+    this.n.append(todasB, menu);
+    this.n.addEventListener("click", (e) => { if (!e.target.closest(".ca-nec-f, .ca-nec-todas, .ca-nec-menu")) this.n.classList.toggle("abierta"); });
     this.pintar();
     return this.n;
   }
@@ -87,6 +94,14 @@ export class Necesidades {
     this.v[k] = lim(antes + n);
     if (antes < 99.5 && this.v[k] >= 99.5) { this.j.sonar("necesidad", { volumen: 0.6 }); this.j.particulas?.("estrella", { gx: this.j.yo.gx, y: this.j.yo.y - 150 }, 0, 0, 3); }
     this.pintar(); this.guardar();
+  }
+  /** (Fase 111) Todas las barritas al mismo valor (100: llenitas; 0: vacías). */
+  todas(v) {
+    for (const [k] of NECESIDADES) this.v[k] = lim(v);
+    this._avisoLleno = ""; this.ultDice = v > 50 ? performance.now() : 0;
+    this.pintar(); this.guardar(); this._consecuencias(0);
+    this.j.sonar(v > 50 ? "necesidad" : "pop", { volumen: 0.6 });
+    if (v > 50) this.j.particulas?.("estrella", { gx: this.j.yo.gx, y: this.j.yo.y - 150 }, 0, 0, 5);
   }
   /** Comiste algo de la mano (o un platillo de la mesa). */
   comio(cosa, platillo = false) {

@@ -2070,6 +2070,18 @@ se ven en la casita, girados y en el 3D), y cada una sirve para algo:
 - `munecos.js` ahora tiene los datos de cada estilo aparte (atlas, cuadros, animaciones, colores y cabeza), así que
   agregar otro personaje de una hoja es agregar sus datos.
 
+### Fase 111: caritas en estilo dulce y llenar o bajar todas las barritas
+
+- **Las caritas de los monitos** (`monito.js`, `ojoFino`): el estilo de la carita que mandaste. Sin brillos blancos:
+  el párpado oscuro que se alarga tantito hacia afuera, el ojo muy hondo arriba que se va aclarando hacia abajo (de tu
+  color de ojitos), las esquinas de abajo redonditas y un solo brillito suave del lado de la luz; la boquita chiquita
+  y suave. Funciona con todos los tipos de ojitos (redonditos, grandotes más altos, pestañitas con su colita, y
+  puntitos como antes), de frente y de lado, y también en el monito de bulto (sentado, acostado). Las caritas de
+  antes están en `respaldo/monitos-originales/`.
+- **Llenar o bajar todas** (`necesidades.js`): el botoncito con flechas al final de la tira de barritas abre
+  «Llenar todas» (todas al 100, con sus estrellitas) y «Bajar todas» (todas a 0: tu monito muestra sueño, hambre,
+  sed…). Se guarda como siempre.
+
 ## Cómo está hecho
 
 ```
