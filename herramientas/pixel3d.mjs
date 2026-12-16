@@ -109,3 +109,31 @@ export function trazos(f, W, H) {
   for (let r = 0; r < H; r++) for (let c = 0; c < W;) { const col = f[r * W + c]; if (!col) { c++; continue; } let e = c + 1; while (e < W && f[r * W + e] === col) e++; t[col] = (t[col] || "") + `M${c} ${r}h${e - c}v1h-${e - c}z`; c = e; }
   return t;
 }
+
+/** (Fase 110) Leer un PNG (8 bits, RGB o RGBA, sin entrelazar): { w, h, rgba }. Para las hojas de sprites que subes. */
+export function leerPng(buf) {
+  if (buf.readUInt32BE(0) !== 0x89504e47) throw new Error("No es un PNG");
+  let p = 8, w = 0, h = 0, tipo = 0, prof = 0, entre = 0; const datos = [];
+  while (p < buf.length) {
+    const n = buf.readUInt32BE(p), t = buf.toString("latin1", p + 4, p + 8), d = buf.subarray(p + 8, p + 8 + n);
+    if (t === "IHDR") { w = d.readUInt32BE(0); h = d.readUInt32BE(4); prof = d[8]; tipo = d[9]; entre = d[12]; }
+    else if (t === "IDAT") datos.push(d);
+    else if (t === "IEND") break;
+    p += 12 + n;
+  }
+  if (prof !== 8 || (tipo !== 6 && tipo !== 2) || entre) throw new Error("PNG no soportado (se necesita RGB/RGBA de 8 bits)");
+  const bpp = tipo === 6 ? 4 : 3, crudo = zlib.inflateSync(Buffer.concat(datos)), fila = w * bpp, out = Buffer.alloc(w * h * 4), prev = Buffer.alloc(fila), cur = Buffer.alloc(fila);
+  for (let y = 0; y < h; y++) {
+    const f = crudo[y * (fila + 1)], s = crudo.subarray(y * (fila + 1) + 1, (y + 1) * (fila + 1));
+    for (let i = 0; i < fila; i++) {
+      const a = i >= bpp ? cur[i - bpp] : 0, b = prev[i], c = i >= bpp ? prev[i - bpp] : 0;
+      let v = s[i];
+      if (f === 1) v += a; else if (f === 2) v += b; else if (f === 3) v += (a + b) >> 1;
+      else if (f === 4) { const pp = a + b - c, pa = Math.abs(pp - a), pb = Math.abs(pp - b), pc = Math.abs(pp - c); v += pa <= pb && pa <= pc ? a : pb <= pc ? b : c; }
+      cur[i] = v & 255;
+    }
+    for (let x = 0; x < w; x++) { const k = (y * w + x) * 4; out[k] = cur[x * bpp]; out[k + 1] = cur[x * bpp + 1]; out[k + 2] = cur[x * bpp + 2]; out[k + 3] = bpp === 4 ? cur[x * bpp + 3] : 255; }
+    cur.copy(prev);
+  }
+  return { w, h, rgba: out };
+}

@@ -13,14 +13,24 @@
  *     ropa que el muñeco: ropaBulto). Tu ropa y peinado del clásico se quedan guardados aunque cambies de estilo.
  *   · Tu amorcito lo ve igual (el estilo va con tu ropa). En el cuarto en 3D se ve según hacia dónde lo mira la cámara.
  */
-import { CUADRO, CLIPS, CLAVES, QUIETO, CABEZAS } from "./munecos-datos.js";
+import * as MD from "./munecos-datos.js";
+import * as FL from "./florecita-datos.js";
 import { modelo as modelo3d } from "./monito3d.js";
 import { tonosDe, PARTES_COLOR } from "./munecos-paleta.js";
 import { sinMovimiento as reducido } from "../transiciones.js";
 
-export const ESTILOS = [["clasico", "Clásico"], ["muneca", "Muñeca"], ["muneco", "Muñeco"]];
-export const esMuneco = (r) => r?.estilo === "muneca" || r?.estilo === "muneco";
-const URL_ATLAS = { muneca: new URL("../../assets/munecos/muneca.png", import.meta.url).href, muneco: new URL("../../assets/munecos/muneco.png", import.meta.url).href };
+export const ESTILOS = [["clasico", "Clásico"], ["muneca", "Muñeca"], ["muneco", "Muñeco"], ["florecita", "Florecita"]];
+/** (Fase 110) Lo de cada estilo: su atlas, sus cuadros, sus animaciones, los tonos que se pintan (si se pintan), su dibujo
+ *  quieto y su cabeza para el monito de bulto. Florecita (la de la hoja que subiste) trae sus colores fijos. */
+const DATOS = {
+  muneca: { CUADRO: MD.CUADRO, CLIPS: MD.CLIPS, CLAVES: MD.CLAVES.muneca, QUIETO: MD.QUIETO.muneca, CABEZAS: MD.CABEZAS.muneca },
+  muneco: { CUADRO: MD.CUADRO, CLIPS: MD.CLIPS, CLAVES: MD.CLAVES.muneco, QUIETO: MD.QUIETO.muneco, CABEZAS: MD.CABEZAS.muneco },
+  florecita: { CUADRO: FL.CUADRO, CLIPS: FL.CLIPS, CLAVES: null, QUIETO: FL.QUIETO, CABEZAS: FL.CABEZAS },
+};
+export const esMuneco = (r) => !!DATOS[r?.estilo];
+/** ¿Ese estilo se pinta con tus colores? (Florecita no: es como la dibujaron.) */
+export const conColores = (r) => !!DATOS[r?.estilo]?.CLAVES;
+const URL_ATLAS = Object.fromEntries(["muneca", "muneco", "florecita"].map((e) => [e, new URL(`../../assets/munecos/${e}.png`, import.meta.url).href]));
 /** Cada pixel del sprite mide lo mismo que uno del monito (2 de su dibujo de 100 × 170, que va en una caja de 88 × 150). */
 export const PIXEL = 1.76;
 
@@ -29,7 +39,9 @@ export function ropaBulto(r) {
   if (!esMuneco(r)) return r;
   const b = r.estilo === "muneca"
     ? { pelo: "cola", arriba: "tirantes", abajo: "pantalon", calzado: "tenis", ojos: "pestanas", accesorio: "mono", pecas: "no" }
-    : { pelo: "picos", arriba: "tirantes", abajo: "deportivo", calzado: "tenis", ojos: "redondos", accesorio: "ninguno", pecas: "no" };
+    : r.estilo === "muneco" ? { pelo: "picos", arriba: "tirantes", abajo: "deportivo", calzado: "tenis", ojos: "redondos", accesorio: "ninguno", pecas: "no" }
+    // Florecita: su pelo largo, su suéter de uniforme, su falda y sus botas, con sus colores.
+    : { pelo: "largo", peloColor: "#3a2a2c", arriba: "sueter", arribaColor: "#4a4549", abajo: "falda", abajoColor: "#3b373b", calzado: "botas", zapatos: "#6b676b", piel: "#f6d3b8", ojos: "grandes", ojosColor: "#3a2a35", accesorio: "flores", pecas: "no" };
   const { estilo, ...resto } = r;
   return { ...resto, ...b };
 }
@@ -44,16 +56,16 @@ export function modeloBulto(ropa) {
   const k = JSON.stringify(ropa);
   if (MODELOS.has(k)) return MODELOS.get(k);
   const p = (async () => {
-    const e = ropa.estilo, [M, img] = await Promise.all([modelo3d(ropaBulto(ropa)), imagen(e)]);
+    const e = ropa.estilo, { CUADRO, CABEZAS } = DATOS[e], [M, img] = await Promise.all([modelo3d(ropaBulto(ropa)), imagen(e)]);
     const mapa = new Map([...mapaColores(ropa)].map(([a, b]) => [hexA(a), hexA(b)]));
     const cv = document.createElement("canvas"); cv.width = CUADRO.w; cv.height = CUADRO.h;
     const x = cv.getContext("2d", { willReadFrequently: true });
     // La barbilla del clásico: lo más bajo de piel en su cabeza de frente.
-    const pp = /^#[0-9a-f]{6}$/i.test(ropa.piel || "") ? [1, 3, 5].map((i) => parseInt(ropa.piel.slice(i, i + 2), 16)) : null;
+    const piel = ropaBulto(ropa).piel, pp = /^#[0-9a-f]{6}$/i.test(piel || "") ? [1, 3, 5].map((i) => parseInt(piel.slice(i, i + 2), 16)) : null;
     let bc = -1;
     if (pp) M.cabezas.frente.normal.forEach((v, i) => { if (v && Math.abs(v[0] - pp[0]) + Math.abs(v[1] - pp[1]) + Math.abs(v[2] - pp[2]) < 60) bc = Math.max(bc, Math.floor(i / FW)); });
     if (bc < 0) bc = Math.round(M.cuello * 2) + 1;
-    const dy = bc - CABEZAS[e].barbilla, dx = FW / 2 - CUADRO.x;
+    const dy = bc - CABEZAS.barbilla, dx = FW / 2 - CUADRO.x;
     const cabeza = (i) => {
       x.clearRect(0, 0, cv.width, cv.height);
       x.drawImage(img, (i % CUADRO.cols) * CUADRO.w, Math.floor(i / CUADRO.cols) * CUADRO.h, CUADRO.w, CUADRO.h, 0, 0, CUADRO.w, CUADRO.h);
@@ -67,7 +79,7 @@ export function modeloBulto(ropa) {
       return L;
     };
     const cabezas = {};
-    for (const [vista, caras] of Object.entries(CABEZAS[e])) if (typeof caras === "object") { cabezas[vista] = {}; for (const [c, i] of Object.entries(caras)) cabezas[vista][c] = cabeza(i); }
+    for (const [vista, caras] of Object.entries(CABEZAS)) if (typeof caras === "object") { cabezas[vista] = {}; for (const [c, i] of Object.entries(caras)) cabezas[vista][c] = cabeza(i); }
     return { ...M, cabezas, _mitadCab: undefined };
   })();
   p.catch(() => MODELOS.delete(k));
@@ -79,11 +91,12 @@ export function modeloBulto(ropa) {
 /* ── Los colores: cada tono del atlas → el mismo tono de tu color ── */
 const hexA = (h) => parseInt(h.slice(1), 16);
 function mapaColores(ropa) {
-  const e = ropa.estilo, m = new Map();
+  const e = ropa.estilo, m = new Map(), CLAVES = DATOS[e]?.CLAVES;
+  if (!CLAVES) return m;
   for (const [k, tipo, campo] of PARTES_COLOR) {
     const col = /^#[0-9a-f]{6}$/i.test(ropa?.[campo] || "") ? ropa[campo].toLowerCase() : null;
     if (!col) continue;
-    const de = CLAVES[e][k], a = tonosDe(col, tipo);
+    const de = CLAVES[k], a = tonosDe(col, tipo);
     de.forEach((h, i) => { if (h !== a[i]) m.set(h, a[i]); });
   }
   return m;
@@ -120,7 +133,7 @@ export function atlasDe(ropa) {
 
 /** Su dibujo quieto (de frente) con tus colores, para el Vestidor. */
 export function munecoSVG(ropa) {
-  const m = mapaColores(ropa), Q = QUIETO[ropa.estilo] || {};
+  const m = mapaColores(ropa), Q = DATOS[ropa.estilo]?.QUIETO || {};
   const trazos = Object.entries(Q).map(([c, d]) => `<path fill="${m.get(c) || c}" d="${d}"/>`).join("");
   return `<svg class="ca-muneco-svg" viewBox="0 12 64 86" shape-rendering="crispEdges" aria-hidden="true">${trazos}</svg>`;
 }
@@ -128,20 +141,28 @@ export function munecoSVG(ropa) {
 /* ── Qué animación toca según lo que está haciendo tu monito ── */
 const DIRS8 = ["S", "SE", "E", "NE", "N", "NW", "W", "SW"];
 const dir8 = (ang) => DIRS8[((Math.round(ang / 45) % 8) + 8) % 8];
-/** Las direcciones que tiene cada animación (si no está, la más parecida). */
-const TIENE = (base) => Object.keys(CLIPS).filter((k) => k.startsWith(base + "_")).map((k) => k.slice(base.length + 1));
+/** Las direcciones que tiene cada animación (si no está, la más parecida; si el estilo no tiene esa animación, la que
+ *  más se le parece: Florecita no trae comer ni aplaudir, por ejemplo). */
 const PARECIDA = { S: ["S"], SE: ["SE", "S", "E"], SW: ["SW", "S", "W"], E: ["E", "SE", "S"], W: ["W", "SW", "S"], NE: ["NE", "E", "SE", "S"], NW: ["NW", "W", "SW", "S"], N: ["N", "S"] };
-const DIRS_DE = {};
-const clipDe = (base, d) => { const t = (DIRS_DE[base] ||= TIENE(base)); for (const x of PARECIDA[d] || ["S"]) if (t.includes(x)) return `${base}_${x}`; return `${base}_${t[0]}`; };
+const OTRA = { corre: "camina", besito: "saluda", volado: "saluda", corazon: "baila", aplaude: "baila", rie: "baila", guino: "saluda", sorpresa: "brinca", estira: "sentarse", triste: "sentada", enojado: "piensa", abrazo: "saluda", choca: "saluda", selfie: "saluda", come: "platica", limpia: "platica", recoge: "quieto", platica: "quieto", piensa: "platica", brinca: "baila", baila: "brinca", saluda: "quieto", sentarse: "quieto", sentada: "quieto" };
+const DIRS_DE = new Map();
+function clipDe(CL, base, d, n = 0) {
+  if (base.includes("_")) return CL[base] ? base : "quieto_S";
+  let t = DIRS_DE.get(CL)?.[base];
+  if (!t) { t = Object.keys(CL).filter((k) => k.startsWith(base + "_")).map((k) => k.slice(base.length + 1)); DIRS_DE.set(CL, { ...DIRS_DE.get(CL), [base]: t }); }
+  for (const x of PARECIDA[d] || ["S"]) if (t.includes(x)) return `${base}_${x}`;
+  if (OTRA[base] && n < 4) return clipDe(CL, OTRA[base], d, n + 1);
+  return t.length ? `${base}_${t[0]}` : "quieto_S";
+}
 const GESTO = { saluda: "saluda", baila: "baila", brinca: "brinca", trampolin: "brinca", besito: "besito", beso: "besito", volado: "volado", corazon: "corazon", aplaude: "aplaude", rie: "rie", cosquillas: "rie", guino: "guino", sorpresa: "sorpresa", piensa: "piensa", estira: "estira", triste: "triste", enojado: "enojado", abrazo: "abrazo", choca: "choca", manita: "manita", selfie: "selfie", come: "come", empuja: "choca" };
 const COME = /\b(comiendo|mastica|muerde|saborea|mira-comida|con-bocado|come73)\b/;
 const LIMPIA = /\b(limpiando|l-sacudir|l-aspirar|l-regar|cocinando)\b/;
 
-/** Las medidas del sprite : dónde va dentro de la caja del monito (88 × 150, pies abajo). */
-export const MEDIDAS = { w: CUADRO.w * PIXEL, h: CUADRO.h * PIXEL, izq: 44 - CUADRO.x * PIXEL, arriba: 146.08 - CUADRO.y * PIXEL, fondo: `${CUADRO.ancho * PIXEL}px ${CUADRO.alto * PIXEL}px` };
+/** Las medidas del sprite de un estilo: dónde va dentro de la caja del monito (88 × 150, pies abajo). */
+const medidas = (C) => ({ w: C.w * PIXEL, h: C.h * PIXEL, izq: 44 - C.x * PIXEL, arriba: 146.08 - C.y * PIXEL, fondo: `${C.ancho * PIXEL}px ${C.alto * PIXEL}px` });
 // (Su sombrita en el piso, como la del clásico: la que se corre con la luz y la de contacto bajo los pies.)
 const PISO = '<svg class="ca-mono-svg ca-muneco-piso" viewBox="0 0 100 170" aria-hidden="true"><g class="ca-sombra"><rect x="26" y="164" width="48" height="4" fill="rgba(60,30,50,.16)"/><rect x="33" y="164" width="34" height="4" fill="rgba(60,30,50,.24)"/></g><g class="ca-contacto"><rect x="34" y="164" width="32" height="4" fill="rgba(50,24,42,.4)"/><rect x="31" y="164" width="3" height="4" fill="rgba(50,24,42,.22)"/><rect x="66" y="164" width="3" height="4" fill="rgba(50,24,42,.22)"/></g></svg>';
-const SPR = PISO + `<div class="ca-muneco-spr" style="width:${MEDIDAS.w.toFixed(2)}px;height:${MEDIDAS.h.toFixed(2)}px;left:${MEDIDAS.izq.toFixed(2)}px;top:${MEDIDAS.arriba.toFixed(2)}px;background-size:${MEDIDAS.fondo}"></div>`;
+const SPR = (e) => { const M = medidas(DATOS[e].CUADRO); return PISO + `<div class="ca-muneco-spr" data-estilo="${e}" style="width:${M.w.toFixed(2)}px;height:${M.h.toFixed(2)}px;left:${M.izq.toFixed(2)}px;top:${M.arriba.toFixed(2)}px;background-size:${M.fondo}"></div>`; };
 
 export class Munecos {
   constructor(j) { this.j = j; this.raf = 0; this.t0 = 0; }
@@ -158,10 +179,10 @@ export class Munecos {
   /** Pone (o quita) el muñeco en un monito según su ropa. Devuelve true si es muñeco. */
   vestir(m) {
     if (!esMuneco(m.ropa)) { m.n.classList.remove("muneco"); m._mun = null; return false; }
-    const ya = m._mun, clave = JSON.stringify(m.ropa);
+    let ya = m._mun; const clave = JSON.stringify(m.ropa);
     m.n.classList.add("muneco");
-    if (!m.cuerpo.querySelector(":scope > .ca-muneco-spr")) m.cuerpo.innerHTML = SPR;
-    m._mun = { clip: ya?.clip || "", fi: ya?.fi || 0, t: ya?.t || 0, gesto: ya?.gesto || "", url: ya?.clave === clave ? ya.url : null, clave, d: ya?.d || "S" };
+    if (m.cuerpo.querySelector(":scope > .ca-muneco-spr")?.dataset.estilo !== m.ropa.estilo) { m.cuerpo.innerHTML = SPR(m.ropa.estilo); ya = null; this.j._reflejar?.(m); }
+    m._mun = { e: m.ropa.estilo, clip: ya?.clip || "", fi: ya?.fi || 0, t: ya?.t || 0, gesto: ya?.gesto || "", url: ya?.clave === clave ? ya.url : null, clave, d: ya?.d || "S" };
     if (!m._mun.url) atlasDe(m.ropa).then((url) => { if (m._mun?.clave !== clave) return; m._mun.url = url; this._fondo(m); this._cuadro(m, 0, true); }, () => {});
     else this._fondo(m);
     this._cuadro(m, 0, true);
@@ -214,7 +235,7 @@ export class Munecos {
     const S = m._mun;
     if (!S) return;
     if (m.n.classList.contains("en3d") && !forzar) return;
-    const [base, fija, marca = ""] = this._base(m), d = fija || this._dir(m), nombre = base.includes("_") ? base : clipDe(base, d);
+    const { CLIPS, CUADRO } = DATOS[S.e], [base, fija, marca = ""] = this._base(m), d = fija || this._dir(m), nombre = clipDe(CLIPS, base, d);
     const clip = CLIPS[nombre] || CLIPS.quieto_S, quieto = reducido();
     // Cambió de animación: desde el principio (si sólo cambió de dirección, sigue en su paso).
     if (nombre !== S.clip) {
@@ -236,17 +257,17 @@ export class Munecos {
     }
     if (quieto && clip[0]) S.fi = 0;
     S.d = d;
-    this._pintar(m, clip[1][S.fi][0]);
+    this._pintar(m, clip[1][S.fi][0], CUADRO);
     // En el cuarto en 3D: su dirección vista desde la cámara.
     const D = this.j.vista3d?.doms?.get(m);
     if (D?.n?.isConnected && D.psi != null) {
-      const dd = base.includes("_") || fija ? (fija || "S") : dir8(D.psi), nom3 = base.includes("_") ? base : clipDe(base, dd), c3 = CLIPS[nom3] || clip;
+      const dd = base.includes("_") || fija ? (fija || "S") : dir8(D.psi), c3 = CLIPS[clipDe(CLIPS, base, dd)] || clip;
       const i3 = c3[1][Math.min(S.fi, c3[1].length - 1)][0];
-      for (const s of D.n.querySelectorAll(".ca-muneco-spr")) this._pos(s, i3, S.url);
+      for (const s of D.n.querySelectorAll(".ca-muneco-spr")) this._pos(s, i3, CUADRO, S.url);
     }
   }
-  _pintar(m, i) { for (const s of this._nodos(m)) this._pos(s, i); }
-  _pos(s, i, url = null) {
+  _pintar(m, i, CUADRO) { for (const s of this._nodos(m)) this._pos(s, i, CUADRO); }
+  _pos(s, i, CUADRO, url = null) {
     const x = (i % CUADRO.cols) * CUADRO.w * PIXEL, y = Math.floor(i / CUADRO.cols) * CUADRO.h * PIXEL, v = `-${x.toFixed(2)}px -${y.toFixed(2)}px`;
     if (s._pos !== v) { s.style.backgroundPosition = v; s._pos = v; }
     if (url && !s.style.backgroundImage) s.style.backgroundImage = `url("${url}")`;

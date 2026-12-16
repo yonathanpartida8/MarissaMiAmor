@@ -2051,6 +2051,25 @@ se ven en la casita, girados y en el 3D), y cada una sirve para algo:
   y `--tira ruta.png muneca:camina_S,muneco:corre_E` para revisarlos). El motor de pixel de bulto ahora es uno solo,
   `herramientas/pixel3d.mjs`, también para Lupita (sus sprites salen idénticos).
 
+### Fase 110: Florecita (el personaje de la hoja que subiste) como estilo de tu monito
+
+- **Su hoja** (`assets/munecos/fuente/florecita-hoja.png`, la que subiste: 1536 × 1024, 175 cuadros): la niña de pelo
+  largo con su florecita, su uniforme y sus botas. `node herramientas/sprites-florecita.mjs` la separa en cuadros (lo
+  que no es transparente, en renglones y columnas como en la hoja), escala cada animación a su **tamaño normal** (de pie
+  mide lo mismo que el muñeco y cada pixel mide lo mismo que uno del monito: en la hoja cada renglón venía más chico
+  que el de arriba), la deja en pixel art (pixeles llenos o vacíos y una paleta de 48 colores), la acomoda con los pies
+  en su lugar y centrada por la cabeza, y escribe `assets/munecos/florecita.png` y `components/casita/florecita-datos.js`.
+- **Sus animaciones**: quieta de frente, de espaldas y de lado; camina en ocho direcciones (las de atrás en diagonal en
+  espejo); corre de lado; saluda, platica, piensa (la mano en la barbilla), brinca y baila (con los brazos abiertos),
+  se agacha a recoger, se sienta en el piso y se duerme. Los gestos que su hoja no trae usan el más parecido (besito y
+  guiño → saluda; corazón, aplaudir y reír → baila; sorpresa → brinca; tristecito → se sienta en el piso; estirarse →
+  se sienta; enojadito → piensa…).
+- **Cómo usarla**: Vestidor → Estilo → **Florecita**. Viene con sus colores (no se pintan), así que con ella sólo salen
+  Estilo y Estatura. Sentada o acostada en un mueble es el monito de bulto con su ropa (pelo largo, suéter, falda y
+  botas, con sus colores) y su cabeza. Tu amorcito la ve igual y en el 3D se ve según la cámara.
+- `munecos.js` ahora tiene los datos de cada estilo aparte (atlas, cuadros, animaciones, colores y cabeza), así que
+  agregar otro personaje de una hoja es agregar sus datos.
+
 ## Cómo está hecho
 
 ```

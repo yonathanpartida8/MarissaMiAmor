@@ -5,7 +5,7 @@
  */
 import { el, aviso, jalarParaCerrar } from "../ui.js";
 import { ICO } from "./iconos.js";
-import { ESTILOS, esMuneco, munecoSVG } from "./munecos.js";
+import { ESTILOS, esMuneco, conColores, munecoSVG } from "./munecos.js";
 import { monitoSVG, PIELES, COLOR_PELO, COLOR_OJOS, COLOR_ROPA, PEINADOS, ARRIBAS, ABAJOS, ACCESORIOS, CALZADOS, OJOS, PECAS } from "./monito.js";
 import { CATALOGO, CATEGORIAS, deCategoria, colorDe, recetasDe, arteReceta } from "./catalogo/index.js";
 import { CUARTOS, PAREDES, PATRONES, PISOS, cuarto } from "./cuartos.js";
@@ -45,9 +45,10 @@ export function vestidor(j) {
   const vista = el("div.ca-vest-vista", { html: dibujo() }), ops = el("div.ca-vest-ops");
   const poner = (c) => { Object.assign(r, c); vista.innerHTML = dibujo(); j.vestir(r); j.sonar("pop", { volumen: 0.6 }); };
   const armar = () => {
-    const mun = esMuneco(r), si = (x) => (mun ? [] : [x]);
+    const mun = esMuneco(r), si = (x) => (mun ? [] : [x]), fija = mun && !conColores(r);
     ops.replaceChildren(...[
-      sec("Estilo", chips(ESTILOS, mun ? r.estilo : "clasico", (k) => { poner({ estilo: k }); armar(); }), ...(mun ? [el("small.ca-vest-nota", { text: "Tu peinado y tu ropa del clásico se quedan guardados." })] : [])),
+      sec("Estilo", chips(ESTILOS, mun ? r.estilo : "clasico", (k) => { poner({ estilo: k }); armar(); }), ...(mun ? [el("small.ca-vest-nota", { text: fija ? "Florecita viene con sus colores. Tu peinado y tu ropa del clásico se quedan guardados." : "Tu peinado y tu ropa del clásico se quedan guardados." })] : [])),
+      ...(fija ? [] : [
       sec("Peinado", ...si(chips(PEINADOS, r.pelo, (k) => poner({ pelo: k }))), colores(COLOR_PELO, r.peloColor, (c) => poner({ peloColor: c }))),
       sec("Ojitos", ...si(chips(OJOS, r.ojos || "redondos", (k) => poner({ ojos: k }))), colores(COLOR_OJOS, r.ojosColor || COLOR_OJOS[0], (c) => poner({ ojosColor: c })), ...si(chips(PECAS, r.pecas || "no", (k) => poner({ pecas: k })))),
       sec("Arriba", ...si(chips(ARRIBAS, r.arriba, (k) => poner({ arriba: k }))), colores(COLOR_ROPA, r.arribaColor, (c) => poner({ arribaColor: c }))),
@@ -55,6 +56,7 @@ export function vestidor(j) {
       sec("Zapatitos", ...si(chips(CALZADOS, r.calzado || "tenis", (k) => poner({ calzado: k }))), colores(COLOR_ROPA, r.zapatos, (c) => poner({ zapatos: c }))),
       ...si(sec("Accesorio", chips(ACCESORIOS, r.accesorio, (k) => poner({ accesorio: k })))),
       sec("Piel", colores(PIELES, r.piel, (c) => poner({ piel: c }))),
+      ]),
       // (Fase 65) La estatura de los dos monitos (se guarda para los dos).
       sec("Estatura", ...[["Tú", j.yoUsuario], ...(j.solo ? [] : [[j.pareja, j.parejaUsuario]])].map(([n, u]) => el("div.ca-estatura", {}, [el("small", { text: n }), chips(ESTATURAS, String(j.estaturaDe(u)), (k) => j.ponerEstatura(u, +k))]))),
     ]);
