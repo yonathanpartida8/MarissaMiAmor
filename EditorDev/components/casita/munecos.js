@@ -40,8 +40,8 @@ export function ropaBulto(r) {
   const b = r.estilo === "muneca"
     ? { pelo: "cola", arriba: "tirantes", abajo: "pantalon", calzado: "tenis", ojos: "pestanas", accesorio: "mono", pecas: "no" }
     : r.estilo === "muneco" ? { pelo: "picos", arriba: "tirantes", abajo: "deportivo", calzado: "tenis", ojos: "redondos", accesorio: "ninguno", pecas: "no" }
-    // Florecita: su pelo largo, su suéter de uniforme, su falda y sus botas, con sus colores.
-    : { pelo: "largo", peloColor: "#3a2a2c", arriba: "sueter", arribaColor: "#4a4549", abajo: "falda", abajoColor: "#3b373b", calzado: "botas", zapatos: "#6b676b", piel: "#f6d3b8", ojos: "grandes", ojosColor: "#3a2a35", accesorio: "flores", pecas: "no" };
+    // Florecita: su pelo largo y ondulado, su chamarrita negra, su falda, sus tenis rositas y su pasador.
+    : { pelo: "ondulado", peloColor: "#2e2329", arriba: "chamarra", arribaColor: "#2f282d", abajo: "falda", abajoColor: "#3a3036", calzado: "tenis", zapatos: "#b09aa6", piel: "#f3d6cc", ojos: "grandes", ojosColor: "#2a1d2b", accesorio: "pasador", pecas: "no" };
   const { estilo, ...resto } = r;
   return { ...resto, ...b };
 }
@@ -143,7 +143,7 @@ const DIRS8 = ["S", "SE", "E", "NE", "N", "NW", "W", "SW"];
 const dir8 = (ang) => DIRS8[((Math.round(ang / 45) % 8) + 8) % 8];
 /** Las direcciones que tiene cada animación (si no está, la más parecida; si el estilo no tiene esa animación, la que
  *  más se le parece: Florecita no trae comer ni aplaudir, por ejemplo). */
-const PARECIDA = { S: ["S"], SE: ["SE", "S", "E"], SW: ["SW", "S", "W"], E: ["E", "SE", "S"], W: ["W", "SW", "S"], NE: ["NE", "E", "SE", "S"], NW: ["NW", "W", "SW", "S"], N: ["N", "S"] };
+const PARECIDA = { S: ["S"], SE: ["SE", "E", "S"], SW: ["SW", "W", "S"], E: ["E", "SE", "S"], W: ["W", "SW", "S"], NE: ["NE", "E", "SE", "S"], NW: ["NW", "W", "SW", "S"], N: ["N", "S"] };
 const OTRA = { corre: "camina", besito: "saluda", volado: "saluda", corazon: "baila", aplaude: "baila", rie: "baila", guino: "saluda", sorpresa: "brinca", estira: "sentarse", triste: "sentada", enojado: "piensa", abrazo: "saluda", choca: "saluda", selfie: "saluda", come: "platica", limpia: "platica", recoge: "quieto", platica: "quieto", piensa: "platica", brinca: "baila", baila: "brinca", saluda: "quieto", sentarse: "quieto", sentada: "quieto" };
 const DIRS_DE = new Map();
 function clipDe(CL, base, d, n = 0) {

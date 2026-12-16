@@ -1,19 +1,20 @@
 #!/usr/bin/env node
 /**
- * FLORECITA (Fase 110): la niña de pelo largo con su florecita en el pelo y su uniforme, de la hoja de sprites que
- * subiste (EditorDev/assets/munecos/fuente/florecita-hoja.png, 1536 × 1024, 175 cuadros).
+ * FLORECITA (Fases 110 y 112): la muñeca de pelo largo y ondulado, con su pasador en el pelo, su chamarrita y sus
+ * tenis, de la hoja de sprites que subiste (EditorDev/assets/munecos/fuente/florecita-caminar.png, 1536 × 1024): cuatro
+ * renglones (de frente, de lado hacia la derecha, de espaldas y de lado hacia la izquierda), cada uno con siete pasos de
+ * caminar y, al final, sentadita. (La hoja de la Fase 110, florecita-hoja.png, se queda guardada en fuente/.)
  *
  *   node herramientas/sprites-florecita.mjs [--hoja ruta.png]
  *
- * La hoja viene dibujada a otra escala (y cada renglón un poquito más chico que el de arriba), así que aquí:
- *   1. Se separa cada cuadro (lo que no es transparente, pegadito) y se acomodan en renglones (por dónde pisan) y en
- *      orden de izquierda a derecha: «renglón.columna», como en la hoja.
- *   2. Cada animación se escala a su tamaño normal: de pie mide lo mismo que el muñeco (ALTO pixeles; cada pixel mide
- *      lo mismo que uno del monito), promediando los pixeles de la hoja (premultiplicados) y dejando cada pixel o lleno
- *      o vacío, como pixel art. Las que no son de pie (correr, sentada, dormida) usan la escala de las de pie de su
- *      renglón.
- *   3. Cada cuadro se pone en un cuadro de 64 × 100 con los pies (o lo que toca el piso) en (32, 94) y centrado por la
- *      cabeza (así no «brinca» de lado al caminar). Las direcciones que faltan se sacan en espejo.
+ *   1. El fondo (oscuro y parejo) se quita rellenando desde las orillas con poca tolerancia (su contorno es más oscuro
+ *      que el fondo, ahí se detiene) y se separa cada cuadro; se acomodan en renglones y columnas («renglón.columna»).
+ *   2. Cada renglón es su propia animación. Para que el paso sea fluido: todos los cuadros con la MISMA escala (la
+ *      del renglón: de pie mide ALTO pixeles, cada pixel como uno del monito), los pies siempre en el piso y centrados
+ *      por la cabeza (así no tiembla de lado), el ciclo ordenado para que el último paso empalme con el primero y la
+ *      paleta reducida a colores de pixel art.
+ *   3. De ahí salen también: quieta (respira: el cuerpo baja un pixel y regresa), correr (los mismos pasos más rápido),
+ *      brinco, saludito y bailecito (con sus saltitos), y sentadita en las cuatro direcciones.
  * Escribe EditorDev/assets/munecos/florecita.png y EditorDev/components/casita/florecita-datos.js.
  */
 import fs from "node:fs";
@@ -23,7 +24,27 @@ import { leerPng, atlas, hoja, trazos } from "./pixel3d.mjs";
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const W = 64, H = 100, PX = 32, PY = 94, COLS = 16, ALTO = 76;
-const HOJA = leerPng(fs.readFileSync(path.join(RAIZ, "EditorDev/assets/munecos/fuente/florecita-hoja.png")));
+const HOJA = quitarFondo(leerPng(fs.readFileSync(path.join(RAIZ, "EditorDev/assets/munecos/fuente/florecita-caminar.png"))));
+
+/** Quita el fondo parejo: rellena desde las orillas todo lo que se parece al color del rincón (tolerancia chiquita). */
+function quitarFondo(img, tol = 11) {
+  const { w, h, rgba } = img, cuenta = new Map();
+  // El color del fondo: el que más se repite en las orillas.
+  for (let x = 0; x < w; x += 2) for (const y of [0, h - 1]) { const k = (y * w + x) * 4, c = (rgba[k] << 16) | (rgba[k + 1] << 8) | rgba[k + 2]; cuenta.set(c, (cuenta.get(c) || 0) + 1); }
+  for (let y = 0; y < h; y += 2) for (const x of [0, w - 1]) { const k = (y * w + x) * 4, c = (rgba[k] << 16) | (rgba[k + 1] << 8) | rgba[k + 2]; cuenta.set(c, (cuenta.get(c) || 0) + 1); }
+  const c0 = [...cuenta].sort((a, b) => b[1] - a[1])[0][0], f = [c0 >> 16, (c0 >> 8) & 255, c0 & 255], visto = new Uint8Array(w * h), pila = [];
+  const parecido = (k) => Math.abs(rgba[k * 4] - f[0]) + Math.abs(rgba[k * 4 + 1] - f[1]) + Math.abs(rgba[k * 4 + 2] - f[2]) <= tol;
+  for (let x = 0; x < w; x++) pila.push(x, (h - 1) * w + x);
+  for (let y = 0; y < h; y++) pila.push(y * w, y * w + w - 1);
+  while (pila.length) {
+    const k = pila.pop();
+    if (visto[k] || !parecido(k)) continue;
+    visto[k] = 1; rgba[k * 4 + 3] = 0;
+    const x = k % w;
+    if (x > 0) pila.push(k - 1); if (x < w - 1) pila.push(k + 1); if (k >= w) pila.push(k - w); if (k < w * (h - 1)) pila.push(k + w);
+  }
+  return img;
+}
 
 /* ── 1. Separar los cuadros ── */
 function separar({ w, h, rgba }) {
@@ -57,30 +78,25 @@ function separar({ w, h, rgba }) {
 }
 const CAJAS = separar(HOJA);
 
-/* ── 2. Las animaciones: qué cuadros de la hoja (renglón.columna), en qué dirección y con qué escala ── */
+/* ── 2. Las animaciones: cada renglón, su animación ── */
 const rango = (r, a, b) => Array.from({ length: b - a + 1 }, (_, i) => `${r}.${a + i}`);
-/** { clip: [se repite, ms, ids, { espejo, escala: ids de las de pie de referencia }] } */
-const ANIM = {
-  quieto_S: [1, 150, rango(0, 0, 9)], quieto_N: [1, 150, rango(0, 10, 19)],
-  quieto_SW: [1, 160, rango(1, 0, 9)], quieto_SE: [1, 160, rango(1, 15, 19)],
-  quieto_W: [1, 160, rango(1, 0, 9)], quieto_E: [1, 160, rango(1, 15, 19)],
-  quieto_NE: [1, 160, rango(4, 10, 14)], quieto_NW: [1, 160, rango(4, 10, 14), { espejo: true }],
-  camina_S: [1, 95, rango(4, 0, 9)], camina_N: [1, 120, ["1.10", "1.12", "1.13", "1.14"]],
-  camina_W: [1, 95, rango(2, 0, 9)], camina_E: [1, 95, rango(2, 10, 19)],
-  camina_SW: [1, 95, rango(3, 0, 9)], camina_SE: [1, 105, rango(3, 15, 19)],
-  camina_NE: [1, 105, rango(4, 10, 14)], camina_NW: [1, 105, rango(4, 10, 14), { espejo: true }],
-  corre_E: [1, 80, rango(6, 0, 4), { escala: rango(6, 15, 17) }], corre_W: [1, 80, rango(6, 5, 9), { escala: rango(6, 15, 17) }],
-  corre_SE: [1, 80, rango(6, 0, 4), { escala: rango(6, 15, 17) }], corre_SW: [1, 80, rango(6, 5, 9), { escala: rango(6, 15, 17) }],
-  saluda_S: [1, 120, rango(7, 10, 14)],
-  platica_S: [1, 140, rango(6, 10, 14), { escala: rango(6, 15, 17) }],
-  piensa_S: [1, 260, rango(8, 15, 17), { escala: rango(8, 15, 17) }],
-  brinca_S: [0, 90, rango(7, 3, 9), { escala: rango(7, 10, 14) }],
-  baila_S: [1, 120, [...rango(7, 3, 9), ...rango(7, 3, 9).reverse().slice(1, -1)], { escala: rango(7, 10, 14) }],
-  recoge_S: [0, 110, [...rango(8, 0, 2), "8.2", ...rango(8, 0, 2).reverse()], { escala: rango(8, 15, 17) }],
-  sentarse_S: [0, 120, rango(6, 15, 19), { escala: rango(6, 15, 17) }],
-  sentada_S: [1, 220, rango(8, 10, 14), { escala: rango(8, 15, 17) }],
-  duerme_S: [1, 600, ["8.18", "8.19"], { escala: rango(8, 15, 17) }],
-};
+const PASOS = { S: 0, E: 1, N: 2, W: 3 };
+if (process.argv.includes("--cajas")) { for (const [id, k] of Object.entries(CAJAS)) console.log(id, k.x, k.y, k.w, k.h); process.exit(0); }
+/** [se repite, ms por cuadro (o lista), ids, { espejo, alza: [pixeles hacia arriba por cuadro], respira, escala }] */
+const ANIM = {};
+for (const [d, r] of Object.entries(PASOS)) {
+  const pasos = rango(r, 0, 6), base = `${r}.0`;
+  ANIM[`camina_${d}`] = [1, 105, pasos];
+  ANIM[`corre_${d}`] = [1, 72, pasos];
+  ANIM[`quieto_${d}`] = [1, [900, 120, 700, 120], [base, base, base, base], { respira: [0, 1, 1, 0] }];
+  ANIM[`sentada_${d}`] = [1, [1100, 900], [`${r}.7`, `${r}.7`], { respira: [0, 1], escala: pasos }];
+}
+const S0 = "0.0";
+ANIM.brinca_S = [0, [80, 70, 70, 90, 70, 70, 120], Array(7).fill(S0), { alza: [0, 4, 8, 10, 8, 4, 0], respira: [1, 0, 0, 0, 0, 0, 1] }];
+ANIM.saluda_S = [1, [140, 140, 140, 140], Array(4).fill(S0), { alza: [0, 2, 0, 2] }];
+ANIM.baila_S = [1, 170, ["0.1", "0.0", "0.4", "0.0"], { alza: [0, 3, 0, 3], escala: rango(0, 0, 6) }];
+ANIM.brinca_E = [0, [80, 70, 70, 90, 70, 70, 120], Array(7).fill("1.0"), { alza: [0, 4, 8, 10, 8, 4, 0], respira: [1, 0, 0, 0, 0, 0, 1] }];
+ANIM.brinca_W = [0, [80, 70, 70, 90, 70, 70, 120], Array(7).fill("3.0"), { alza: [0, 4, 8, 10, 8, 4, 0], respira: [1, 0, 0, 0, 0, 0, 1] }];
 
 /* ── 3. Escalar y acomodar cada cuadro ── */
 const mediana = (v) => { const s = [...v].sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
@@ -109,11 +125,26 @@ function enCuadro({ ow, oh, px }) {
   for (let y = 0; y < oh; y++) for (let x = 0; x < ow; x++) { const c = px[y * ow + x], X = x + dx, Y = y + dy; if (c && X >= 0 && Y >= 0 && X < W && Y < H) f[Y * W + X] = c; }
   return f;
 }
+/** Respira: lo de arriba de la cintura baja un pixel (la cabeza y los hombros), los pies quietos. */
+function respirar(f) {
+  let y0 = H, y1 = 0; f.forEach((c, i) => { if (c) { const y = Math.floor(i / W); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } });
+  const corte = Math.round(y0 + (y1 - y0) * 0.55), g = f.slice();
+  for (let y = corte; y > y0 - 1; y--) for (let x = 0; x < W; x++) g[y * W + x] = y - 1 >= 0 ? f[(y - 1) * W + x] : null;
+  return g;
+}
+/** Sube el cuadro entero (un saltito). */
+const alzar = (f, n) => f.map((_, i) => { const y = Math.floor(i / W) + n; return y < H ? f[y * W + (i % W)] : null; });
 const cuadros = [], CLIPS = {}, falta = new Set();
 for (const [nom, [loop, ms, ids, op = {}]] of Object.entries(ANIM)) {
-  const ref = (op.escala || ids).map((i) => CAJAS[i]?.h).filter(Boolean), s = ALTO / mediana(ref);
+  const renglon = ids[0].split(".")[0], ref = (op.escala || rango(renglon, 0, 6)).map((i) => CAJAS[i]?.h).filter(Boolean), s = ALTO / mediana(ref);
   const fr = [];
-  for (const id of ids) { const k = CAJAS[id]; if (!k) { falta.add(id); continue; } fr.push([cuadros.length, ms]); cuadros.push(enCuadro(escalar(k, s, !!op.espejo))); }
+  ids.forEach((id, j) => {
+    const k = CAJAS[id]; if (!k) { falta.add(id); return; }
+    let f = enCuadro(escalar(k, s, !!op.espejo));
+    if (op.respira?.[j]) f = respirar(f);
+    if (op.alza?.[j]) f = alzar(f, op.alza[j]);
+    fr.push([cuadros.length, Array.isArray(ms) ? ms[j] : ms]); cuadros.push(f);
+  });
   CLIPS[nom] = [loop, fr];
 }
 if (falta.size) console.warn("Faltan cuadros:", [...falta].join(", "));
@@ -124,7 +155,7 @@ function barbilla(f) { let fila = -1; for (let y = 0; y < PY - ALTO * 0.5; y++) 
 const f0 = cuadros[CLIPS.quieto_S[1][0][0]], BARB = barbilla(f0), corte = BARB + 4;
 const soloCabeza = (f) => f.map((c, i) => (Math.floor(i / W) <= corte ? c : null));
 const CAB = {};
-for (const [vista, clip] of [["frente", "quieto_S"], ["tres", "quieto_SE"], ["espalda34", "quieto_NE"], ["espalda", "quieto_N"]]) { CAB[vista] = { normal: cuadros.length }; cuadros.push(soloCabeza(cuadros[CLIPS[clip][1][0][0]])); }
+for (const [vista, clip] of [["frente", "quieto_S"], ["tres", "quieto_E"], ["espalda34", "quieto_N"], ["espalda", "quieto_N"]]) { CAB[vista] = { normal: cuadros.length }; cuadros.push(soloCabeza(cuadros[CLIPS[clip][1][0][0]])); }
 /* ── 5. Paleta de pixel art: la hoja viene con degradados suaves; se reduce a PALETA colores (k-medias), así se ve como
    lo demás del juego y el atlas pesa mucho menos. ── */
 const PALETA = 48, rgbDe = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
@@ -144,7 +175,7 @@ const A = atlas(cuadros, W, H, COLS);
 fs.writeFileSync(path.join(RAIZ, "EditorDev/assets/munecos/florecita.png"), A.png);
 fs.writeFileSync(path.join(RAIZ, "EditorDev/components/casita/florecita-datos.js"), `/** (Fase 110) Florecita: sus animaciones en el atlas assets/munecos/florecita.png (cuadros de ${W} × ${H}, ${COLS} por
  *  renglón; los pies en (${PX}, ${PY}); cada pixel mide 2 como el monito). Hecho por herramientas/sprites-florecita.mjs
- *  desde la hoja que subiste (no se edita a mano). Sus colores son los suyos (no se pintan).
+ *  desde las hojas que subiste (no se edita a mano). Sus colores son los suyos (no se pintan).
  *  CLIPS: por animación y dirección, [se repite, [[cuadro, milisegundos], …]]. QUIETO: su primer cuadro de frente, en
  *  trazos por color. CABEZAS: su cabeza sola para el monito de bulto y la fila de su barbilla. */
 export const CUADRO = { w: ${W}, h: ${H}, x: ${PX}, y: ${PY}, cols: ${COLS}, ancho: ${A.AW}, alto: ${A.AH} };

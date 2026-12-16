@@ -2082,6 +2082,22 @@ se ven en la casita, girados y en el 3D), y cada una sirve para algo:
   «Llenar todas» (todas al 100, con sus estrellitas) y «Bajar todas» (todas a 0: tu monito muestra sueño, hambre,
   sed…). Se guarda como siempre.
 
+### Fase 112: Florecita con su hoja nueva (cada renglón, su animación)
+
+- **La hoja** (`assets/munecos/fuente/florecita-caminar.png`, la que subiste: 4 renglones de 7 pasos y su sentadita al
+  final): de frente, de lado hacia la derecha, de espaldas y de lado hacia la izquierda. Venía con fondo oscuro (sin
+  transparencia): se quita rellenando desde las orillas con el color que más se repite en ellas y poca tolerancia
+  (su contorno es más oscuro, ahí se detiene). La hoja de la Fase 110 se queda guardada en `fuente/`.
+- **Cada renglón es su propia animación** (caminar en 4 direcciones; en diagonal usa la de lado). Para que el paso sea
+  fluido: todos los cuadros de un renglón con la misma escala (de pie mide lo mismo que el muñeco), los pies siempre
+  en el piso, centrados por la cabeza (no tiembla de lado), a su ritmo (105 ms por paso; corriendo, 72 ms) y en
+  paleta de pixel art.
+- **Lo que sale de esos cuadros**: quieta en 4 direcciones (respira: hombros y cabeza bajan un pixel y regresan),
+  sentadita en 4 direcciones (la de los tristecitos), brinco (de frente y de lado), saludito y bailecito con saltitos.
+  Los gestos que no tiene usan el más parecido. En los muebles, el monito de bulto con su ropa nueva (pelo ondulado,
+  chamarrita, falda, tenis rositas y pasador) y su cabeza.
+- Se rehace con `node herramientas/sprites-florecita.mjs` (con `--cajas` lista los cuadros que encontró).
+
 ## Cómo está hecho
 
 ```
