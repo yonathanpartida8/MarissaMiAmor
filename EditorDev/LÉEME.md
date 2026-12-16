@@ -1922,6 +1922,45 @@ se ven en la casita, girados y en el 3D), y cada una sirve para algo:
 - **Parado sin hacer nada**: los codos se doblan tantito a su ritmo y el peso pasa despacito de un pie al otro
   (`caCodoQuieto`, `caPesoQuieto`, con las propiedades sueltas para no pelear con los gestos).
 
+### Fase 106: el cuerpo del monito construido de nuevo (anatomía, volumen, ropa, pelo y tres vistas)
+
+- **Se dibuja de nuevo, no se retoca** (`components/casita/cuerpo.js`). Antes el cuerpo nacía de una figurita de
+  25 × 41 que se agrandaba al doble (escalones de dos, brazos de tubo, manos de mitón). Ahora se arma directo en la
+  rejilla fina (50 × 84, cuadritos de 2), renglón por renglón:
+  - cuello, trapecios que bajan al hombro, deltoides redondos, pecho, costillas que se angostan a la cintura y la
+    cadera que se vuelve a abrir;
+  - brazos que caen tantito hacia afuera (se ve la cintura entre el brazo y el cuerpo), con bíceps, codo, antebrazo
+    que se adelgaza a la muñeca;
+  - manos dibujadas pixel por pixel (`MANOS`): pulgar, nudillos y deditos separados, de frente, de espaldas y de lado;
+  - muslo, rodilla con rótula, pantorrilla (más llena afuera arriba y adentro abajo) y tobillo;
+  - calzado con empeine, punta redonda, suela, piso y talón (tenis con agujetas, botas con su doblez, flats con moñito).
+- **Tres cuerpos que son el mismo**: de frente; de espaldas (omóplatos, columna, la corva, pompas, talón de los tenis,
+  bolsas de los jeans, la capucha caída, los tirantes del overol cruzados); y de tres cuartos mirando a la derecha
+  (volteado es la izquierda), que antes reusaba el de frente: el pecho adelante, la espalda atrás, el brazo y la pierna
+  de cerca (`bd`, `pd`) encima y los de lejos (`bi`, `pi`) detrás del torso y más apagados. Por eso el torso de lado
+  va en su propio grupo (`ca-torso-l`) entre los dos brazos, y en `casita.css` cada coyuntura (hombro, codo, cadera,
+  rodilla) tiene su lugar de lado; lo que trae en la mano se va con la mano de cerca.
+- **El volumen por normales** (`luz`): la normal sale del ancho de cada renglón (cilindros y el torso como óvalo), de
+  cómo cambia ese ancho (lo que se ensancha hacia abajo mira hacia arriba: hombro, pantorrilla, punta del zapato) y de
+  un relieve (músculos). Luz de arriba a la derecha, cinco tonos por color con más contraste (`rampa`: sombras frías
+  o rositas en la piel, luces doradas; lo muy claro con sombras más hondas, lo muy oscuro con luces más claras), la
+  luz se suaviza antes de pasarla a tonos y se limpian los pixeles sueltos: manchas limpias, sin ruido.
+- **La ropa sigue al cuerpo**: la playera holgada cae recta desde el pecho, los tirantes se pegan; el deportivo se
+  ajusta a la pantorrilla y cierra con su puño, el pantalón baja recto desde la rodilla; la falda y el vestido se abren.
+  La ropa le hace sombra a lo que tapa (dobladillo sobre la piel, playera sobre el pantalón, pantalón sobre el tenis) y
+  los brazos al torso. Los pliegues van como trazos de pixel art (`trazos`: línea de sombra y su orilla clarita): bajo
+  el pecho, en las axilas, la cintura, la entrepierna, sobre y tras la rodilla, el tobillo, el codo de las mangas largas
+  y las tablas de la falda.
+- **Contorno selectivo** (`borde`): más clarito del lado de la luz; donde una parte pasa encima de otra (el brazo sobre
+  el pecho, un muslo junto al otro) una línea suave, y en el hombro ninguna (el brazo sale del cuerpo sin costura).
+- **El pelo por capas** (`peloFino`): sobre la cabeza es una esfera y lo que cuelga un cilindro; mechones que salen de la
+  coronilla (o bajan derechitos en lo largo), cada uno de su tono, con su rayita entre uno y otro, el brillo cortado por
+  mechones y las puntas más hondas. El fleco le hace sombra a la frente (`sombraDelPelo`).
+- **Sentado en dibujo** (lo que se ve mientras llega el monito de bulto): también con el cuerpo nuevo (`cuerpoSentado`).
+- **El monito de bulto** sale del cuerpo nuevo: el brazo se endereza bajo el hombro (no sale como tabla), el codo va
+  donde está en el dibujo y el brazo que alcanza la rodilla usa el largo real del antebrazo (`M.ante`).
+- Los hombros giran desde su deltoide (31 / 69 px) y la cucharita, lo que carga y la escoba van en la mano nueva.
+
 ## Cómo está hecho
 
 ```

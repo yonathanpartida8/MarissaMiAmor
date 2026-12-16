@@ -607,3 +607,111 @@ function tablas(v, r0, r1) {
   const xs = v === "l" ? [20, 26] : [18, 24, 31];
   return xs.map((x) => [x, r0 + 6, Math.round(x + (x - 24.5) * 0.3), r1 - 1, -1, 0]);
 }
+
+/* ── (Fase 106) EL PELO CON CAPAS ──
+   El pelo ya no es una masa con una banda de brillo: sobre la cabeza es una esfera (luz de arriba a la derecha) y lo
+   que cuelga, un cilindro; encima, mechones que salen de la coronilla (o bajan derechito, en lo largo), cada uno un
+   poquito más claro u oscuro que su vecino (así se ven las capas), con su rayita de sombra entre uno y otro; el brillo
+   (el «anillo» de luz) cortado mechón por mechón, las puntas que caen sobre la frente más hondas y lo de adentro (lo
+   que queda bajo otra capa) más oscuro. */
+const azar = (i) => { const x = Math.sin(i * 12.9898 + 4.1) * 43758.5453; return x - Math.floor(x); };
+export function peloFino(K, L, P, { pieles = [], cx = 25, cy = 13.5, R = 13.5, cuelga = false, mechas = 9 } = {}) {
+  const out = new K.Capa(2), NO = new Set(["#ff86b0", "#c2336b", ...pieles]);
+  const esPelo = (col) => col && col[0] === "#" && !NO.has(col);
+  const hay = (c, r) => esPelo(L.de(c, r));
+  const tramos = new Map();
+  for (const [c, r, col] of L.m.values()) if (esPelo(col)) { if (!tramos.has(r)) tramos.set(r, []); tramos.get(r).push(c); }
+  const tramo = (c, r) => { const cs = tramos.get(r); let a = c, b = c; while (cs.includes(a - 1)) a--; while (cs.includes(b + 1)) b++; return [a, b]; };
+  const tonos = new Map(), yc = cy - R * 0.96;
+  for (const [c, r, col] of L.m.values()) {
+    if (!esPelo(col)) { out.pon(c, r, col); continue; }
+    const x = c + 0.5, y = r + 0.5, dx = (x - cx) / R, dy = (y - cy) / R, d2 = dx * dx + dy * dy;
+    let nx, ny, nz, banda;
+    if (!cuelga && d2 < 0.98 && y < cy + R * 0.55) { nx = dx; ny = dy; nz = Math.sqrt(1 - d2); banda = Math.atan2(x - cx, y - yc) * mechas; }
+    else { const [a, b] = tramo(c, r), u = b > a ? (2 * (x - a)) / (b - a + 1) - 1 : 0; nx = u * 0.9; ny = 0.12; nz = Math.sqrt(Math.max(0, 1 - nx * nx)); banda = x / 2.3 + Math.sin(y * 0.3) * 0.45; }
+    const m = Math.hypot(nx, ny, nz) || 1;
+    let I = ((nx * LUZ[0] + ny * LUZ[1] + nz * LUZ[2]) / m + 0.6) / 1.6;
+    const i = Math.floor(banda), fr = banda - i, h = azar(i);
+    I += (h - 0.5) * 0.2;   // cada mechón, su tono
+    if (fr < 0.2 && L.hay(c, r - 1) && L.hay(c, r + 1)) I -= 0.17;   // la rayita entre mechones
+    // El brillo: un anillo sobre la cabeza, cortado por mechones.
+    if (!cuelga && d2 < 0.98 && dy > -0.72 && dy < -0.38 && dx > -0.55 && h > 0.3 && fr > 0.22) I += 0.24 + (dx > 0 ? 0.06 : 0);
+    // Las puntas (lo que no tiene pelo abajo) y lo de adentro, más hondos.
+    if (!hay(c, r + 1)) I -= y > cy - R * 0.4 ? 0.16 : 0.06;
+    else if (!hay(c, r + 2)) I -= 0.05;
+    tonos.set((r + 20) * 128 + c + 4, [c, r, I]);
+  }
+  const t = new Map();
+  for (const [k, [c, r, I]] of tonos) t.set(k, [c, r, I < 0.36 ? 0 : I < 0.58 ? 1 : I < 0.82 ? 2 : I < 0.95 ? 3 : 4]);
+  // Sin pixeles sueltos.
+  for (const x of t.values()) {
+    const [c, r, q] = x, cuenta = new Map(); let mismo = 0, n = 0;
+    for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const y = t.get((r + dr + 20) * 128 + c + dc + 4); if (!y) continue; n++; if (y[2] === q) mismo++; else cuenta.set(y[2], (cuenta.get(y[2]) || 0) + 1); }
+    if (n >= 3 && !mismo) { let mejor = q, mx = 0; for (const [tt, k] of cuenta) if (k > mx) { mejor = tt; mx = k; } x[2] = mejor; }
+  }
+  const ramp = rampa(P, "pelo");
+  for (const [c, r, q] of t.values()) out.pon(c, r, ramp[q]);
+  return out;
+}
+/** La sombra que el pelo (el fleco, lo de los lados) le hace a la cara: la piel justo debajo, más rosita y honda. */
+export function sombraDelPelo(K, cara, pelo, piel) {
+  const n = new K.Capa(2), s1 = K.sombraPiel(piel, 0.3), s2 = K.sombraPiel(piel, 0.16);
+  for (const [c, r, col] of cara.m.values()) {
+    const p1 = pelo.hay(c, r - 1), p2 = pelo.hay(c, r - 2) || pelo.hay(c - 1, r - 1) || pelo.hay(c + 1, r - 1);
+    n.pon(c, r, col === piel || col === K.sombraPiel(piel) ? (p1 ? s1 : p2 ? s2 : col) : col);
+  }
+  return n;
+}
+
+/* ── (Fase 106) SENTADO, EN DIBUJO (lo que se ve mientras llega el monito de bulto, o si no puede) ──
+   De frente: los muslos vienen hacia ti (arriba les da la luz), las rodillas redondas, la sombra que hacen sobre la
+   canilla que cuelga y los zapatos de frente. De lado (tres cuartos): el muslo derechito sobre el asiento hasta la
+   rodilla, la canilla que baja con su pantorrilla atrás y el zapato de lado; la pierna de lejos, detrás y más apagada. */
+const MUSLO_S = [[54, 16, 24], [55, 16, 24], [56, 16, 24], [57, 16, 24], [58, 17, 24], [59, 17, 23], [60, 18, 23]];
+const CANILLA_S = [[61, 18, 23], [62, 17, 23], [63, 17, 23], [64, 17, 23], [65, 18, 23], [66, 18, 22], [67, 19, 22], [68, 19, 22], [69, 19, 22]];
+const MUSLO_SL = [[53, 17, 27], [54, 16, 28], [55, 16, 29], [56, 16, 29], [57, 17, 29], [58, 19, 29]];
+const CANILLA_SL = [[59, 24, 29], [60, 24, 29], [61, 24, 29], [62, 24, 28], [63, 24, 28], [64, 25, 28], [65, 25, 28], [66, 25, 28], [67, 25, 28], [68, 26, 28], [69, 26, 28]];
+export function cuerpoSentado(K, R) {
+  const { Capa, osc, sombraPiel } = K, plano = !!R.plano;
+  const { piel, A, B, arriba } = R, BLANCO = "#ffffff";
+  const vestido = arriba === "vestido", overol = arriba === "overol";
+  const abajo = vestido ? "" : overol ? "pantalon" : R.abajo;
+  const pantalon = ["pantalon", "jeans", "deportivo"].includes(abajo), short = abajo === "short", falda = abajo === "falda" || vestido, K2 = vestido ? A : B;
+  const pieles = [piel, sombraPiel(piel, 0.1)];
+  const capaDe = (sp, col) => { const L = new Capa(2); for (const [r, a, b] of sp) L.fila(r, a, b, col); return L; };
+  const sombrea = (L, op) => (plano ? L : luz(K, L, { piel: pieles, ...op }));
+  const abajoDe = (sp, dy) => sp.map(([r, a, b]) => [r + dy, a, b]);
+  /** Una pierna sentada: muslo, canilla y pie (ya colocados), con su ropa. `regazo`: el muslo va aparte (de frente). */
+  const pierna = (muslo, canilla, pie, v, der, { soloMuslo = false, sinMuslo = false, lejana = false } = {}) => {
+    const sp = [...(sinMuslo ? [] : muslo), ...(soloMuslo ? [] : canilla)];
+    const pielL = capaDe(sp, piel);
+    let tela = null;
+    if (pantalon) tela = capaDe(sp, B);
+    else if (short) tela = capaDe(soloMuslo || !sinMuslo ? (v === "l" ? muslo.map(([r, a, b]) => [r, a, Math.min(b, 25)]) : muslo.filter(([r]) => r <= 57)) : [], B);
+    else if (falda && !sinMuslo) tela = capaDe(v === "l" ? muslo.filter(([r]) => r <= 56).map(([r, a, b]) => [r, a - 1, Math.min(b, 26)]) : muslo.filter(([r]) => r <= 58).map(([r, a, b]) => [r, a - 1, b + 1]), K2);
+    if (tela && abajo === "deportivo") for (const [r, a, b] of sp) if (v === "f" ? r >= 59 : r <= 58) tela.pon(v === "f" ? (der ? b - 1 : a + 1) : a + 3, r, BLANCO);
+    // (El calzado se arma en su lugar de siempre —parado— y se sube a donde quedan los pies sentado.)
+    const subir = (L, dy) => { const n = new Capa(2); for (const [c, r, col] of L.m.values()) n.pon(c, r + dy, col); return n; };
+    const dyP = pie[pie.length - 1][0] - 81;
+    const zap = soloMuslo ? null : subir(calzadoDe(K, R, v, abajoDe(pie, -dyP), der && v !== "l", abajoDe(canilla, -dyP)), dyP);
+    // La luz: arriba de los muslos (que miran al techo) y la sombra que hace la rodilla sobre la canilla.
+    const m = v === "f" ? [[16, 54, 24, 54, 1], [17, 55, 24, 55, 1], [18, 61, 23, 61, -2], [18, 62, 23, 62, -1]] : [[17, 53, 27, 53, 1], [16, 54, 28, 54, 1], [24, 59, 28, 59, -1]];
+    const marcas = trazos(m, der && v === "f", lejana ? 2 : 0);
+    const capas = [sombrea(pielL, { forma: "cil", encima: [tela, zap].filter(Boolean), marcas })];
+    if (tela) capas.push(sombrea(tela, { forma: "cil", tipo: "tela", marcas }));
+    if (zap) capas.push(sombrea(zap, { forma: "cil", tipo: "zapato", encima: tela ? [tela] : [], fijos: new Set([BLANCO]) }));
+    let capa = junta(K, capas);
+    if (lejana) capa = lejos(K, capa);
+    return capa;
+  };
+  const conBorde = (capa, op = {}) => ({ capa, borde: borde(K, capa, { plano, ...op }) });
+  // De frente.
+  const pieF = abajoDe(PIE_F, -4);
+  const regazo = junta(K, [pierna(MUSLO_S, CANILLA_S, pieF, "f", false, { soloMuslo: true }), pierna(espejo(MUSLO_S), espejo(CANILLA_S), espejo(pieF), "f", true, { soloMuslo: true })]);
+  const spI = pierna(MUSLO_S, CANILLA_S, pieF, "f", false, { sinMuslo: true }), spD = pierna(espejo(MUSLO_S), espejo(CANILLA_S), espejo(pieF), "f", true, { sinMuslo: true });
+  // De lado.
+  const pieL = abajoDe(mueve(PIE_L, 7), -4);
+  const cerca = pierna(MUSLO_SL, CANILLA_SL, pieL, "l", true);
+  const lejosP = pierna(mueve(MUSLO_SL, 2).map(([r, a, b]) => [r - 1, a, b]), mueve(CANILLA_SL, 2), mueve(pieL, 2), "l", false, { lejana: true });
+  return { regazo: conBorde(regazo), spI: conBorde(spI), spD: conBorde(spD, { bajo: spI }), cerca: conBorde(cerca, { bajo: lejosP }), lejos: conBorde(lejosP) };
+}

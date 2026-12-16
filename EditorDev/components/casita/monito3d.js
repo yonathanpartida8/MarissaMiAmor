@@ -166,7 +166,7 @@ export function modelo(ropa) {
     // (Lo ancho del cuerpo desde el centro: acostado de ladito, eso queda para arriba y para abajo.)
     let medio = 0; for (const v of vox) if (v.h !== "t" || v.y > cadera - 14) medio = Math.max(medio, Math.abs(v.x + v.s / 2 - 12.5));
     const hx = (h) => { let y0 = 1e9, sx = 0, n = 0; for (const v of vox) if (v.h === h && v.y < y0) y0 = v.y; for (const v of vox) if (v.h === h && v.y <= y0 + 1) { sx += v.x + v.s / 2; n++; } return n ? sx / n : h === "bi" ? 6.5 : 18.5; };
-    return { vox, cabezas, cuello, cadera, rodilla, hombro, codo, hxI: hx("bi"), hxD: hx("bd"), pie: pb + 0.5, zc: zt, centro: (FILAS - 1) / 2 + 2, medio, version: 106 };
+    return { vox, cabezas, cuello, cadera, rodilla, hombro, codo, hxI: hx("bi"), hxD: hx("bd"), pie: pb + 0.5, zc: zt, centro: (FILAS - 1) / 2 + 2, medio, ante: Math.max(4.5, Math.floor(bb) - 1.5 - codo), version: 106 };
   })();
   MODELOS.set(clave, p);
   if (MODELOS.size > 12) MODELOS.delete(MODELOS.keys().next().value);
@@ -468,7 +468,7 @@ function piernas(M, cel, sop, H, f, cojin) {
 /** Hombro, codo y mano: lo que se dobla el brazo (de frente) para que la mano llegue a [al frente, abajo] (cuadritos,
  *  desde el hombro). */
 function alcanzar(M, adelante, abajo) {
-  const U = (M.codo ?? 27) - M.hombro, F = 4.5, d0 = Math.hypot(adelante, abajo), d = Math.max(Math.abs(U - F) + 0.1, Math.min(U + F - 0.05, d0));
+  const U = (M.codo ?? 27) - M.hombro, F = M.ante ?? 4.5, d0 = Math.hypot(adelante, abajo), d = Math.max(Math.abs(U - F) + 0.1, Math.min(U + F - 0.05, d0));
   const phi = Math.atan2(adelante, abajo), a = Math.acos(Math.max(-1, Math.min(1, (U * U + d * d - F * F) / (2 * U * d))));
   return { brazo: grados(phi - a), codo: 180 - grados(Math.acos(Math.max(-1, Math.min(1, (U * U + F * F - d * d) / (2 * U * F))))) };
 }
