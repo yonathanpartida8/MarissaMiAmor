@@ -18,9 +18,9 @@
  * boquita), el tejido de la paja, los mechones, las tablitas de la falda y la bolsita del peto.
  */
 import fs from "node:fs";
-import zlib from "node:zlib";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { rad, suma, por, pto, unit, mx, mm, RX, RY, RZ, I3, ADEL, tr, eli, esf, tubo, rayos, hex2rgb, png } from "./pixel3d.mjs";
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const W = 64, H = 84, PX = 32, PY = 80, COLS = 16;
@@ -40,37 +40,6 @@ export const PAL = {
   centro: ["#7a5410", "#c08a1e", "#ffd34d", "#ffe78f", "#fff6cf"],
 };
 const CONTORNO = "#2e2226", INTERIOR = "#5b3b3a", OJO = "#2a1d2b", IRIS = "#5a3b2e", BLANCO = "#ffffff", BOCA = "#8a3040", LENGUA = "#e2607e", CHAPAS = "#ff9db0";
-
-/* ── Matemáticas ── */
-const rad = (d) => (d * Math.PI) / 180;
-const suma = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-const resta = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const por = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
-const pto = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const unit = (a) => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
-const mx = (M, v) => [M[0][0] * v[0] + M[0][1] * v[1] + M[0][2] * v[2], M[1][0] * v[0] + M[1][1] * v[1] + M[1][2] * v[2], M[2][0] * v[0] + M[2][1] * v[1] + M[2][2] * v[2]];
-const mm = (A, B) => A.map((f) => [0, 1, 2].map((j) => f[0] * B[0][j] + f[1] * B[1][j] + f[2] * B[2][j]));
-const RX = (a) => { const c = Math.cos(rad(a)), s = Math.sin(rad(a)); return [[1, 0, 0], [0, c, -s], [0, s, c]]; };
-const RY = (a) => { const c = Math.cos(rad(a)), s = Math.sin(rad(a)); return [[c, 0, s], [0, 1, 0], [-s, 0, c]]; };
-const RZ = (a) => { const c = Math.cos(rad(a)), s = Math.sin(rad(a)); return [[c, -s, 0], [s, c, 0], [0, 0, 1]]; };
-const I3 = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
-/** Adelante = hacia +z (hacia donde mira); un vector que apunta abajo, girado `a` grados hacia adelante. */
-const ADEL = (a) => RX(-a);
-function inversa(M) {
-  const [[a, b, c], [d, e, f], [g, h, i]] = M, A = e * i - f * h, B = -(d * i - f * g), C = d * h - e * g, det = a * A + b * B + c * C;
-  return [[A / det, -(b * i - c * h) / det, (b * f - c * e) / det], [B / det, (a * i - c * g) / det, -(a * f - c * d) / det], [C / det, -(a * h - b * g) / det, (a * e - b * d) / det]];
-}
-const tr = (M) => [[M[0][0], M[1][0], M[2][0]], [M[0][1], M[1][1], M[2][1]], [M[0][2], M[1][2], M[2][2]]];
-
-/* ── Los volúmenes ── */
-/** Un elipsoide: centro, rotación y radios (en el espacio de Lupita: x derecha, y arriba, z hacia donde mira). */
-const eli = (c, R, r, mat, g, extra = {}) => ({ c, A: mm(R, [[r[0], 0, 0], [0, r[1], 0], [0, 0, r[2]]]), mat, g, ...extra });
-const esf = (c, r, mat, g, extra) => eli(c, I3, [r, r, r], mat, g, extra);
-/** Un tubo redondeado de a a b (esferas en fila, del radio r0 al r1). */
-function tubo(a, b, r0, r1, mat, g, lista, extra) {
-  const n = Math.max(2, Math.ceil(Math.hypot(...resta(b, a)) / 0.9));
-  for (let i = 0; i <= n; i++) { const t = i / n; lista.push(esf(suma(a, por(resta(b, a), t)), r0 + (r1 - r0) * t, mat, g, extra)); }
-}
 
 /* ── LUPITA en una pose ──
    p: { y, agacha, inclina, cabeza: [gira, cabeceo, ladeo], bi/bd: [adelante, afuera, codo], pi/pd: [adelante, rodilla],
@@ -158,28 +127,12 @@ function armar(p) {
 
 /* ── Pintar un cuadro ── */
 const LUZ = unit([0.45, 0.58, 0.68]), UMBRAL = [0.38, 0.6, 0.84, 0.95], INCL = 11;
-const hex2rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 function pintar(p, yaw) {
-  const prims = armar(p), Rv = mm(RX(INCL), RY(yaw));
-  // A la vista: girado (hacia dónde ve) e inclinado (la cámara un poquito desde arriba). Ejes: X derecha, U arriba, D hacia ti.
-  for (const q of prims) {
-    q.cv = mx(Rv, q.c); q.Av = mm(Rv, q.A); q.B = inversa(q.Av); q.w = [q.B[0][2], q.B[1][2], q.B[2][2]];
-    q.ex = Math.hypot(...q.Av[0]); q.eu = Math.hypot(...q.Av[1]);
-    if (q.cara) q.Rcara = q.Av;
-  }
+  const prims = armar(p);
+  const rs = rayos(prims, yaw, { W, H, PX, PY, incl: INCL, normal: (q, ql) => (q.falda != null ? [ql[0], 0.12 + q.falda * 0.1, ql[2]] : ql) });
   const buf = new Array(W * H).fill(null);
   for (let row = 0; row < H; row++) for (let col = 0; col < W; col++) {
-    const X = col + 0.5 - PX, U = PY - (row + 0.5);
-    let mejor = null;
-    for (const q of prims) {
-      if (Math.abs(X - q.cv[0]) > q.ex || Math.abs(U - q.cv[1]) > q.eu) continue;
-      const d0 = [X - q.cv[0], U - q.cv[1], -q.cv[2]], q0 = mx(q.B, d0), a = pto(q.w, q.w), b = 2 * pto(q0, q.w), c = pto(q0, q0) - 1, disc = b * b - 4 * a * c;
-      if (disc < 0) continue;
-      const D = (-b + Math.sqrt(disc)) / (2 * a);
-      if (mejor && D <= mejor.D) continue;
-      const ql = suma(q0, por(q.w, D)), n = unit(mx(tr(q.B), q.falda != null ? [ql[0], 0.12 + q.falda * 0.1, ql[2]] : ql));
-      mejor = { D, q, ql, n };
-    }
+    const mejor = rs[row * W + col];
     if (!mejor) continue;
     const { q, ql, n } = mejor;
     let mat = q.mat;
@@ -298,17 +251,6 @@ const ANIM = {
   ] },
 };
 const DIRS = { S: 0, SE: 45, E: 90, NE: 135, N: 180, NW: 225, W: 270, SW: 315 };
-
-/* ── PNG (sin dependencias) ── */
-const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
-const crc = (b) => { let c = 0xffffffff; for (const x of b) c = CRC[(c ^ x) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
-function png(w, h, rgba) {
-  const fila = Buffer.alloc((w * 4 + 1) * h);
-  for (let y = 0; y < h; y++) { fila[y * (w * 4 + 1)] = 0; rgba.copy(fila, y * (w * 4 + 1) + 1, y * w * 4, (y + 1) * w * 4); }
-  const trozo = (tipo, datos) => { const l = Buffer.alloc(4); l.writeUInt32BE(datos.length); const td = Buffer.concat([Buffer.from(tipo), datos]); const c = Buffer.alloc(4); c.writeUInt32BE(crc(td)); return Buffer.concat([l, td, c]); };
-  const ih = Buffer.alloc(13); ih.writeUInt32BE(w, 0); ih.writeUInt32BE(h, 4); ih[8] = 8; ih[9] = 6; ih[10] = 0; ih[11] = 0; ih[12] = 0;
-  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), trozo("IHDR", ih), trozo("IDAT", zlib.deflateSync(fila, { level: 9 })), trozo("IEND", Buffer.alloc(0))]);
-}
 
 /* ── Armar el atlas ── */
 const cuadros = [], CLIPS = {};

@@ -2021,6 +2021,36 @@ se ven en la casita, girados y en el 3D), y cada una sirve para algo:
   cuarto; su vestido se puede pintar de seis colores (se recolorea el atlas). Su dibujo quieto sirve para el catálogo
   y el cuarto en 3D.
 
+### Fase 109: respaldo de los monitos originales, y el muñeco y la muñeca (otro estilo para tu monito)
+
+- **Respaldo** (`respaldo/monitos-originales/`): copia tal cual de `monito.js`, `cuerpo.js` y `monito3d.js` (los del
+  commit `b38ab75`), una imagen de cómo se ven (`originales.png`: ella, él y el neutral, de frente, de lado y de
+  espaldas) y su LÉEME con cómo regresar a ellos. El juego no usa esa carpeta: el monito de siempre sigue en
+  `components/casita/` como estilo «Clásico» y es el que sale si no eliges otro.
+- **El muñeco y la muñeca** (`assets/munecos/muneca.png` y `muneco.png`, 416 cuadros de 64 × 100 cada uno; cada pixel
+  mide lo mismo que uno del monito): tus monitos de siempre hechos como Lupita pero con más detalle. Ella con su cola
+  alta que se mece, sus dos moñitos rosas, el fleco de lado, pestañitas, el corazoncito en la blusa de tirantes, su
+  pantalón y sus tenis con suela y agujetas, y su pulserita; él con sus picos (cada uno un cono con su línea), el
+  fleco en picos que no le tapa los ojos, el pants con rayas blancas y su muñequera. Cabeza grande y cachetona de
+  muñequito, ojos con iris de tu color, pupila y dos brillitos, cejas del color de tu pelo, chapitas, la sombra que el
+  fleco hace en la frente, contorno del color de cada parte y líneas donde una parte pasa enfrente de otra.
+- **Sus animaciones** (8 direcciones las de moverse): quieto (respira y parpadea), camina, corre (con cuadros en el
+  aire y la cola volando), saluda, platica, recoge, come, limpia, y todos los gestos: baila, brinca, besito, beso
+  volado, corazón (con las manos sobre la cabeza), aplaude, ríe, guiña (con señal de paz), sorpresa, piensa, se
+  estira (y bosteza), tristecito, enojadito (brazos cruzados y pisotones), abrazo, chócalas, de la manita y selfie.
+- **Cómo usarlo**: Vestidor → **Estilo** → Clásico, Muñeca o Muñeco. Con muñeco sólo se escogen colores (piel, pelo,
+  ojitos, lo de arriba, lo de abajo, zapatitos): el atlas se pinta con TUS colores, tono por tono con las mismas rampas
+  del clásico (`munecos-paleta.js`). Tu peinado y tu ropa del clásico se quedan guardados. Tu amorcito lo ve igual
+  (el estilo va con tu ropa) y en el cuarto en 3D se ve según hacia dónde lo mira la cámara.
+- **Cómo funciona** (`components/casita/munecos.js`): no cambia nada de lo que hace tu monito; un controlador mira lo
+  que está haciendo (camina, corre, sus gestos, recoge, come, limpia, si tiene un globito) y hacia dónde va, y escoge
+  la animación y la dirección cuadro por cuadro. Sentado, acostado, en la tina o en el columpio sigue siendo el monito
+  de bulto con la misma ropa y peinado, pero con la **cabeza del muñeco** (de frente, de tres cuartos y de espaldas,
+  con carita dormida, feliz o comiendo). Lleva su sombrita en el piso, su reflejo y la luz del cuarto.
+- **Hecho por** `node herramientas/sprites-munecos.mjs` (escribe los dos atlas y `munecos-datos.js`; `--hoja ruta.png`
+  y `--tira ruta.png muneca:camina_S,muneco:corre_E` para revisarlos). El motor de pixel de bulto ahora es uno solo,
+  `herramientas/pixel3d.mjs`, también para Lupita (sus sprites salen idénticos).
+
 ## Cómo está hecho
 
 ```

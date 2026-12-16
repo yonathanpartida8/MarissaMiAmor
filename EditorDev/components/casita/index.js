@@ -47,6 +47,7 @@ import { CATALOGO, COSAS_MANO, RECETAS, colorDe } from "./catalogo/index.js";
 import { Gatitos } from "./gatito.js";
 import { Vecinas } from "./vecina.js";
 import { monitoSVG, ropaDe } from "./monito.js";
+import { Munecos, modeloBulto } from "./munecos.js";
 import { crearSonidos } from "./sonidos.js";
 import { ACCIONES, GESTOS, JUNTOS, rebote } from "./acciones.js";
 import { Sincro } from "./sincro.js";
@@ -159,6 +160,8 @@ export class Casita {
     this.gatitos = new Gatitos(this); this.gatitos.prender();
     // (Fase 108) Lupita, la vecina jardinera (si la pusieron en algún cuarto).
     this.vecinas = new Vecinas(this); this.vecinas.prender();
+    // (Fase 109) El muñeco y la muñeca (otro estilo para los monitos: Vestidor → Estilo).
+    this.munecos = new Munecos(this); this.munecos.prender();
     this.fisica = new Fisica(this);
     this._tReco = setInterval(() => { if (this.vivo && !document.hidden && this.vistaCuarto === "jardin") this.recolectar.pintar(); }, 30000);
     this.cielo = new CieloVivo(this);
@@ -1674,7 +1677,7 @@ export class Casita {
     n.style.left = proyectar(gx, SUELO).x.toFixed(1) + "px";
     return { quien, n, caja, cuerpo, reflejo, llevaN, globo, globos, nombreN, gx, y: SUELO, prof: SUELO, ropa: { ...ropa }, accion: "", mueble: "", lleva: "", mira: 1, orden: 0, t: 0, evAt: 0, dt: 0 };
   }
-  _vestirMono(m, ropa) { m.ropa = { ...m.ropa, ...ropa }; m.cuerpo.innerHTML = monitoSVG(m.ropa); if (m.lleva) this._ponerLleva(m, m.lleva); this._reflejar(m); if (m._3d) this._sentar3d(m, m._3d.r, m._3d.jx, true); }
+  _vestirMono(m, ropa) { m.ropa = { ...m.ropa, ...ropa }; if (!this.munecos?.vestir(m)) m.cuerpo.innerHTML = monitoSVG(m.ropa); if (m.lleva) this._ponerLleva(m, m.lleva); this._reflejar(m); if (m._3d) this._sentar3d(m, m._3d.r, m._3d.jx, true); }
   /** (Fase 97) El reflejo se pone al día (ropa nueva o lo que trae en la mano). */
   _reflejar(m) { if (m?.reflejo && m.cuerpo) m.reflejo.innerHTML = m.cuerpo.innerHTML; }
   /** 2.5D: más atrás (y chica) se ve un poquito más chiquito; adelante, normal. */
@@ -1919,7 +1922,7 @@ export class Casita {
     if (!l) return;
     try {
       const g = this._giro(r.d, r.o);
-      const [M, vg] = await Promise.all([modelo3d(m.ropa), vistaGirada(r.d, r.o.e, colorDe(r.d, r.o.e), g)]);
+      const [M, vg] = await Promise.all([modeloBulto(m.ropa), vistaGirada(r.d, r.o.e, colorDe(r.d, r.o.e), g)]);
       if (m._t3 !== tk || m.mueble !== clave || !this.objs.has(r.o.id) || !this.vivo) return;
       const v = vg && !vg.plano ? vg : null, cel = CEL3D * (m.alto || 1), L = lugar3d(M, r.d, l, jx, v, cel);
       // (Fase 103) Su postura (piernas cruzadas, recargado en el brazo…): se sienta normal y luego se acomoda así.

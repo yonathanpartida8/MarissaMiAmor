@@ -1,0 +1,696 @@
+/**
+ * EL MONITO DE BULTO (Fase 66): el mismo monito pixel de siempre, pero en 3D (cubitos), para sentarse, acostarse,
+ * bañarse o columpiarse en cualquier cosa y desde cualquier ángulo: si el sillón está de lado, se sienta de lado;
+ * si la cama está girada, se acuesta a lo largo de la cama girada.
+ *
+ *   · El modelo sale del dibujo de monito.js (con su ropa, su peinado y su carita): la cabeza cruza su vista de frente
+ *     con la de lado (un casco visual) y se pinta por fuera con la carita de frente, el perfil de lado y la nuca de
+ *     espaldas; el cuerpo, los brazos y las piernas son bloquecitos con su grosor. Un cuadrito del dibujo = un cubito.
+ *   · Tiene huesos (cadera, rodillas, hombros) y una pose los dobla: sentado (muslos al frente, canillas abajo),
+ *     acostado de ladito (todo el cuerpo sobre la cama, las rodillas tantito dobladas), en la tina (sentado con los
+ *     brazos en la orilla). Las transiciones (sentarse, pararse, acostarse) son cuadritos intermedios, como en pixel.
+ *   · Se dibuja con la misma proyección que los muebles girados (girar.js) y ADENTRO del mueble: con lo hondo de cada
+ *     pixel del mueble, lo que el mueble tiene más cerca (un descansabrazos, la orilla de la tina, la cobija) tapa al
+ *     monito pixel por pixel, y lo que está atrás (el respaldo) queda atrás. Nada se atraviesa ni flota: el asiento
+ *     y el colchón se miden del mueble.
+ */
+import { monitoSVG, ropaDe, PIELES } from "./monito.js";
+import { rasterizar, ELEV_GIRO as E } from "./girar.js";
+import { rampa } from "./cuerpo.js";
+
+const CW = 25, R0 = -6, FILAS = 47, CEL = 3.52;   // (un cuadrito del monito mide 3.52 en el mundo: 100 → 88)
+// (Fase 96) La cabeza va en la rejilla FINA (cuadritos de la mitad: con los ojitos, la boquita y el pelo detallados)
+// y el monito entero se pinta al doble de resolución (el contorno, delgadito como en la casita).
+const F = 2, CWF = CW * F, FILASF = FILAS * F;
+const MODELOS = new Map(), CUADROS = new Map();
+const OCULTO = ".ca-sombra,.ca-contacto,.ca-sienta,.ca-sienta-lado,.ca-mano-cosa,.ca-mano-larga,.ojo-f,.ojo-z,.ojo-c,.ojo-s,.ojo-g,.bo-a,.bo-o,.bo-b,.bo-t,.ca-cejas-e,.ca-cuchara";
+const CARAS = { normal: "", dormido: ".ojo-n{display:none!important}.ojo-z{display:inline!important}", feliz: ".ojo-n{display:none!important}.ojo-f{display:inline!important}.bo-n{display:none!important}.bo-a{display:inline!important}",
+  // (Fase 73) Comiendo: la boquita abierta (para morder y masticar).
+  come: ".bo-n{display:none!important}.bo-a{display:none!important}.bo-o{display:inline!important}" };
+const VISTAS = { frente: ".ca-lado-solo,.ca-atras-solo", lado: ".ca-frente-solo,.ca-atras-solo", atras: ".ca-lado-solo,.ca-frente-solo" };
+const PARTES = {
+  cabeza: "svg>:not(.ca-cabeza):not(.ca-pelo-tras)",
+  cuerpo: "svg>.ca-cabeza,svg>.ca-pelo-tras,svg>.ca-bi,svg>.ca-bd,svg>.ca-pi,svg>.ca-pd",
+  bi: "svg>:not(.ca-bi)", bd: "svg>:not(.ca-bd)", pi: "svg>:not(.ca-pi)", pd: "svg>:not(.ca-pd)",
+};
+const osc = (c, k = 0.42) => [c[0] * k, c[1] * k * 0.97, c[2] * k + (1 - k) * 40];
+const TONOS_CONTORNO = [0.42, 0.58, 0.36];
+// (Fase 107) La luz del monito dibujado (cuerpo.js): de arriba a la derecha y de frente (aquí, «de frente» es -z).
+const LUZ2 = (() => { const v = [0.52, -0.5, -0.69], m = Math.hypot(...v); return v.map((x) => x / m); })();
+const cerca = (a, b, t = 4) => Math.abs(a[0] - b[0]) <= t && Math.abs(a[1] - b[1]) <= t && Math.abs(a[2] - b[2]) <= t;
+
+/** Los cuadritos de una parte del monito (sin su contorno): [fila][columna] → [r, g, b] o null. */
+async function celdas(svg, vista, parte, cara = "normal", sinBorde = true, f = 1) {
+  const css = `${OCULTO}{display:none!important}${VISTAS[vista]}{display:none!important}${PARTES[parte]}{display:none!important}${CARAS[cara] || ""}`;
+  const s = svg.replace('viewBox="0 0 100 170"', 'viewBox="0 -32 100 202"').replace(/^(<svg[^>]*>)/, `$1<style>${css}</style>`);
+  const CW = 25 * f, FILAS = 47 * f, u = 4 / f;
+  const px = await rasterizar(s, 100, 202), col = new Array(FILAS * CW).fill(null);
+  for (let r = 0; r < FILAS; r++) for (let c = 0; c < CW; c++) {
+    const i = ((Math.floor(r * u + 10 + u / 2)) * 100 + Math.floor(c * u + u / 2)) * 4;
+    if (px[i + 3] > 128) col[r * CW + c] = [px[i], px[i + 1], px[i + 2]];
+  }
+  // Fuera el contorno (cada orilla es el color de junto, mucho más oscuro): se vuelve a poner al final, ya girado.
+  // (La cabeza se queda con el suyo: se dibuja tal cual, como en el dibujo de siempre.)
+  if (!sinBorde) return col;
+  const quita = [];
+  for (let r = 0; r < FILAS; r++) for (let c = 0; c < CW; c++) {
+    const k = r * CW + c, v = col[k];
+    if (!v) continue;
+    const vec = [[c + 1, r], [c - 1, r], [c, r + 1], [c, r - 1]].map(([cc, rr]) => (cc < 0 || rr < 0 || cc >= CW || rr >= FILAS ? null : col[rr * CW + cc]));
+    if (!vec.some((x) => !x)) continue;
+    // (Fase 98) El contorno ya no es de un solo tono (Fase 97: más clarito arriba/izquierda y más hondo abajo/derecha):
+    // si no se reconocía, los costados de brazos y piernas salían del color del contorno (como tubos oscuros).
+    if (vec.some((x) => x && TONOS_CONTORNO.some((t) => cerca(v, osc(x, t))))) quita.push(k);
+  }
+  for (const k of quita) col[k] = null;
+  return col;
+}
+
+/** (Fase 96) Los cuadritos FINOS de la cabeza (con su contorno): [fila][columna] en la rejilla del doble. */
+async function celdasFinas(svg, vista, cara = "normal") {
+  const css = `${OCULTO}{display:none!important}${VISTAS[vista]}{display:none!important}${PARTES.cabeza}{display:none!important}${CARAS[cara] || ""}`;
+  const s = svg.replace('viewBox="0 0 100 170"', 'viewBox="0 -32 100 202"').replace(/^(<svg[^>]*>)/, `$1<style>${css}</style>`);
+  const px = await rasterizar(s, 100, 202), col = new Array(FILASF * CWF).fill(null);
+  for (let r = 0; r < FILASF; r++) for (let c = 0; c < CWF; c++) {
+    const y = r * 2 + 11, x = c * 2 + 1;
+    if (y < 0 || y >= 202) continue;
+    const i = (y * 100 + x) * 4;
+    if (px[i + 3] > 128) col[r * CWF + c] = [px[i], px[i + 1], px[i + 2]];
+  }
+  return col;
+}
+
+/** El modelo de bulto de un monito con esa ropa (se hace una vez por ropa). */
+export function modelo(ropa) {
+  const clave = JSON.stringify(ropa || {});
+  if (MODELOS.has(clave)) return MODELOS.get(clave);
+  const p = (async () => {
+    // (Fase 105) El cuerpo, de la rejilla fina sin las rampas del dibujo (aquí la luz la pone el volumen de verdad).
+    const svgF = monitoSVG(ropa || {}), svgP = monitoSVG(ropa || {}, { plano: true }), R = { ...ropaDe(""), ...(ropa || {}) };
+    // (Fase 67) La cabeza ya no es de cubitos: son los dibujos pixel de la cabeza (de frente, de tres cuartos y de
+    // espaldas, con su carita y su peinado tal cual), y se escoge el que toca según hacia dónde ve el monito.
+    let [hF, hFz, hFf, hL, hLz, hLf, hA, cu, bi, bd, pi, pd, hFc, hLc] = await Promise.all([
+      celdasFinas(svgF, "frente", "normal"), celdasFinas(svgF, "frente", "dormido"), celdasFinas(svgF, "frente", "feliz"),
+      celdasFinas(svgF, "lado", "normal"), celdasFinas(svgF, "lado", "dormido"), celdasFinas(svgF, "lado", "feliz"),
+      celdasFinas(svgF, "atras", "normal"),
+      celdas(svgP, "frente", "cuerpo", "normal", true, F), celdas(svgP, "frente", "bi", "normal", true, F), celdas(svgP, "frente", "bd", "normal", true, F), celdas(svgP, "frente", "pi", "normal", true, F), celdas(svgP, "frente", "pd", "normal", true, F),
+      celdasFinas(svgF, "frente", "come"), celdasFinas(svgF, "lado", "come"),
+    ]);
+    const en = (L, c, r) => (c < 0 || r < 0 || c >= CW || r >= FILAS ? null : L[r * CW + c]);
+    const enF = (L, c, r) => (c < 0 || r < 0 || c >= CWF || r >= FILASF ? null : L[r * CWF + c]);
+    // De tres cuartos por detrás: la nuca de espaldas, con la orilla del cachete y la orejita del lado que se asoma.
+    const pielH = /^#[0-9a-f]{6}$/i.test(R.piel || "") ? R.piel : PIELES[2], pp = [1, 3, 5].map((i) => parseInt(pielH.slice(i, i + 2), 16));
+    const esPiel = (c) => !!c && Math.abs(c[0] - pp[0]) + Math.abs(c[1] - pp[1]) + Math.abs(c[2] - pp[2]) < 90;
+    const a34 = hA.slice();
+    for (let r = 12 * F; r <= 20 * F + 1; r++) {
+      for (let c = 16 * F; c <= 19 * F + 1; c++) { const f = enF(hF, c, r); if (f && (esPiel(f) || !enF(hA, c, r))) a34[r * CWF + c] = f; }
+      for (let c = 4 * F; c <= 7 * F + 1; c++) { const a = enF(hA, c, r); if (esPiel(a)) a34[r * CWF + c] = enF(hA, c + F, r) && !esPiel(enF(hA, c + F, r)) ? enF(hA, c + F, r) : enF(hA, c + 2 * F, r) || a; }
+    }
+    const cabezas = { frente: { normal: hF, dormido: hFz, feliz: hFf, come: hFc }, tres: { normal: hL, dormido: hLz, feliz: hLf, come: hLc }, espalda34: { normal: a34 }, espalda: { normal: hA } };
+    const vox = [];   // { x, y, z, s (lo que mide: medio cuadrito), h (hueso), c: [frente, atrás, izq, der, arriba, abajo] }
+    const zc = 5, zt = zc;
+    /* (Fase 105) EL CUERPO REDONDO: cada parte en la rejilla fina (cubitos de medio cuadrito) y, en cada renglón, su corte
+       es un óvalo (el ancho que tiene en el dibujo × su grosor): brazos y piernas son cilindros, el torso un óvalo con
+       hombros y cintura. Cada cubito toma el color de su pixel del dibujo (las rayas, el cierre, las agujetas siguen
+       ahí, también de lado). */
+    const S2 = 1 / F, WF = CW * F, HF = FILAS * F;
+    const enP = (L, c, r) => (c < 0 || r < 0 || c >= WF || r >= HF ? null : L[r * WF + c]);
+    const bloque = (L, h, z0, z1, extra = null) => {
+      const zf0 = z0 * F, zf1 = z1 * F + F - 1, czf = (zf0 + zf1 + 1) / 2, rzf = (zf1 - zf0 + 1) / 2;
+      // El tramo de cada renglón en cada columna (para saber qué hay junto, arriba y abajo).
+      const tramo = new Array(HF);
+      for (let r = 0; r < HF; r++) { const t = []; let a = -1; for (let c = 0; c <= WF; c++) { const hay = c < WF && enP(L, c, r); if (hay && a < 0) a = c; else if (!hay && a >= 0) { t.push([a, c - 1]); a = -1; } } tramo[r] = t; }
+      const dentro = (c, r, z) => {
+        if (r < 0 || r >= HF) return false;
+        if (extra && extra(c, r, z)) return true;
+        if (z < zf0 || z > zf1) return false;
+        const t = tramo[r].find(([a, b]) => c >= a && c <= b);
+        if (!t) return false;
+        const cx = (t[0] + t[1] + 1) / 2, rx = (t[1] - t[0] + 1) / 2;
+        if (rx <= 1.5) return Math.abs(z + 0.5 - czf) <= Math.max(1, rzf - 1) + 0.01;
+        return ((c + 0.5 - cx) / rx) ** 2 + ((z + 0.5 - czf) / rzf) ** 2 <= 1.08;
+      };
+      // (Fase 107) La mitad de lo ancho del renglón en esa columna (para la normal suave).
+      const medioEn = (c, r) => { if (r < 0 || r >= HF) return null; const t = tramo[r].find(([a, b]) => c >= a && c <= b); return t ? [(t[0] + t[1] + 1) / 2, (t[1] - t[0] + 1) / 2] : null; };
+      for (let r = 0; r < HF; r++) for (let c = 0; c < WF; c++) {
+        const v = enP(L, c, r);
+        if (!v) continue;
+        const at = v.map((q) => q * 0.9);
+        const m0 = medioEn(c, r), ma = medioEn(c, r - 2) || medioEn(c, r - 1), mb = medioEn(c, r + 2) || medioEn(c, r + 1);
+        for (let z = zf0 - 3; z <= zf1; z++) {
+          if (!dentro(c, r, z)) continue;
+          const ex = [!dentro(c, r, z - 1), !dentro(c, r, z + 1), !dentro(c - 1, r, z), !dentro(c + 1, r, z), !dentro(c, r - 1, z), !dentro(c, r + 1, z)];
+          if (!ex.some(Boolean)) continue;
+          const y = r * S2;
+          // (Fase 107) La normal SUAVE del cubito (como en el dibujo): de su óvalo (de lado a lado y de frente a atrás),
+          // de cómo se angosta o se ensancha la parte y de las puntas (arriba mira al techo, abajo al piso). Con ella
+          // se ilumina el cubito entero, así las caras en escalón no salen a rayas.
+          let nx = m0 ? (c + 0.5 - m0[0]) / Math.max(1, m0[1]) : 0, nz = (z + 0.5 - czf) / rzf, ny = m0 && ma && mb ? -(mb[1] - ma[1]) * 0.22 : 0;
+          if (ex[4]) ny -= 0.55; else if (ex[5]) ny += 0.45;
+          const nl = Math.hypot(nx, ny, nz) || 1;
+          vox.push({ x: c * S2, y, z: z * S2, s: S2, h: typeof h === "function" ? h(y) : h, c: [ex[0] && v, ex[1] && at, ex[2] && v, ex[3] && v, ex[4] && v, ex[5] && v], n: [nx / nl, ny / nl, nz / nl], b: v });
+        }
+      }
+    };
+    // (Fase 106) El brazo del dibujo cae un poquito hacia afuera (se ve la cintura): de bulto se endereza (cada renglón
+    // centrado bajo el hombro), así las poses lo mueven desde el hombro como siempre y no sale ancho como una tabla.
+    const enderezar = (L) => {
+      const n = new Array(L.length).fill(null), centro = (r) => { let a = -1, b = -1; for (let c = 0; c < WF; c++) if (L[r * WF + c]) { if (a < 0) a = c; b = c; } return a < 0 ? null : (a + b) / 2; };
+      let c0 = null;
+      for (let r = 0; r < HF; r++) { const cr = centro(r); if (cr == null) continue; if (c0 == null) { let s = 0, k = 0; for (let rr = r; rr < Math.min(HF, r + 8); rr++) { const x = centro(rr); if (x != null) { s += x; k++; } } c0 = s / k; } const d = Math.round(c0 - cr); for (let c = 0; c < WF; c++) { const v = L[r * WF + c]; if (v && c + d >= 0 && c + d < WF) n[r * WF + c + d] = v; } }
+      return n;
+    };
+    bi = enderezar(bi); bd = enderezar(bd);
+    const filasDe = (L) => { let a = HF, b = -1; for (let r = 0; r < HF; r++) for (let c = 0; c < WF; c++) if (L[r * WF + c]) { a = Math.min(a, r); b = Math.max(b, r); } return [a * S2, b * S2]; };
+    const [pa, pbF] = filasDe(pi.map((v, i) => v || pd[i])), pb = Math.floor(pbF), [ba, bb] = filasDe(bi.map((v, i) => v || bd[i]));
+    const cadera = pa - 0.5, rodilla = pa + Math.round((pb - pa) * 0.48) - 0.5, hombro = ba + 0.5;
+    // (Fase 98) El codo: a la mitad del brazo (de ahí para abajo es el antebrazo, que se dobla aparte).
+    // (Fase 106) El codo, donde está en el dibujo (el brazo es más largo: la mano llega más abajo).
+    const codoF = ba + 6, codo = codoF;
+    bloque(cu, "t", zt - 2, zt + 2);
+    bloque(bi, (y) => (y < codoF ? "bi" : "ai"), zt - 1, zt);
+    bloque(bd, (y) => (y < codoF ? "bd" : "ad"), zt - 1, zt);
+    // Las piernas: el zapato con su puntita al frente (más larga que la pierna, hacia los dedos).
+    const punta = (L) => (c, r, z) => z >= (zt - 1) * F - 3 && z < (zt - 1) * F && r * S2 >= pb - 1.5 && !!enP(L, c, r);
+    bloque(pi, (y) => (y < rodilla ? "mi" : "ci"), zt - 1, zt + 1, punta(pi));
+    bloque(pd, (y) => (y < rodilla ? "md" : "cd"), zt - 1, zt + 1, punta(pd));
+    const [cuello] = filasDe(cu);
+    // (Lo ancho del cuerpo desde el centro: acostado de ladito, eso queda para arriba y para abajo.)
+    let medio = 0; for (const v of vox) if (v.h !== "t" || v.y > cadera - 14) medio = Math.max(medio, Math.abs(v.x + v.s / 2 - 12.5));
+    const hx = (h) => { let y0 = 1e9, sx = 0, n = 0; for (const v of vox) if (v.h === h && v.y < y0) y0 = v.y; for (const v of vox) if (v.h === h && v.y <= y0 + 1) { sx += v.x + v.s / 2; n++; } return n ? sx / n : h === "bi" ? 6.5 : 18.5; };
+    // (Fase 107) Las rampas del dibujo (cinco tonos por color, las mismas de cuerpo.js): así el monito de bulto tiene
+    // exactamente la paleta y las sombras del monito dibujado (antes la piel se quemaba a casi blanco).
+    const RAMP = new Map(), hexDe = (c) => "#" + c.map((q) => Math.round(q).toString(16).padStart(2, "0")).join("");
+    for (const v of vox) {
+      if (!v.b) continue;
+      const k = v.b.join(",");
+      if (!RAMP.has(k)) { const piel = Math.abs(v.b[0] - pp[0]) + Math.abs(v.b[1] - pp[1]) + Math.abs(v.b[2] - pp[2]) < 24; RAMP.set(k, rampa(hexDe(v.b), piel ? "piel" : "tela").map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)))); }
+      v.r = RAMP.get(k);
+    }
+    return { vox, cabezas, cuello, cadera, rodilla, hombro, codo, hxI: hx("bi"), hxD: hx("bd"), pie: pb + 0.5, zc: zt, centro: (FILAS - 1) / 2 + 2, medio, ante: Math.max(4.5, Math.floor(bb) - 1.5 - codo), version: 107 };
+  })();
+  MODELOS.set(clave, p);
+  if (MODELOS.size > 12) MODELOS.delete(MODELOS.keys().next().value);
+  return p;
+}
+
+/* ── Las poses: cuánto se dobla cada hueso (grados) ── */
+/* (Fase 98) Con codo (`codo`: cuánto se dobla el antebrazo) y `junta` (los brazos hacia adentro, hacia el regazo):
+   sentado ya no queda tieso con los brazos colgando, sino con las manitas en las piernas; en la tina, recargado hacia
+   atrás y relajado; en el columpio, agarrado de las cuerdas; acostado, acurrucadito con las manos al pecho. */
+export const POSES = {
+  parado: { muslo: 0, rodilla: 0, brazo: 0, codo: 0, junta: 0, tronco: 0, rodar: 0 },
+  agachado: { muslo: 50, rodilla: 58, brazo: 16, codo: 30, junta: 5, tronco: -12, rodar: 0 },
+  sentado: { muslo: 88, rodilla: 86, brazo: 16, codo: 40, junta: 13, tronco: 5, rodar: 0 },
+  tina: { muslo: 84, rodilla: 6, brazo: 10, codo: 30, junta: 0, tronco: 22, rodar: 0 },
+  columpio: { muslo: 84, rodilla: 72, brazo: 30, codo: 116, junta: 0, tronco: 2, rodar: 0 },
+  medio: { muslo: 60, rodilla: 50, brazo: 20, codo: 40, junta: 6, tronco: 20, rodar: -45 },
+  acostado: { muslo: 30, rodilla: 46, brazo: 28, codo: 66, junta: 8, tronco: 0, rodar: -90 },
+};
+/* (Fase 103) Lo de cada lado aparte (si no viene, es igual que lo de los dos): la pierna derecha del dibujo (musloD,
+   rodillaD), cada brazo (brazoI/brazoD, codoI/codoD, juntaI/juntaD). Y huesos nuevos: `abre` (las rodillas hacia
+   afuera), `cruza` y `alzaD` (la pierna derecha encima de la otra), `ladeo` (el cuerpo hacia un lado, + = a la derecha
+   del dibujo). */
+const DE_LADO = { musloD: "muslo", rodillaD: "rodilla", brazoI: "brazo", codoI: "codo", juntaI: "junta", juntaD: "junta" };
+const valor = (p, k) => p[k] ?? (DE_LADO[k] ? p[DE_LADO[k]] ?? 0 : 0);
+const mezclaPose = (a, b, t) => Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map((k) => { const x = valor(a, k), y = valor(b, k); return [k, x + (y - x) * t]; }));
+export { mezclaPose };
+
+const rad = (g) => (g * Math.PI) / 180;
+/** Gira (y, z) alrededor de (jy, jz): positivo = de «abajo» hacia «al frente». */
+const doblar = (p, jy, jz, g) => { if (!g) return; const c = Math.cos(rad(g)), s = Math.sin(rad(g)), dy = p[1] - jy, dz = p[2] - jz; p[1] = jy + dy * c + dz * s; p[2] = jz - dy * s + dz * c; };
+
+/**
+ * Dibuja el monito en una pose, adentro de un mueble (o solo).
+ *   o.g: lo girado del mueble (grados) · o.yaw: hacia dónde ve el monito en el mueble (0 = al frente del mueble)
+ *   o.ancla: [x, y, z] del ancla en el mueble (en el mundo: x desde el centro del dibujo, y desde arriba, z desde la
+ *   mitad de lo hondo; z positivo = hacia atrás) · o.ancla3d: "cadera" o "centro" · o.cel: tamaño de un cuadrito
+ *   o.vg: la vista del mueble (girar.js) para que lo de enfrente lo tape · o.cara: "normal" o "dormido"
+ *   Devuelve { url, x, y, w, h }: dónde va la imagen en el cuadro de la vista del mueble (en el mundo).
+ */
+/** (Fase 73) Dónde está el hombro derecho (de lado a lado): el centro de lo de arriba de su brazo. */
+function hombroX(M) {
+  let y0 = 1e9, sx = 0, n = 0;
+  for (const v of M.vox) if (v.h === "bd" && v.y < y0) y0 = v.y;
+  for (const v of M.vox) if (v.h === "bd" && v.y <= y0 + 1) { sx += v.x; n++; }
+  return n ? sx / n + 0.5 : 8;
+}
+/** (Fase 98) La mitad de lo ancho de la cabeza (en cuadritos del monito). */
+function mitadCabeza(M) {
+  if (M._mitadCab != null) return M._mitadCab;
+  const L = M.cabezas.frente.normal;
+  let a = 1e9, b = -1;
+  for (let r = 0; r < FILASF; r++) for (let c = 0; c < CWF; c++) if (L[r * CWF + c]) { if (c < a) a = c; if (c > b) b = c; }
+  return (M._mitadCab = b < 0 ? M.medio : (b - a + 1) / 2 / F);
+}
+export function pintar(M, pose, o) {
+  const clave = [o.clave, Object.keys(pose).sort().map((k) => k + (+pose[k] || 0).toFixed(1)).join(","), o.g, o.yaw, o.ancla.map((v) => v.toFixed(1)).join(","), o.ancla3d, o.cel.toFixed(2), o.cara, o.vg?.g ?? "-", o.vg ? o.vg.OW + "x" + o.vg.OH : "", o.sombra ? 1 : 0].join("|");
+  if (CUADROS.has(clave)) { const r = CUADROS.get(clave); if (!r.url && !o.sinUrl) r.url = r.cv.toDataURL(); return r; }
+  const cel = o.cel, co = Math.cos(rad(o.g)), si = Math.sin(rad(o.g)), cy = Math.cos(rad(o.yaw || 0)), sy = Math.sin(rad(o.yaw || 0));
+  const ax = 12, ay = o.ancla3d === "centro" ? M.centro : M.cadera, az = M.zc;
+  const hy = M.cadera, hz = M.zc, ky = M.rodilla, sh = M.hombro;
+  const xr = (p, h) => {
+    // Los huesos (en cuadritos del monito): rodilla, cadera, hombro; luego el cuerpo se inclina sobre la cadera.
+    const pierna = h[0] === "m" || h[0] === "c", pD = pierna && h[1] === "d";
+    if (h === "ci" || h === "cd") doblar(p, ky, hz, -(pD ? pose.rodillaD ?? pose.rodilla : pose.rodilla));
+    // (Fase 80) Caminando: cada pierna va a su lado (una adelante y otra atrás) y los brazos al revés de las piernas.
+    const z = pose.zancada || 0;
+    if (pierna) {
+      doblar(p, hy, hz, (pD ? pose.musloD ?? pose.muslo : pose.muslo) + (h[1] === "i" ? z : -z));
+      // (Fase 103) Las rodillas hacia afuera (abre) o la derecha cruzada encima de la otra (cruza + alzaD): la pierna
+      // gira sobre su cadera, de lado a lado.
+      const a = (pD ? 1 : -1) * (pose.abre || 0) - (pD ? pose.cruza || 0 : 0);
+      if (a) { const cx = pD ? 14.5 : 10.5, c = Math.cos(rad(a)), s2 = Math.sin(rad(a)), dx = p[0] - cx, dz = p[2] - hz; p[0] = cx + dx * c - dz * s2; p[2] = hz + dx * s2 + dz * c; }
+      if (pD && pose.alzaD) p[1] -= pose.alzaD;
+    }
+    const izq = h === "bi" || h === "ai", der = h === "bd" || h === "ad";
+    // (Fase 98) Primero el codo (el antebrazo se dobla hacia el frente). El derecho, mientras come (cuando lo lleva a la
+    // boca de lado), va derechito como antes; si no, con el mismo codo.
+    if (h === "ai") doblar(p, M.codo ?? sh, hz, pose.codoI ?? pose.codo ?? 0);
+    if (h === "ad") doblar(p, M.codo ?? sh, hz, pose.codoD ?? (pose.brazoDz ? 0 : pose.codo || 0));
+    // (Fase 73) El brazo derecho se puede mover aparte (para comer: baja al plato y sube a la boca).
+    if (izq) doblar(p, sh, hz, (pose.brazoI ?? pose.brazo) - z * 0.7);
+    if (der) {
+      doblar(p, sh, hz, (pose.brazoD ?? pose.brazo) + z * 0.7);
+      // (Fase 73) …y girar de lado (hacia la cara): así de frente se ve que la mano sube a la boca.
+      if (pose.brazoDz) {
+        const hx = M._hx ?? (M._hx = hombroX(M)), a = rad(pose.brazoDz * (hx < 12.5 ? -1 : 1)), c = Math.cos(a), s = Math.sin(a), dx = p[0] - hx, dy = p[1] - sh;
+        p[0] = hx + dx * c - dy * s; p[1] = sh + dx * s + dy * c;
+      }
+    }
+    // (Fase 98) Los brazos hacia adentro (hacia el regazo), cada uno desde su hombro.
+    const jn = izq ? pose.juntaI ?? pose.junta : pose.juntaD ?? pose.junta;
+    if ((izq || der) && jn && !(der && pose.brazoDz)) {
+      const hx = izq ? M.hxI ?? 6.5 : M.hxD ?? 18.5, a = rad(jn * (izq ? -1 : 1)), c = Math.cos(a), s = Math.sin(a), dx = p[0] - hx, dy = p[1] - sh;
+      p[0] = hx + dx * c - dy * s; p[1] = sh + dx * s + dy * c;
+    }
+    if (h === "t" || izq || der) doblar(p, hy, hz, pose.tronco);
+    // (Fase 103) Ladearse (recargarse en un descansabrazos): el cuerpo, los brazos y la cabeza, sobre la cadera.
+    if (pose.ladeo && (h === "t" || izq || der)) { const c = Math.cos(rad(pose.ladeo)), s2 = Math.sin(rad(pose.ladeo)), dx = p[0] - 12.5, dy = p[1] - hy; p[0] = 12.5 + dx * c - dy * s2; p[1] = hy + dx * s2 + dy * c; }
+    // Acostarse de ladito: rueda sobre su centro (la cabeza hacia la izquierda con -90).
+    if (pose.rodar) { const c = Math.cos(rad(pose.rodar)), s = Math.sin(rad(pose.rodar)), dx = p[0] - 12, dy = p[1] - M.centro; p[0] = 12 + dx * c - dy * s; p[1] = M.centro + dx * s + dy * c; }
+  };
+  // Del monito al mueble (mundo) y a la pantalla (la misma proyección de girar.js).
+  const local = (p) => {
+    const x = (p[0] - ax) * cel, y = (p[1] - ay) * cel, z = (p[2] - az) * cel;
+    return [x * cy - z * sy + o.ancla[0], y + o.ancla[1], x * sy + z * cy + o.ancla[2]];
+  };
+  const proyectar = (x, y, z) => { const X = x * co - z * si, Z = x * si + z * co; return [X, y - Z * E, Z]; };
+  const alMundo = (p) => { const [x, y, z] = local(p); return proyectar(x, y, z); };
+  // Las caras de cada cubito: normal y dos ejes sobre la cara.
+  const CARA = [[[0, 0, -1], [1, 0, 0], [0, 1, 0]], [[0, 0, 1], [1, 0, 0], [0, 1, 0]], [[-1, 0, 0], [0, 0, 1], [0, 1, 0]], [[1, 0, 0], [0, 0, 1], [0, 1, 0]], [[0, -1, 0], [1, 0, 0], [0, 0, 1]], [[0, 1, 0], [1, 0, 0], [0, 0, 1]]];
+  const L = [0.42, -0.78, -0.46], pts = [], cp = cel / F;
+  // (Fase 96) Al doble de resolución: 3 × 3 muestras por cara (así ninguna cara inclinada deja huequitos).
+  const MUESTRAS = [], MUESTRAS2 = [];
+  for (const a of [1 / 6, 0.5, 5 / 6]) for (const b of [1 / 6, 0.5, 5 / 6]) MUESTRAS.push([a, b]);
+  // (Fase 105) Los cubitos de medio cuadrito: con 2 × 2 muestras basta.
+  for (const a of [0.25, 0.75]) for (const b of [0.25, 0.75]) MUESTRAS2.push([a, b]);
+  let X0 = 1e9, Y0 = 1e9, X1 = -1e9, Y1 = -1e9;
+  // (Fase 103) La sombrita de contacto: donde la cadera, los muslos o los pies tocan (o casi) el cojín o el piso, ese
+  // pedacito del mueble se oscurece tantito (así se ve que se apoya, no que flota encima).
+  const sombras = [], sop = o.sombra && o.sop;
+  if (sop) for (const v of M.vox) {
+    if (!(v.h === "t" ? v.y >= M.cadera - 2 : v.h[0] === "m" || v.h[0] === "c")) continue;
+    const sv = v.s || 1, c = [v.x + sv / 2, v.y + sv / 2, v.z + sv / 2]; xr(c, v.h);
+    const [x, y, z] = local(c), s0 = sop(x, z), gap = s0 - y;
+    if (gap > 1.4 * cel || gap < -0.9 * cel) continue;
+    const [X, Y, Z] = proyectar(x, s0, z);
+    sombras.push(X, Y, Z, Math.min(1, 1 - Math.max(0, gap) / (1.4 * cel)));
+    if (X - cel < X0) X0 = X - cel; if (X + cel > X1) X1 = X + cel; if (Y - cel < Y0) Y0 = Y - cel; if (Y + cel > Y1) Y1 = Y + cel;
+  }
+  for (const v of M.vox) {
+    const cols = v.c, sv = v.s || 1, MU = sv < 1 ? MUESTRAS2 : MUESTRAS;
+    // (Fase 107) La luz del dibujo: la normal suave del cubito, ya girada con la pose, contra la luz de arriba a la
+    // derecha de la pantalla (la misma del monito dibujado), y su tono de la rampa.
+    let suave = null;
+    if (v.n && v.r) {
+      const a0 = [v.x + sv / 2, v.y + sv / 2, v.z + sv / 2], a1 = [a0[0] + v.n[0], a0[1] + v.n[1], a0[2] + v.n[2]];
+      xr(a0, v.h); xr(a1, v.h);
+      const u0 = alMundo(a0), u1 = alMundo(a1), nx = u1[0] - u0[0], ny = u1[1] - u0[1] + (u1[2] - u0[2]) * E, nz = u1[2] - u0[2], nl = Math.hypot(nx, ny, nz) || 1;
+      const I = ((nx * LUZ2[0] + ny * LUZ2[1] + nz * LUZ2[2]) / nl + 0.6) / 1.6;
+      suave = v.r[I < 0.4 ? 0 : I < 0.61 ? 1 : I < 0.85 ? 2 : I < 0.95 ? 3 : 4];
+    }
+    for (let f = 0; f < 6; f++) {
+      const col = cols[f];
+      if (!col) continue;
+      const [n, t1, t2] = CARA[f];
+      // La normal ya girada (para saber si se ve y su luz).
+      const c0b = [v.x + sv / 2, v.y + sv / 2, v.z + sv / 2], c0 = [...c0b], c1 = [c0[0] + n[0], c0[1] + n[1], c0[2] + n[2]];
+      xr(c0, v.h); xr(c1, v.h);
+      const w0 = alMundo(c0), w1 = alMundo(c1), nx = w1[0] - w0[0], ny = w1[1] - w0[1] + (w1[2] - w0[2]) * E, nz = w1[2] - w0[2], nl = Math.hypot(nx, ny, nz) || 1;
+      if (-E * ny - nz <= 0.02 * nl) continue;
+      const luz = Math.max(0, (nx * L[0] + ny * L[1] + nz * L[2]) / nl), k = Math.max(0.7, Math.min(1.14, 1 + 0.62 * (luz - 0.46)));
+      // (Fase 105) La sombra con color: hacia el morado frío; la luz, hacia lo cálido (no sólo más oscuro o más claro).
+      // (Fase 107) Si el cubito trae su luz suave (con la rampa del dibujo), ésa manda.
+      const cr = suave ? suave[0] : k < 1 ? col[0] * k + (1 - k) * 34 : col[0] * k + (k - 1) * 40, cg = suave ? suave[1] : k < 1 ? col[1] * k + (1 - k) * 10 : col[1] * k + (k - 1) * 24, cb = suave ? suave[2] : k < 1 ? col[2] * k + (1 - k) * 70 : col[2] * k;
+      for (const [a, b] of MU) {
+        const p = [0, 1, 2].map((q) => c0b[q] + n[q] * sv * 0.5 + (a - 0.5) * t1[q] * sv + (b - 0.5) * t2[q] * sv);
+        xr(p, v.h);
+        const [X, Y, Z] = alMundo(p);
+        pts.push(X, Y, Z, cr, cg, cb);
+        if (X < X0) X0 = X; if (X > X1) X1 = X; if (Y < Y0) Y0 = Y; if (Y > Y1) Y1 = Y;
+      }
+    }
+  }
+  // (Fase 67) La cabeza: el dibujo pixel que toca según hacia dónde ve (8 direcciones, las de la izquierda en espejo),
+  // con su carita (normal, ojitos cerrados o feliz), pegada al cuello y girada si está acostado.
+  const phi = ((((o.g || 0) + (o.yaw || 0)) % 360) + 360) % 360;
+  const [vista, espejo] = phi <= 22.5 || phi > 337.5 ? ["frente", false] : phi <= 112.5 ? ["tres", false] : phi <= 157.5 ? ["espalda34", false] : phi <= 202.5 ? ["espalda", false] : phi <= 247.5 ? ["espalda34", true] : ["tres", true];
+  const caras = M.cabezas[vista], cab = caras[o.cara] || caras.normal;
+  const n0 = [12.5, M.cuello, M.zc + 0.5]; xr(n0, "t");
+  const [Xn, Yn1, Zn] = alMundo(n0), rr = (Math.round((pose.rodar || 0) / 90) * 90 * Math.PI) / 180, rc = Math.round(Math.cos(rr)), rs = Math.round(Math.sin(rr));
+  // (Fase 98) Acostado de ladito, la cabeza (más ancha que el cuerpo) descansa SOBRE la almohada: su orilla de abajo va
+  // con la del cuerpo. Antes quedaba centrada y la mitad se hundía en la almohada (sólo se veía el pelo).
+  const alza = rs ? Math.max(0, mitadCabeza(M) - M.medio) * cel : 0;
+  const Yn0 = Yn1 - alza, Yn = Yn0 + (pose.cabezaY || 0) * cel;
+  const celdasCab = [];
+  for (let r = 0; r < FILASF; r++) for (let c = 0; c < CWF; c++) {
+    const col = cab[r * CWF + c];
+    if (!col) continue;
+    const dc = (espejo ? -1 : 1) * ((c + 0.5) / F - 12.5), dr = (r + 0.5) / F - M.cuello, X = Xn + (dc * rc - dr * rs) * cel, Y = Yn + (dc * rs + dr * rc) * cel;
+    celdasCab.push(X, Y, col);
+    if (X - cel < X0) X0 = X - cel; if (X + cel > X1) X1 = X + cel; if (Y - cel < Y0) Y0 = Y - cel; if (Y + cel > Y1) Y1 = Y + cel;
+  }
+  // La imagen, en cuadritos finos (la mitad de un cuadrito del monito).
+  const OX = Math.floor(X0 / cel) * cel - cel, OY = Math.floor(Y0 / cel) * cel - cel, W = Math.ceil((X1 - OX) / cp) + 2, H = Math.ceil((Y1 - OY) / cp) + 2;
+  const zb = new Float32Array(W * H).fill(1e9), out = new Uint8ClampedArray(W * H * 4), vg = o.vg;
+  // ¿Lo tapa el mueble aquí? (lo hondo del mueble en ese punto, en el mundo)
+  const tapa = (X, Y, Z) => {
+    if (!vg?.zb) return false;
+    const i = Math.floor(X / 4 - vg.x0) + 1, j = Math.floor(Y / 4 - vg.y0) + 1;
+    if (i < 0 || j < 0 || i >= vg.OW || j >= vg.OH) return false;
+    const zm = vg.zb[j * vg.OW + i];
+    return zm < 1e8 && zm * 4 < Z - 2.5;
+  };
+  for (let q = 0; q < pts.length; q += 6) {
+    const X = pts[q], Y = pts[q + 1], Z = pts[q + 2], i = Math.floor((X - OX) / cp), j = Math.floor((Y - OY) / cp), k = j * W + i;
+    if (i < 0 || j < 0 || i >= W || j >= H || Z >= zb[k]) continue;
+    zb[k] = Z;
+    if (tapa(X, Y, Z)) { out[k * 4 + 3] = 1; continue; }   // (tapado: no se pinta, pero ya no se ve lo de atrás)
+    out[k * 4] = pts[q + 3]; out[k * 4 + 1] = pts[q + 4]; out[k * 4 + 2] = pts[q + 5]; out[k * 4 + 3] = 255;
+  }
+  for (let k = 0; k < W * H; k++) if (out[k * 4 + 3] === 1) out[k * 4 + 3] = 0;
+  // Huequitos de un cuadrito (por lo doblado): se rellenan con el de junto.
+  for (let j = 1; j < H - 1; j++) for (let i = 1; i < W - 1; i++) {
+    const k = j * W + i;
+    if (out[k * 4 + 3] || zb[k] < 1e8) continue;
+    const vec = [k - 1, k + 1, k - W, k + W].filter((q) => out[q * 4 + 3] === 255);
+    if (vec.length >= 3) { const q = vec[0]; out[k * 4] = out[q * 4]; out[k * 4 + 1] = out[q * 4 + 1]; out[k * 4 + 2] = out[q * 4 + 2]; out[k * 4 + 3] = 255; zb[k] = zb[q]; }
+  }
+  // (Fase 107) Sin pixeles sueltos (como en el dibujo): el que no se parece a ninguno de sus cuatro vecinos y tres de
+  // ellos son iguales, toma ese color.
+  {
+    const igual = (a, b) => out[a * 4] === out[b * 4] && out[a * 4 + 1] === out[b * 4 + 1] && out[a * 4 + 2] === out[b * 4 + 2];
+    const cambia = [];
+    for (let j = 1; j < H - 1; j++) for (let i = 1; i < W - 1; i++) {
+      const k = j * W + i;
+      if (out[k * 4 + 3] !== 255) continue;
+      const vec = [k - 1, k + 1, k - W, k + W];
+      if (vec.some((q) => out[q * 4 + 3] !== 255) || vec.some((q) => igual(q, k))) continue;
+      for (const q of vec) if (vec.filter((x) => igual(x, q)).length >= 3) { cambia.push([k, q]); break; }
+    }
+    for (const [k, q] of cambia) { out[k * 4] = out[q * 4]; out[k * 4 + 1] = out[q * 4 + 1]; out[k * 4 + 2] = out[q * 4 + 2]; }
+  }
+  // El contorno oscuro de siempre (del color de junto), donde no lo tape el mueble.
+  const borde = [];
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const k = j * W + i;
+    if (out[k * 4 + 3]) continue;
+    const vec = [[i + 1, j], [i, j + 1], [i - 1, j], [i, j - 1]].find(([a, b]) => a >= 0 && b >= 0 && a < W && b < H && out[(b * W + a) * 4 + 3] === 255);
+    if (!vec) continue;
+    const q = vec[1] * W + vec[0];
+    if (tapa(OX + (i + 0.5) * cp, OY + (j + 0.5) * cp, zb[q])) continue;
+    // (Fase 98) Con luz, como el monito de siempre: la orilla de arriba/izquierda más clarita, la de abajo/derecha más honda.
+    borde.push([k, osc([out[q * 4], out[q * 4 + 1], out[q * 4 + 2]], vec[0] > i || vec[1] > j ? 0.56 : 0.37)]);
+  }
+  for (const [k, c] of borde) { out[k * 4] = c[0]; out[k * 4 + 1] = c[1]; out[k * 4 + 2] = c[2]; out[k * 4 + 3] = 255; }
+  if (sombras.length) {
+    const fuerza = new Float32Array(W * H), R = 3.4;
+    for (let q = 0; q < sombras.length; q += 4) {
+      const X = sombras[q], Y = sombras[q + 1], Z = sombras[q + 2], f = sombras[q + 3];
+      if (tapa(X, Y, Z)) continue;
+      const ci = (X - OX) / cp, cj = (Y - OY) / cp;
+      for (let j = Math.floor(cj - R); j <= cj + R; j++) for (let i = Math.floor(ci - R * 1.5); i <= ci + R * 1.5; i++) {
+        if (i < 0 || j < 0 || i >= W || j >= H) continue;
+        const dd = Math.hypot((i + 0.5 - ci) / 1.5, j + 0.5 - cj) / R;
+        if (dd < 1 && f * (1 - dd * dd) > fuerza[j * W + i] && !tapa(OX + (i + 0.5) * cp, OY + (j + 0.5) * cp, Z)) fuerza[j * W + i] = f * (1 - dd * dd);
+      }
+    }
+    for (let k = 0; k < W * H; k++) if (!out[k * 4 + 3] && fuerza[k] > 0.05) { out[k * 4] = 52; out[k * 4 + 1] = 26; out[k * 4 + 2] = 58; out[k * 4 + 3] = Math.round(96 * Math.min(1, fuerza[k] * 1.3)); }
+  }
+  // La cabeza encima del cuerpo (con su propio contorno), y el mueble la tapa donde tiene algo más cerca.
+  for (let q = 0; q < celdasCab.length; q += 3) {
+    const X = celdasCab[q], Y = celdasCab[q + 1], col = celdasCab[q + 2], i = Math.floor((X - OX) / cp), j = Math.floor((Y - OY) / cp), k = j * W + i;
+    if (i < 0 || j < 0 || i >= W || j >= H || tapa(X, Y, Zn)) continue;
+    out[k * 4] = col[0]; out[k * 4 + 1] = col[1]; out[k * 4 + 2] = col[2]; out[k * 4 + 3] = 255; zb[k] = Zn - 2 * cel;
+  }
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  cv.getContext("2d").putImageData(new ImageData(out, W, H), 0, 0);
+  // (Fase 80) También el lienzo (el cuarto en 3D lo pinta directo, sin esperar a que se lea la imagen).
+  const r = { url: o.sinUrl ? "" : cv.toDataURL(), cv, x: OX, y: OY, w: W * cp, h: H * cp };
+  // (Fase 107) Los de en medio de una animación (efímeros) no se guardan: casi nunca se repiten.
+  if (!o.efimero) { CUADROS.set(clave, r); if (CUADROS.size > 420) CUADROS.delete(CUADROS.keys().next().value); }
+  return r;
+}
+
+/**
+ * Dónde se pone el monito en un mueble (en el mundo del mueble), según la pose de su lugar.
+ *   Sentado: la cadera sobre el asiento (medido: lo más alto de esa columna), la espalda pegadita al respaldo si
+ *   hay. Acostado: a lo largo, la cabeza del lado de la cabecera (el lado más alto), el cuerpo sobre el colchón.
+ *   Devuelve { ancla, ancla3d, yaw, pose, frente (para pararse) }.
+ */
+/* ═══ (Fase 103) SENTARSE DE VERDAD: medir el mueble y acomodar el cuerpo para que se apoye ═══
+   Del volumen del mueble (girar.js: lo alto de cada columna y hondura) sale lo que hay debajo de cada punto: el cojín,
+   los brazos, el respaldo o el piso. Con eso la cadera descansa en el cojín y la espalda en el respaldo, y las piernas
+   se buscan (muslo y rodilla, grado por grado) para que nada se meta en el mueble y los pies queden en algo: en el
+   piso, en el cojín (en un sofá hondo, con las rodillas arriba, como en la foto de referencia) o, si de plano no
+   alcanzan (el monito es chiquito), colgando con la rodilla en la orilla. Las manos van a las rodillas, a la panza o
+   al descansabrazos, también calculadas (hombro, codo y mano). */
+export const POSTURAS = {
+  normal: "Sentarme normal", abiertas: "Abrir las piernas", cruzadas: "Cruzar la pierna", estiradas: "Estirar las piernas",
+  brazo: "Recargarme en el brazo", atras: "Echarme para atrás", adelante: "Inclinarme", lado: "Sentarme de lado", acostado: "Acostarme aquí",
+};
+const grados = (r) => (r * 180) / Math.PI;
+/** Lo que hay debajo de cada punto del mueble (x desde el centro de su dibujo, z desde la mitad de lo hondo, + hacia
+ *  atrás): lo alto (y desde arriba del dibujo) de lo más alto en esa columna y hondura, o el piso si ahí no hay nada. */
+export function soporteDe(d, vg) {
+  if (!vg?.tope) return null;
+  const PX = 4, W = vg.W, D = vg.D, cz = vg.cz, piso = vg.H * PX;
+  const f = (x, z) => { const u = Math.floor((d.w / 2 + x) / PX), k = Math.floor(cz + z / PX); if (u < 0 || u >= W || k < 0 || k >= D) return piso; const t = vg.tope[u * D + k]; return t < 0 ? piso : t * PX; };
+  f.piso = piso;
+  return f;
+}
+/** Las piernas que se apoyan: desde la cadera H {x, y, z} viendo hacia f [x, z], el muslo y la rodilla con que nada se
+ *  mete en el mueble y los pies quedan en algo (`cojin`: también pueden subir al cojín). */
+function piernas(M, cel, sop, H, f, cojin) {
+  const A = M.rodilla - M.cadera, B = M.pie - M.rodilla + 0.5;
+  const Y = (s) => (sop(H.x + f[0] * s * cel, H.z + f[1] * s * cel) - H.y) / cel;
+  let mejor = null;
+  for (let m = 40; m <= 160; m += 5) for (let k = 0; k <= 160; k += 5) {
+    const sh = m - k;
+    if (sh < -35 || sh > 75) continue;
+    const sm = Math.sin(rad(m)), cm = Math.cos(rad(m)), ss = Math.sin(rad(sh)), cs = Math.cos(rad(sh));
+    const kx = A * sm, ky = A * cm, px = kx + B * ss, py = ky + B * cs;
+    // Que nada se meta: lo de abajo del muslo, lo de atrás de la canilla, la suela y la puntita del zapato.
+    let mal = 0;
+    const toca = (s, y) => { const g = y - Y(s); if (g > 0.55) mal += g - 0.55; };
+    for (const t of [0.45, 0.8, 1]) toca(kx * t - 1.8 * cm, ky * t + 1.8 * sm);
+    for (const t of [0.5, 0.85]) toca(kx + B * ss * t - 1.3 * cs, ky + B * cs * t + 1.3 * ss);
+    toca(px, py); toca(px + 2 * cs, py - 2 * ss);
+    if (mal > 0.4) continue;
+    const yp = Y(px), gap = yp - py, apoya = gap < 1 && gap > -0.7;
+    const enCojin = apoya && sop(H.x + f[0] * px * cel, H.z + f[1] * px * cel) < sop.piso - 2;
+    if (enCojin && !cojin) continue;
+    let c = apoya ? 0 : 5 + Math.min(gap, 30) * 0.05;
+    // El muslo descansa en el cojín (si hay cojín debajo de la rodilla).
+    const yk = Y(kx);
+    if (yk < 4) c += Math.abs(ky + 1.8 * sm - yk) * (enCojin ? 0.08 : 0.5);
+    c += Math.abs(m - 90) * 0.012 + Math.max(0, k - 125) * 0.05 + Math.max(0, -sh - 15) * 0.03 + Math.max(0, sh - 25) * 0.04;
+    if (!apoya) c += Math.abs(sh - 6) * 0.03;
+    if (!mejor || c < mejor.c) mejor = { c, m, k, apoya, enCojin };
+  }
+  return mejor;
+}
+/** Hombro, codo y mano: lo que se dobla el brazo (de frente) para que la mano llegue a [al frente, abajo] (cuadritos,
+ *  desde el hombro). */
+function alcanzar(M, adelante, abajo) {
+  const U = (M.codo ?? 27) - M.hombro, F = M.ante ?? 4.5, d0 = Math.hypot(adelante, abajo), d = Math.max(Math.abs(U - F) + 0.1, Math.min(U + F - 0.05, d0));
+  const phi = Math.atan2(adelante, abajo), a = Math.acos(Math.max(-1, Math.min(1, (U * U + d * d - F * F) / (2 * U * d))));
+  return { brazo: grados(phi - a), codo: 180 - grados(Math.acos(Math.max(-1, Math.min(1, (U * U + F * F - d * d) / (2 * U * F))))) };
+}
+/** Un punto [al frente, abajo] desde la cadera, visto desde el tronco inclinado `tronco` grados: desde el hombro. */
+function desdeHombro(M, tronco, adelante, abajo) {
+  const p = [12, M.cadera + abajo, M.zc - adelante];
+  doblar(p, M.cadera, M.zc, -tronco);
+  return [-(p[2] - M.zc), p[1] - M.hombro];
+}
+
+export function lugarEn(M, d, l, jx, vg, cel, postura = "normal", libre = false) {
+  const PX = 4, Wc = vg ? vg.W : Math.ceil(d.w / PX), D = vg ? vg.D : 20, cz = vg ? vg.cz : (D - 1) / 2;
+  const topeEn = (u, z) => { if (!vg) return -1; u = Math.max(0, Math.min(Wc - 1, Math.round(u))); z = Math.max(0, Math.min(D - 1, Math.round(z))); return vg.tope[u * D + z]; };
+  const u0 = (d.w / 2 + (l.dx || 0)) / PX;
+  // (En el dibujo de siempre la cadera queda aquí: para lo que no se puede medir.)
+  const cadera2d = d.h + (l.dy || 0) - (188 - M.cadera * 4) * 0.88;
+  if (l.pose === "dormido") {
+    // La cabecera: el lado más alto del mueble a lo largo (si son iguales, la cabeza a la izquierda).
+    let izq = 0, der = 0;
+    for (let u = 0; u < Wc * 0.3; u++) { const t = topeEn(u, cz); if (t >= 0) izq = Math.max(izq, vg.H - t); }
+    for (let u = Math.floor(Wc * 0.7); u < Wc; u++) { const t = topeEn(u, cz); if (t >= 0) der = Math.max(der, vg.H - t); }
+    const cabeza = der > izq + 3 ? 1 : -1, largo = (FILAS - 6) * cel;
+    // A lo largo del colchón: el cuerpo empieza junto a la cabecera y queda en medio de lo largo que alcance.
+    // (Si son dos lugares, los dos a lo largo, uno más atrás y otro más adelante en lo hondo: como en una cama de dos.)
+    const dos = d.lugares?.length > 1;
+    let xc = dos ? 0 : l.dx || 0;
+    if (Math.abs(xc) + largo / 2 > d.w / 2 - 6) xc = Math.sign(xc || 1) * Math.max(0, d.w / 2 - 6 - largo / 2);
+    const dz = (dos ? (jx === 0 ? -0.22 : 0.22) : 0) * D * PX, zz = cz + dz / PX;
+    // El colchón: lo alto de lo que queda debajo del cuerpo, sin contar almohadas ni cabecera (lo más común de abajo).
+    const altos = [];
+    for (let x = xc - largo / 2; x <= xc + largo / 2; x += PX) { const t = topeEn((d.w / 2 + x) / PX, zz); if (t >= 0) altos.push(t); }
+    altos.sort((a, b) => a - b);
+    const colchon = altos.length ? altos[Math.floor(altos.length * 0.65)] * PX : d.h + (l.dy || 0) - 81;
+    // Acostado de ladito, lo que mide de grueso para arriba es lo ancho del cuerpo: se hunde tantito en el colchón.
+    // (Fase 78) La imagen del monito se sube media hondura del mueble al ponerla (index.js, para lo sentado): acostado
+    // eso lo dejaba flotando sobre el colchón; aquí se compensa, así queda de verdad sobre la sábana.
+    const subida = vg ? (D * PX * E) / 2 : 0;
+    return { ancla: [xc, colchon - (M.medio - 3.8) * cel + subida, dz], ancla3d: "centro", yaw: 0, pose: { ...POSES.acostado, rodar: cabeza < 0 ? -90 : 90 }, cabeza };
+  }
+  const yaw = l.mira ? (l.mira > 0 ? 90 : -90) : 0;
+  // (Fase 103) Sentado de verdad, apoyado (lo de antes queda para lo que no se puede medir).
+  const sop = !l.mira && l.pose === "sentado" ? soporteDe(d, vg) : null;
+  if (sop && l.suelo) { const r = enElPiso(M, d, l, vg, cel, sop); if (r) return r; }
+  else if (sop) { const r = sentarse(M, d, l, vg, cel, sop, postura, libre); if (r) return r; }
+  // (Fase 100) Sentado en el suelo, enfrente del mueble (el cojín de la entrada del tipi): no se mide su asiento.
+  if (l.suelo) return { ancla: [l.dx || 0, cadera2d, Math.min(0, -(D * PX) / 2 - 1.2 * cel)], ancla3d: "cadera", yaw, pose: POSES.sentado };
+  // En la tina: sentado con las piernas estiradas al frente (adentro del agua) y los brazos en la orilla.
+  // (A lo largo de la tina: el de la izquierda ve a la derecha y el de la derecha a la izquierda, frente a frente.)
+  if (l.pose === "banando") return { ancla: [l.dx || 0, cadera2d + 2, 0], ancla3d: "cadera", yaw: (l.dx || 0) <= 0 ? 90 : -90, pose: POSES.tina };
+  // Sentado: el respaldo (donde lo alto sube de golpe) y el asiento.
+  let zAsiento = -1, zRes = D, tAs = -1;
+  if (vg) {
+    tAs = topeEn(u0, Math.floor(D * 0.25));
+    for (let z = Math.floor(D * 0.25); z < D; z++) { const t = topeEn(u0, z); if (t >= 0 && tAs >= 0 && t < tAs - 3) { zRes = z; break; } }
+    zAsiento = tAs;
+  }
+  const atras = (zRes - cz) * PX - 2.7 * cel;
+  const y = zAsiento >= 0 && l.pose !== "columpio" ? zAsiento * PX - 1.4 * cel : cadera2d;
+  // (Fase 82) Sin respaldo (un puff, un banquito): se sienta hacia la orilla de enfrente, con las piernas colgando por
+  // fuera (antes quedaba en medio y, si el asiento era hondo, las piernas se metían dentro del asiento).
+  const orilla = Math.min(0, -(D * PX) / 2 + 3.4 * cel);
+  return { ancla: [l.dx || 0, y, l.mira ? 0 : zRes >= D ? orilla : atras], ancla3d: "cadera", yaw, pose: l.pose === "columpio" ? POSES.columpio : POSES.sentado };
+}
+export { CEL };
+
+/** (Fase 103) Sentado en un mueble que se puede medir, en la postura que toque (si no se puede, la normal). */
+function sentarse(M, d, l, vg, cel, sop, postura, libre) {
+  const PX = 4, D = vg.D, cz = vg.cz, A = M.rodilla - M.cadera, B = M.pie - M.rodilla + 0.5;
+  const topeEn = (u, z) => { u = Math.max(0, Math.min(vg.W - 1, Math.round(u))); z = Math.max(0, Math.min(D - 1, Math.round(z))); return vg.tope[u * D + z]; };
+  const x0 = l.dx || 0, u0 = (d.w / 2 + x0) / PX, zq = Math.floor(D * 0.25);
+  // El cojín (lo alto donde va la cadera), su orilla de enfrente, el respaldo y los brazos.
+  const tAs = topeEn(u0, zq);
+  if (tAs < 0) return null;
+  let zRes = D; for (let z = zq; z < D; z++) { const t = topeEn(u0, z); if (t >= 0 && t < tAs - 3) { zRes = z; break; } }
+  let zFr = zq; while (zFr > 0) { const t = topeEn(u0, zFr - 1); if (t < 0 || Math.abs(t - tAs) > 2) break; zFr--; }
+  const conRes = zRes < D && d.respaldo !== false, frenteZ = (zFr - cz) * PX, resZ = (zRes - cz) * PX, asientoY = tAs * PX;
+  const zMed = Math.max(0, Math.min(D - 1, Math.floor((zFr + Math.min(zRes, D)) / 2)));
+  const brazoA = (paso) => {
+    for (let u = Math.floor(u0) + paso, n = 0; u >= 0 && u < vg.W && n < 40; u += paso, n++) {
+      const t = topeEn(u, zMed);
+      if (t < 0) return null;
+      if (t < tAs - 2) return t < tAs - 14 ? null : { x: (paso < 0 ? u + 1 : u) * PX - d.w / 2, y: t * PX, lado: paso };
+    }
+    return null;
+  };
+  const brazos = [brazoA(-1), brazoA(1)].filter(Boolean);
+  const hipY = asientoY - 1.5 * cel, hipZ0 = conRes ? resZ - 2.7 * cel : frenteZ + 3.4 * cel;
+  const hondo = (hipZ0 - frenteZ) / cel;                       // de la cadera a la orilla (cuadritos)
+  const cojin = hondo >= A + 0.55 * B;                          // ¿cabe subir los pies? (un sofá hondo)
+  // Lo que se puede en este lugar (para el menú).
+  const largo = (FILAS - 6) * cel, bI = brazos.find((b) => b.lado < 0), bD = brazos.find((b) => b.lado > 0);
+  const tramo = (bD ? bD.x : d.w / 2 - 6) - (bI ? bI.x : -d.w / 2 + 6);
+  const posturas = ["normal", "abiertas", "cruzadas", "adelante"];
+  if (hondo >= A + 0.5) posturas.push("estiradas");
+  if (conRes) posturas.push("atras");
+  if (brazos.length) posturas.push("brazo");
+  if (brazos.length && tramo >= (A + B) * cel * 0.8 && hondo >= 5) posturas.push("lado");
+  if ((d.lugares?.length || 0) >= 2 && tramo >= largo * 0.9) posturas.push("acostado");
+  // (Acostarse a lo largo o sentarse de lado ocupa el otro lugar: sólo si está libre.)
+  if (!posturas.includes(postura) || ((postura === "acostado" || (postura === "lado" && (d.lugares?.length || 0) >= 2)) && !libre)) postura = "normal";
+  const P = { ...POSES.sentado, tronco: 4, junta: 0 };
+  // ── Acostado a lo largo del sofá (la cabeza del lado de este lugar, junto a su brazo).
+  if (postura === "acostado") {
+    const xc = ((bI ? bI.x : -d.w / 2 + 6) + (bD ? bD.x : d.w / 2 - 6)) / 2, zz = conRes ? (frenteZ + resZ) / 2 : 0, cab = x0 <= 0 ? -1 : 1;
+    const y = sop(xc, zz);
+    return { ancla: [xc, y - (M.medio - 3.8) * cel, zz], ancla3d: "centro", yaw: 0, pose: { ...POSES.acostado, rodar: cab < 0 ? -90 : 90, brazo: 18, codo: 80 }, cabeza: cab, sop, postura, posturas };
+  }
+  // ── De lado: la espalda en el descansabrazos y las piernas a lo largo del cojín.
+  let yaw = 0, f = [0, -1], H = { x: x0, y: hipY, z: hipZ0 };
+  if (postura === "lado") {
+    const b = bI && (!bD || Math.abs(x0 - bI.x) <= Math.abs(x0 - bD.x)) ? bI : bD;
+    yaw = b.lado < 0 ? 90 : -90; f = [b.lado < 0 ? 1 : -1, 0];
+    const zz = conRes ? (frenteZ + resZ) / 2 : frenteZ / 2;
+    H = { x: b.x - b.lado * 2.7 * cel, y: sop(b.x - b.lado * 6 * cel, zz) - 1.5 * cel, z: zz };
+    P.tronco = 6;
+  }
+  // ── Las piernas: deslizándose hacia la orilla sólo lo que haga falta (y entonces se recarga para atrás).
+  const extra = postura === "atras" ? 2 : 0, maxS = postura === "lado" ? 0 : Math.max(0, Math.floor(hondo - 2.4));
+  let mejor = null;
+  for (let s0 = Math.min(extra, maxS); s0 <= maxS; s0++) {
+    const h = { ...H, x: H.x + f[0] * s0 * cel, z: H.z + f[1] * s0 * cel };
+    let pr;
+    if (postura === "estiradas") {
+      // Las piernas derechitas sobre el cojín (si el muslo cabe en él).
+      pr = { c: 0, m: 90, k: 6, apoya: true };
+    } else pr = piernas(M, cel, sop, h, f, cojin || postura === "lado");
+    if (!pr) continue;
+    const c = pr.c + (s0 - extra) * 0.3;
+    if (!mejor || c < mejor.c) mejor = { ...pr, c, s0, h };
+  }
+  if (!mejor) return null;
+  P.muslo = mejor.m; P.rodilla = mejor.k; H = mejor.h;
+  if (conRes && postura !== "lado") P.tronco += Math.min(16, grados(Math.atan2(mejor.s0, 9)));
+  if (postura === "atras") P.tronco += 9;
+  if (postura === "adelante") P.tronco = -14;
+  if (postura === "abiertas") P.abre = 16;
+  // La pierna cruzada: la derecha (del dibujo) sube encima de la otra y su canilla cuelga.
+  if (postura === "cruzadas") { P.musloD = Math.min(mejor.m + 14, 150); P.rodillaD = P.musloD - (mejor.enCojin ? 20 : 4); P.cruza = 22; P.alzaD = 1.8; }
+  // ── Las manos: en las rodillas (o en la de encima), en la panza, o el codo en el descansabrazos.
+  const rodillaArriba = (m, abre = 0) => [A * Math.sin(rad(m)) * 0.82 + 1.5 * Math.cos(rad(m)), A * Math.cos(rad(m)) * 0.82 - 1.5 * Math.sin(rad(m)), abre];
+  const mano = (lado, [adel, abj], dentro) => {
+    const [fa, fb] = desdeHombro(M, P.tronco, adel, abj), r = alcanzar(M, fa, fb);
+    P["brazo" + lado] = r.brazo; P["codo" + lado] = r.codo; P["junta" + lado] = grados(Math.atan2(dentro, Math.max(2.5, fb)));
+  };
+  const kI = rodillaArriba(P.muslo), kD = postura === "cruzadas" ? rodillaArriba(P.musloD) : kI, dentro = postura === "abiertas" ? 1.4 : 3.1;
+  if (postura === "atras") { mano("I", [2.6, -4.6], 4.2); mano("D", [2.6, -4.6], 4.2); }
+  else if (postura === "cruzadas") { mano("I", [kD[0], kD[1] - (P.alzaD || 0)], 4.6); mano("D", [kD[0], kD[1] - (P.alzaD || 0)], 1.4); }
+  else { mano("I", kI, dentro); mano("D", kD, dentro); }
+  let ladeo = 0;
+  if (postura === "brazo") {
+    // El codo en lo de arriba del descansabrazos más cercano: el brazo de ese lado se abre hasta su altura, y si no
+    // alcanza de lado a lado, se recorre hacia él (sin meterse en el brazo del mueble).
+    const b = brazos.reduce((a, q) => (!a || Math.abs(q.x - x0) < Math.abs(a.x - x0) ? q : a), null);
+    const U = (M.codo ?? 27) - M.hombro, hombroY = H.y - (M.cadera - M.hombro) * cel, baja = (b.y - hombroY) / cel - 1;
+    if (baja > 1 && baja < U + 0.6) {
+      const ab = Math.acos(Math.min(1, baja / U)), lado = b.lado < 0 ? "I" : "D", hx = (b.lado < 0 ? M.hxI : M.hxD) - 12;
+      const codoX = H.x + (hx + b.lado * U * Math.sin(ab)) * cel, quiere = b.x + b.lado * 1.4 * cel;
+      let mueve = (quiere - codoX) * b.lado;
+      const cabe = (b.x - b.lado * 5 * cel - H.x) * b.lado;                 // (lo que le falta al cuerpo para tocar el brazo)
+      mueve = Math.max(0, Math.min(mueve, cabe));
+      H = { ...H, x: H.x + b.lado * mueve };
+      P["brazo" + lado] = 4; P["codo" + lado] = 84; P["junta" + lado] = -grados(ab); ladeo = b.lado * 4;
+    }
+  }
+  if (ladeo) P.ladeo = ladeo;
+  return { ancla: [H.x, H.y, H.z], ancla3d: "cadera", yaw, pose: P, sop, postura, posturas, apoyo: mejor.apoya ? (mejor.enCojin ? "cojin" : "piso") : "cuelga" };
+}
+
+/** (Fase 103) Sentado en el piso, enfrente del mueble y recargado en él (el tipi, el fuerte de cobijas): las piernas
+ *  se buscan igual, con los pies en el piso. */
+function enElPiso(M, d, l, vg, cel, sop) {
+  const PX = 4, x0 = l.dx || 0, H = { x: x0, y: sop.piso - 1.5 * cel, z: -(vg.D * PX) / 2 - 2.8 * cel };
+  const pr = piernas(M, cel, sop, H, [0, -1], false);
+  if (!pr) return null;
+  const P = { ...POSES.sentado, muslo: pr.m, rodilla: pr.k, tronco: 8, junta: 0 }, A = M.rodilla - M.cadera;
+  const k = [A * Math.sin(rad(pr.m)) * 0.82 + 1.5 * Math.cos(rad(pr.m)), A * Math.cos(rad(pr.m)) * 0.82 - 1.5 * Math.sin(rad(pr.m))];
+  for (const lado of ["I", "D"]) { const [fa, fb] = desdeHombro(M, P.tronco, k[0], k[1]), r = alcanzar(M, fa, fb); P["brazo" + lado] = r.brazo; P["codo" + lado] = r.codo; P["junta" + lado] = grados(Math.atan2(3.1, Math.max(2.5, fb))); }
+  return { ancla: [H.x, H.y, H.z], ancla3d: "cadera", yaw: 0, pose: P, sop, postura: "normal", posturas: ["normal"], apoyo: "piso" };
+}

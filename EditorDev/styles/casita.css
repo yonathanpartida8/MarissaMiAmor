@@ -2482,3 +2482,15 @@ html.ca-abierta .jt-capa, html.ca-abierta .jt-capa > .jt-secpanel { background: 
 .ca.fx2 .ca-obj.vecina.refleja .ca-vecina-refl { display: block; }
 .ca-mundo.noche .ca-vecina-refl { opacity: .18; }
 .ca-vecina-globos { position: absolute; left: 50%; bottom: 168px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; width: 210px; pointer-events: none; }
+
+/* ═══ (Fase 109) El muñeco y la muñeca: un sprite de pixel adentro del monito (munecos.js). Su tamaño y su lugar van
+   en el sprite (cada pixel mide lo mismo que uno del monito); hacia la izquierda no se voltea el dibujo (tiene sus
+   ocho direcciones, con la luz siempre del mismo lado): se des-voltea. Las animaciones de la caja (botecito al caminar,
+   el peso de un pie al otro) ya vienen en sus cuadros. ═══ */
+.ca-muneco-spr { position: absolute; background-repeat: no-repeat; image-rendering: pixelated; pointer-events: none; }
+.ca-monito.muneco.izq .ca-muneco-spr { scale: -1 1; }
+.ca-monito.muneco .ca-mono-flip, .ca-monito.muneco .ca-mono-cuerpo { animation: none !important; }
+.ca-monito.muneco .ca-lleva { top: 92px; left: 52px; }
+.ca-vest-vista .ca-muneco-svg { display: block; width: 72%; height: auto; margin: 0 auto; image-rendering: pixelated; }
+.ca-vest-nota { display: block; margin-top: 6px; font-size: 12px; opacity: .72; }
+.ca-muneco-piso { position: absolute; inset: 0; pointer-events: none; }

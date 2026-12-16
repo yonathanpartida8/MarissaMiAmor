@@ -33,6 +33,7 @@ import { sinMovimiento as reducido } from "../transiciones.js";
 import { H, PISO, FONDO, FONDO_3D, FRENTE_3D, cuarto, inicioDe, enCuarto, frenteDe } from "./cuartos.js";
 import { vistaGirada, vistaFrenteYa, hondura, ELEV_GIRO as E } from "./girar.js";
 import { modelo, pintar, POSES, CEL } from "./monito3d.js";
+import { modeloBulto } from "./munecos.js";
 import { colorDe } from "./catalogo/index.js";
 import { texParedR, texPisoR, texLambrin, texPuerta, texTierra3d, texPasto3d, TIERRA3D_PX } from "./texturas.js";
 import { Espacio3d } from "./espacio3d.js";
@@ -1225,7 +1226,8 @@ export class Vista3D {
     else if (m.n?.classList.contains("atras")) yaw = 180;
     else if (m.n?.classList.contains("lado")) yaw = (m.mira || 1) * 90;
     else yaw = 0;
-    const psi = norm(yaw + TQ), dir = psi < 45 || psi >= 315 ? "" : psi < 135 ? " lado" : psi < 225 ? " atras" : " lado izq";
+    const psi = norm(yaw + TQ); D.psi = psi;
+    const dir = psi < 45 || psi >= 315 ? "" : psi < 135 ? " lado" : psi < 225 ? " atras" : " lado izq";
     const cls = (m.n?.className || "ca-monito").replace(/\b(lado|izq|atras|entra|sel|refleja)\b/g, " ").replace(/\s+/g, " ").trim() + " m3d" + dir;
     if (cls !== D.cls) { D.n.className = cls; D.cls = cls; }
     const C = this._cam, kc = C.k / this.dpr;
@@ -1258,7 +1260,7 @@ export class Vista3D {
     const k = JSON.stringify(m.ropa || {});
     const ya = this.modelos.get(k);
     if (ya && ya !== "…") return ya;
-    if (!ya) { this.modelos.set(k, "…"); modelo(m.ropa).then((M) => { this.modelos.set(k, M); this.sucio = true; }, () => this.modelos.delete(k)); }
+    if (!ya) { this.modelos.set(k, "…"); modeloBulto(m.ropa).then((M) => { this.modelos.set(k, M); this.sucio = true; }, () => this.modelos.delete(k)); }
     return null;
   }
   /** Un monito de pie: mira hacia donde camina (moviendo piernas y brazos) o hacia donde estaba viendo. */
