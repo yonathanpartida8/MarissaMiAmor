@@ -44,6 +44,7 @@ import { cargarCodigo, conectarCodigo, reencajar } from "./catalogo/codigo.js";
 import { giroDe, vistaGirada, vistaFrente, vistaFrenteYa, vistasListas, lugarGirado, hondura, ELEV_GIRO, NOMBRE_VISTA, soloFrenteAtras, pausarVistas } from "./girar.js";
 import { modelo as modelo3d, pintar as pintar3d, lugarEn as lugar3d, POSES as POSES3D, CEL as CEL3D, POSTURAS, mezclaPose } from "./monito3d.js";
 import { CATALOGO, COSAS_MANO, RECETAS, colorDe } from "./catalogo/index.js";
+import { Gatitos } from "./gatito.js";
 import { monitoSVG, ropaDe } from "./monito.js";
 import { crearSonidos } from "./sonidos.js";
 import { ACCIONES, GESTOS, JUNTOS, rebote } from "./acciones.js";
@@ -153,6 +154,8 @@ export class Casita {
     // (Fase 67) Lo que se recoge en el patio (bayas, hongos, flores, piñas) y la canasta de los dos.
     this.recolectar = new Recolectar(this); this.recolectar.armar();
     this.vida = new Vida(this); this.vida.prender();
+    // (Fase 107) El gatito de pixel vive solito (pasea, se sienta, duerme…).
+    this.gatitos = new Gatitos(this); this.gatitos.prender();
     this.fisica = new Fisica(this);
     this._tReco = setInterval(() => { if (this.vivo && !document.hidden && this.vistaCuarto === "jardin") this.recolectar.pintar(); }, 30000);
     this.cielo = new CieloVivo(this);
@@ -279,7 +282,7 @@ export class Casita {
     document.documentElement.classList.remove("ca-abierta");   // (Fase 79: lo de atrás vuelve a pintarse)
     this.suciedad?.limpiarTodo();
     this.viento?.apagar();
-    clearInterval(this._tReco); clearInterval(this._tEspacio); this.recolectar?.limpiar(); this.vida?.apagar(); this.fisica?.apagar(); this.cocina?.limpiar();
+    clearInterval(this._tReco); clearInterval(this._tEspacio); this.recolectar?.limpiar(); this.vida?.apagar(); this.gatitos?.apagar(); this.fisica?.apagar(); this.cocina?.limpiar();
     this.vivo = false;
     this.vista3d?.destruir();   // (Fase 80)
     this.codigo?.apagarTodo();   // (Fase 90)
@@ -1311,6 +1314,8 @@ export class Casita {
     this.necesidades?.sumar("diversion", 1);
   }
   _colocar(r) {
+    // (Fase 107) El gatito anda paseando: se queda donde va (no se regresa a su lugar a cada rato).
+    if (r._gatoPos && r.d.k === "gatito") { const [gx, y] = r._gatoPos; r.gx = gx; r.n.style.zIndex = Math.round(y) + 1; this._ponerObj(r, gx, y); return; }
     const { o, d } = r, gx = global(o.c, o.x);
     r.gx = gx;
     let z = d.capa === "alfombra" ? (d.zAlf ?? 3) : enPared(o, d) ? 10 + Math.round(o.y / 60) : Math.round(o.y);
@@ -1926,12 +1931,8 @@ export class Casita {
       const cuadros = !ya && !reducido() && nivel(this.gfx) >= 1 ? this._secuencia3d(m, m._3d).llegar : [];
       if (Lv !== L && cuadros.length) cuadros.push([L.pose, L.ancla, L.ancla3d, L.yaw, 260], ...this._entre3d(m._3d, L, Lv));
       cuadros.push([Lv.pose, Lv.ancla, Lv.ancla3d, Lv.yaw, 0]);
-      for (let i = 0; i < cuadros.length; i++) {
-        if (m._t3 !== tk || m.mueble !== clave) return;
-        const t0 = performance.now();
-        this._cuadro3d(m, ...cuadros[i]);
-        if (i < cuadros.length - 1) { await this.esperar(Math.max(16, (cuadros[i][4] || 62) - (performance.now() - t0))); }
-      }
+      if (cuadros.length) cuadros[cuadros.length - 1] = [...cuadros[cuadros.length - 1].slice(0, 4), 0];
+      if (!(await this._reproducir3d(m, cuadros, () => m._t3 === tk && m.mueble === clave))) return;
       this._parpadeo3d(m, tk);
       this._acomodo3d(m, tk);
     } catch (e) { if (m._t3 === tk) { m.n.classList.remove("en3d"); m._3d = null; m._img3d?.remove(); } }
@@ -1984,13 +1985,10 @@ export class Casita {
     const de = { pose: m._3dUlt[0], ancla: m._3dUlt[1], ancla3d: m._3dUlt[2], yaw: m._3dUlt[3] };
     S.Lv = Lv; m._postura = Lv.postura || k;
     const tk = m._t3, cuadros = reducido() ? [] : this._entre3d(S, de, Lv);
+    // (Fase 107) Desde donde estaba (ese también es un cuadro: así el primer paso no brinca).
+    cuadros.unshift([de.pose, de.ancla, de.ancla3d, de.yaw, 60]);
     cuadros.push([Lv.pose, Lv.ancla, Lv.ancla3d, Lv.yaw, 0]);
-    for (const c of cuadros) {
-      if (m._t3 !== tk || m._3d !== S || !this.vivo) return;
-      const t0 = performance.now();
-      this._cuadro3d(m, ...c);
-      if (c[4]) await this.esperar(Math.max(16, c[4] - (performance.now() - t0)));
-    }
+    await this._reproducir3d(m, cuadros, () => m._t3 === tk && m._3d === S && this.vivo);
   }
   /** (Fase 103) Las posturas que se pueden en el lugar donde está sentado (para su menú). */
   posturasDe(m) {
@@ -2013,6 +2011,41 @@ export class Casita {
       } else this._acomodo3d(m, tk);
     }, 12000 + Math.random() * 14000);
   }
+  /**
+   * (Fase 107) Reproduce los cuadros clave del monito de bulto CON todo lo de en medio: entre un cuadro y el siguiente
+   * se mezclan la pose, el lugar y hacia dónde ve (con su suavizado: arranca y llega despacito), a lo que dé el
+   * teléfono. Antes se veían sólo los cuadros clave, como diapositivas. En «Máximo rendimiento» (o con menos
+   * movimiento), cuadro por cuadro como antes. Devuelve false si se interrumpió.
+   */
+  async _reproducir3d(m, cuadros, sigue) {
+    const n = cuadros.length;
+    if (!n) return true;
+    const suave = nivel(this.gfx) >= 1 && !reducido();
+    if (!suave || n === 1) {
+      for (const c of cuadros) { if (!sigue()) return false; const t0 = performance.now(); this._cuadro3d(m, ...c); if (c[4]) await this.esperar(Math.max(16, c[4] - (performance.now() - t0))); }
+      return true;
+    }
+    const T = [0];
+    for (let i = 0; i < n - 1; i++) T.push(T[i] + Math.max(24, cuadros[i][4] || 62));
+    const total = T[n - 1], t0 = performance.now(), cuadro = () => new Promise((ok) => requestAnimationFrame(ok));
+    for (;;) {
+      if (!sigue()) return false;
+      const t = performance.now() - t0;
+      if (t >= total) break;
+      let i = 0;
+      while (i < n - 2 && T[i + 1] <= t) i++;
+      const a = cuadros[i], b = cuadros[i + 1], u = Math.min(1, (t - T[i]) / (T[i + 1] - T[i])), e = u * u * (3 - 2 * u);
+      const mismo = a[2] === b[2], ancla = mismo ? a[1].map((x, k) => x + (b[1][k] - x) * e) : e < 0.5 ? a[1] : b[1];
+      const ya = a[3] ?? m._3d?.L.yaw ?? 0, yb = b[3] ?? ya, dif = ((((yb - ya) % 360) + 540) % 360) - 180;
+      m._entreCuadros = true;
+      try { this._cuadro3d(m, mezclaPose(a[0], b[0], e), ancla, mismo || e < 0.5 ? a[2] : b[2], ya + dif * e); } finally { m._entreCuadros = false; }
+      await cuadro();
+    }
+    if (!sigue()) return false;
+    this._cuadro3d(m, ...cuadros[n - 1]);
+    if (cuadros[n - 1][4]) await this.esperar(cuadros[n - 1][4]);
+    return true;
+  }
   /** Un cuadrito del monito de bulto en su mueble. */
   _cuadro3d(m, pose, ancla, ancla3d, yaw = null) {
     const S = m._3d;
@@ -2023,7 +2056,7 @@ export class Casita {
     // ahorita: un parpadeo, una sonrisa).
     // (Fase 80: mientras llega a la cama y se sienta en la orilla, todavía con los ojitos abiertos.)
     const cara = m._cara3d || (m.accion === "dormido" ? (ancla3d === "centro" ? "dormido" : "normal") : m.accion === "banando" || m.accion === "columpio" ? "feliz" : "normal");
-    const im = pintar3d(M, pose, { clave: S.clave, g, yaw: yaw ?? L.yaw, ancla, ancla3d, cel, vg: v, cara, sop: L.sop, sombra: !!L.sop });
+    const im = pintar3d(M, pose, { clave: S.clave, g, yaw: yaw ?? L.yaw, ancla, ancla3d, cel, vg: v, cara, sop: L.sop, sombra: !!L.sop, sinUrl: true, efimero: !!m._entreCuadros });
     // (Fase 80) Parado enfrente del mueble (llegando o yéndose), va encima de lo de enfrente del mueble (la cobija de la
     // cama, la orilla de la tina): si no, la cobija le tapaba medio cuerpo aunque estuviera afuera.
     const frA = r.fr && !r.fr.hidden ? r.fr.querySelector(":scope > .ca-obj-arte") : null;
@@ -2031,14 +2064,16 @@ export class Casita {
     const arte = delante ? frA : r.n.querySelector(":scope > .ca-obj-arte");
     if (!arte) return;
     let n = m._img3d;
-    if (!n) n = m._img3d = el("img.ca-mono-3d", { alt: "", draggable: "false", "aria-hidden": "true" });
+    // (Fase 107) Un lienzo (se copia el cuadro directo, sin convertirlo en imagen a cada rato: así cabe ir cuadro por cuadro).
+    if (!n) n = m._img3d = el("canvas.ca-mono-3d", { "aria-hidden": "true" });
     if (n.parentNode !== arte) arte.append(n);
     // (Fase 99) En un mueble de código vivo (el sofá): de frente el monito va encima de su marco; girado (de lado o de
     // espaldas), el marco va enfrente y su respaldo y descansabrazos lo tapan.
     if (d.codigo) r.n.classList.toggle("mono-enfrente", (((Math.round((g || 0) / 90) * 90) % 360) + 360) % 360 === 0);
     // De la vista del mueble (girada, o el dibujo de siempre) a la cajita del dibujo.
     const left = r.vg ? im.x + r.vg.ax : im.x + d.w / 2, top = r.vg ? im.y - r.vg.H * 4 + r.vg.ay : im.y - (v ? v.H * 4 : d.h) + d.h - (hondura(d) * ELEV_GIRO) / 2;
-    n.src = im.url; m._img3dCv = im.cv;
+    if (n.width !== im.cv.width || n.height !== im.cv.height) { n.width = im.cv.width; n.height = im.cv.height; } else n.getContext("2d").clearRect(0, 0, n.width, n.height);
+    n.getContext("2d").drawImage(im.cv, 0, 0); m._img3dCv = im.cv;
     Object.assign(n.style, { left: left.toFixed(1) + "px", top: top.toFixed(1) + "px", width: im.w.toFixed(1) + "px", height: im.h.toFixed(1) + "px" });
     n.dataset.z = ancla[2].toFixed(1);
     // (Dos en el mismo mueble: el de más adelante va encima.)
@@ -2143,12 +2178,8 @@ export class Casita {
     const tk = m._t3, Ult = m._3dUlt, de = { pose: Ult[0], ancla: Ult[1], ancla3d: Ult[2], yaw: Ult[3] };
     const cuadros = [...(S.Lv && S.Lv !== S.L && m.accion === "sentado" ? [...this._entre3d(S, de, S.L), [S.L.pose, S.L.ancla, S.L.ancla3d, S.L.yaw, 70]] : []), ...this._secuencia3d(m, S).pararse];
     clearTimeout(m._tParp); clearTimeout(m._tAcomodo); m._cara3d = null;
-    for (const c of cuadros) {
-      if (m._t3 !== tk || m._3d !== S || !this.vivo) return;
-      const t0 = performance.now();
-      this._cuadro3d(m, ...c);
-      await this.esperar(Math.max(16, (c[4] || 62) - (performance.now() - t0)));
-    }
+    cuadros.unshift([de.pose, de.ancla, de.ancla3d, de.yaw, 70]);
+    await this._reproducir3d(m, cuadros, () => m._t3 === tk && m._3d === S && this.vivo);
   }
   /** Al redibujar un mueble (se giró, se movió, cambió de color): sus monitos de bulto vuelven a su lugar. */
   _reponer3d(r) {
@@ -3314,6 +3345,7 @@ export class Casita {
       const rv = this.objs.get(r.o.id) || r;
       if (desde && Math.abs(vx0) > 1.2 && !reducido()) this._vuelo(rv, desde, vx0, redondo, blando(d));
       else if (cayo > 8) this._caer(rv, cayo, golpe);
+      if (r.d.k === "gatito" && (cayo > 8 || (desde && Math.abs(vx0) > 1.2))) this.gatitos?.caido(rv);
       else if (!reducido()) { r.n.classList.add("aterriza"); setTimeout(() => r.n.classList.remove("aterriza"), 480); }
       this.particulas("polvo", { gx: g.gx, y: g.y }, 0, 0, 3);
       this.sonar({ miau: "miau", guau: "guau", chillido: "chillido", cuac: "cuac" }[r.d.al] || "boing", { volumen: 0.8 });

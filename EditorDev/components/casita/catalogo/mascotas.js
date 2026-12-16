@@ -1,19 +1,13 @@
 /** Las mascotitas: se mueven solitas un poquito y, al tocarlas, hacen su ruidito y sueltan corazones. */
 import { svg, OL, OL2, tono, corazon } from "./arte.js";
+import { arteGatito, NATIVO } from "../gatito.js";
 
 export const ITEMS = {
+  // (Fase 107) El gatito de pixel con sus animaciones (gatito.js): aquí, su dibujo quieto (sentadito) y sus colores
+  // (el primero, el suyo: cremita con manchas cafecitas).
   gatito: {
-    n: "Gatito", cat: "mascotas", w: 80, h: 64, y: 548, al: "miau", colores: ["#9a8aa4", "#ffb366", "#f2f2f2", "#4f4458", "#e8c39e"],
-    arte: (e, C) => svg(80, 64, `
-      <path class="cola" d="M14 46q-14-6-8-24" stroke="${C}" stroke-width="8" stroke-linecap="round" fill="none"/>
-      <ellipse cx="34" cy="48" rx="26" ry="14" fill="${C}" ${OL}/>
-      <path d="M48 16l4-12 9 9M70 13l6-10 3 13" fill="${C}" ${OL2}/><path d="M51 9l2 4M74 8l-1 5" stroke="#ff9cbf" stroke-width="3" stroke-linecap="round"/>
-      <circle cx="62" cy="28" r="16" fill="${C}" ${OL}/>
-      <g class="ojitos"><ellipse cx="56" cy="27" rx="2.4" ry="3.2" fill="#3a2a35"/><ellipse cx="68" cy="27" rx="2.4" ry="3.2" fill="#3a2a35"/></g>
-      <path d="M60 33q2 2 4 0" stroke="#3a2a35" stroke-width="1.6" fill="none"/><ellipse cx="62" cy="31" rx="1.6" ry="1.2" fill="#ff86b0"/>
-      <path d="M48 31h-8M48 34l-7 2M76 31h8M76 34l7 2" stroke="#3a2a35" stroke-width="1" opacity=".5"/>
-      <ellipse cx="52" cy="58" rx="6" ry="4" fill="${tono(C, 1.2)}" ${OL2}/><ellipse cx="22" cy="58" rx="6" ry="4" fill="${tono(C, 1.2)}" ${OL2}/>
-      <ellipse cx="53" cy="33" rx="3" ry="2" fill="#ff9cbf" opacity=".6"/><ellipse cx="71" cy="33" rx="3" ry="2" fill="#ff9cbf" opacity=".6"/>`),
+    n: "Gatito", cat: "mascotas", w: 64, h: 64, y: 548, al: "miau", colores: [NATIVO, "#9a8aa4", "#ffb366", "#f2f2f2", "#4f4458", "#d9a05b"],
+    arte: (e, C) => arteGatito(C),
   },
   perrito: {
     n: "Perrito", cat: "mascotas", w: 90, h: 78, y: 548, al: "guau", colores: ["#e8c39e", "#ffffff", "#c8956d", "#4f4458", "#f2d27a"],

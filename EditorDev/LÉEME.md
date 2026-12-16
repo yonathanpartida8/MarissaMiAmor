@@ -1961,6 +1961,35 @@ se ven en la casita, girados y en el 3D), y cada una sirve para algo:
   donde está en el dibujo y el brazo que alcanza la rodilla usa el largo real del antebrazo (`M.ante`).
 - Los hombros giran desde su deltoide (31 / 69 px) y la cucharita, lo que carga y la escoba van en la mano nueva.
 
+### Fase 107: el gatito de pixel con vida propia, el monito de bulto igualito al dibujo y transiciones fluidas
+
+- **El gatito nuevo** (`components/casita/gatito.js`, `gatito-datos.js`, `assets/mascotas/gatito.png`): el paquete de
+  sprites que subiste (gatito cremita de 32 × 32, ocho direcciones; su LÉEME original va en
+  `assets/mascotas/gatito-LEEME-original.md`). Cada pixel mide 2, como el monito fino, y cada cuadro dura lo que dice
+  el paquete. Vive solito en el cuarto donde lo pusiste (cada quien lo ve en su pantalla; no se manda nada):
+  - pasea rodeando los muebles (la misma ruta de los monitos) y voltea hacia donde va, en ocho direcciones;
+  - se sienta, se lava la carita, olfatea cosas, se queda mirándote;
+  - sigue a tu monito si anda cerca y se sienta junto a él; a veces le da zarpacitos a los pies;
+  - brinca sobre algo invisible (avanza en el aire), le dan sus carreritas locas, va a su platito si hay;
+  - le da sueño con el tiempo: se va a lo blandito (alfombra, cojín, cama, canasta…) y se duerme con sus «z»; de
+    noche, más;
+  - si tu monito pasa corriendo junto a él, se espanta y se va corriendo;
+  - si lo tocas: despierta, te mira, maúlla y le salen corazones (o te da un zarpacito de juego); si lo sueltas de
+    alto, se asusta y se sacude;
+  - con «menos movimiento» se queda en su lugar (se sienta, se lava, duerme).
+  Lleva su sombrita de pixel (más ancha dormido, más chiquita en el aire), su reflejo en el piso brillante y la luz del
+  cuarto como todo. Se puede pintar de colores (se recolorea el atlas: pelaje y manchas cambian; contorno, nariz y
+  patitas rositas se quedan). Su dibujo quieto (sentadito) sirve para el catálogo y el cuarto en 3D.
+- **El monito de bulto igualito al dibujo** (`monito3d.js`): cada cubito trae su normal suave (de su óvalo, de cómo se
+  angosta la parte y de sus puntas) y se ilumina con la misma luz del dibujo y con las MISMAS rampas de cinco tonos de
+  `cuerpo.js` (`rampa`). Antes la piel se quemaba casi a blanco (los brazos sentado se veían como alas pálidas) y las
+  caras en escalón salían a rayas. También se limpian los pixeles sueltos. La sombra del amarillo ya no se va al rojo
+  (el corrimiento de tono tiene tope).
+- **Transiciones fluidas** (`_reproducir3d` en `index.js`): sentarse, acostarse, cambiar de postura y pararse ya no
+  son diapositivas de cuadros clave: entre uno y otro se mezclan la pose, el lugar y hacia dónde ve, con suavizado, a
+  lo que dé el teléfono. El monito de bulto se pinta en un lienzo (sin convertir cada cuadro en imagen) y los cuadros
+  de en medio no se guardan. En «Máximo rendimiento» o con menos movimiento, cuadro por cuadro como antes.
+
 ## Cómo está hecho
 
 ```

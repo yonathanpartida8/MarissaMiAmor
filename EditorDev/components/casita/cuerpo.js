@@ -160,8 +160,9 @@ const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 const hex = (a) => "#" + a.map((v) => Math.max(0, Math.min(255, Math.round(v * 255))).toString(16).padStart(2, "0")).join("");
 function hsl(h) { const [r, g, b] = rgb(h), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2; let H = 0, S = 0; if (mx !== mn) { const d = mx - mn; S = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn); H = (mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60; } return [H, S, l]; }
 function deHsl(H, S, L) { H = (((H % 360) + 360) % 360) / 360; const q = L < 0.5 ? L * (1 + S) : L + S - L * S, p = 2 * L - q, f = (t) => { t = (t + 1) % 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < 0.5 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; }; return hex([f(H + 1 / 3), f(H), f(H - 1 / 3)]); }
-const giro = (h, meta, t) => h + ((((meta - h) % 360) + 540) % 360 - 180) * t;
-function rampa(col, tipo) {
+// (El corrimiento de tono, con tope: el amarillo se va al naranja en la sombra, no al rojo.)
+const giro = (h, meta, t) => { const d = ((((meta - h) % 360) + 540) % 360) - 180; return h + Math.max(-90 * t, Math.min(90 * t, d * t)); };
+export function rampa(col, tipo) {
   const k = col + tipo;
   if (RAMPAS.has(k)) return RAMPAS.get(k);
   let r = [col, col, col, col, col];

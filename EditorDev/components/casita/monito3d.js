@@ -16,6 +16,7 @@
  */
 import { monitoSVG, ropaDe, PIELES } from "./monito.js";
 import { rasterizar, ELEV_GIRO as E } from "./girar.js";
+import { rampa } from "./cuerpo.js";
 
 const CW = 25, R0 = -6, FILAS = 47, CEL = 3.52;   // (un cuadrito del monito mide 3.52 en el mundo: 100 → 88)
 // (Fase 96) La cabeza va en la rejilla FINA (cuadritos de la mitad: con los ojitos, la boquita y el pelo detallados)
@@ -34,6 +35,8 @@ const PARTES = {
 };
 const osc = (c, k = 0.42) => [c[0] * k, c[1] * k * 0.97, c[2] * k + (1 - k) * 40];
 const TONOS_CONTORNO = [0.42, 0.58, 0.36];
+// (Fase 107) La luz del monito dibujado (cuerpo.js): de arriba a la derecha y de frente (aquí, «de frente» es -z).
+const LUZ2 = (() => { const v = [0.52, -0.5, -0.69], m = Math.hypot(...v); return v.map((x) => x / m); })();
 const cerca = (a, b, t = 4) => Math.abs(a[0] - b[0]) <= t && Math.abs(a[1] - b[1]) <= t && Math.abs(a[2] - b[2]) <= t;
 
 /** Los cuadritos de una parte del monito (sin su contorno): [fila][columna] → [r, g, b] o null. */
@@ -127,16 +130,25 @@ export function modelo(ropa) {
         if (rx <= 1.5) return Math.abs(z + 0.5 - czf) <= Math.max(1, rzf - 1) + 0.01;
         return ((c + 0.5 - cx) / rx) ** 2 + ((z + 0.5 - czf) / rzf) ** 2 <= 1.08;
       };
+      // (Fase 107) La mitad de lo ancho del renglón en esa columna (para la normal suave).
+      const medioEn = (c, r) => { if (r < 0 || r >= HF) return null; const t = tramo[r].find(([a, b]) => c >= a && c <= b); return t ? [(t[0] + t[1] + 1) / 2, (t[1] - t[0] + 1) / 2] : null; };
       for (let r = 0; r < HF; r++) for (let c = 0; c < WF; c++) {
         const v = enP(L, c, r);
         if (!v) continue;
         const at = v.map((q) => q * 0.9);
+        const m0 = medioEn(c, r), ma = medioEn(c, r - 2) || medioEn(c, r - 1), mb = medioEn(c, r + 2) || medioEn(c, r + 1);
         for (let z = zf0 - 3; z <= zf1; z++) {
           if (!dentro(c, r, z)) continue;
           const ex = [!dentro(c, r, z - 1), !dentro(c, r, z + 1), !dentro(c - 1, r, z), !dentro(c + 1, r, z), !dentro(c, r - 1, z), !dentro(c, r + 1, z)];
           if (!ex.some(Boolean)) continue;
           const y = r * S2;
-          vox.push({ x: c * S2, y, z: z * S2, s: S2, h: typeof h === "function" ? h(y) : h, c: [ex[0] && v, ex[1] && at, ex[2] && v, ex[3] && v, ex[4] && v, ex[5] && v] });
+          // (Fase 107) La normal SUAVE del cubito (como en el dibujo): de su óvalo (de lado a lado y de frente a atrás),
+          // de cómo se angosta o se ensancha la parte y de las puntas (arriba mira al techo, abajo al piso). Con ella
+          // se ilumina el cubito entero, así las caras en escalón no salen a rayas.
+          let nx = m0 ? (c + 0.5 - m0[0]) / Math.max(1, m0[1]) : 0, nz = (z + 0.5 - czf) / rzf, ny = m0 && ma && mb ? -(mb[1] - ma[1]) * 0.22 : 0;
+          if (ex[4]) ny -= 0.55; else if (ex[5]) ny += 0.45;
+          const nl = Math.hypot(nx, ny, nz) || 1;
+          vox.push({ x: c * S2, y, z: z * S2, s: S2, h: typeof h === "function" ? h(y) : h, c: [ex[0] && v, ex[1] && at, ex[2] && v, ex[3] && v, ex[4] && v, ex[5] && v], n: [nx / nl, ny / nl, nz / nl], b: v });
         }
       }
     };
@@ -166,7 +178,16 @@ export function modelo(ropa) {
     // (Lo ancho del cuerpo desde el centro: acostado de ladito, eso queda para arriba y para abajo.)
     let medio = 0; for (const v of vox) if (v.h !== "t" || v.y > cadera - 14) medio = Math.max(medio, Math.abs(v.x + v.s / 2 - 12.5));
     const hx = (h) => { let y0 = 1e9, sx = 0, n = 0; for (const v of vox) if (v.h === h && v.y < y0) y0 = v.y; for (const v of vox) if (v.h === h && v.y <= y0 + 1) { sx += v.x + v.s / 2; n++; } return n ? sx / n : h === "bi" ? 6.5 : 18.5; };
-    return { vox, cabezas, cuello, cadera, rodilla, hombro, codo, hxI: hx("bi"), hxD: hx("bd"), pie: pb + 0.5, zc: zt, centro: (FILAS - 1) / 2 + 2, medio, ante: Math.max(4.5, Math.floor(bb) - 1.5 - codo), version: 106 };
+    // (Fase 107) Las rampas del dibujo (cinco tonos por color, las mismas de cuerpo.js): así el monito de bulto tiene
+    // exactamente la paleta y las sombras del monito dibujado (antes la piel se quemaba a casi blanco).
+    const RAMP = new Map(), hexDe = (c) => "#" + c.map((q) => Math.round(q).toString(16).padStart(2, "0")).join("");
+    for (const v of vox) {
+      if (!v.b) continue;
+      const k = v.b.join(",");
+      if (!RAMP.has(k)) { const piel = Math.abs(v.b[0] - pp[0]) + Math.abs(v.b[1] - pp[1]) + Math.abs(v.b[2] - pp[2]) < 24; RAMP.set(k, rampa(hexDe(v.b), piel ? "piel" : "tela").map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)))); }
+      v.r = RAMP.get(k);
+    }
+    return { vox, cabezas, cuello, cadera, rodilla, hombro, codo, hxI: hx("bi"), hxD: hx("bd"), pie: pb + 0.5, zc: zt, centro: (FILAS - 1) / 2 + 2, medio, ante: Math.max(4.5, Math.floor(bb) - 1.5 - codo), version: 107 };
   })();
   MODELOS.set(clave, p);
   if (MODELOS.size > 12) MODELOS.delete(MODELOS.keys().next().value);
@@ -299,6 +320,16 @@ export function pintar(M, pose, o) {
   }
   for (const v of M.vox) {
     const cols = v.c, sv = v.s || 1, MU = sv < 1 ? MUESTRAS2 : MUESTRAS;
+    // (Fase 107) La luz del dibujo: la normal suave del cubito, ya girada con la pose, contra la luz de arriba a la
+    // derecha de la pantalla (la misma del monito dibujado), y su tono de la rampa.
+    let suave = null;
+    if (v.n && v.r) {
+      const a0 = [v.x + sv / 2, v.y + sv / 2, v.z + sv / 2], a1 = [a0[0] + v.n[0], a0[1] + v.n[1], a0[2] + v.n[2]];
+      xr(a0, v.h); xr(a1, v.h);
+      const u0 = alMundo(a0), u1 = alMundo(a1), nx = u1[0] - u0[0], ny = u1[1] - u0[1] + (u1[2] - u0[2]) * E, nz = u1[2] - u0[2], nl = Math.hypot(nx, ny, nz) || 1;
+      const I = ((nx * LUZ2[0] + ny * LUZ2[1] + nz * LUZ2[2]) / nl + 0.6) / 1.6;
+      suave = v.r[I < 0.4 ? 0 : I < 0.61 ? 1 : I < 0.85 ? 2 : I < 0.95 ? 3 : 4];
+    }
     for (let f = 0; f < 6; f++) {
       const col = cols[f];
       if (!col) continue;
@@ -310,7 +341,8 @@ export function pintar(M, pose, o) {
       if (-E * ny - nz <= 0.02 * nl) continue;
       const luz = Math.max(0, (nx * L[0] + ny * L[1] + nz * L[2]) / nl), k = Math.max(0.7, Math.min(1.14, 1 + 0.62 * (luz - 0.46)));
       // (Fase 105) La sombra con color: hacia el morado frío; la luz, hacia lo cálido (no sólo más oscuro o más claro).
-      const cr = k < 1 ? col[0] * k + (1 - k) * 34 : col[0] * k + (k - 1) * 40, cg = k < 1 ? col[1] * k + (1 - k) * 10 : col[1] * k + (k - 1) * 24, cb = k < 1 ? col[2] * k + (1 - k) * 70 : col[2] * k;
+      // (Fase 107) Si el cubito trae su luz suave (con la rampa del dibujo), ésa manda.
+      const cr = suave ? suave[0] : k < 1 ? col[0] * k + (1 - k) * 34 : col[0] * k + (k - 1) * 40, cg = suave ? suave[1] : k < 1 ? col[1] * k + (1 - k) * 10 : col[1] * k + (k - 1) * 24, cb = suave ? suave[2] : k < 1 ? col[2] * k + (1 - k) * 70 : col[2] * k;
       for (const [a, b] of MU) {
         const p = [0, 1, 2].map((q) => c0b[q] + n[q] * sv * 0.5 + (a - 0.5) * t1[q] * sv + (b - 0.5) * t2[q] * sv);
         xr(p, v.h);
@@ -365,6 +397,20 @@ export function pintar(M, pose, o) {
     const vec = [k - 1, k + 1, k - W, k + W].filter((q) => out[q * 4 + 3] === 255);
     if (vec.length >= 3) { const q = vec[0]; out[k * 4] = out[q * 4]; out[k * 4 + 1] = out[q * 4 + 1]; out[k * 4 + 2] = out[q * 4 + 2]; out[k * 4 + 3] = 255; zb[k] = zb[q]; }
   }
+  // (Fase 107) Sin pixeles sueltos (como en el dibujo): el que no se parece a ninguno de sus cuatro vecinos y tres de
+  // ellos son iguales, toma ese color.
+  {
+    const igual = (a, b) => out[a * 4] === out[b * 4] && out[a * 4 + 1] === out[b * 4 + 1] && out[a * 4 + 2] === out[b * 4 + 2];
+    const cambia = [];
+    for (let j = 1; j < H - 1; j++) for (let i = 1; i < W - 1; i++) {
+      const k = j * W + i;
+      if (out[k * 4 + 3] !== 255) continue;
+      const vec = [k - 1, k + 1, k - W, k + W];
+      if (vec.some((q) => out[q * 4 + 3] !== 255) || vec.some((q) => igual(q, k))) continue;
+      for (const q of vec) if (vec.filter((x) => igual(x, q)).length >= 3) { cambia.push([k, q]); break; }
+    }
+    for (const [k, q] of cambia) { out[k * 4] = out[q * 4]; out[k * 4 + 1] = out[q * 4 + 1]; out[k * 4 + 2] = out[q * 4 + 2]; }
+  }
   // El contorno oscuro de siempre (del color de junto), donde no lo tape el mueble.
   const borde = [];
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
@@ -402,8 +448,8 @@ export function pintar(M, pose, o) {
   cv.getContext("2d").putImageData(new ImageData(out, W, H), 0, 0);
   // (Fase 80) También el lienzo (el cuarto en 3D lo pinta directo, sin esperar a que se lea la imagen).
   const r = { url: o.sinUrl ? "" : cv.toDataURL(), cv, x: OX, y: OY, w: W * cp, h: H * cp };
-  CUADROS.set(clave, r);
-  if (CUADROS.size > 420) CUADROS.delete(CUADROS.keys().next().value);
+  // (Fase 107) Los de en medio de una animación (efímeros) no se guardan: casi nunca se repiten.
+  if (!o.efimero) { CUADROS.set(clave, r); if (CUADROS.size > 420) CUADROS.delete(CUADROS.keys().next().value); }
   return r;
 }
 
