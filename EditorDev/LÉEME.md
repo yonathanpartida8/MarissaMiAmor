@@ -1990,6 +1990,37 @@ se ven en la casita, girados y en el 3D), y cada una sirve para algo:
   lo que dé el teléfono. El monito de bulto se pinta en un lienzo (sin convertir cada cuadro en imagen) y los cuadros
   de en medio no se guardan. En «Máximo rendimiento» o con menos movimiento, cuadro por cuadro como antes.
 
+### Fase 108: Lupita, la vecina jardinera (un personajito de pixel nuevo, hecho como el gatito)
+
+- **Sus sprites** (`assets/npc/lupita.png`, 269 cuadros de 64 × 84 en un atlas de 1024 × 1428; cada pixel mide 2, como
+  el monito fino y el gatito): sombrero de paja con listón rosa y florecita, trenza castaña, blusa cremita de manga
+  globo, vestido de peto verde salvia con su bolsita, botas y su regadera. Ocho direcciones y siete animaciones:
+  **quieta** (respira y parpadea), **camina** (8 cuadros, con la trenza y la falda que se mecen), **saluda**,
+  **riega** (la regadera se inclina y caen gotitas), **platica** (manos que acompañan, boquita que habla),
+  **huele** (se agacha a oler una flor y cierra los ojitos) y **brinca** (de gusto, con los brazos arriba).
+- **Cómo se hacen** (`herramientas/sprites-vecina.mjs`, sin dependencias): Lupita está armada en 3D con óvalos y
+  tubitos sobre un esqueleto con pose; cada pixel se calcula «mirándola» desde la cámara del juego (un poquito desde
+  arriba), con la luz de arriba a la derecha y paletas de cinco tonos hechas a mano. Luego: sin pixeles sueltos,
+  texturas (tejido de la paja, mechones, tablitas de la falda), líneas interiores donde una parte pasa delante de otra,
+  contorno oscuro como el del gatito y la carita dibujada encima (ojitos con brillo, parpadeo, ojos felices, chapitas,
+  boquita). La cara lleva luz suave para que no parezca barba. Se vuelven a hacer con
+  `node herramientas/sprites-vecina.mjs` (escribe el atlas y `components/casita/vecina-datos.js`); con
+  `--hoja ruta.png` sale una hoja de muestra y con `--tira ruta.png camina_S,riega_E` todos los cuadros de esas
+  animaciones.
+- **En el juego** (`components/casita/vecina.js`): se pone desde Acomodar → **Amiguitos**. Vive sola en su cuarto
+  (cada quien la ve en su pantalla; no se manda nada):
+  - pasea rodeando los muebles y voltea hacia donde va, en ocho direcciones;
+  - si hay plantas en el cuarto (flor, maceta, monstera, cactus, girasol…), va a regarlas (le salen brillitos a la
+    planta) o a olerlas (corazoncitos);
+  - cuando tu monito se le acerca lo saluda con la mano y le dice algo; si están los dos monitos juntitos cerca de
+    ella, brinca de gusto y salen corazones;
+  - de vez en cuando se queda platicando sola, con su globito;
+  - si la tocas: platica contigo (con su globito, siempre como texto) o, si la vuelves a tocar luego luego, brinca;
+  - de noche hace menos cosas; con «menos movimiento» se queda en su lugar.
+  Un globito a la vez (lo nuevo reemplaza a lo de antes). Lleva su sombra, su reflejo en el piso brillante y la luz del
+  cuarto; su vestido se puede pintar de seis colores (se recolorea el atlas). Su dibujo quieto sirve para el catálogo
+  y el cuarto en 3D.
+
 ## Cómo está hecho
 
 ```

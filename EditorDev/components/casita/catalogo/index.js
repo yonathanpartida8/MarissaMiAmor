@@ -54,7 +54,7 @@ const BRILLOS = {
 const PORTATILES = ["botecito_cucharas", "pay", "panquecito", "platito_gatito", "cojin_corazon", "juego_te", "rosita", "cosita", "florero", "velas", "taza", "libros_pila", "portarretrato", "lamparita", "radio", "frasco", "tetera", "despertador", "pecerita", "planta_chica", "pastel_cumple", "peluche", "patito", "cojin", "maceta", "globo", "gatito", "perrito", "conejito", "tortuga", "flamenco", "regadera_j", "guitarra", "globo_mundo", "puff", "lampara_lava", "hielera", "cesto"];
 /** Qué tan abajo del borde de arriba está la tapa de cada mueble (donde se pueden poner cositas encima). */
 const TOPES = { mesa: 30, mesita: 20, mesa_picnic: 36, buro: 90, escritorio: 40, barra_cafe: 36, barra_tostador: 36, barra_micro: 36, barra_licuadora: 36, barra_fruta: 36, fregadero: 36, estufa: 26, piano: 16, consola: 80, tocador: 96, baul: 26, librero: 10, librero_alto: 12, ropero: 6, refri: 4, lavadora: 6, tele: 110, chimenea: 10, repisa: 34, alacena: 34, especiero: 34, hielera: 14, lavabo: 30 };
-const MASCOTAS_VIVAS = ["gatito", "perrito", "conejito", "tortuga"];
+const MASCOTAS_VIVAS = ["gatito", "perrito", "conejito", "tortuga", "vecina"];
 
 // (Fase 70) Los que se redibujaron en pixel: cambia su dibujo (y su forma para girar); lo que hacen se queda igual.
 for (const [k, f] of Object.entries(REDIBUJOS)) if (CATALOGO[k]) { const nuevo = f(); delete CATALOGO[k].frente; Object.assign(CATALOGO[k], nuevo); }
@@ -99,7 +99,7 @@ for (const r of Object.values(RECETAS)) COSAS_MANO[r.k] = { n: r.n, comible: tru
 
 export const CATEGORIAS = [
   ["sala", "Sala"], ["cocina", "Cocina"], ["recamara", "Recámara"], ["bano", "Baño"], ["estudio", "Estudio"], ["cositas", "Cositas"],
-  ["adornos", "Adornitos"], ["plantas", "Plantitas"], ["jardin", "Jardín"], ["rio", "Río y caminos"], ["terraza", "Terraza"], ["deco", "Decoración"], ["techo", "Techo"], ["limpieza", "Limpieza"], ["mascotas", "Mascotitas"],
+  ["adornos", "Adornitos"], ["plantas", "Plantitas"], ["jardin", "Jardín"], ["rio", "Río y caminos"], ["terraza", "Terraza"], ["deco", "Decoración"], ["techo", "Techo"], ["limpieza", "Limpieza"], ["mascotas", "Mascotitas"], ["amigos", "Amiguitos"],
 ];
 export const deCategoria = (cat) => Object.values(CATALOGO).filter((d) => d.cat === cat);
 /** El color de un objeto (si tiene varios). */

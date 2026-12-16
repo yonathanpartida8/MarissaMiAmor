@@ -130,6 +130,8 @@ export const ACCIONES = {
   boing(j, o, n) { rebote(n, "salta"); j.sonar("boing"); },
   cuac(j, o, n) { rebote(n, "salta"); j.sonar("cuac"); j.particulas("burbuja", o, 0, -40, 3); },
   chillido(j, o, n) { rebote(n, "salta"); j.sonar("chillido"); j.particulas("corazon", o, 0, -70, 3); },
+  // (Fase 108) Lupita, la vecina: platica contigo (o brinca de gusto).
+  vecina(j, o, n) { const r = j.objs?.get(o.id); if (r && j.vecinas?.tocar(r)) return; rebote(n, "salta"); j.sonar("pop"); },
   // (Fase 107) El gatito de pixel: despierta, te mira, maúlla o te da un zarpacito (gatito.js); los demás, como siempre.
   miau(j, o, n) { const r = j.objs?.get(o.id); if (r?.d.k === "gatito" && j.gatitos?.tocar(r)) return; rebote(n, "salta"); j.sonar("miau"); j.particulas("corazon", o, 0, -60, 4); },
   guau(j, o, n) { rebote(n, "salta"); j.sonar("guau"); j.particulas("corazon", o, 0, -70, 4); },

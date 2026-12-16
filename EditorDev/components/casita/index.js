@@ -45,6 +45,7 @@ import { giroDe, vistaGirada, vistaFrente, vistaFrenteYa, vistasListas, lugarGir
 import { modelo as modelo3d, pintar as pintar3d, lugarEn as lugar3d, POSES as POSES3D, CEL as CEL3D, POSTURAS, mezclaPose } from "./monito3d.js";
 import { CATALOGO, COSAS_MANO, RECETAS, colorDe } from "./catalogo/index.js";
 import { Gatitos } from "./gatito.js";
+import { Vecinas } from "./vecina.js";
 import { monitoSVG, ropaDe } from "./monito.js";
 import { crearSonidos } from "./sonidos.js";
 import { ACCIONES, GESTOS, JUNTOS, rebote } from "./acciones.js";
@@ -156,6 +157,8 @@ export class Casita {
     this.vida = new Vida(this); this.vida.prender();
     // (Fase 107) El gatito de pixel vive solito (pasea, se sienta, duerme…).
     this.gatitos = new Gatitos(this); this.gatitos.prender();
+    // (Fase 108) Lupita, la vecina jardinera (si la pusieron en algún cuarto).
+    this.vecinas = new Vecinas(this); this.vecinas.prender();
     this.fisica = new Fisica(this);
     this._tReco = setInterval(() => { if (this.vivo && !document.hidden && this.vistaCuarto === "jardin") this.recolectar.pintar(); }, 30000);
     this.cielo = new CieloVivo(this);
@@ -282,7 +285,7 @@ export class Casita {
     document.documentElement.classList.remove("ca-abierta");   // (Fase 79: lo de atrás vuelve a pintarse)
     this.suciedad?.limpiarTodo();
     this.viento?.apagar();
-    clearInterval(this._tReco); clearInterval(this._tEspacio); this.recolectar?.limpiar(); this.vida?.apagar(); this.gatitos?.apagar(); this.fisica?.apagar(); this.cocina?.limpiar();
+    clearInterval(this._tReco); clearInterval(this._tEspacio); this.recolectar?.limpiar(); this.vida?.apagar(); this.gatitos?.apagar(); this.vecinas?.apagar(); this.fisica?.apagar(); this.cocina?.limpiar();
     this.vivo = false;
     this.vista3d?.destruir();   // (Fase 80)
     this.codigo?.apagarTodo();   // (Fase 90)
@@ -1315,7 +1318,8 @@ export class Casita {
   }
   _colocar(r) {
     // (Fase 107) El gatito anda paseando: se queda donde va (no se regresa a su lugar a cada rato).
-    if (r._gatoPos && r.d.k === "gatito") { const [gx, y] = r._gatoPos; r.gx = gx; r.n.style.zIndex = Math.round(y) + 1; this._ponerObj(r, gx, y); return; }
+    const vivo = r.d.k === "gatito" ? r._gatoPos : r.d.k === "vecina" ? r._vecinaPos : null;
+    if (vivo) { const [gx, y] = vivo; r.gx = gx; r.n.style.zIndex = Math.round(y) + 1; this._ponerObj(r, gx, y); return; }
     const { o, d } = r, gx = global(o.c, o.x);
     r.gx = gx;
     let z = d.capa === "alfombra" ? (d.zAlf ?? 3) : enPared(o, d) ? 10 + Math.round(o.y / 60) : Math.round(o.y);

@@ -1,6 +1,7 @@
 /** Las mascotitas: se mueven solitas un poquito y, al tocarlas, hacen su ruidito y sueltan corazones. */
 import { svg, OL, OL2, tono, corazon } from "./arte.js";
 import { arteGatito, NATIVO } from "../gatito.js";
+import { arteVecina, VESTIDO } from "../vecina.js";
 
 export const ITEMS = {
   // (Fase 107) El gatito de pixel con sus animaciones (gatito.js): aquí, su dibujo quieto (sentadito) y sus colores
@@ -8,6 +9,12 @@ export const ITEMS = {
   gatito: {
     n: "Gatito", cat: "mascotas", w: 64, h: 64, y: 548, al: "miau", colores: [NATIVO, "#9a8aa4", "#ffb366", "#f2f2f2", "#4f4458", "#d9a05b"],
     arte: (e, C) => arteGatito(C),
+  },
+  // (Fase 108) Lupita, la vecina jardinera (vecina.js): pasea, riega y huele las plantitas, saluda, platica y brinca.
+  // Aquí su dibujo quieto (de frente) y los colores de su vestido.
+  vecina: {
+    n: "Lupita, la vecina", cat: "amigos", w: 88, h: 156, y: 560, al: "vecina", colores: [VESTIDO, "#7aa7ff", "#ff8fb8", "#c39bff", "#ffd36e", "#ff9e7a"],
+    arte: (e, C) => arteVecina(C),
   },
   perrito: {
     n: "Perrito", cat: "mascotas", w: 90, h: 78, y: 548, al: "guau", colores: ["#e8c39e", "#ffffff", "#c8956d", "#4f4458", "#f2d27a"],

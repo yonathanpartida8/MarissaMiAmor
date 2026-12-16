@@ -74,7 +74,7 @@ function atlasDe(C) {
 }
 /** La sombrita de pixel (filas de cuadritos de 2, como la del monito), de `w` de ancho. */
 const SOMBRAS = new Map();
-function sombraDe(w) {
+export function sombraDe(w) {
   w = Math.max(8, Math.round(w / 2) * 2);
   if (!SOMBRAS.has(w)) {
     const u = w / 2, filas = [[0, 3, "rgba(50,24,42,.26)"], [1, 0, "rgba(50,24,42,.42)"], [2, 3, "rgba(50,24,42,.26)"]];
