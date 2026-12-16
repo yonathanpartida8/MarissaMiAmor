@@ -86,7 +86,7 @@ export function modelo(ropa) {
     const svgF = monitoSVG(ropa || {}), svgP = monitoSVG(ropa || {}, { plano: true }), R = { ...ropaDe(""), ...(ropa || {}) };
     // (Fase 67) La cabeza ya no es de cubitos: son los dibujos pixel de la cabeza (de frente, de tres cuartos y de
     // espaldas, con su carita y su peinado tal cual), y se escoge el que toca según hacia dónde ve el monito.
-    const [hF, hFz, hFf, hL, hLz, hLf, hA, cu, bi, bd, pi, pd, hFc, hLc] = await Promise.all([
+    let [hF, hFz, hFf, hL, hLz, hLf, hA, cu, bi, bd, pi, pd, hFc, hLc] = await Promise.all([
       celdasFinas(svgF, "frente", "normal"), celdasFinas(svgF, "frente", "dormido"), celdasFinas(svgF, "frente", "feliz"),
       celdasFinas(svgF, "lado", "normal"), celdasFinas(svgF, "lado", "dormido"), celdasFinas(svgF, "lado", "feliz"),
       celdasFinas(svgF, "atras", "normal"),
@@ -140,11 +140,21 @@ export function modelo(ropa) {
         }
       }
     };
+    // (Fase 106) El brazo del dibujo cae un poquito hacia afuera (se ve la cintura): de bulto se endereza (cada renglón
+    // centrado bajo el hombro), así las poses lo mueven desde el hombro como siempre y no sale ancho como una tabla.
+    const enderezar = (L) => {
+      const n = new Array(L.length).fill(null), centro = (r) => { let a = -1, b = -1; for (let c = 0; c < WF; c++) if (L[r * WF + c]) { if (a < 0) a = c; b = c; } return a < 0 ? null : (a + b) / 2; };
+      let c0 = null;
+      for (let r = 0; r < HF; r++) { const cr = centro(r); if (cr == null) continue; if (c0 == null) { let s = 0, k = 0; for (let rr = r; rr < Math.min(HF, r + 8); rr++) { const x = centro(rr); if (x != null) { s += x; k++; } } c0 = s / k; } const d = Math.round(c0 - cr); for (let c = 0; c < WF; c++) { const v = L[r * WF + c]; if (v && c + d >= 0 && c + d < WF) n[r * WF + c + d] = v; } }
+      return n;
+    };
+    bi = enderezar(bi); bd = enderezar(bd);
     const filasDe = (L) => { let a = HF, b = -1; for (let r = 0; r < HF; r++) for (let c = 0; c < WF; c++) if (L[r * WF + c]) { a = Math.min(a, r); b = Math.max(b, r); } return [a * S2, b * S2]; };
     const [pa, pbF] = filasDe(pi.map((v, i) => v || pd[i])), pb = Math.floor(pbF), [ba, bb] = filasDe(bi.map((v, i) => v || bd[i]));
     const cadera = pa - 0.5, rodilla = pa + Math.round((pb - pa) * 0.48) - 0.5, hombro = ba + 0.5;
     // (Fase 98) El codo: a la mitad del brazo (de ahí para abajo es el antebrazo, que se dobla aparte).
-    const codoF = ba + Math.round((Math.floor(bb) - ba + 1) / 2), codo = codoF;
+    // (Fase 106) El codo, donde está en el dibujo (el brazo es más largo: la mano llega más abajo).
+    const codoF = ba + 6, codo = codoF;
     bloque(cu, "t", zt - 2, zt + 2);
     bloque(bi, (y) => (y < codoF ? "bi" : "ai"), zt - 1, zt);
     bloque(bd, (y) => (y < codoF ? "bd" : "ad"), zt - 1, zt);
@@ -156,7 +166,7 @@ export function modelo(ropa) {
     // (Lo ancho del cuerpo desde el centro: acostado de ladito, eso queda para arriba y para abajo.)
     let medio = 0; for (const v of vox) if (v.h !== "t" || v.y > cadera - 14) medio = Math.max(medio, Math.abs(v.x + v.s / 2 - 12.5));
     const hx = (h) => { let y0 = 1e9, sx = 0, n = 0; for (const v of vox) if (v.h === h && v.y < y0) y0 = v.y; for (const v of vox) if (v.h === h && v.y <= y0 + 1) { sx += v.x + v.s / 2; n++; } return n ? sx / n : h === "bi" ? 6.5 : 18.5; };
-    return { vox, cabezas, cuello, cadera, rodilla, hombro, codo, hxI: hx("bi"), hxD: hx("bd"), pie: pb + 0.5, zc: zt, centro: (FILAS - 1) / 2 + 2, medio, version: 105 };
+    return { vox, cabezas, cuello, cadera, rodilla, hombro, codo, hxI: hx("bi"), hxD: hx("bd"), pie: pb + 0.5, zc: zt, centro: (FILAS - 1) / 2 + 2, medio, version: 106 };
   })();
   MODELOS.set(clave, p);
   if (MODELOS.size > 12) MODELOS.delete(MODELOS.keys().next().value);

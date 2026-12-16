@@ -2310,18 +2310,19 @@ export class Casita {
     // (Fase 65) La escoba y el rastrillo de su tamaño: el palo pasa por la mano y las cerdas llegan al piso.
     if (largo && dL) {
       const t = document.createElement("template"); t.innerHTML = dL.arte({}, dL.colores?.[0] || null);
-      const sv = t.content.querySelector("svg"), [x, y] = COSAS_MANO[m.lleva].mano || [72 - dL.w / 2, 166 - dL.h];
+      // (Fase 106) La mano quedó un poquito más afuera y más abajo (el brazo nuevo): la escoba pasa por ella.
+      const sv = t.content.querySelector("svg"), [x0, y] = COSAS_MANO[m.lleva].mano || [72 - dL.w / 2, 166 - dL.h], x = x0 + 6;
       if (sv) { for (const [k, v] of [["x", x], ["y", y], ["width", dL.w], ["height", dL.h]]) sv.setAttribute(k, v); largo.append(sv); }
       // (El brazo se abre un poquito, -14°, y la escoba va al revés: así queda derechita, el palo por fuera del brazo
       // y agarrado por la mano.)
-      largo.setAttribute("transform", "rotate(14 72 102)");
+      largo.setAttribute("transform", "rotate(14 78 108)");
       mano?.replaceChildren();
     } else if (mano) {
       mano.replaceChildren();
       if (m.lleva) {
         const t = document.createElement("template"); t.innerHTML = COSAS_MANO[cosa].arte;
         const sv = t.content.querySelector("svg");
-        if (sv) { for (const [k, v] of [["x", 59], ["y", 88], ["width", 27], ["height", 27]]) sv.setAttribute(k, v); mano.append(sv); }
+        if (sv) { for (const [k, v] of [["x", 64], ["y", 95], ["width", 27], ["height", 27]]) sv.setAttribute(k, v); mano.append(sv); }
       }
     } else { m.llevaN.hidden = !m.lleva; m.llevaN.innerHTML = m.lleva ? COSAS_MANO[cosa].arte : ""; }
     m.n.classList.toggle("con-cosa", !!m.lleva);

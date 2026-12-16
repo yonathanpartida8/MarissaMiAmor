@@ -2434,3 +2434,17 @@ html.ca-abierta .jt-capa, html.ca-abierta .jt-capa > .jt-secpanel { background: 
 @keyframes caCodoQuieto2 { 0%, 100% { rotate: 3deg; } 50% { rotate: 8deg; } }
 @keyframes caPesoQuieto { 0%, 100% { rotate: 0deg; translate: 0 0; } 30% { rotate: -.7deg; translate: -.4px 0; } 70% { rotate: .6deg; translate: .4px 0; } }
 @media (prefers-reduced-motion: reduce) { .ca-monito .ca-antebrazo, .ca-monito .ca-mono-cuerpo { animation: none !important; } }
+
+/* ═════════════ Fase 106: el cuerpo construido de nuevo ═════════════ */
+/* De tres cuartos (de lado), el brazo y la pierna de cerca son los de la derecha del dibujo (bd, pd) y los de lejos, bi
+   y pi (el brazo de lejos queda detrás del torso): sus coyunturas (hombro, codo, cadera, rodilla) en su lugar. */
+.ca-monito.lado .ca-bd { transform-origin: 40px 64px !important; }
+.ca-monito.lado .ca-bi { transform-origin: 64px 64px !important; }
+.ca-monito.lado .ca-bd .ca-antebrazo { transform-origin: 38px 86px; }
+.ca-monito.lado .ca-bi .ca-antebrazo { transform-origin: 62px 86px; }
+.ca-monito.lado .ca-pd { transform-origin: 41px 108px; }
+.ca-monito.lado .ca-pi { transform-origin: 53px 108px; }
+.ca-monito.lado .ca-pd .ca-canilla { transform-origin: 43px 130px; }
+.ca-monito.lado .ca-pi .ca-canilla { transform-origin: 55px 130px; }
+/* Lo que trae en la mano va con la mano de cerca. */
+.ca-monito.lado :is(.ca-mano-cosa, .ca-mano-larga, .ca-cuchara) { translate: -35px 0; }
