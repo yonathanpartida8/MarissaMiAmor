@@ -2502,3 +2502,17 @@ html.ca-abierta .jt-capa, html.ca-abierta .jt-capa > .jt-secpanel { background: 
 .ca-nec-menu[hidden] { display: none; }
 .ca-nec-menu button { min-height: 36px; padding: 8px 12px; border: 0; border-radius: 10px; background: #fdf3f7; color: #4a3346; font: 700 13px/1 "Nunito", sans-serif; cursor: pointer; }
 .ca-nec-menu button:active { background: #f6dbe8; }
+
+/* ═══ (Fase 113) El animador de pixel de los monitos de siempre (animador.js): cada cuadro se dibuja en pixel art desde
+   su esqueleto, en su lienzo (adentro del cuerpo, así lo copian su reflejo y el cuarto en 3D). El dibujo de antes se
+   queda invisible y quieto (sólo para tocarlo) y su sombrita en el piso se sigue viendo. Hacia la izquierda no se
+   voltea (tiene sus ocho direcciones, con la luz siempre del mismo lado). ═══ */
+.ca-px { display: none; position: absolute; inset: 0; pointer-events: none; }
+.ca-monito.px .ca-px { display: block; }
+.ca-monito.px.izq .ca-px { scale: -1 1; }
+.ca-px canvas { position: absolute; left: -26.4px; top: -29.92px; width: 140.8px; height: 193.6px; image-rendering: pixelated; }
+.ca-px-cosa { position: absolute; width: 24px; height: 24px; }
+.ca-px-cosa[hidden] { display: none; }
+.ca-px-cosa svg { display: block; width: 100%; height: 100%; }
+.ca-monito.px .ca-mono-svg > :not(.ca-sombra):not(.ca-contacto) { opacity: 0 !important; }
+.ca-monito.px .ca-mono-svg *, .ca-monito.px .ca-mono-flip, .ca-monito.px .ca-mono-cuerpo { animation: none !important; }

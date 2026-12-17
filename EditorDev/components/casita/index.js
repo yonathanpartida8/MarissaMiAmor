@@ -48,6 +48,7 @@ import { Gatitos } from "./gatito.js";
 import { Vecinas } from "./vecina.js";
 import { monitoSVG, ropaDe } from "./monito.js";
 import { Munecos, modeloBulto } from "./munecos.js";
+import { Animador } from "./animador.js";
 import { crearSonidos } from "./sonidos.js";
 import { ACCIONES, GESTOS, JUNTOS, rebote } from "./acciones.js";
 import { Sincro } from "./sincro.js";
@@ -162,6 +163,8 @@ export class Casita {
     this.vecinas = new Vecinas(this); this.vecinas.prender();
     // (Fase 109) El muñeco y la muñeca (otro estilo para los monitos: Vestidor → Estilo).
     this.munecos = new Munecos(this); this.munecos.prender();
+    // (Fase 113) El animador de pixel de los monitos de siempre (cada cuadro dibujado desde su esqueleto).
+    this.animador = new Animador(this); this.animador.prender();
     this.fisica = new Fisica(this);
     this._tReco = setInterval(() => { if (this.vivo && !document.hidden && this.vistaCuarto === "jardin") this.recolectar.pintar(); }, 30000);
     this.cielo = new CieloVivo(this);
@@ -171,6 +174,7 @@ export class Casita {
     this.yo = this._monito("yo", ropaDe(d.yo?.genero), "Tú", global("sala", izq ? 130 : 520));
     this.suyo = this._monito("pareja", ropaDe(d.pareja?.genero), PF.nombreDe(d.pareja) || this.pareja, global("sala", izq ? 520 : 130));
     this.mundo.append(this.yo.n, this.suyo.n);
+    this.animador.vestir(this.yo); this.animador.vestir(this.suyo);
     // (Fase 85) Sin pareja vinculada también se juega: la casita es tuya y el monito de tu amorcito no sale.
     this.solo = !d.pareja;
     if (this.solo) this.suyo.n.hidden = true;
@@ -288,7 +292,7 @@ export class Casita {
     document.documentElement.classList.remove("ca-abierta");   // (Fase 79: lo de atrás vuelve a pintarse)
     this.suciedad?.limpiarTodo();
     this.viento?.apagar();
-    clearInterval(this._tReco); clearInterval(this._tEspacio); this.recolectar?.limpiar(); this.vida?.apagar(); this.gatitos?.apagar(); this.vecinas?.apagar(); this.fisica?.apagar(); this.cocina?.limpiar();
+    clearInterval(this._tReco); clearInterval(this._tEspacio); this.recolectar?.limpiar(); this.vida?.apagar(); this.gatitos?.apagar(); this.vecinas?.apagar(); this.munecos?.apagar(); this.animador?.apagar(); this.fisica?.apagar(); this.cocina?.limpiar();
     this.vivo = false;
     this.vista3d?.destruir();   // (Fase 80)
     this.codigo?.apagarTodo();   // (Fase 90)
@@ -1677,7 +1681,7 @@ export class Casita {
     n.style.left = proyectar(gx, SUELO).x.toFixed(1) + "px";
     return { quien, n, caja, cuerpo, reflejo, llevaN, globo, globos, nombreN, gx, y: SUELO, prof: SUELO, ropa: { ...ropa }, accion: "", mueble: "", lleva: "", mira: 1, orden: 0, t: 0, evAt: 0, dt: 0 };
   }
-  _vestirMono(m, ropa) { m.ropa = { ...m.ropa, ...ropa }; if (!this.munecos?.vestir(m)) m.cuerpo.innerHTML = monitoSVG(m.ropa); if (m.lleva) this._ponerLleva(m, m.lleva); this._reflejar(m); if (m._3d) this._sentar3d(m, m._3d.r, m._3d.jx, true); }
+  _vestirMono(m, ropa) { m.ropa = { ...m.ropa, ...ropa }; if (!this.munecos?.vestir(m)) m.cuerpo.innerHTML = monitoSVG(m.ropa); this.animador?.vestir(m); if (m.lleva) this._ponerLleva(m, m.lleva); this._reflejar(m); if (m._3d) this._sentar3d(m, m._3d.r, m._3d.jx, true); }
   /** (Fase 97) El reflejo se pone al día (ropa nueva o lo que trae en la mano). */
   _reflejar(m) { if (m?.reflejo && m.cuerpo) m.reflejo.innerHTML = m.cuerpo.innerHTML; }
   /** 2.5D: más atrás (y chica) se ve un poquito más chiquito; adelante, normal. */
@@ -1699,7 +1703,7 @@ export class Casita {
     const antes = m.mira;
     m.mira = lado < 0 ? -1 : 1; m.n.classList.toggle("izq", m.mira < 0);
     if (antes !== m.mira) this._sombra(m);
-    if (antes !== m.mira && !reducido() && nivel(this.gfx) >= 1) m.caja.animate([{ translate: "0 0" }, { translate: "0 -3px" }, { translate: "0 0" }], { duration: 150, easing: "ease-out" });
+    if (antes !== m.mira && !reducido() && nivel(this.gfx) >= 1 && !m.n.classList.contains("px")) m.caja.animate([{ translate: "0 0" }, { translate: "0 -3px" }, { translate: "0 0" }], { duration: 150, easing: "ease-out" });
   }
   _visible(m, dentro = 0) {
     if (enCuarto(m.gx).c !== this.vistaCuarto) return false;
@@ -1807,9 +1811,10 @@ export class Casita {
     m.n.classList.toggle("atras", s > 0.2 && atras);
     if (s > 0.2) {
       // (Fase 64) Al arrancar, un apachurradito de impulso (sin brincos).
-      if (!m.n.classList.contains("camina") && !reducido() && nivel(this.gfx) >= 1) m.caja.animate([{ scale: "1 1" }, { scale: "1.05 .94", offset: 0.45 }, { scale: "1 1" }], { duration: 200, easing: "ease-out" });
+      if (!m.n.classList.contains("camina") && !m.n.classList.contains("px") && !reducido() && nivel(this.gfx) >= 1) m.caja.animate([{ scale: "1 1" }, { scale: "1.05 .94", offset: 0.45 }, { scale: "1 1" }], { duration: 200, easing: "ease-out" });
       m.n.classList.add("camina");
-      if (m.quien === "yo" || this._visible(m)) { let i = 0; clearInterval(m.tp); m.tp = setInterval(() => this.sonar(i++ % 2 ? "paso" : "paso2", { volumen: m.quien === "yo" ? 0.9 : 0.5 }), corre ? 300 : 400); }
+      // (Fase 113) Al monito de pixel le suenan los pasos desde su animación (cuando el pie toca el piso).
+      if ((!m.n.classList.contains("px") || reducido()) && (m.quien === "yo" || this._visible(m))) { let i = 0; clearInterval(m.tp); m.tp = setInterval(() => this.sonar(i++ % 2 ? "paso" : "paso2", { volumen: m.quien === "yo" ? 0.9 : 0.5 }), corre ? 300 : 400); }
     }
     m.tc = setTimeout(() => {
       const iba = m.n.classList.contains("camina");
@@ -1845,7 +1850,7 @@ export class Casita {
     const antes = m.n.classList.contains("atras") ? "atras" : m.n.classList.contains("lado") ? "lado" : "frente";
     if (antes === hacia) return;
     m.n.classList.toggle("atras", hacia === "atras"); m.n.classList.toggle("lado", hacia === "lado");
-    if (!reducido() && nivel(this.gfx) >= 1) m.caja.animate([{ scale: "0.86 1" }, { scale: "1 1" }], { duration: 170, easing: "cubic-bezier(.3,.8,.4,1)" });
+    if (!reducido() && nivel(this.gfx) >= 1 && !m.n.classList.contains("px")) m.caja.animate([{ scale: "0.86 1" }, { scale: "1 1" }], { duration: 170, easing: "cubic-bezier(.3,.8,.4,1)" });
   }
   /** Lo que está encima de una mesa (no estorba en el piso). */
   _esEncima(r) { return puedeSubir(r.d) && !!this._encima(r.gx, r.o.y, r.o.id); }

@@ -2098,6 +2098,25 @@ se ven en la casita, girados y en el 3D), y cada una sirve para algo:
   chamarrita, falda, tenis rositas y pasador) y su cabeza.
 - Se rehace con `node herramientas/sprites-florecita.mjs` (con `--cajas` lista los cuadros que encontró).
 
+### Fase 113: las animaciones de los monitos de siempre, rehechas en pixel
+
+Sólo los personajes principales (los monitos clásicos); muñecos, Florecita, Lupita y el gatito quedan igual, y el
+editor no se tocó. La auditoría completa, la lista de animaciones y los resultados están en
+`components/casita/ANIMACION-MONITOS.md`.
+
+- **Antes**: un dibujo SVG cuyas partes se giraban con CSS (119 reglas en 45 estados): se emborronaba el pixel, los
+  pies se resbalaban (el paso duraba lo mismo fuera rápido o lento), sólo tres vistas (la izquierda en espejo), giros de
+  golpe y movimientos de ida y vuelta sin peso.
+- **Ahora** (`animador.js`): cada cuadro se dibuja en pixel desde el esqueleto del monito de bulto, con poses hechas a
+  mano; ocho direcciones de verdad y al voltear pasa por las de en medio; cada acción con entrada, ciclo y salida, y
+  transiciones (arrancar, frenar); caminar y correr de ocho cuadros con su ritmo sacado de la velocidad real (los pies no
+  se resbalan) y dos cuadros en el aire al correr; reposo que respira, parpadea a ratos, pasa el peso y voltea a ver; en
+  total 35 animaciones: gestos, recoger, comer, platicar, necesidades y las de juntos (abrazo, besito, chócalas, manita, selfie,
+  cosquillas, empujar el columpio), en las que se voltean a ver de tres cuartos y usan la mano del lado del otro.
+- Va también en el reflejo del piso y en el cuarto en 3D. Barrer, cocinar, tocar, bañarse, que lo carguen y el
+  trampolín siguen con el dibujo de antes; en «Máximo rendimiento», también.
+- El modelo de bulto se arma por pedacitos (ya no congela la pantalla al cambiarse de ropa).
+
 ## Cómo está hecho
 
 ```

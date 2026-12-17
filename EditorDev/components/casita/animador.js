@@ -1,0 +1,425 @@
+/**
+ * (Fase 113) EL ANIMADOR DE PIXEL DE LOS MONITOS DE SIEMPRE.
+ *
+ * Antes, el monito clásico era un dibujo SVG cuyas piernas, brazos y cabeza se giraban con CSS (127 reglas de
+ * animación): al girar pixel art con CSS se emborrona, todos los movimientos eran senos de la misma forma, los pies se
+ * resbalaban (el ciclo de caminar duraba 0.8 s fijos, caminara rápido o lento), sólo había tres vistas (de frente, de
+ * lado y de espaldas; la izquierda era un espejo con la luz al revés) y los giros eran instantáneos.
+ *
+ * Ahora cada cuadro se DIBUJA en pixel art desde el esqueleto del monito de bulto (monito3d.js: el mismo modelo con su
+ * ropa, peinado, colores y caritas, el mismo que se sienta y se acuesta), con poses diseñadas a mano:
+ *   · Ocho direcciones de verdad (la luz siempre del mismo lado, nada de espejos), y al voltear pasa por las de en medio.
+ *   · Cada acción tiene su ENTRADA (preparación y anticipación), su CICLO y su SALIDA (recuperación); entre una y otra,
+ *     transiciones: arrancar (pasa el peso a un pie), frenar (se asienta y los brazos siguen tantito), etc.
+ *   · Caminar: ciclo de ocho cuadros (contacto, recibe el peso, paso, impulso… y el otro pie), brazos al revés de las
+ *     piernas con el codo suelto, la cabeza que llega un pixel después; su ritmo sale de la velocidad real a la que va,
+ *     así los pies no se resbalan. Correr: inclinado, codos doblados que bombean y dos cuadros en el aire.
+ *   · Quieto: respira (los hombros suben y bajan), parpadea a ratos distintos, de vez en cuando pasa el peso a un pie o
+ *     voltea a ver a un lado.
+ *   · Los gestos (saludar, bailar, brincar, besito, beso volado, corazón, aplaudir, reír, guiñar, sorpresa, pensar,
+ *     estirarse, tristecito, enojadito) y lo de juntos (abrazo, chócalas, de la manita, selfie, cosquillas, besito,
+ *     empujar el columpio: se voltean a ver de tres cuartos y usan la mano del lado del otro), y
+ *     recoger, comer y platicar: cada uno con su intención, su ritmo y su carita.
+ *   · Los pies van en el piso en cada cuadro (o despegan lo que diga el brinco) y lo que trae en la mano va en su mano.
+ * Lo que el monito hace con cosas largas o muebles especiales (barrer, cocinar, tocar, bañarse, que lo carguen) sigue
+ * con el dibujo de antes; sentado y acostado ya era el monito de bulto. En «Máximo rendimiento» se queda el dibujo de
+ * antes. Los cuadros se dibujan una vez (se guardan) y los de caminar se adelantan cuando el teléfono no hace nada.
+ */
+import { modelo, pintar, carasExtra, CEL } from "./monito3d.js";
+import { esMuneco } from "./munecos.js";
+import { nivel } from "./graficos.js";
+import { sinMovimiento as reducido } from "../transiciones.js";
+
+/* ── Medidas: un pixel del dibujo de bulto mide lo mismo que uno del monito (2 de su dibujo de 100 × 170 en su caja de
+   88 × 150: 1.76). El lienzo cubre de (-26.4, -29.92) a (114.4, 163.68) de la caja; los pies en 146.08. ── */
+const CP = CEL / 2, LW = 80, LH = 110, X0 = -26.4, Y0 = 146.08 - 100 * CP, PISO = 100;
+/** Hacia dónde ve en cada dirección (grados; 0 = de frente). De lado es de tres cuartos, como en el dibujo de siempre. */
+const YAW = { S: 0, SE: 34, E: 68, NE: 124, N: 180, NW: -124, W: -68, SW: -34 };
+const ANILLO = ["S", "SE", "E", "NE", "N", "NW", "W", "SW"];
+const dir8 = (ang) => ANILLO[((Math.round(ang / 45) % 8) + 8) % 8];
+
+/* ── Las poses (en grados, del esqueleto de monito3d.js): muslo/musloD (adelante), rodilla/rodillaD (se dobla atrás),
+   brazoI/brazoD (adelante), codoI/codoD, juntaI/juntaD (hacia adentro; negativo: se abre y sube), tronco (adelante),
+   ladeo, cabezaY/cabezaX (en cuadritos), cabezaGiro (la cabeza voltea aparte). ── */
+const BASE = { muslo: 0, musloD: 0, rodilla: 0, rodillaD: 0, brazoI: 0, brazoD: 0, codoI: 8, codoD: 8, juntaI: -3, juntaD: -3, tronco: 0, ladeo: 0 };
+const P = (o = {}) => ({ ...BASE, ...o });
+/** Un cuadro: pose, milisegundos, carita, cuánto despega del piso (pixeles). */
+const C = (p, ms, cara = null, alza = 0) => ({ p: P(p), ms, cara, alza });
+const brazos = (I, D) => ({ ...(I ? { brazoI: I[0], codoI: I[1], juntaI: I[2] } : {}), ...(D ? { brazoD: D[0], codoD: D[1], juntaD: D[2] } : {}) });
+
+/* Caminar: la pierna A en los ocho tiempos (muslo, rodilla); la B va medio ciclo después. Los brazos, al revés. */
+const PIERNA = [[32, 4], [22, 16], [4, 8], [-16, 4], [-30, 16], [-16, 38], [6, 52], [24, 24]];
+const PASO_CAB = [0, 0, 0.5, 0, 0, 0, 0.5, 0];
+const caminar = () => PIERNA.map((_, i) => {
+  const [mI, rI] = PIERNA[i], [mD, rD] = PIERNA[(i + 4) % 8], bI = -mI * 0.8, bD = -mD * 0.8;
+  return C({ muslo: mI, rodilla: rI, musloD: mD, rodillaD: rD, ...brazos([bI, 10 + Math.max(0, bI) * 0.6, -4], [bD, 10 + Math.max(0, bD) * 0.6, -4]), tronco: 3, cabezaY: PASO_CAB[i] }, 80);
+});
+/* Correr: más zancada, rodillas altas, codos a 90°, inclinado, y en dos tiempos los dos pies en el aire. */
+const TROTE = [[40, 10], [26, 30], [0, 18], [-26, 8], [-42, 40], [-20, 80], [12, 92], [34, 46]];
+const correr = () => TROTE.map((_, i) => {
+  const [mI, rI] = TROTE[i], [mD, rD] = TROTE[(i + 4) % 8];
+  return C({ muslo: mI, rodilla: rI, musloD: mD, rodillaD: rD, ...brazos([-mI * 1.1, 88, -2], [-mD * 1.1, 88, -2]), tronco: 12, cabezaY: i % 4 === 2 ? 0.5 : 0, cabezaX: 0 }, 68, null, i % 4 === 3 ? 3 : 0);
+});
+
+/** Las animaciones: entrada (se toca una vez), ciclo (se repite mientras dure) y salida (al terminar). `paso`: su ritmo
+ *  sale de la velocidad (caminar o trotar). `dirs`: false = siempre de frente a la cámara. */
+const CLIPS = {
+  quieto: { ciclo: [C({}, 1100), C(brazos([0, 10, -6], [0, 10, -6]), 420), C({ ...brazos([0, 11, -7], [0, 11, -7]), cabezaY: -0.5 }, 900), C(brazos([0, 10, -6], [0, 10, -6]), 420)] },
+  peso: { entrada: [C({ ladeo: 1, rodillaD: 4 }, 160)], ciclo: [C({ ladeo: 2, rodillaD: 9, musloD: 3, ...brazos([0, 10, -5], [2, 14, -2]) }, 2400)], salida: [C({ ladeo: 1, rodillaD: 4 }, 160)] },
+  mira: { entrada: [C({ cabezaGiro: 20 }, 90)], ciclo: [C({ cabezaGiro: 42 }, 1100), C({ cabezaGiro: 42, cabezaY: -0.5 }, 500)], salida: [C({ cabezaGiro: 18 }, 90)] },
+  arranque: { entrada: [C({ muslo: 6, rodilla: 14, ladeo: -1, ...brazos([4, 12, -4], [-4, 12, -4]) }, 70)] },
+  frena: { entrada: [C({ rodilla: 8, rodillaD: 8, tronco: 2, ...brazos([10, 20, -4], [10, 20, -4]), cabezaX: 0.5 }, 90), C({ rodilla: 3, rodillaD: 3, ...brazos([4, 12, -4], [4, 12, -4]) }, 110)] },
+  camina: { ciclo: caminar(), paso: "camina" },
+  corre: { ciclo: correr(), paso: "corre" },
+  // Saluda: baja tantito el brazo (preparación), lo sube y mueve la mano de lado a lado, y lo baja con calma.
+  saluda: { entrada: [C({ ...brazos(null, [-8, 4, 2]), rodilla: 4, rodillaD: 4 }, 80), C(brazos(null, [10, 40, -110]), 90, "feliz")],
+    ciclo: [C(brazos(null, [10, 22, -130]), 130, "feliz"), C({ ...brazos(null, [12, 64, -116]), cabezaX: 0.5 }, 130, "feliz")],
+    salida: [C(brazos(null, [6, 30, -40]), 100), C(brazos(null, [2, 12, -8]), 110)] },
+  // Baila: la cadera de lado a lado, los brazos arriba por turnos, rebotito en las rodillas.
+  baila: { entrada: [C({ rodilla: 12, rodillaD: 12, ...brazos([10, 40, -30], [10, 40, -30]) }, 110, "feliz")],
+    ciclo: [0, 1, 2, 3, 4, 5, 6, 7].map((i) => { const s = i < 4 ? 1 : -1, abajo = i % 2 === 0; return C({ ladeo: s * (abajo ? 6 : 3), rodilla: abajo ? 14 : 2, rodillaD: abajo ? 14 : 2, ...brazos(s > 0 ? [14, 30, -150] : [8, 62, -24], s > 0 ? [8, 62, -24] : [14, 30, -150]), cabezaX: -s * 0.5 }, 140, i % 4 === 1 ? "habla" : "feliz", abajo ? 0 : 1); }),
+    salida: [C({ rodilla: 6, rodillaD: 6, ...brazos([4, 16, -10], [4, 16, -10]) }, 120)] },
+  // Brinca: se agacha (anticipación), despega con los brazos arriba, encoge las piernas arriba, cae y amortigua.
+  brinca: { entrada: [
+    C({ muslo: 34, rodilla: 64, musloD: 34, rodillaD: 64, tronco: 10, ...brazos([-30, 10, 0], [-30, 10, 0]) }, 130, "feliz"),
+    C({ muslo: 4, rodilla: 4, musloD: 4, rodillaD: 4, ...brazos([20, 20, -140], [20, 20, -140]) }, 70, "feliz", 6),
+    C({ muslo: 22, rodilla: 44, musloD: 22, rodillaD: 44, ...brazos([14, 30, -158], [14, 30, -158]) }, 110, "habla", 12),
+    C({ muslo: 6, rodilla: 12, musloD: 6, rodillaD: 12, ...brazos([10, 24, -120], [10, 24, -120]) }, 70, "feliz", 6),
+    C({ muslo: 30, rodilla: 56, musloD: 30, rodillaD: 56, tronco: 8, ...brazos([24, 30, -20], [24, 30, -20]) }, 120, "feliz"),
+    C({ muslo: 12, rodilla: 22, musloD: 12, rodillaD: 22, tronco: 3, ...brazos([8, 16, -8], [8, 16, -8]) }, 90, "feliz")] },
+  aplaude: { entrada: [C(brazos([40, 40, 10], [40, 40, 10]), 90, "feliz")],
+    ciclo: [C(brazos([64, 46, 30], [64, 46, 30]), 85, "feliz"), C({ ...brazos([60, 52, 8], [60, 52, 8]), cabezaY: -0.5 }, 85, "habla")],
+    salida: [C(brazos([20, 24, 0], [20, 24, 0]), 110)] },
+  // Besito: la mano a la boca (ojos cerrados), y lo manda con la mano abierta y un guiño.
+  besito: { entrada: [C(brazos(null, [40, 90, 18]), 90), C(brazos(null, [64, 135, 28]), 260, "besito"), C(brazos(null, [92, 60, -10]), 90, "besito")],
+    ciclo: [C({ ...brazos(null, [104, 12, -24]), cabezaX: 0.5 }, 360, "guino")],
+    salida: [C(brazos(null, [40, 20, -8]), 120)] },
+  volado: { entrada: [C({ ...brazos(null, [64, 135, 28]), rodilla: 10, rodillaD: 10 }, 300, "besito"), C(brazos(null, [70, 50, -40]), 80, "besito", 3), C({ ...brazos(null, [50, 10, -110]), ...brazos([10, 20, -40], null) }, 120, "feliz", 4)],
+    ciclo: [C(brazos(null, [46, 10, -112]), 400, "guino")],
+    salida: [C(brazos(null, [40, 20, -8]), 130)] },
+  // Corazón: los brazos suben y las manos se juntan arriba de la cabeza (un corazón), meciéndose.
+  corazon: { entrada: [C(brazos([36, 70, -60], [36, 70, -60]), 120, "feliz")],
+    ciclo: [C({ ...brazos([10, 72, -158], [10, 72, -158]), ladeo: 2 }, 300, "enamorado"), C({ ...brazos([10, 72, -158], [10, 72, -158]), ladeo: -2 }, 300, "enamorado", 1)],
+    salida: [C(brazos([8, 30, -60], [8, 30, -60]), 120)] },
+  // Ríe: las manos en la pancita y se sacude.
+  rie: { entrada: [C({ ...brazos([24, 80, 32], [24, 80, 32]), tronco: 4 }, 90, "feliz")],
+    ciclo: [C({ ...brazos([28, 86, 36], [28, 86, 36]), ladeo: 3, tronco: 6 }, 90, "habla"), C({ ...brazos([28, 86, 36], [28, 86, 36]), ladeo: -3, tronco: 2, cabezaY: 0.5 }, 90, "feliz")],
+    salida: [C(brazos([10, 30, 6], [10, 30, 6]), 110)] },
+  // Guiña con su señal de paz junto a la carita.
+  guino: { entrada: [C(brazos(null, [30, 90, 4]), 90), C({ ...brazos(null, [44, 128, -6]), cabezaX: 0.5 }, 110, "guino")],
+    ciclo: [C({ ...brazos(null, [44, 128, -6]), cabezaX: 0.5 }, 600, "guino")],
+    salida: [C(brazos(null, [14, 30, -6]), 110)] },
+  // ¡Sorpresa!: un brinquito para atrás, las manos junto a la cara, ojos redondos.
+  sorpresa: { entrada: [C({ ...brazos([20, 110, -50], [20, 110, -50]), tronco: -4 }, 90, "sorpresa", 3), C({ ...brazos([20, 120, -46], [20, 120, -46]), rodilla: 10, rodillaD: 10 }, 140, "sorpresa")],
+    ciclo: [C(brazos([22, 124, -44], [22, 124, -44]), 600, "sorpresa")],
+    salida: [C(brazos([8, 40, -10], [8, 40, -10]), 130)] },
+  // Piensa: la mano en la barbilla, el otro brazo cruzado, mira hacia un lado y hacia arriba.
+  piensa: { entrada: [C(brazos([26, 84, 46], [48, 132, 30]), 180)],
+    ciclo: [C({ ...brazos([26, 84, 46], [48, 132, 30]), cabezaGiro: 26 }, 700), C({ ...brazos([26, 84, 46], [48, 132, 30]), cabezaGiro: 26, cabezaY: -0.5 }, 700)],
+    salida: [C(brazos([10, 30, 10], [14, 40, 8]), 140)] },
+  // Se estira (y bosteza): los brazos hasta arriba, de puntitas, se sacude tantito y los baja.
+  estira: { entrada: [C(brazos([10, 40, -90], [10, 40, -90]), 150), C({ ...brazos([6, 0, -170], [6, 0, -170]), tronco: -4 }, 600, "bostezo", 2), C({ ...brazos([6, 0, -168], [6, 0, -168]), ladeo: 2 }, 120, "bostezo", 2), C({ ...brazos([6, 0, -168], [6, 0, -168]), ladeo: -2 }, 120, "bostezo", 2)],
+    salida: [C(brazos([6, 30, -60], [6, 30, -60]), 160)] },
+  // Tristecito: se encorva, la cabeza baja, los brazos cuelgan; se mece despacito.
+  triste: { entrada: [C({ tronco: 10, cabezaY: 0.5, rodilla: 4, rodillaD: 4, ...brazos([6, 10, 8], [6, 10, 8]) }, 260, "triste")],
+    ciclo: [C({ tronco: 12, cabezaY: 1, rodilla: 6, rodillaD: 6, ...brazos([10, 30, 14], [10, 30, 14]) }, 900, "triste"), C({ tronco: 13, cabezaY: 1.5, ladeo: -1, rodilla: 6, rodillaD: 6, ...brazos([10, 30, 14], [10, 30, 14]) }, 900, "dormido")],
+    salida: [C({ tronco: 4 }, 160)] },
+  // Enojadito: cruza los brazos y da pisotones.
+  enojado: { entrada: [C(brazos([42, 104, 72], [42, 104, 72]), 140, "enojado")],
+    ciclo: [C({ ...brazos([42, 104, 72], [42, 104, 72]), muslo: 24, rodilla: 34 }, 140, "enojado"), C(brazos([42, 104, 72], [42, 104, 72]), 100, "enojado"), C({ ...brazos([42, 104, 72], [42, 104, 72]), musloD: 24, rodillaD: 34 }, 140, "enojado"), C(brazos([42, 104, 72], [42, 104, 72]), 100, "enojado")],
+    salida: [C(brazos([10, 30, 10], [10, 30, 10]), 130)] },
+  // Abrazo: abre los brazos, se acerca y aprieta.
+  abrazo: { entrada: [C(brazos([30, 20, -60], [30, 20, -60]), 160, "feliz")],
+    ciclo: [C({ ...brazos([62, 58, 34], [62, 58, 34]), tronco: 4 }, 400, "feliz"), C({ ...brazos([64, 62, 38], [64, 62, 38]), tronco: 5, ladeo: 1 }, 300, "dormido")],
+    salida: [C(brazos([20, 20, -10], [20, 20, -10]), 140)] },
+  // ¡Chócalas!: arma la mano y la sube.
+  choca: { entrada: [C({ ...brazos(null, [30, 90, -70]), rodilla: 6, rodillaD: 6 }, 120), C(brazos(null, [20, 8, -152]), 90, "feliz", 2)],
+    ciclo: [C(brazos(null, [20, 10, -148]), 400, "feliz")],
+    salida: [C(brazos(null, [40, 20, -8]), 130)] },
+  // De la manita: el brazo hacia su amorcito (ver _base: D o I).
+  manitaD: { entrada: [C(brazos(null, [10, 14, -24]), 140)], ciclo: [C(brazos(null, [10, 12, -38]), 700, "feliz"), C({ ...brazos(null, [10, 12, -38]), cabezaGiro: 16 }, 700)] },
+  manitaI: { entrada: [C(brazos([10, 14, -24], null), 140)], ciclo: [C(brazos([10, 12, -38], null), 700, "feliz"), C({ ...brazos([10, 12, -38], null), cabezaGiro: -16 }, 700)] },
+  selfie: { entrada: [C(brazos(null, [30, 50, -90]), 120)], ciclo: [C({ ...brazos([44, 124, -6], [36, 40, -138]), cabezaX: -0.5 }, 600, "guino")], salida: [C(brazos([10, 30, -6], [40, 30, -8]), 140)] },
+  // Recoger: se prepara, se agacha doblando rodillas, alcanza, agarra y se levanta.
+  recoge: { entrada: [C({ rodilla: 20, rodillaD: 20, tronco: 8 }, 90), C({ muslo: 54, rodilla: 96, musloD: 54, rodillaD: 96, tronco: 28, ...brazos([20, 20, 0], [60, 10, 0]) }, 180), C({ muslo: 54, rodilla: 96, musloD: 54, rodillaD: 96, tronco: 28, ...brazos([20, 20, 0], [56, 30, 2]) }, 200, "habla"), C({ muslo: 26, rodilla: 40, musloD: 26, rodillaD: 40, tronco: 12, ...brazos([10, 20, 0], [30, 60, 6]) }, 120), C({ rodilla: 6, rodillaD: 6, ...brazos(null, [12, 40, 4]) }, 100)] },
+  // Come: la mano a la boca, muerde y mastica.
+  come: { ciclo: [C(brazos(null, [66, 128, 26]), 320, "come"), C(brazos(null, [60, 120, 24]), 160, "habla"), C(brazos(null, [40, 96, 18]), 300, "feliz"), C({ ...brazos(null, [40, 96, 18]), cabezaY: 0.5 }, 220)] },
+  // Platica (mientras tiene un globito): la boca se mueve y la mano acompaña.
+  platica: { ciclo: [C(brazos(null, [24, 50, -6]), 160, "habla"), C(brazos(null, [26, 60, -8]), 140), C({ ...brazos(null, [30, 70, -12]), cabezaX: 0.5 }, 160, "habla"), C(brazos(null, [26, 58, -8]), 200)] },
+  // Lo de las necesidades: la pancita que suena, el suspiro y las ganas de ir al baño.
+  panza: { entrada: [C({ ...brazos([24, 80, 32], [24, 80, 32]), tronco: 6 }, 500, "triste"), C(brazos([10, 30, 6], [10, 30, 6]), 140)] },
+  suspiro: { entrada: [C({ cabezaY: -0.5, ...brazos([0, 10, -8], [0, 10, -8]) }, 500, "dormido"), C({ tronco: 6, cabezaY: 0.5 }, 700, "triste")] },
+  apurado: { ciclo: [C({ muslo: 8, rodilla: 14, ...brazos([20, 60, 20], [20, 60, 20]) }, 120, "sorpresa"), C({ musloD: 8, rodillaD: 14, ...brazos([20, 60, 20], [20, 60, 20]) }, 120, "sorpresa", 1)] },
+  aterriza: { entrada: [C({ muslo: 30, rodilla: 56, musloD: 30, rodillaD: 56, tronco: 8, ...brazos([20, 30, -30], [20, 30, -30]) }, 140, "sorpresa"), C({ rodilla: 12, rodillaD: 12 }, 120)] },
+  // Cosquillas (quien las hace): se inclina hacia su amorcito con las dos manos y mueve los dedos rapidito.
+  cosquillas: { entrada: [C({ ...brazos([30, 60, 10], [30, 60, 10]), tronco: 4 }, 100, "feliz")],
+    ciclo: [C({ ...brazos([52, 40, 14], [44, 56, 10]), tronco: 8, rodilla: 6, rodillaD: 6 }, 75, "habla"), C({ ...brazos([44, 56, 10], [52, 40, 14]), tronco: 8, rodilla: 6, rodillaD: 6, cabezaY: 0.5 }, 75, "feliz")],
+    salida: [C(brazos([14, 30, 4], [14, 30, 4]), 120)] },
+  // Empujar el columpio: se echa para atrás (prepara), empuja con los brazos estirados dando un paso, y regresa.
+  empuja: { entrada: [C({ ...brazos([30, 100, 6], [30, 100, 6]), tronco: -3, rodilla: 8, rodillaD: 8 }, 160), C({ ...brazos([78, 8, 6], [78, 8, 6]), tronco: 14, muslo: 26, rodilla: 18, rodillaD: 10 }, 110, "feliz"), C({ ...brazos([82, 4, 6], [82, 4, 6]), tronco: 16, muslo: 28, rodilla: 20, rodillaD: 12 }, 500, "feliz")],
+    salida: [C({ ...brazos([30, 40, 4], [30, 40, 4]), tronco: 4, muslo: 8, rodilla: 6 }, 140), C(brazos([8, 16, -4], [8, 16, -4]), 120)] },
+  // El besito de los dos (de frente uno al otro): se inclinan, cierran los ojitos y se quedan tantito, meciéndose.
+  beso: { entrada: [C({ tronco: 4, ...brazos([14, 30, 4], [14, 30, 4]) }, 120, "feliz"), C({ tronco: 9, rodilla: 4, rodillaD: 4, ...brazos([20, 40, 10], [20, 40, 10]) }, 160, "besito")],
+    ciclo: [C({ tronco: 10, rodilla: 4, rodillaD: 4, ...brazos([20, 44, 12], [20, 44, 12]) }, 500, "besito"), C({ tronco: 10, rodilla: 4, rodillaD: 4, ladeo: 1, ...brazos([20, 44, 12], [20, 44, 12]) }, 400, "besito")],
+    salida: [C({ tronco: 3, ...brazos([10, 20, 4], [10, 20, 4]) }, 140, "feliz")] },
+};
+/** El mismo clip del otro lado del cuerpo (para usar la mano que queda del lado de su amorcito). */
+const espejo = (clip) => {
+  const sw = (p) => ({ ...p, brazoI: p.brazoD, brazoD: p.brazoI, codoI: p.codoD, codoD: p.codoI, juntaI: p.juntaD, juntaD: p.juntaI, muslo: p.musloD, musloD: p.muslo, rodilla: p.rodillaD, rodillaD: p.rodilla, ladeo: -p.ladeo || 0, ...(p.cabezaGiro ? { cabezaGiro: -p.cabezaGiro } : {}), ...(p.cabezaX ? { cabezaX: -p.cabezaX } : {}) });
+  const f = (L) => L && L.map((c) => ({ ...c, p: sw(c.p) }));
+  return { ...clip, entrada: f(clip.entrada), ciclo: f(clip.ciclo), salida: f(clip.salida) };
+};
+CLIPS.chocaD = CLIPS.choca; CLIPS.chocaI = espejo(CLIPS.choca);
+const GESTO = { saluda: "saluda", baila: "baila", brinca: "brinca", trampolin: null, besito: "besito", beso: "besito", volado: "volado", corazon: "corazon", aplaude: "aplaude", rie: "rie", cosquillas: "cosquillas", guino: "guino", sorpresa: "sorpresa", piensa: "piensa", estira: "estira", triste: "triste", enojado: "enojado", abrazo: "abrazo", choca: "choca", manita: "manita", selfie: "selfie", come: "come", empuja: "empuja" };
+/** Lo que sigue con el dibujo de antes (cosas largas, muebles especiales, que lo carguen, sentarse con su CSS). */
+const CON_DIBUJO = /\b(con-larga|limpiando|l-sacudir|l-aspirar|l-regar|cocinando|tocando|duchando|cargado|empujado|sentandose|levantandose|g-trampolin|comiendo|en3d|sentado|dormido|banando|columpio)\b/;
+const LOCO = new Set(["camina", "corre"]);
+const JUNTOS = new Set(["selfie", "abrazo", "manita", "choca", "besito"]);
+/** La carita que pone su estado (como en el dibujo: enamorado, sorpresa, contento, con sueño, con hambre o sed). */
+const caraEstado = (c) => (c.contains("enamorado") ? "enamorado" : c.contains("sorpresa") ? "sorpresa" : c.contains("contento") ? "feliz" : c.contains("n-sueno") ? "dormido"
+  : (c.contains("n-hambre") || c.contains("n-sed") || c.contains("n-aburrido")) && !c.contains("g-rie") && !c.contains("g-baila") ? "triste" : null);
+
+export class Animador {
+  constructor(j) { this.j = j; this.raf = 0; this.t0 = 0; this.cola = []; this.idle = 0; }
+  prender() {
+    const paso = (t) => {
+      this.raf = requestAnimationFrame(paso);
+      if (document.hidden || t - this.t0 < 30) return;
+      const dt = Math.min(120, t - (this.t0 || t)); this.t0 = t;
+      this._dibujados = 0;
+      for (const m of [this.j.yo, this.j.suyo]) if (m?._px) this._tic(m, dt, t);
+    };
+    this.raf = requestAnimationFrame(paso);
+  }
+  apagar() { cancelAnimationFrame(this.raf); if (this.idle) (window.cancelIdleCallback || clearTimeout)(this.idle); }
+  /** Se llama cada vez que se viste un monito (o cambia su ropa): prepara su modelo y su lienzo. */
+  vestir(m) {
+    if (esMuneco(m.ropa)) { this._quitar(m); return; }
+    const clave = JSON.stringify(m.ropa);
+    // El lienzo va adentro del cuerpo (así su reflejo y el cuarto en 3D lo copian) y se des-voltea hacia la izquierda.
+    if (!m.cuerpo.querySelector(":scope > .ca-px")) m.cuerpo.insertAdjacentHTML("beforeend", `<div class="ca-px" aria-hidden="true"><canvas width="${LW}" height="${LH}"></canvas><i class="ca-px-cosa" hidden></i></div>`);
+    if (m._px?.clave === clave) return;
+    const S = (m._px = { clave, M: null, cache: new Map(), base: "", fase: "", fi: 0, t: 0, dir: "S", dirT: 0, cola: [], parpadeo: 0, variante: null, varAt: 0, ultimo: null });
+    // (En su propia tarea: así no se suma a lo que tarda cambiarse de ropa; mientras, se ve el dibujo de antes.)
+    setTimeout(() => {
+      if (m._px !== S) return;
+      modelo(m.ropa).then((M) => {
+        if (m._px !== S) return;
+        S.M = M; S.pierna = (M.pie - M.cadera) * CEL;
+        carasExtra(M, m.ropa).catch(() => {});
+        this._adelantar(m);
+      }, () => {});
+    }, 0);
+  }
+  _quitar(m) { m._px = null; m.n.classList.remove("px"); m.cuerpo.querySelector(":scope > .ca-px")?.remove(); }
+  /** ¿Puede ir de pixel ahorita? (no si es muñeco, si hace algo que sigue con el dibujo, o en máximo rendimiento). */
+  _activo(m) {
+    const S = m._px;
+    return !!(S?.M && !esMuneco(m.ropa) && nivel(this.j.gfx) >= 1 && !CON_DIBUJO.test(m.n.className));
+  }
+  /* ── Qué toca ── */
+  _base(m) {
+    // (Si trae dos gestos, el de juntos manda: la selfie lleva g-saluda y g-selfie.)
+    const cl = m.n.className, gs = [...cl.matchAll(/\bg-([a-z]+)\b/g)].map((x) => x[1]);
+    const g = gs.find((x) => JUNTOS.has(x)) || gs.find((x) => GESTO[x] !== undefined);
+    if (g && GESTO[g] !== undefined) {
+      // De la manita y chócalas: con la mano del lado de su amorcito. El besito de los dos: se inclinan uno al otro.
+      const otro = this._otro(m), der = otro ? otro.gx >= m.gx : true;
+      if (GESTO[g] === "manita" || GESTO[g] === "choca") return [GESTO[g] + (der ? "D" : "I"), "g-" + g];
+      if (g === "besito" && otro?.n.classList.contains("g-besito") && Math.abs(otro.gx - m.gx) < 160) return ["beso", "g-besito"];
+      if (GESTO[g]) return [GESTO[g], "g-" + g];
+    }
+    for (const k of ["recoge", "aterriza", "panza", "suspiro", "apurado"]) if (new RegExp(`\\b${k}\\b`).test(cl)) return [k, k];
+    if (/\bbostezo\b/.test(cl)) return ["estira", "bostezo"];
+    if (/\b(mira-comida|muerde|mastica|saborea|con-bocado|come73)\b/.test(cl)) return ["come", "come"];
+    if (/\bcorre\b/.test(cl)) return ["corre", ""];
+    if (/\bcamina\b/.test(cl)) return ["camina", ""];
+    if ([...(m.globos?.children || [])].some((b) => !b.classList.contains("se-va"))) return ["platica", ""];
+    return ["quieto", ""];
+  }
+  /** Su amorcito, si está a la vista en el mismo cuarto. */
+  _otro(m) { const o = m === this.j.yo ? this.j.suyo : this.j.yo; return o && !o.n.hidden && o.n.isConnected ? o : null; }
+  /** Si hace algo CON su amorcito (abrazo, besito, chócalas, cosquillas, empujar el columpio), lo ve de tres cuartos. */
+  _haciaOtro(m) {
+    const c = m.n.classList, o = this._otro(m);
+    if (!o || Math.abs(o.gx - m.gx) > 160) return null;
+    const oc = o.n.classList;
+    const juntos = c.contains("g-abrazo") || c.contains("g-choca") || c.contains("g-cosquillas") || c.contains("g-empuja") || (c.contains("g-besito") && oc.contains("g-besito")) || (c.contains("g-rie") && oc.contains("g-cosquillas"));
+    return juntos ? (o.gx >= m.gx ? "SE" : "SW") : null;
+  }
+  _dirMeta(m) {
+    const c = m.n.classList, P2 = m._paso;
+    if ((c.contains("camina") || c.contains("corre")) && P2 && performance.now() - P2.t0 < P2.ms + 60) {
+      const dx = P2.gx1 - P2.gx0, dy = P2.y1 - P2.y0;
+      if (Math.hypot(dx, dy) > 2) return dir8((Math.atan2(dx, dy) * 180) / Math.PI);
+    }
+    const h = this._haciaOtro(m);
+    if (h) return h;
+    const izq = m.mira < 0;
+    if (c.contains("atras")) return c.contains("lado") ? (izq ? "NW" : "NE") : "N";
+    if (c.contains("lado")) return izq ? "W" : "E";
+    return "S";
+  }
+  /* ── Cada tic: estado, transiciones, giro, tiempo y dibujo ── */
+  _tic(m, dt, ahora) {
+    const S = m._px, activo = this._activo(m);
+    if (m.n.classList.contains("px") !== activo) m.n.classList.toggle("px", activo);
+    if (!activo) { S.base = ""; return; }
+    const quieto = reducido();
+    let [base, marca] = this._base(m);
+    // Variantes del reposo: de vez en cuando pasa el peso a un pie o voltea a ver a un lado.
+    if (base === "quieto") {
+      if (!S.varAt) S.varAt = ahora + 7000 + Math.random() * 6000;
+      if (S.variante && ahora > S.varFin) { S.variante = null; S.varAt = ahora + 8000 + Math.random() * 8000; }
+      if (!S.variante && ahora > S.varAt && !quieto) {
+        S.variante = S.dir === "S" || S.dir === "SE" || S.dir === "SW" ? (Math.random() < 0.5 ? "mira" : "peso") : "peso";
+        const v = CLIPS[S.variante]; S.varFin = ahora + [...(v.entrada || []), ...v.ciclo].reduce((a, f) => a + f.ms, 0);
+      }
+      if (S.variante) { base = S.variante; marca = "v"; }
+    } else { S.variante = null; S.varAt = 0; }
+    // Cambió de acción: transición (arrancar, frenar, la salida del gesto) y luego la entrada de la nueva.
+    if (base !== S.base || marca !== S.marca) {
+      const antes = S.base, clipAntes = CLIPS[antes];
+      S.cola = [];
+      if (LOCO.has(base) && !LOCO.has(antes)) S.cola.push(...CLIPS.arranque.entrada);
+      else if (!LOCO.has(base) && LOCO.has(antes)) S.cola.push(...CLIPS.frena.entrada);
+      else if (clipAntes?.salida && S.fase !== "fin" && !LOCO.has(base)) S.cola.push(...clipAntes.salida);
+      // Entre caminar y correr (o al voltear) sigue en su paso.
+      const sigue = LOCO.has(base) && LOCO.has(antes);
+      S.base = base; S.marca = marca;
+      if (!sigue) { S.fase = S.cola.length ? "cola" : "entrada"; S.fi = 0; S.t = 0; }
+      if (S.fase === "entrada" && !CLIPS[base]?.entrada) S.fase = "ciclo";
+    }
+    // Voltear: pasa por las direcciones de en medio (un paso cada 55 ms), no de golpe.
+    const meta = this._dirMeta(m);
+    if (meta !== S.dir) {
+      S.dirT += dt;
+      if (S.dirT >= 55 || quieto) {
+        S.dirT = 0;
+        const a = ANILLO.indexOf(S.dir), b = ANILLO.indexOf(meta), d = (b - a + 8) % 8;
+        S.dir = quieto ? meta : ANILLO[(a + (d <= 4 ? 1 : 7)) % 8];
+      }
+    } else S.dirT = 0;
+    // El tiempo: cada cuadro dura lo suyo; al caminar o correr, lo que dé la velocidad real (los pies no se resbalan).
+    const clip = CLIPS[S.base] || CLIPS.quieto;
+    const lista = () => (S.fase === "cola" ? S.cola : S.fase === "entrada" ? clip.entrada || [] : S.fase === "ciclo" ? clip.ciclo || [] : []);
+    let L = lista();
+    const fiAntes = S.fase + S.fi;
+    if (!quieto) {
+      S.t += dt;
+      for (let vueltas = 0; vueltas < 12; vueltas++) {
+        L = lista();
+        if (!L.length) { if (S.fase === "cola") { S.fase = clip.entrada ? "entrada" : clip.ciclo ? "ciclo" : "fin"; S.fi = 0; continue; } if (S.fase === "entrada") { S.fase = clip.ciclo ? "ciclo" : "fin"; S.fi = 0; continue; } break; }
+        const dur = this._ms(m, clip, L[S.fi]);
+        if (S.t < dur) break;
+        S.t -= dur;
+        if (S.fi < L.length - 1) S.fi++;
+        else if (S.fase === "cola") { S.fase = clip.entrada ? "entrada" : "ciclo"; S.fi = 0; }
+        else if (S.fase === "entrada") { if (clip.ciclo) { S.fase = "ciclo"; S.fi = 0; } else { S.fase = "fin"; S.t = 0; break; } }
+        else if (S.fase === "ciclo") S.fi = 0;
+        else break;
+      }
+      L = lista();
+    } else if (S.fase !== "ciclo" && clip.ciclo) { S.fase = "ciclo"; S.fi = 0; L = clip.ciclo; }
+    // Los pasos suenan cuando el talón toca el piso (cuadros 0 y 4 del ciclo), no con un reloj aparte.
+    if (clip.paso && S.fase === "ciclo" && S.fase + S.fi !== fiAntes && S.fi % 4 === 0 && (m.quien === "yo" || this.j._visible?.(m))) {
+      try { this.j.sonar(S.fi ? "paso2" : "paso", { volumen: m.quien === "yo" ? 0.9 : 0.5 }); } catch (e) { /* sin sonido */ }
+    }
+    // Lo que se ve: el cuadro de ahora, o el último del gesto que ya terminó (se queda en su pose final).
+    let fr = L[Math.min(S.fi, L.length - 1)];
+    if (!fr) fr = clip.entrada ? clip.entrada[clip.entrada.length - 1] : CLIPS.quieto.ciclo[0];
+    // Su carita: la del gesto, si no la de su estado (enamorado gana a la sonrisa, como en el dibujo), y si no, parpadea
+    // a ratos distintos.
+    let cara = fr.cara;
+    const est = caraEstado(m.n.classList);
+    if (est === "enamorado" && (!cara || cara === "feliz" || cara === "habla")) cara = est;
+    else if (est && !cara) cara = est;
+    if (!cara && !quieto) {
+      if (!S.parpadeo) S.parpadeo = ahora + 1800 + Math.random() * 3500;
+      if (ahora > S.parpadeo) { cara = "dormido"; if (ahora > S.parpadeo + 120) S.parpadeo = ahora + 2200 + Math.random() * 4200; }
+    }
+    this._mostrar(m, S, fr, cara || "normal", S.dir);
+  }
+  /** Cuánto dura un cuadro. Caminando o corriendo: la vuelta entera (dos pasos) = lo que avanza en ella ÷ la velocidad. */
+  _ms(m, clip, fr) {
+    if (!clip.paso || !m._paso || !(m._paso.ms > 0)) return fr.ms;
+    const P2 = m._paso, v = Math.hypot(P2.gx1 - P2.gx0, P2.y1 - P2.y0) / P2.ms;   // pixeles por milisegundo
+    if (!(v > 0.02)) return fr.ms;
+    const [a, b] = clip.paso === "corre" ? [40, 42] : [32, 30], zancada = m._px.pierna * (Math.sin((a * Math.PI) / 180) + Math.sin((b * Math.PI) / 180));
+    return Math.max(45, Math.min(160, (2 * zancada) / v / 8));
+  }
+  /* ── Dibujar ── */
+  _cuadro(m, S, fr, cara, dir) {
+    const k = dir + "|" + cara + "|" + JSON.stringify(fr.p);
+    let c = S.cache.get(k);
+    if (c) return c;
+    if (this._dibujados >= 1 && S.ultimo) return null;   // (uno nuevo por tic; mientras, el de antes)
+    this._dibujados++;
+    const im = pintar(S.M, fr.p, { clave: "px" + S.clave, g: 0, yaw: YAW[dir], ancla: [0, 0, 0], ancla3d: "cadera", cel: CEL, cara, sinUrl: true, efimero: true, manos: true });
+    // Lo más bajo que pinta (los pies) va en el piso.
+    const d = im.cv.getContext("2d").getImageData(0, 0, im.cv.width, im.cv.height).data;
+    let fila = im.cv.height - 1;
+    for (; fila > 0; fila--) { let hay = false; for (let x = 0; x < im.cv.width; x++) if (d[(fila * im.cv.width + x) * 4 + 3] > 0) { hay = true; break; } if (hay) break; }
+    c = { cv: im.cv, x: Math.round(im.x / CP), fila, y: im.y, manoD: im.manoD };
+    S.cache.set(k, c);
+    if (S.cache.size > 700) S.cache.delete(S.cache.keys().next().value);
+    return c;
+  }
+  _mostrar(m, S, fr, cara, dir) {
+    const c = this._cuadro(m, S, fr, cara, dir) || S.ultimo;
+    if (!c) return;
+    S.ultimo = c;
+    const tx = 40 + c.x, ty = PISO - c.fila - 1 - (fr.alza || 0);
+    const clave = c.cv === S.pintado?.cv && tx === S.pintado.tx && ty === S.pintado.ty;
+    const lienzos = [...m.cuerpo.querySelectorAll(":scope > .ca-px > canvas")];
+    if (m.reflejo) lienzos.push(...m.reflejo.querySelectorAll(":scope > .ca-px > canvas"));
+    if (!clave || lienzos.some((l) => !l._px)) {
+      for (const l of lienzos) { const x = l.getContext("2d"); x.clearRect(0, 0, LW, LH); x.drawImage(c.cv, tx, ty); l._px = 1; }
+      S.pintado = { cv: c.cv, tx, ty };
+      // Lo que trae en la mano, en su mano (si el dibujo de antes trae algo en .ca-mano-cosa).
+      this._cosa(m, c, ty);
+    }
+    // En el cuarto en 3D: su dirección vista desde la cámara.
+    const D = this.j.vista3d?.doms?.get(m), l3 = D?.n?.isConnected ? D.n.querySelector(".ca-px canvas") : null;
+    if (l3 && D.psi != null) {
+      const d3 = dir8(D.psi);
+      const c3 = this._cuadro(m, S, fr, cara, d3) || c, t3x = 40 + c3.x, t3y = PISO - c3.fila - 1 - (fr.alza || 0);
+      if (l3._cv !== c3.cv || l3._t !== t3x + "," + t3y) { const x = l3.getContext("2d"); x.clearRect(0, 0, LW, LH); x.drawImage(c3.cv, t3x, t3y); l3._cv = c3.cv; l3._t = t3x + "," + t3y; }
+    }
+  }
+  _cosa(m, c, ty) {
+    // (La de su reflejo en el piso brillante también: si no, se quedaba donde estaba al copiarse.)
+    const ns = [m.cuerpo, m.reflejo].map((r) => r?.querySelector(":scope > .ca-px > .ca-px-cosa")).filter(Boolean), fuente = m.cuerpo.querySelector(".ca-mano-cosa");
+    if (!ns.length) return;
+    const html = m.lleva && fuente ? fuente.innerHTML : "";
+    // De la posición de su manita (en el dibujo de bulto) a la caja del monito.
+    const hx = c.manoD ? 44 + c.manoD[0] : 0, hy = c.manoD ? Y0 + (ty + (c.manoD[1] - c.y) / CP) * CP : 0;
+    for (const n of ns) {
+      if (!html || !c.manoD) { n.hidden = true; continue; }
+      if (n._html !== html) { n.innerHTML = html; n._html = html; const sv = n.querySelector("svg"); if (sv) { sv.removeAttribute("x"); sv.removeAttribute("y"); sv.setAttribute("width", "100%"); sv.setAttribute("height", "100%"); } }
+      n.hidden = false;
+      n.style.left = (hx - 12).toFixed(1) + "px"; n.style.top = (hy - 14).toFixed(1) + "px";
+    }
+  }
+  /** Mientras el teléfono no hace nada, se adelantan los cuadros de caminar (las ocho direcciones) y de estar quieto. */
+  _adelantar(m) {
+    const S = m._px, lista = [];
+    for (const fr of CLIPS.quieto.ciclo) lista.push([fr, "S"]);
+    for (const d of ANILLO) for (const fr of CLIPS.camina.ciclo) lista.push([fr, d]);
+    for (const d of ["E", "W", "SE", "SW"]) lista.push([CLIPS.quieto.ciclo[0], d]);
+    const pide = window.requestIdleCallback || ((f) => setTimeout(() => f({ timeRemaining: () => 12 }), 60));
+    const uno = (deadline) => {
+      this.idle = 0;
+      if (m._px !== S || !this.j.vivo) return;
+      while (lista.length && deadline.timeRemaining() > 8) {
+        const [fr, d] = lista.shift(), k = d + "|normal|" + JSON.stringify(fr.p);
+        if (!S.cache.has(k)) { const g = this._dibujados; this._dibujados = 0; this._cuadro(m, S, fr, "normal", d); this._dibujados = g; }
+      }
+      if (lista.length) this.idle = pide(uno);
+    };
+    this.idle = pide(uno);
+  }
+}
+
+/** (Para revisar las poses fuera del juego: herramientas y pruebas.) */
+export { CLIPS, YAW, BASE };

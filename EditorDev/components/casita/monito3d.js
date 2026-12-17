@@ -26,7 +26,34 @@ const MODELOS = new Map(), CUADROS = new Map();
 const OCULTO = ".ca-sombra,.ca-contacto,.ca-sienta,.ca-sienta-lado,.ca-mano-cosa,.ca-mano-larga,.ojo-f,.ojo-z,.ojo-c,.ojo-s,.ojo-g,.bo-a,.bo-o,.bo-b,.bo-t,.ca-cejas-e,.ca-cuchara";
 const CARAS = { normal: "", dormido: ".ojo-n{display:none!important}.ojo-z{display:inline!important}", feliz: ".ojo-n{display:none!important}.ojo-f{display:inline!important}.bo-n{display:none!important}.bo-a{display:inline!important}",
   // (Fase 73) Comiendo: la boquita abierta (para morder y masticar).
-  come: ".bo-n{display:none!important}.bo-a{display:none!important}.bo-o{display:inline!important}" };
+  come: ".bo-n{display:none!important}.bo-a{display:none!important}.bo-o{display:inline!important}",
+  // (Fase 113) Las caritas de los gestos (para el animador de pixel): guiño, sorpresa, triste, enojado, besito, bostezo,
+  // hablando y enamorado.
+  guino: ".ojo-n{display:none!important}.ojo-g{display:inline!important}",
+  sorpresa: ".ojo-n{display:none!important}.ojo-s{display:inline!important}.bo-n{display:none!important}.bo-o{display:inline!important}",
+  triste: ".bo-n{display:none!important}.bo-t{display:inline!important}",
+  enojado: ".bo-n{display:none!important}.bo-t{display:inline!important}.ca-cejas{display:none!important}.ca-cejas-e{display:inline!important}",
+  besito: ".ojo-n{display:none!important}.ojo-z{display:inline!important}.bo-n{display:none!important}.bo-b{display:inline!important}",
+  bostezo: ".ojo-n{display:none!important}.ojo-z{display:inline!important}.bo-n{display:none!important}.bo-o{display:inline!important}",
+  habla: ".bo-n{display:none!important}.bo-a{display:inline!important}",
+  enamorado: ".ojo-n{display:none!important}.ojo-c{display:inline!important}.bo-n{display:none!important}.bo-a{display:inline!important}" };
+/** (Fase 113) Las caritas de los gestos para un modelo ya hecho (de frente y de tres cuartos): se hacen aparte, cuando
+ *  el animador de pixel las pide, para no tardar más en sentarse la primera vez. */
+const EXTRA = ["guino", "sorpresa", "triste", "enojado", "besito", "bostezo", "habla", "enamorado"];
+export function carasExtra(M, ropa) {
+  if (M._extra) return M._extra;
+  M._extra = (async () => {
+    const svgF = monitoSVG(ropa || {});
+    const L = await enFila(EXTRA.flatMap((c) => [() => celdasFinas(svgF, "frente", c), () => celdasFinas(svgF, "lado", c)]));
+    EXTRA.forEach((c, i) => { M.cabezas.frente[c] = L[i * 2]; M.cabezas.tres[c] = L[i * 2 + 1]; });
+    return M;
+  })();
+  return M._extra;
+}
+/** (Fase 113) Uno por uno, cediendo el turno entre cada uno: hacer el modelo (o sus caritas) ya no congela la pantalla
+ *  en un solo golpe (en un teléfono lento eran uno o dos segundos al cambiarse de ropa); sale igualito. */
+const ceder = () => new Promise((r) => setTimeout(r, 0));
+async function enFila(fns) { const out = []; for (const f of fns) { out.push(await f()); await ceder(); } return out; }
 const VISTAS = { frente: ".ca-lado-solo,.ca-atras-solo", lado: ".ca-frente-solo,.ca-atras-solo", atras: ".ca-lado-solo,.ca-frente-solo" };
 const PARTES = {
   cabeza: "svg>:not(.ca-cabeza):not(.ca-pelo-tras)",
@@ -89,12 +116,12 @@ export function modelo(ropa) {
     const svgF = monitoSVG(ropa || {}), svgP = monitoSVG(ropa || {}, { plano: true }), R = { ...ropaDe(""), ...(ropa || {}) };
     // (Fase 67) La cabeza ya no es de cubitos: son los dibujos pixel de la cabeza (de frente, de tres cuartos y de
     // espaldas, con su carita y su peinado tal cual), y se escoge el que toca según hacia dónde ve el monito.
-    let [hF, hFz, hFf, hL, hLz, hLf, hA, cu, bi, bd, pi, pd, hFc, hLc] = await Promise.all([
-      celdasFinas(svgF, "frente", "normal"), celdasFinas(svgF, "frente", "dormido"), celdasFinas(svgF, "frente", "feliz"),
-      celdasFinas(svgF, "lado", "normal"), celdasFinas(svgF, "lado", "dormido"), celdasFinas(svgF, "lado", "feliz"),
-      celdasFinas(svgF, "atras", "normal"),
-      celdas(svgP, "frente", "cuerpo", "normal", true, F), celdas(svgP, "frente", "bi", "normal", true, F), celdas(svgP, "frente", "bd", "normal", true, F), celdas(svgP, "frente", "pi", "normal", true, F), celdas(svgP, "frente", "pd", "normal", true, F),
-      celdasFinas(svgF, "frente", "come"), celdasFinas(svgF, "lado", "come"),
+    let [hF, hFz, hFf, hL, hLz, hLf, hA, cu, bi, bd, pi, pd, hFc, hLc] = await enFila([
+      () => celdasFinas(svgF, "frente", "normal"), () => celdasFinas(svgF, "frente", "dormido"), () => celdasFinas(svgF, "frente", "feliz"),
+      () => celdasFinas(svgF, "lado", "normal"), () => celdasFinas(svgF, "lado", "dormido"), () => celdasFinas(svgF, "lado", "feliz"),
+      () => celdasFinas(svgF, "atras", "normal"),
+      () => celdas(svgP, "frente", "cuerpo", "normal", true, F), () => celdas(svgP, "frente", "bi", "normal", true, F), () => celdas(svgP, "frente", "bd", "normal", true, F), () => celdas(svgP, "frente", "pi", "normal", true, F), () => celdas(svgP, "frente", "pd", "normal", true, F),
+      () => celdasFinas(svgF, "frente", "come"), () => celdasFinas(svgF, "lado", "come"),
     ]);
     const en = (L, c, r) => (c < 0 || r < 0 || c >= CW || r >= FILAS ? null : L[r * CW + c]);
     const enF = (L, c, r) => (c < 0 || r < 0 || c >= CWF || r >= FILASF ? null : L[r * CWF + c]);
@@ -167,13 +194,13 @@ export function modelo(ropa) {
     // (Fase 98) El codo: a la mitad del brazo (de ahí para abajo es el antebrazo, que se dobla aparte).
     // (Fase 106) El codo, donde está en el dibujo (el brazo es más largo: la mano llega más abajo).
     const codoF = ba + 6, codo = codoF;
-    bloque(cu, "t", zt - 2, zt + 2);
+    bloque(cu, "t", zt - 2, zt + 2); await ceder();
     bloque(bi, (y) => (y < codoF ? "bi" : "ai"), zt - 1, zt);
-    bloque(bd, (y) => (y < codoF ? "bd" : "ad"), zt - 1, zt);
+    bloque(bd, (y) => (y < codoF ? "bd" : "ad"), zt - 1, zt); await ceder();
     // Las piernas: el zapato con su puntita al frente (más larga que la pierna, hacia los dedos).
     const punta = (L) => (c, r, z) => z >= (zt - 1) * F - 3 && z < (zt - 1) * F && r * S2 >= pb - 1.5 && !!enP(L, c, r);
-    bloque(pi, (y) => (y < rodilla ? "mi" : "ci"), zt - 1, zt + 1, punta(pi));
-    bloque(pd, (y) => (y < rodilla ? "md" : "cd"), zt - 1, zt + 1, punta(pd));
+    bloque(pi, (y) => (y < rodilla ? "mi" : "ci"), zt - 1, zt + 1, punta(pi)); await ceder();
+    bloque(pd, (y) => (y < rodilla ? "md" : "cd"), zt - 1, zt + 1, punta(pd)); await ceder();
     const [cuello] = filasDe(cu);
     // (Lo ancho del cuerpo desde el centro: acostado de ladito, eso queda para arriba y para abajo.)
     let medio = 0; for (const v of vox) if (v.h !== "t" || v.y > cadera - 14) medio = Math.max(medio, Math.abs(v.x + v.s / 2 - 12.5));
@@ -354,11 +381,13 @@ export function pintar(M, pose, o) {
   }
   // (Fase 67) La cabeza: el dibujo pixel que toca según hacia dónde ve (8 direcciones, las de la izquierda en espejo),
   // con su carita (normal, ojitos cerrados o feliz), pegada al cuello y girada si está acostado.
-  const phi = ((((o.g || 0) + (o.yaw || 0)) % 360) + 360) % 360;
+  // (Fase 113) La cabeza puede voltear un poquito aparte del cuerpo (mirar a un lado): `cabezaGiro` grados.
+  const phi = ((((o.g || 0) + (o.yaw || 0) + (pose.cabezaGiro || 0)) % 360) + 360) % 360;
   const [vista, espejo] = phi <= 22.5 || phi > 337.5 ? ["frente", false] : phi <= 112.5 ? ["tres", false] : phi <= 157.5 ? ["espalda34", false] : phi <= 202.5 ? ["espalda", false] : phi <= 247.5 ? ["espalda34", true] : ["tres", true];
   const caras = M.cabezas[vista], cab = caras[o.cara] || caras.normal;
   const n0 = [12.5, M.cuello, M.zc + 0.5]; xr(n0, "t");
-  const [Xn, Yn1, Zn] = alMundo(n0), rr = (Math.round((pose.rodar || 0) / 90) * 90 * Math.PI) / 180, rc = Math.round(Math.cos(rr)), rs = Math.round(Math.sin(rr));
+  // (Fase 113) `cabezaX` (en cuadritos): la cabeza se queda tantito atrás o se adelanta (lo que sigue al cuerpo).
+  const [Xn0, Yn1, Zn] = alMundo(n0), Xn = Xn0 + (pose.cabezaX || 0) * cel, rr = (Math.round((pose.rodar || 0) / 90) * 90 * Math.PI) / 180, rc = Math.round(Math.cos(rr)), rs = Math.round(Math.sin(rr));
   // (Fase 98) Acostado de ladito, la cabeza (más ancha que el cuerpo) descansa SOBRE la almohada: su orilla de abajo va
   // con la del cuerpo. Antes quedaba centrada y la mitad se hundía en la almohada (sólo se veía el pelo).
   const alza = rs ? Math.max(0, mitadCabeza(M) - M.medio) * cel : 0;
@@ -448,6 +477,11 @@ export function pintar(M, pose, o) {
   cv.getContext("2d").putImageData(new ImageData(out, W, H), 0, 0);
   // (Fase 80) También el lienzo (el cuarto en 3D lo pinta directo, sin esperar a que se lea la imagen).
   const r = { url: o.sinUrl ? "" : cv.toDataURL(), cv, x: OX, y: OY, w: W * cp, h: H * cp };
+  // (Fase 113) Dónde quedaron las manitas (en el mundo, como x/y): para que lo que trae en la mano vaya en su mano.
+  if (o.manos) {
+    const punta = (h) => { let y0 = -1e9; const ps = []; for (const v of M.vox) if (v.h === h) { if (v.y > y0 + 0.01) { y0 = v.y; ps.length = 0; } if (v.y >= y0 - 0.01) ps.push(v); } if (!ps.length) return null; const c = [0, 1, 2].map((k) => ps.reduce((a, v) => a + (k === 1 ? v.y : k === 0 ? v.x : v.z) + (v.s || 1) / 2, 0) / ps.length); xr(c, h); const [X, Y] = alMundo(c); return [X, Y]; };
+    r.manoD = punta("ad"); r.manoI = punta("ai");
+  }
   // (Fase 107) Los de en medio de una animación (efímeros) no se guardan: casi nunca se repiten.
   if (!o.efimero) { CUADROS.set(clave, r); if (CUADROS.size > 420) CUADROS.delete(CUADROS.keys().next().value); }
   return r;
