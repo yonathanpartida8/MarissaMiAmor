@@ -615,7 +615,8 @@ export class Vista3D {
     }
     const mueve = this._avanzar(ahora, dt);
     if (this.espacio && ahora - (this._tEsp || 0) > (this.espacio.bajo ? 66 : 33)) { this._tEsp = ahora; this.espacio.pintar(ahora, this.th, this.foco?.[0] || 0); }
-    const cada = this._caminan ? 33 : 120;
+    // (Fase 114) Mientras alguien se sienta o se para (su pista), también a ~30 cuadros por segundo.
+    const cada = this._caminan || j.yo?._3dAnima || j.suyo?._3dAnima ? 33 : 120;
     if (mueve || this.sucio || ahora - (this._ultimo || 0) > cada) {
       this.sucio = false; this._ultimo = ahora;
       try { this._dibujar(ahora); } catch (e) { try { console.debug("DBG 3d", e?.message); } catch (e2) { /* nada */ } }
@@ -1176,7 +1177,7 @@ export class Vista3D {
     const S = m._3d, U = m._3dUlt;
     if (!S || !U) return;
     const d = S.r.d, cara = m._cara3d || (m.accion === "dormido" ? "dormido" : m.accion === "banando" || m.accion === "columpio" ? "feliz" : "normal");
-    const im = pintar(S.M, U[0], { clave: S.clave, g: gv, yaw: U[3] ?? S.L.yaw, ancla: U[1], ancla3d: U[2], cel: S.cel, vg: v?.zb ? v : null, cara, sinUrl: true, sop: S.L?.sop, sombra: !!S.L?.sop });
+    const im = pintar(S.M, U[0], { clave: S.clave, g: gv, yaw: U[3] ?? S.L.yaw, ancla: U[1], ancla3d: U[2], cel: S.cel, vg: v?.zb ? v : null, cara, sinUrl: true, sop: S.L?.sop, res: (S.Lv || S.L)?.res, sombra: !!S.L?.sop, efimero: !!m._3dAnima });
     if (arte) { const x = arte.x + d.w / 2 + im.x, y = arte.y + im.y - (v?.H ? v.H * 4 : d.h) + d.h - (hondura(d) * E) / 2; ctx.drawImage(im.cv, x, y, im.w, im.h); this._hit("mono", m, x, y, im.w, im.h, im.cv); }
     else if (v?.H) { ctx.drawImage(im.cv, im.x, im.y - v.H * 4, im.w, im.h); this._hit("mono", m, im.x, im.y - v.H * 4, im.w, im.h, im.cv); }
   }

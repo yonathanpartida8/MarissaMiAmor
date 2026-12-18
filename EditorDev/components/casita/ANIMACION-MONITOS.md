@@ -135,3 +135,66 @@ En gráficos «Máximo rendimiento» también se queda el dibujo de antes.
 - La primera vez que aparece una pose nueva se dibuja en ese momento (8 a 25 ms); en teléfonos muy lentos puede
   notarse un tirón la primera vez. Caminar en las ocho direcciones y estar quieto se adelantan en tiempo libre.
 - No se probó en teléfonos de verdad (sólo en Chromium simulando teléfono).
+
+## 6. Fase 114: sentarse y acomodarse en el sillón
+
+### Análisis (cómo estaba)
+
+- **Quién dibuja al monito sentado**: el monito de bulto (`monito3d.js`): su esqueleto (cadera, muslo, rodilla,
+  canilla, tronco, hombro, brazo, codo, antebrazo, cabeza) se dibuja en pixel adentro del dibujo del mueble, y el
+  mueble lo tapa pixel por pixel donde queda enfrente (`vistaGirada` de `girar.js`: lo alto de cada columna y su
+  hondura).
+- **Dónde se sienta**: `lugarEn` → `sentarse` mide el mueble (el cojín, su orilla, el respaldo, los brazos) y busca
+  las piernas que no se metan en él.
+- **Por qué parecía «puesto encima»**: en un sofá hondo, el cálculo prefería **subir los pies al cojín con las
+  rodillas hasta el pecho** (en cuclillas sobre el asiento). Además la cadera quedaba sobre la superficie, sin
+  hundirse, y la secuencia de sentarse eran cuatro poses mezcladas con el mismo suavizado para todo el cuerpo, con la
+  cadera viajando en línea recta hasta el asiento.
+- **Un dato físico**: el asiento del sofá de la sala queda **más alto que la cadera del monito parado** (como un sofá
+  grande para un niño): para sentarse tiene que subirse, no bajar. En la banca del jardín (más baja) sí baja.
+
+### Lo que se hizo
+
+- **La postura** (`sentarse` y `sentadoEnOrilla` en `monito3d.js`): la cadera se hunde en el cojín (0.8 cuadritos; el
+  cojín la tapa como de verdad), el muslo va sobre el cojín siguiendo lo que hay debajo, la corva sale de la orilla y
+  la canilla cuelga relajada (un poco al frente; o con el pie en el piso si alcanza), sin meterse en el frente del
+  mueble. Lo que se recorrió hacia la orilla, la espalda lo busca para atrás hasta el respaldo (se recarga). Las
+  manos, apoyadas en el cojín junto a la cadera.
+- **La secuencia** (`sentarse.js`, nuevo): una pista por parte del cuerpo (cadera en tres ejes, cada pierna, cada
+  brazo, tronco, ladeo, cabeza, carita y lo hundido), cada una con sus llaves y su suavizado, a destiempo:
+  - **A. Prepararse**: voltea a ver el asiento por encima del hombro, se inclina, dobla las rodillas con los pies fijos
+    (las piernas se calculan para que el pie no se resbale) y lleva las manos atrás, al cojín.
+  - **B. Subir o bajar**: si el asiento queda alto, se impulsa y la cadera pasa en arco por encima de la orilla (sin
+    atravesarla), los pies despegan cuando ya no alcanzan el piso y baja al cojín; si queda bajo, baja hacia atrás
+    con los pies fijos, inclinado para no irse de espaldas.
+  - **C. El contacto**: la cadera se hunde de más y rebota tantito; el tronco y la cabeza siguen por inercia; las
+    piernas que cuelgan se columpian y se calman; los ojitos se aprietan del sentón; la sombra de contacto crece.
+  - **D. Acomodarse**: se recorre para atrás en dos jalones (pasando el peso de un lado al otro), la espalda se recarga
+    poco a poco, cada mano llega a su lugar a su tiempo, una pierna se reacomoda y luego la otra, voltea tantito.
+  - **E. Final**: la postura de `lugarEn`.
+- **Pararse** (no es lo mismo al revés): se recorre a la orilla en dos jalones, se inclina, se apoya en las manos y
+  baja; al tocar el piso las rodillas amortiguan (pies fijos) y se endereza. Ahora también con el botón de pararse
+  (antes sólo al irse caminando).
+- **Sentado sigue vivo** (`vidaSentado`): respira con el pecho y los hombros (la cadera y las piernas no se mueven),
+  voltea a ver a un lado y regresa, ladea la cabeza, mueve cada mano por su lado, columpia los pies (o les da un
+  golpecito si llegan al piso), se ladea y se recorre tantito, parpadea (a veces dos veces) y le sonríe a su amorcito
+  si está cerca. Cada cosa con su propio ritmo al azar; sólo se vuelve a dibujar cuando algo cambió.
+- **Contacto y sombras** (`pintar`): la sombrita de contacto sale de la geometría en cada cuadro (cadera, muslos,
+  pies y ahora también las manos en el cojín), más fuerte y ancha con el sentón; y una sombrita de la espalda y los
+  brazos en el respaldo.
+- **La ropa** (`pintar`, para todos los cuadros del monito de bulto, también caminando): pliegues donde se dobla
+  (rodilla y codo: una arruga honda en el doblez y otra suave junto, según el ángulo), el pliegue del regazo y la
+  cintura apachurrada sentado; oclusión ambiental (más oscuro donde una parte queda junto a otra más cercana: axilas,
+  costados junto al brazo, entre las piernas), en dos tonos con tramado de ajedrez en la orilla y hacia el morado frío
+  (nunca negro); y la sombra del fleco sobre la frente.
+- **De paso, un error de la Fase 113**: en el animador de pixel el tronco se inclinaba al revés (recoger, correr, el
+  tristecito, empujar y el besito se echaban para atrás). Ya se inclinan hacia adelante.
+
+### Pruebas
+
+- Cuadro por cuadro en el sofá real de la sala (sube) y en la banca del jardín (baja), sentarse y pararse; en tiempo
+  real en el juego (sin huecos de más de 120 ms al sentarse; ~10 ms por cuadro en compu, ~40 ms con la CPU 4 veces
+  más lenta); la vida sentado durante 10 s; en el cuarto en 3D.
+- Lo que no se pudo: la compresión del cojín es por hundimiento y sombra (el dibujo del mueble es una imagen fija:
+  no se deforma); las transiciones entre posturas ya sentado (cruzar la pierna, recargarse) siguen con su mezcla de
+  antes; no se probó en teléfonos de verdad.

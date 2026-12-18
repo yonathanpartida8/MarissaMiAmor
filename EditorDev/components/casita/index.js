@@ -49,6 +49,7 @@ import { Vecinas } from "./vecina.js";
 import { monitoSVG, ropaDe } from "./monito.js";
 import { Munecos, modeloBulto } from "./munecos.js";
 import { Animador } from "./animador.js";
+import { pistaSentarse, pistaPararse, vidaSentado } from "./sentarse.js";
 import { crearSonidos } from "./sonidos.js";
 import { ACCIONES, GESTOS, JUNTOS, rebote } from "./acciones.js";
 import { Sincro } from "./sincro.js";
@@ -1681,7 +1682,7 @@ export class Casita {
     n.style.left = proyectar(gx, SUELO).x.toFixed(1) + "px";
     return { quien, n, caja, cuerpo, reflejo, llevaN, globo, globos, nombreN, gx, y: SUELO, prof: SUELO, ropa: { ...ropa }, accion: "", mueble: "", lleva: "", mira: 1, orden: 0, t: 0, evAt: 0, dt: 0 };
   }
-  _vestirMono(m, ropa) { m.ropa = { ...m.ropa, ...ropa }; if (!this.munecos?.vestir(m)) m.cuerpo.innerHTML = monitoSVG(m.ropa); this.animador?.vestir(m); if (m.lleva) this._ponerLleva(m, m.lleva); this._reflejar(m); if (m._3d) this._sentar3d(m, m._3d.r, m._3d.jx, true); }
+  _vestirMono(m, ropa) { m.ropa = { ...m.ropa, ...ropa }; if (!this.munecos?.vestir(m)) m.cuerpo.innerHTML = monitoSVG(m.ropa); this.animador?.vestir(m); if (m.lleva) this._ponerLleva(m, m.lleva); this._reflejar(m); if (m._3d && !m._levantando) this._sentar3d(m, m._3d.r, m._3d.jx, true); }
   /** (Fase 97) El reflejo se pone al día (ropa nueva o lo que trae en la mano). */
   _reflejar(m) { if (m?.reflejo && m.cuerpo) m.reflejo.innerHTML = m.cuerpo.innerHTML; }
   /** 2.5D: más atrás (y chica) se ve un poquito más chiquito; adelante, normal. */
@@ -1940,12 +1941,26 @@ export class Casita {
       m.n.classList.add("en3d");
       // (Fase 80) Sentarse o acostarse de verdad: se da la vuelta donde llegó, da pasitos para atrás hasta la orilla,
       // se agacha y baja hasta el asiento (y en la cama, se acuesta de ladito), y se acomoda.
-      const cuadros = !ya && !reducido() && nivel(this.gfx) >= 1 ? this._secuencia3d(m, m._3d).llegar : [];
-      if (Lv !== L && cuadros.length) cuadros.push([L.pose, L.ancla, L.ancla3d, L.yaw, 260], ...this._entre3d(m._3d, L, Lv));
-      cuadros.push([Lv.pose, Lv.ancla, Lv.ancla3d, Lv.yaw, 0]);
-      if (cuadros.length) cuadros[cuadros.length - 1] = [...cuadros[cuadros.length - 1].slice(0, 4), 0];
-      if (!(await this._reproducir3d(m, cuadros, () => m._t3 === tk && m.mueble === clave))) return;
-      this._parpadeo3d(m, tk);
+      const sigue = () => m._t3 === tk && m.mueble === clave, anima = !ya && !reducido() && nivel(this.gfx) >= 1;
+      const sec = anima ? this._secuencia3d(m, m._3d) : null;
+      const conPose = (P) => (L.geo && m.accion === "sentado" ? { ...P, hunde: 0.6 } : P);
+      m._3dOcupado = true;
+      if (sec?.cerca) {
+        // (Fase 114) Camina hasta la orilla, se voltea y se sienta con su pista (sentarse.js): preparación, impulso o
+        // bajada, el sentón, acomodarse y la postura final; luego, si escogió otra postura, se pasa a ella.
+        if (!(await this._reproducir3d(m, [...sec.aSilla, [POSES3D.parado, sec.S1, "cadera", L.yaw, 0]], sigue))) return;
+        if (!(await this._pista3d(m, pistaSentarse(M, L, cel, sec.S1), sigue))) return;
+        if (Lv !== L && !(await this._reproducir3d(m, [[conPose(L.pose), L.ancla, L.ancla3d, L.yaw, 200], ...this._entre3d(m._3d, L, Lv), [conPose(Lv.pose), Lv.ancla, Lv.ancla3d, Lv.yaw, 0]], sigue))) return;
+      } else {
+        const cuadros = sec ? sec.llegar : [];
+        if (Lv !== L && cuadros.length) cuadros.push([L.pose, L.ancla, L.ancla3d, L.yaw, 260], ...this._entre3d(m._3d, L, Lv));
+        cuadros.push([conPose(Lv.pose), Lv.ancla, Lv.ancla3d, Lv.yaw, 0]);
+        if (cuadros.length) cuadros[cuadros.length - 1] = [...cuadros[cuadros.length - 1].slice(0, 4), 0];
+        if (!(await this._reproducir3d(m, cuadros, sigue))) return;
+      }
+      m._3dOcupado = false; m._3dBase = [conPose(Lv.pose), Lv.ancla, Lv.ancla3d, Lv.yaw];
+      if (m.accion === "sentado" && L.geo && !reducido() && nivel(this.gfx) >= 1) this._vida3d(m, tk);
+      else this._parpadeo3d(m, tk);
       this._acomodo3d(m, tk);
     } catch (e) { if (m._t3 === tk) { m.n.classList.remove("en3d"); m._3d = null; m._img3d?.remove(); } }
   }
@@ -1997,10 +2012,15 @@ export class Casita {
     const de = { pose: m._3dUlt[0], ancla: m._3dUlt[1], ancla3d: m._3dUlt[2], yaw: m._3dUlt[3] };
     S.Lv = Lv; m._postura = Lv.postura || k;
     const tk = m._t3, cuadros = reducido() ? [] : this._entre3d(S, de, Lv);
+    // (Fase 114) Con su sentón (si es un asiento medido): la sombrita de contacto y lo hundido siguen igual.
+    const fin = S.L.geo ? { ...Lv.pose, hunde: 0.6 } : Lv.pose;
     // (Fase 107) Desde donde estaba (ese también es un cuadro: así el primer paso no brinca).
     cuadros.unshift([de.pose, de.ancla, de.ancla3d, de.yaw, 60]);
-    cuadros.push([Lv.pose, Lv.ancla, Lv.ancla3d, Lv.yaw, 0]);
-    await this._reproducir3d(m, cuadros, () => m._t3 === tk && m._3d === S && this.vivo);
+    cuadros.push([fin, Lv.ancla, Lv.ancla3d, Lv.yaw, 0]);
+    // (Mientras cambia de postura, su «vida» de sentado espera; al terminar, sigue desde la postura nueva.)
+    m._3dOcupado = true;
+    try { await this._reproducir3d(m, cuadros, () => m._t3 === tk && m._3d === S && this.vivo); }
+    finally { if (m._3d === S) { m._3dOcupado = false; m._3dBase = [fin, Lv.ancla, Lv.ancla3d, Lv.yaw]; } }
   }
   /** (Fase 103) Las posturas que se pueden en el lugar donde está sentado (para su menú). */
   posturasDe(m) {
@@ -2058,6 +2078,62 @@ export class Casita {
     if (cuadros[n - 1][4]) await this.esperar(cuadros[n - 1][4]);
     return true;
   }
+  /** (Fase 114) Reproduce una pista de sentarse.js al tiempo real: cada cuadro se calcula entero (cada parte con su ritmo)
+   *  y se dibuja hasta ~30 veces por segundo. Devuelve false si se interrumpió. */
+  async _pista3d(m, pista, sigue) {
+    m._3dAnima = true;
+    try { return await this._pista3dCorre(m, pista, sigue); } finally { m._3dAnima = false; }
+  }
+  async _pista3dCorre(m, pista, sigue) {
+    const t0 = performance.now(), cuadro = () => new Promise((ok) => requestAnimationFrame(ok));
+    let antes = -1e9;
+    for (;;) {
+      if (!sigue()) return false;
+      const t = performance.now() - t0;
+      if (t >= pista.dur) break;
+      if (t - antes >= 33) {
+        antes = t;
+        const [p, a, a3, yw, cara] = pista.en(t);
+        m._entreCuadros = true; m._cara3d = cara;
+        try { this._cuadro3d(m, p, a, a3, yw); } finally { m._entreCuadros = false; m._cara3d = null; }
+      }
+      await cuadro();
+    }
+    if (!sigue()) return false;
+    const [p, a, a3, yw] = pista.en(pista.dur);
+    this._cuadro3d(m, p, a, a3, yw);
+    return true;
+  }
+  /** (Fase 114) Sentado sigue vivo (sentarse.js: vidaSentado): respira con el pecho y los hombros, voltea, mueve las
+   *  manos, columpia los pies, se ladea y se recorre tantito, parpadea (y si su amorcito está cerquita, a veces le
+   *  sonríe). Sólo se vuelve a dibujar cuando algo cambió de verdad (y lo repetido sale de lo ya dibujado). */
+  _vida3d(m, tk) {
+    clearTimeout(m._tVida); clearTimeout(m._tParp);
+    const S = m._3d;
+    if (!S) return;
+    const vida = vidaSentado((S.Lv || S.L).apoyo === "cuelga", S.cel), t0 = performance.now();
+    let clave = "", sonrie = 0, parpAntes = false;
+    const paso = () => {
+      if (!this.vivo || m._t3 !== tk || !m._3d || m.accion !== "sentado") return;
+      m._tVida = setTimeout(paso, document.hidden ? 700 : 80);
+      if (document.hidden || m._3dOcupado || !m._3dBase || reducido()) return;
+      const ahora = performance.now(), o = vida(ahora - t0), [P, A0, a3, yw] = m._3dBase, b = (k, d) => P[k] ?? P[d] ?? 0;
+      // Al empezar un parpadeo, a veces mejor le sonríe a su amorcito (si está cerquita).
+      if (o.cara && !parpAntes) { const otro = m === this.yo ? this.suyo : this.yo; if (otro && !otro.n.hidden && Math.hypot(otro.gx - m.gx, (otro.y - m.y) * 1.6) < 170 && Math.random() < 0.3) sonrie = ahora + 1600; }
+      parpAntes = !!o.cara;
+      const cara = ahora < sonrie ? "feliz" : o.cara;
+      const p = {
+        ...P, respira: o.respira, cabezaGiro: b("cabezaGiro") + o.cabezaGiro, cabezaX: b("cabezaX") + o.cabezaX, cabezaY: b("cabezaY") + o.cabezaY,
+        brazoI: b("brazoI", "brazo") + o.brazoI, codoI: b("codoI", "codo") + o.codoI, brazoD: b("brazoD", "brazo") + o.brazoD, codoD: b("codoD", "codo") + o.codoD,
+        rodilla: b("rodilla") + o.rodillaI, rodillaD: b("rodillaD", "rodilla") + o.rodillaD, ladeo: b("ladeo") + o.ladeo, tronco: b("tronco") + o.tronco,
+      };
+      const A = [A0[0] + o.x, A0[1], A0[2]], k = JSON.stringify(p) + "|" + cara + "|" + A[0];
+      if (k === clave) return;
+      clave = k; m._cara3d = cara;
+      try { this._cuadro3d(m, p, A, a3, yw); } finally { m._cara3d = null; }
+    };
+    paso();
+  }
   /** Un cuadrito del monito de bulto en su mueble. */
   _cuadro3d(m, pose, ancla, ancla3d, yaw = null) {
     const S = m._3d;
@@ -2068,7 +2144,7 @@ export class Casita {
     // ahorita: un parpadeo, una sonrisa).
     // (Fase 80: mientras llega a la cama y se sienta en la orilla, todavía con los ojitos abiertos.)
     const cara = m._cara3d || (m.accion === "dormido" ? (ancla3d === "centro" ? "dormido" : "normal") : m.accion === "banando" || m.accion === "columpio" ? "feliz" : "normal");
-    const im = pintar3d(M, pose, { clave: S.clave, g, yaw: yaw ?? L.yaw, ancla, ancla3d, cel, vg: v, cara, sop: L.sop, sombra: !!L.sop, sinUrl: true, efimero: !!m._entreCuadros });
+    const im = pintar3d(M, pose, { clave: S.clave, g, yaw: yaw ?? L.yaw, ancla, ancla3d, cel, vg: v, cara, sop: L.sop, res: (S.Lv || L).res, sombra: !!L.sop, sinUrl: true, efimero: !!m._entreCuadros });
     // (Fase 80) Parado enfrente del mueble (llegando o yéndose), va encima de lo de enfrente del mueble (la cobija de la
     // cama, la orilla de la tina): si no, la cobija le tapaba medio cuerpo aunque estuviera afuera.
     const frA = r.fr && !r.fr.hidden ? r.fr.querySelector(":scope > .ca-obj-arte") : null;
@@ -2106,7 +2182,7 @@ export class Casita {
   /** Quitar el monito de bulto (al pararse: un cuadrito agachándose y vuelve el de siempre). */
   _quitar3d(m, animar = true) {
     const S = m._3d, n = m._img3d;
-    m._3d = null; m._t3 = (m._t3 || 0) + 1; clearTimeout(m._tParp); m._cara3d = null;
+    m._3d = null; m._t3 = (m._t3 || 0) + 1; clearTimeout(m._tParp); clearTimeout(m._tVida); m._cara3d = null; m._3dOcupado = false; m._3dBase = null;
     // (Fase 77) Si en ese ratito ya se volvió a sentar (la misma imagen se reusa), no se quita: antes desaparecía
     // sentado hasta su siguiente parpadeo.
     const fin = () => { if (m._3d) return; n?.remove(); m.n.classList.remove("en3d"); };
@@ -2141,7 +2217,10 @@ export class Casita {
     const E = dormir ? [ex, ey + (M.medio - 2.4) * cel - 1.4 * cel, -D4 / 2 + 3 * cel] : [ex, ey, ez];
     const fr = [Math.sin((yaw * Math.PI) / 180), -Math.cos((yaw * Math.PI) / 180)];   // hacia enfrente del asiento
     const dist = Math.abs(yaw) < 1 ? Math.max(12, E[2] + D4 / 2 + 8) : 26;
-    const S1 = [E[0] + fr[0] * dist, yF - alto, E[2] + fr[1] * dist];
+    // (Fase 114) En un asiento medido (de frente), se para justo junto a la orilla, de espaldas a ella: de ahí se sienta
+    // con su pista (sentarse.js).
+    const cerca = !dormir && !!L.geo && Math.abs(yaw) < 1;
+    const S1 = cerca ? [E[0], L.geo.piso - alto, L.geo.frontal - 2.4 * cel] : [E[0] + fr[0] * dist, yF - alto, E[2] + fr[1] * dist];
     const ll = m._lugarDe ? this._local3d(S, m._lugarDe.lx, m._lugarDe.ly) : [S1[0] + fr[0] * 30, S1[2] + fr[1] * 30];
     const p0 = [ll[0], yF - alto, ll[1]];
     const pasos = (de, a, n, yw) => { const o = []; for (let i = 1; i <= n; i++) o.push([{ ...P.parado, zancada: i % 2 ? 22 : -22 }, lerp(de, a, i / (n + 1)), "cadera", yw, 75]); return o; };
@@ -2181,17 +2260,31 @@ export class Casita {
     // (Fase 103) Para pararse primero se echa para adelante (el peso sobre los pies) y bajan los pies del cojín.
     const impulso = dormir ? [] : [[{ ...mez(L.pose, P.agachado, 0.35), tronco: -18 }, [E[0] + fr[0] * 1.2 * cel, E[1] - 0.4 * cel, E[2] + fr[1] * 1.2 * cel], "cadera", yaw, 120]];
     const pararse = [...(dormir ? [...acuesta.slice(0, 3).reverse(), [P.sentado, E, "cadera", 0, 80]] : []), ...impulso, ...baja.slice(0, 3).reverse(), [P.parado, S1, "cadera", yaw, 70], ...girar(yaw, deS1, S1), ...pasos(S1, p0, nPasos, deS1), [P.parado, p0, "cadera", deS1, 40]];
-    return { llegar, pararse };
+    // (Fase 114) Las partes de caminar (para usarlas con la pista de sentarse y la de pararse).
+    const aSilla = [...camina, ...vuelta], deSilla = [...girar(yaw, deS1, S1), ...pasos(S1, p0, nPasos, deS1), [P.parado, p0, "cadera", deS1, 40]];
+    return { llegar, pararse, cerca, S1, aSilla, deSilla };
   }
   /** (Fase 80) Pararse del mueble con su animación (antes de irse caminando). */
   async _levantar3d(m) {
     const S = m._3d;
     if (!S || !m._3dUlt) return;
     const tk = m._t3, Ult = m._3dUlt, de = { pose: Ult[0], ancla: Ult[1], ancla3d: Ult[2], yaw: Ult[3] };
-    const cuadros = [...(S.Lv && S.Lv !== S.L && m.accion === "sentado" ? [...this._entre3d(S, de, S.L), [S.L.pose, S.L.ancla, S.L.ancla3d, S.L.yaw, 70]] : []), ...this._secuencia3d(m, S).pararse];
-    clearTimeout(m._tParp); clearTimeout(m._tAcomodo); m._cara3d = null;
+    const sigue = () => m._t3 === tk && m._3d === S && this.vivo;
+    const previo = S.Lv && S.Lv !== S.L && m.accion === "sentado" ? [...this._entre3d(S, de, S.L), [S.L.pose, S.L.ancla, S.L.ancla3d, S.L.yaw, 70]] : [];
+    clearTimeout(m._tParp); clearTimeout(m._tAcomodo); clearTimeout(m._tVida); m._cara3d = null; m._3dOcupado = true;
+    const sec = this._secuencia3d(m, S);
+    if (sec.cerca && m.accion === "sentado" && !reducido() && nivel(this.gfx) >= 1) {
+      // (Fase 114) Pararse con su pista (no es sentarse al revés): se recorre a la orilla, se impulsa y baja, amortigua
+      // y se endereza; luego voltea y camina.
+      if (previo.length && !(await this._reproducir3d(m, [[de.pose, de.ancla, de.ancla3d, de.yaw, 70], ...previo], sigue))) return;
+      const U = m._3dUlt;
+      if (!(await this._pista3d(m, pistaPararse(S.M, S.L, S.cel, sec.S1, U[0], U[1]), sigue))) return;
+      await this._reproducir3d(m, [[POSES3D.parado, sec.S1, "cadera", S.L.yaw, 60], ...sec.deSilla], sigue);
+      return;
+    }
+    const cuadros = [...previo, ...sec.pararse];
     cuadros.unshift([de.pose, de.ancla, de.ancla3d, de.yaw, 70]);
-    await this._reproducir3d(m, cuadros, () => m._t3 === tk && m._3d === S && this.vivo);
+    await this._reproducir3d(m, cuadros, sigue);
   }
   /** Al redibujar un mueble (se giró, se movió, cambió de color): sus monitos de bulto vuelven a su lugar. */
   _reponer3d(r) {
@@ -2225,6 +2318,25 @@ export class Casita {
   pararse() {
     const m = this.yo;
     if (!m.mueble) return;
+    // (Fase 114) Sentado de bulto: se para con su animación completa (se recorre a la orilla, baja, amortigua y se
+    // endereza) y se queda parado donde terminó. Si mientras le das otra orden (caminar), al terminar va a ésa.
+    if (m._3d && m.accion === "sentado" && !m._3dLevantado && !reducido() && nivel(this.gfx) >= 1 && m._lugarDe) {
+      if (m._levantando) return;
+      m._levantando = true; m._trasLevantar = null;
+      const S = m._3d, Lg = m._lugarDe;
+      this._levantar3d(m).finally(() => {
+        m._levantando = false;
+        if (!this.vivo || m._3d !== S) return;
+        m._3dLevantado = true; m.n.style.transitionDuration = "0s";
+        this._pose(m, ""); clearTimeout(m.tc); m.orden++;
+        m.gx = Lg.lx; m.y = Lg.ly; this._ponerMono(m, Lg.lx, Lg.ly); m.n.style.zIndex = zMono(Lg.ly); void m.n.offsetWidth;
+        m._lugarDe = null;
+        this._orientar(m, "frente");
+        const sigue = m._trasLevantar; m._trasLevantar = null; sigue?.();
+      });
+      this._mandarYo({ accion: "", mueble: "" });
+      return;
+    }
     const r = this.objs.get(m.mueble.split(":")[0]);
     // (Fase 65) Se levanta estirándose y baja del asiento por el lado por donde llegó (sin atravesar el mueble).
     const L = m._lugarDe || { lx: m.gx, ly: lim((r?.o.y ?? m.y) + 26, FONDO, frenteDe(enCuarto(m.gx).c)) };

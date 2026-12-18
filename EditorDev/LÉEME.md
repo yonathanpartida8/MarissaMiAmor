@@ -2117,6 +2117,28 @@ editor no se tocó. La auditoría completa, la lista de animaciones y los result
   trampolín siguen con el dibujo de antes; en «Máximo rendimiento», también.
 - El modelo de bulto se arma por pedacitos (ya no congela la pantalla al cambiarse de ropa).
 
+### Fase 114: sentarse y acomodarse en el sillón, de verdad
+
+El análisis y todo el detalle están en `components/casita/ANIMACION-MONITOS.md` (sección 6).
+
+- **Por qué parecía puesto encima del sofá**: en un sofá hondo subía los pies al cojín con las rodillas hasta el pecho,
+  la cadera quedaba sobre la superficie y la secuencia movía todo el cuerpo a la vez. Y el asiento del sofá de la sala
+  queda más alto que la cadera del monito parado: tiene que subirse.
+- **La postura nueva**: la cadera hundida en el cojín, el muslo sobre él, la corva en la orilla y la canilla colgando
+  (o el pie en el piso si alcanza), la espalda recargada en el respaldo y las manos apoyadas junto a la cadera.
+- **Sentarse** (`sentarse.js`): cada parte del cuerpo con su propia pista y su ritmo. Prepararse (voltea a ver el
+  asiento, se inclina, dobla las rodillas sin resbalar los pies, manos atrás), impulsarse y subir en arco (o bajar con
+  los pies fijos en un asiento bajo), el sentón (se hunde, rebota, las piernas se columpian, los ojitos se aprietan),
+  acomodarse (se recorre en dos jalones, se recarga, cada mano y cada pierna a su tiempo) y la postura final.
+- **Pararse** no es sentarse al revés: se recorre a la orilla, se apoya y baja, amortigua y se endereza (también con el
+  botón de pararse).
+- **Sentado sigue vivo**: respira con el pecho y los hombros, voltea, mueve las manos, columpia los pies, se ladea,
+  parpadea y le sonríe a su amorcito, cada cosa a su ritmo y al azar.
+- **Contacto y ropa**: sombras de contacto que siguen la pose (cadera, piernas, manos, la espalda en el respaldo),
+  pliegues en rodillas, codos, regazo y cintura según lo doblado, oclusión ambiental en axilas y entre las piernas, y
+  la sombra del fleco en la frente.
+- De paso: en el animador de pixel (Fase 113) el tronco se inclinaba al revés en varios gestos; ya no.
+
 ## Cómo está hecho
 
 ```

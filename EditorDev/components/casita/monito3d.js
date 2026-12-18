@@ -214,7 +214,7 @@ export function modelo(ropa) {
       if (!RAMP.has(k)) { const piel = Math.abs(v.b[0] - pp[0]) + Math.abs(v.b[1] - pp[1]) + Math.abs(v.b[2] - pp[2]) < 24; RAMP.set(k, rampa(hexDe(v.b), piel ? "piel" : "tela").map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)))); }
       v.r = RAMP.get(k);
     }
-    return { vox, cabezas, cuello, cadera, rodilla, hombro, codo, hxI: hx("bi"), hxD: hx("bd"), pie: pb + 0.5, zc: zt, centro: (FILAS - 1) / 2 + 2, medio, ante: Math.max(4.5, Math.floor(bb) - 1.5 - codo), version: 107 };
+    return { vox, cabezas, cuello, cadera, rodilla, hombro, codo, hxI: hx("bi"), hxD: hx("bd"), pie: pb + 0.5, zc: zt, centro: (FILAS - 1) / 2 + 2, medio, ante: Math.max(4.5, Math.floor(bb) - 1.5 - codo), pielRGB: pp, version: 107 };
   })();
   MODELOS.set(clave, p);
   if (MODELOS.size > 12) MODELOS.delete(MODELOS.keys().next().value);
@@ -270,6 +270,26 @@ function mitadCabeza(M) {
   for (let r = 0; r < FILASF; r++) for (let c = 0; c < CWF; c++) if (L[r * CWF + c]) { if (c < a) a = c; if (c > b) b = c; }
   return (M._mitadCab = b < 0 ? M.medio : (b - a + 1) / 2 / F);
 }
+/** (Fase 114) La sombrita que el pelo (el fleco) echa sobre la cara: el primer pixel de piel de cada columna, debajo
+ *  del pelo, un tono más hondo (hacia el morado frío). Se hace una vez por cabeza. */
+const SOMBRA_PELO = new WeakMap();
+function conSombraDePelo(M, cab) {
+  const pp = M.pielRGB;
+  if (!pp || !cab) return cab;
+  let r = SOMBRA_PELO.get(cab);
+  if (r) return r;
+  const esPiel = (c) => !!c && Math.abs(c[0] - pp[0]) + Math.abs(c[1] - pp[1]) + Math.abs(c[2] - pp[2]) < 70;
+  r = cab.slice();
+  for (let c = 0; c < CWF; c++) {
+    for (let f = 1; f < FILASF; f++) {
+      const v = cab[f * CWF + c], arriba = cab[(f - 1) * CWF + c];
+      if (!v) continue;
+      if (esPiel(v)) { if (arriba && !esPiel(arriba)) r[f * CWF + c] = [v[0] * 0.84 + 0.16 * 70, v[1] * 0.8 + 0.2 * 34, v[2] * 0.84 + 0.16 * 96]; break; }
+    }
+  }
+  SOMBRA_PELO.set(cab, r);
+  return r;
+}
 export function pintar(M, pose, o) {
   const clave = [o.clave, Object.keys(pose).sort().map((k) => k + (+pose[k] || 0).toFixed(1)).join(","), o.g, o.yaw, o.ancla.map((v) => v.toFixed(1)).join(","), o.ancla3d, o.cel.toFixed(2), o.cara, o.vg?.g ?? "-", o.vg ? o.vg.OW + "x" + o.vg.OH : "", o.sombra ? 1 : 0].join("|");
   if (CUADROS.has(clave)) { const r = CUADROS.get(clave); if (!r.url && !o.sinUrl) r.url = r.cv.toDataURL(); return r; }
@@ -311,6 +331,13 @@ export function pintar(M, pose, o) {
       const hx = izq ? M.hxI ?? 6.5 : M.hxD ?? 18.5, a = rad(jn * (izq ? -1 : 1)), c = Math.cos(a), s = Math.sin(a), dx = p[0] - hx, dy = p[1] - sh;
       p[0] = hx + dx * c - dy * s; p[1] = sh + dx * s + dy * c;
     }
+    // (Fase 114) Respirar: el pecho sale tantito y los hombros (con los brazos, el cuello y la cabeza) suben; la cadera y
+    // las piernas se quedan (no sube y baja todo el cuerpo).
+    if (pose.respira && (h === "t" || izq || der)) {
+      const w = izq || der ? 1 : Math.max(0, Math.min(1, (hy - 1 - p[1]) / Math.max(1, hy - 1 - sh)));
+      p[1] -= pose.respira * 0.5 * w;
+      if (h === "t") p[2] -= pose.respira * 0.4 * Math.sin(Math.PI * w);
+    }
     if (h === "t" || izq || der) doblar(p, hy, hz, pose.tronco);
     // (Fase 103) Ladearse (recargarse en un descansabrazos): el cuerpo, los brazos y la cabeza, sobre la cadera.
     if (pose.ladeo && (h === "t" || izq || der)) { const c = Math.cos(rad(pose.ladeo)), s2 = Math.sin(rad(pose.ladeo)), dx = p[0] - 12.5, dy = p[1] - hy; p[0] = 12.5 + dx * c - dy * s2; p[1] = hy + dx * s2 + dy * c; }
@@ -336,15 +363,52 @@ export function pintar(M, pose, o) {
   // (Fase 103) La sombrita de contacto: donde la cadera, los muslos o los pies tocan (o casi) el cojín o el piso, ese
   // pedacito del mueble se oscurece tantito (así se ve que se apoya, no que flota encima).
   const sombras = [], sop = o.sombra && o.sop;
+  // (Fase 114) También las manos (cuando se apoyan en el cojín), y más fuerte y ancha mientras más hundido (el sentón).
+  const manoY = (M.codo ?? 27) + (M.ante ?? 4.5) * 0.55, hunde = pose.hunde ?? 0.4;
   if (sop) for (const v of M.vox) {
-    if (!(v.h === "t" ? v.y >= M.cadera - 2 : v.h[0] === "m" || v.h[0] === "c")) continue;
+    if (!(v.h === "t" ? v.y >= M.cadera - 2 : v.h[0] === "m" || v.h[0] === "c" || ((v.h === "ai" || v.h === "ad") && v.y >= manoY))) continue;
     const sv = v.s || 1, c = [v.x + sv / 2, v.y + sv / 2, v.z + sv / 2]; xr(c, v.h);
     const [x, y, z] = local(c), s0 = sop(x, z), gap = s0 - y;
     if (gap > 1.4 * cel || gap < -0.9 * cel) continue;
     const [X, Y, Z] = proyectar(x, s0, z);
-    sombras.push(X, Y, Z, Math.min(1, 1 - Math.max(0, gap) / (1.4 * cel)));
+    sombras.push(X, Y, Z, Math.min(1, 1 - Math.max(0, gap) / (1.4 * cel)) * (0.8 + 0.45 * hunde));
     if (X - cel < X0) X0 = X - cel; if (X + cel > X1) X1 = X + cel; if (Y - cel < Y0) Y0 = Y - cel; if (Y + cel > Y1) Y1 = Y + cel;
   }
+  // (Fase 114) La espalda (y los brazos) contra el respaldo: su sombrita en el respaldo, alrededor de los hombros.
+  const res = o.sombra && o.res;
+  if (res) for (const v of M.vox) {
+    if (!((v.h === "t" && v.y < M.cadera - 2) || v.h === "bi" || v.h === "bd")) continue;
+    const sv = v.s || 1, c = [v.x + sv / 2, v.y + sv / 2, v.z + sv / 2]; xr(c, v.h);
+    const [x, y, z] = local(c), zr = res(x, y);
+    if (zr == null) continue;
+    const gap = zr - z;
+    if (gap > 1.3 * cel || gap < -1.2 * cel) continue;
+    const [X, Y, Z] = proyectar(x, y, zr);
+    sombras.push(X, Y, Z, Math.min(1, 1 - Math.max(0, gap) / (1.3 * cel)) * 0.8);
+    if (X - cel < X0) X0 = X - cel; if (X + cel > X1) X1 = X + cel; if (Y - cel < Y0) Y0 = Y - cel; if (Y + cel > Y1) Y1 = Y + cel;
+  }
+  // (Fase 114) LOS PLIEGUES de la ropa (y de la piel) donde se dobla: en la rodilla y el codo una arruga más honda en el
+  // doblez y otra más suave junto (más honda mientras más doblado), el pliegue del regazo (muslo con cadera) sentado y
+  // la cintura que se apachurra. Salen del ángulo de cada articulación: cambian con el movimiento, no al azar.
+  const rodI = pose.rodilla || 0, rodD = pose.rodillaD ?? rodI, musI = pose.muslo || 0, musD = pose.musloD ?? musI;
+  const codI = pose.codoI ?? pose.codo ?? 0, codD = pose.codoD ?? pose.codo ?? 0, yCodo = M.codo ?? 27, sentado = musI > 45 || musD > 45;
+  const pliegue = (v) => {
+    const h = v.h, y = v.y + (v.s || 1) / 2;
+    if (h === "mi" || h === "md" || h === "ci" || h === "cd") {
+      const k = h[1] === "d" ? rodD : rodI, dy = y - M.rodilla;
+      if (k > 30 && dy > -0.55 && dy < 0.45) return k > 75 ? 2 : 1;
+      if (k > 60 && dy > -1.7 && dy < -1.1) return 1;
+      if (h[0] === "m" && (h[1] === "d" ? musD : musI) > 45 && y - M.cadera < 0.8) return 1;
+      return 0;
+    }
+    if (h === "t") { const dy = M.cadera - y; return sentado && dy > 0.4 && dy < 1.1 ? 1 : 0; }
+    if (h === "bi" || h === "bd" || h === "ai" || h === "ad") {
+      const c = h === "bi" || h === "ai" ? codI : codD, dy = y - yCodo;
+      if (c > 40 && dy > -0.45 && dy < 0.45) return c > 85 ? 2 : 1;
+      if (c > 70 && dy > -1.4 && dy < -0.9) return 1;
+    }
+    return 0;
+  };
   for (const v of M.vox) {
     const cols = v.c, sv = v.s || 1, MU = sv < 1 ? MUESTRAS2 : MUESTRAS;
     // (Fase 107) La luz del dibujo: la normal suave del cubito, ya girada con la pose, contra la luz de arriba a la
@@ -355,7 +419,7 @@ export function pintar(M, pose, o) {
       xr(a0, v.h); xr(a1, v.h);
       const u0 = alMundo(a0), u1 = alMundo(a1), nx = u1[0] - u0[0], ny = u1[1] - u0[1] + (u1[2] - u0[2]) * E, nz = u1[2] - u0[2], nl = Math.hypot(nx, ny, nz) || 1;
       const I = ((nx * LUZ2[0] + ny * LUZ2[1] + nz * LUZ2[2]) / nl + 0.6) / 1.6;
-      suave = v.r[I < 0.4 ? 0 : I < 0.61 ? 1 : I < 0.85 ? 2 : I < 0.95 ? 3 : 4];
+      suave = v.r[Math.max(0, (I < 0.4 ? 0 : I < 0.61 ? 1 : I < 0.85 ? 2 : I < 0.95 ? 3 : 4) - pliegue(v))];
     }
     for (let f = 0; f < 6; f++) {
       const col = cols[f];
@@ -384,7 +448,7 @@ export function pintar(M, pose, o) {
   // (Fase 113) La cabeza puede voltear un poquito aparte del cuerpo (mirar a un lado): `cabezaGiro` grados.
   const phi = ((((o.g || 0) + (o.yaw || 0) + (pose.cabezaGiro || 0)) % 360) + 360) % 360;
   const [vista, espejo] = phi <= 22.5 || phi > 337.5 ? ["frente", false] : phi <= 112.5 ? ["tres", false] : phi <= 157.5 ? ["espalda34", false] : phi <= 202.5 ? ["espalda", false] : phi <= 247.5 ? ["espalda34", true] : ["tres", true];
-  const caras = M.cabezas[vista], cab = caras[o.cara] || caras.normal;
+  const caras = M.cabezas[vista], cab = conSombraDePelo(M, caras[o.cara] || caras.normal);
   const n0 = [12.5, M.cuello, M.zc + 0.5]; xr(n0, "t");
   // (Fase 113) `cabezaX` (en cuadritos): la cabeza se queda tantito atrás o se adelanta (lo que sigue al cuerpo).
   const [Xn0, Yn1, Zn] = alMundo(n0), Xn = Xn0 + (pose.cabezaX || 0) * cel, rr = (Math.round((pose.rodar || 0) / 90) * 90 * Math.PI) / 180, rc = Math.round(Math.cos(rr)), rs = Math.round(Math.sin(rr));
@@ -440,6 +504,35 @@ export function pintar(M, pose, o) {
     }
     for (const [k, q] of cambia) { out[k * 4] = out[q * 4]; out[k * 4 + 1] = out[q * 4 + 1]; out[k * 4 + 2] = out[q * 4 + 2]; }
   }
+  // (Fase 114) OCLUSIÓN AMBIENTAL: donde una parte del cuerpo queda junto a otra que está más cerca (el brazo junto al
+  // costado, bajo las axilas, entre las piernas, la panza junto a los muslos), llega menos luz. Se oscurece en dos
+  // tonos con un tramado de ajedrez en la orilla (pixel art, sin difuminar), hacia el morado frío de las sombras del
+  // dibujo (nunca negro).
+  {
+    const T0 = 1.0 * cel, T1 = 2.8 * cel;
+    const OFS = [[1, 0, 1], [-1, 0, 1], [0, 1, 0.6], [0, -1, 1.3], [2, 0, 0.8], [-2, 0, 0.8], [0, -2, 1.1], [0, 2, 0.45], [1, -1, 1.1], [-1, -1, 1.1], [1, 1, 0.55], [-1, 1, 0.55], [3, 0, 0.5], [-3, 0, 0.5], [0, -3, 0.8]];
+    const sumW = OFS.reduce((a, q) => a + q[2], 0), oscurece = [];
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      const k = j * W + i;
+      if (out[k * 4 + 3] !== 255) continue;
+      const z0 = zb[k];
+      let s = 0;
+      for (const [dx, dy, w] of OFS) {
+        const a = i + dx, b = j + dy;
+        if (a < 0 || b < 0 || a >= W || b >= H) continue;
+        const q = b * W + a;
+        if (out[q * 4 + 3] !== 255) continue;
+        const dz = z0 - zb[q];
+        if (dz > T0) s += w * Math.min(1, (dz - T0) / (T1 - T0) + 0.35);
+      }
+      const ao = s / sumW, n = ao > 0.32 ? 2 : ao > 0.16 ? 1 : ao > 0.1 && (i + j) % 2 === 0 ? 1 : 0;
+      if (n) oscurece.push(k, n);
+    }
+    for (let q = 0; q < oscurece.length; q += 2) {
+      const k = oscurece[q], f = oscurece[q + 1] === 2 ? 0.72 : 0.85;
+      out[k * 4] = out[k * 4] * f + (1 - f) * 26; out[k * 4 + 1] = out[k * 4 + 1] * f + (1 - f) * 8; out[k * 4 + 2] = out[k * 4 + 2] * f + (1 - f) * 58;
+    }
+  }
   // El contorno oscuro de siempre (del color de junto), donde no lo tape el mueble.
   const borde = [];
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
@@ -454,7 +547,7 @@ export function pintar(M, pose, o) {
   }
   for (const [k, c] of borde) { out[k * 4] = c[0]; out[k * 4 + 1] = c[1]; out[k * 4 + 2] = c[2]; out[k * 4 + 3] = 255; }
   if (sombras.length) {
-    const fuerza = new Float32Array(W * H), R = 3.4;
+    const fuerza = new Float32Array(W * H), R = 3.4 * (0.9 + 0.25 * hunde);
     for (let q = 0; q < sombras.length; q += 4) {
       const X = sombras[q], Y = sombras[q + 1], Z = sombras[q + 2], f = sombras[q + 3];
       if (tapa(X, Y, Z)) continue;
@@ -637,7 +730,6 @@ function sentarse(M, d, l, vg, cel, sop, postura, libre) {
   const brazos = [brazoA(-1), brazoA(1)].filter(Boolean);
   const hipY = asientoY - 1.5 * cel, hipZ0 = conRes ? resZ - 2.7 * cel : frenteZ + 3.4 * cel;
   const hondo = (hipZ0 - frenteZ) / cel;                       // de la cadera a la orilla (cuadritos)
-  const cojin = hondo >= A + 0.55 * B;                          // ¿cabe subir los pies? (un sofá hondo)
   // Lo que se puede en este lugar (para el menú).
   const largo = (FILAS - 6) * cel, bI = brazos.find((b) => b.lado < 0), bD = brazos.find((b) => b.lado > 0);
   const tramo = (bD ? bD.x : d.w / 2 - 6) - (bI ? bI.x : -d.w / 2 + 6);
@@ -665,24 +757,27 @@ function sentarse(M, d, l, vg, cel, sop, postura, libre) {
     H = { x: b.x - b.lado * 2.7 * cel, y: sop(b.x - b.lado * 6 * cel, zz) - 1.5 * cel, z: zz };
     P.tronco = 6;
   }
-  // ── Las piernas: deslizándose hacia la orilla sólo lo que haga falta (y entonces se recarga para atrás).
-  const extra = postura === "atras" ? 2 : 0, maxS = postura === "lado" ? 0 : Math.max(0, Math.floor(hondo - 2.4));
+  // ── Las piernas.
+  // (Fase 114) Sentado de verdad, no encaramado: la cadera HUNDIDA en el cojín, las corvas en la orilla y las canillas
+  // colgando (o los pies en el piso, si alcanzan); y la espalda se echa para atrás hasta el respaldo (como uno en un
+  // sofá hondo). Antes, en un sofá hondo, subía los pies al cojín con las rodillas hasta el pecho: parecía puesto
+  // encima del sofá. (Eso queda sólo para «de lado», con las piernas a lo largo del cojín.)
+  const torso = M.cadera - M.hombro, maxDesliz = Math.max(0, torso * 0.62);
   let mejor = null;
-  for (let s0 = Math.min(extra, maxS); s0 <= maxS; s0++) {
-    const h = { ...H, x: H.x + f[0] * s0 * cel, z: H.z + f[1] * s0 * cel };
-    let pr;
-    if (postura === "estiradas") {
-      // Las piernas derechitas sobre el cojín (si el muslo cabe en él).
-      pr = { c: 0, m: 90, k: 6, apoya: true };
-    } else pr = piernas(M, cel, sop, h, f, cojin || postura === "lado");
-    if (!pr) continue;
-    const c = pr.c + (s0 - extra) * 0.3;
-    if (!mejor || c < mejor.c) mejor = { ...pr, c, s0, h };
+  if (postura === "lado") mejor = { ...piernas(M, cel, sop, H, f, true), s0: 0, h: H };
+  else if (postura === "estiradas") mejor = { c: 0, m: 90, k: 6, apoya: true, enCojin: true, s0: 0, h: { ...H, y: H.y + HUNDE * cel } };
+  else {
+    // (La corva sale de la orilla lo justo para que la pantorrilla cuelgue junto al frente del mueble, sin chocar.)
+    const s0 = Math.max(0, Math.min(maxDesliz, hondo - (A - 1.1)));
+    const h = { ...H, y: H.y + HUNDE * cel, z: H.z + f[1] * s0 * cel, x: H.x + f[0] * s0 * cel };
+    const pr = sentadoEnOrilla(M, cel, sop, h, f);
+    if (pr) mejor = { ...pr, s0, h };
   }
-  if (!mejor) return null;
+  if (!mejor || mejor.m == null) return null;
   P.muslo = mejor.m; P.rodilla = mejor.k; H = mejor.h;
-  if (conRes && postura !== "lado") P.tronco += Math.min(16, grados(Math.atan2(mejor.s0, 9)));
-  if (postura === "atras") P.tronco += 9;
+  // Se recarga: lo que se deslizó hacia la orilla, la espalda lo busca para atrás (hasta el respaldo).
+  if (conRes && postura !== "lado") P.tronco += Math.min(28, grados(Math.asin(Math.min(0.5, mejor.s0 / torso))));
+  if (postura === "atras") P.tronco = Math.min(P.tronco + 9, 38);
   if (postura === "adelante") P.tronco = -14;
   if (postura === "abiertas") P.abre = 16;
   // La pierna cruzada: la derecha (del dibujo) sube encima de la otra y su canilla cuelga.
@@ -693,9 +788,14 @@ function sentarse(M, d, l, vg, cel, sop, postura, libre) {
     const [fa, fb] = desdeHombro(M, P.tronco, adel, abj), r = alcanzar(M, fa, fb);
     P["brazo" + lado] = r.brazo; P["codo" + lado] = r.codo; P["junta" + lado] = grados(Math.atan2(dentro, Math.max(2.5, fb)));
   };
-  const kI = rodillaArriba(P.muslo), kD = postura === "cruzadas" ? rodillaArriba(P.musloD) : kI, dentro = postura === "abiertas" ? 1.4 : 3.1;
+  // (Fase 114) Las manos descansan a media pierna (no estiradas hasta las rodillas): más relajado.
+  const enMuslo = (m) => { const q = rodillaArriba(m); return [q[0] * 0.72, q[1] * 0.72 + 0.4, q[2]]; };
+  const kI = postura === "adelante" ? rodillaArriba(P.muslo) : enMuslo(P.muslo), kD = postura === "cruzadas" ? rodillaArriba(P.musloD) : kI, dentro = postura === "abiertas" ? 1.4 : 3.1;
   if (postura === "atras") { mano("I", [2.6, -4.6], 4.2); mano("D", [2.6, -4.6], 4.2); }
   else if (postura === "cruzadas") { mano("I", [kD[0], kD[1] - (P.alzaD || 0)], 4.6); mano("D", [kD[0], kD[1] - (P.alzaD || 0)], 1.4); }
+  // (Fase 114) Sentado normal (o con las piernas abiertas): las manos en el cojín, junto a la cadera (relajado, apoyado; de
+  // frente, las manos estiradas a las rodillas se veían como una «V» tiesa).
+  else if (postura === "normal" || postura === "abiertas") { const ab = postura === "abiertas" ? -2.8 : -2.2; mano("I", [0.9, 0.6], ab); mano("D", [0.9, 0.6], ab); }
   else { mano("I", kI, dentro); mano("D", kD, dentro); }
   let ladeo = 0;
   if (postura === "brazo") {
@@ -714,7 +814,55 @@ function sentarse(M, d, l, vg, cel, sop, postura, libre) {
     }
   }
   if (ladeo) P.ladeo = ladeo;
-  return { ancla: [H.x, H.y, H.z], ancla3d: "cadera", yaw, pose: P, sop, postura, posturas, apoyo: mejor.apoya ? (mejor.enCojin ? "cojin" : "piso") : "cuelga" };
+  // (Fase 114) Lo que necesita la animación de sentarse y pararse (la orilla, lo de enfrente del mueble, el asiento) y
+  // el respaldo (para su sombrita de contacto en la espalda).
+  let frontal = frenteZ;
+  for (let z = -(D * PX) / 2 + 1; z < frenteZ; z += 2) if (sop(H.x, z) < sop.piso - 1) { frontal = z; break; }
+  const geo = { frenteZ, frontal, asientoY, piso: sop.piso, hunde: HUNDE };
+  const res = conRes && postura !== "lado" ? respaldoDe(d, vg, asientoY) : null;
+  return { ancla: [H.x, H.y, H.z], ancla3d: "cadera", yaw, pose: P, sop, res, geo, postura, posturas, apoyo: mejor.apoya ? (mejor.enCojin ? "cojin" : "piso") : "cuelga" };
+}
+/** (Fase 114) Lo que se hunde la cadera en el cojín al sentarse (cuadritos): el cojín la tapa tantito, como de verdad. */
+const HUNDE = 0.8;
+/** (Fase 114) El respaldo: para un punto (x, y) del mueble, en qué hondura (z) empieza lo alto del respaldo (o null). */
+export function respaldoDe(d, vg, asientoY) {
+  if (!vg?.tope) return null;
+  const PX = 4, W = vg.W, D = vg.D, cz = vg.cz;
+  return (x, y) => {
+    if (y > asientoY - 2) return null;
+    const u = Math.floor((d.w / 2 + x) / PX);
+    if (u < 0 || u >= W) return null;
+    for (let k = 0; k < D; k++) { const t = vg.tope[u * D + k]; if (t >= 0 && t * PX < y) return (k - cz) * PX; }
+    return null;
+  };
+}
+/** (Fase 114) Sentado en la orilla: el muslo sobre el cojín (de la cadera a la rodilla, siguiendo lo que hay debajo) y
+ *  la canilla colgando relajada (un poquito al frente) o con el pie en el piso si alcanza; nada se mete en el mueble. */
+function sentadoEnOrilla(M, cel, sop, H, f) {
+  const A = M.rodilla - M.cadera, B = M.pie - M.rodilla + 0.5;
+  const Y = (s) => (sop(H.x + f[0] * s * cel, H.z + f[1] * s * cel) - H.y) / cel;   // (lo de abajo, a s cuadritos al frente)
+  // El muslo: la rodilla queda sobre lo que hay debajo de ella (su grueso: 1.1 cuadritos), o derecho si ya salió.
+  let m = 90;
+  for (let i = 0; i < 3; i++) {
+    const kx = A * Math.sin(rad(m)), bajo = Y(kx - 0.5);
+    const quiere = Math.min(bajo - 1.1, 1.2), c = Math.max(-0.45, Math.min(0.5, quiere / A));
+    m = grados(Math.acos(c));
+  }
+  const kx = A * Math.sin(rad(m)), ky = A * Math.cos(rad(m)), fuera = Y(kx + 0.6) > ky + 2;
+  // La canilla: se prueban ángulos (de colgar derecho a irse al frente) y se queda con el que no choca y más se parece
+  // a lo natural (colgando ~8° al frente; con el pie en el piso si llega).
+  let mejor = null;
+  for (let sh = -24; sh <= m - 4; sh += 2) {
+    const ss = Math.sin(rad(sh)), cs = Math.cos(rad(sh)), px = kx + B * ss, py = ky + B * cs;
+    let mal = 0;
+    for (const t of [0.35, 0.7, 1]) { const g = ky + B * cs * t + 1.2 * ss - Y(kx + B * ss * t - 1.2 * cs); if (g > 0.5) mal += g - 0.5; }
+    const gp = py - Y(px); if (gp > 0.3) mal += gp - 0.3;
+    if (mal > 0.3) continue;
+    const enPiso = Math.abs(gp) < 0.8, sobre = !fuera && Math.abs(gp) < 1.2;
+    const c = enPiso ? Math.abs(sh - 6) * 0.05 : sobre ? Math.abs(gp) * 0.4 + 1 : 2 + Math.abs(sh - 8) * 0.06;
+    if (!mejor || c < mejor.c) mejor = { c, m, k: m - sh, apoya: enPiso || sobre, enCojin: sobre && !enPiso };
+  }
+  return mejor;
 }
 
 /** (Fase 103) Sentado en el piso, enfrente del mueble y recargado en él (el tipi, el fuerte de cobijas): las piernas

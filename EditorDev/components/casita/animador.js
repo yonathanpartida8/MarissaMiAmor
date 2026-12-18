@@ -42,7 +42,10 @@ const dir8 = (ang) => ANILLO[((Math.round(ang / 45) % 8) + 8) % 8];
    brazoI/brazoD (adelante), codoI/codoD, juntaI/juntaD (hacia adentro; negativo: se abre y sube), tronco (adelante),
    ladeo, cabezaY/cabezaX (en cuadritos), cabezaGiro (la cabeza voltea aparte). ── */
 const BASE = { muslo: 0, musloD: 0, rodilla: 0, rodillaD: 0, brazoI: 0, brazoD: 0, codoI: 8, codoD: 8, juntaI: -3, juntaD: -3, tronco: 0, ladeo: 0 };
-const P = (o = {}) => ({ ...BASE, ...o });
+/* (Fase 114) En las poses de aquí, `tronco` positivo es inclinarse hacia ADELANTE (como se piensa una pose); en el
+   esqueleto de monito3d.js es al revés (positivo = hacia atrás), así que aquí se voltea. Antes no se volteaba y, de
+   lado, recoger, el tristecito, empujar, el besito y correr se echaban para atrás en vez de para adelante. */
+const P = (o = {}) => ({ ...BASE, ...o, tronco: -(o.tronco || 0) });
 /** Un cuadro: pose, milisegundos, carita, cuánto despega del piso (pixeles). */
 const C = (p, ms, cara = null, alza = 0) => ({ p: P(p), ms, cara, alza });
 const brazos = (I, D) => ({ ...(I ? { brazoI: I[0], codoI: I[1], juntaI: I[2] } : {}), ...(D ? { brazoD: D[0], codoD: D[1], juntaD: D[2] } : {}) });
