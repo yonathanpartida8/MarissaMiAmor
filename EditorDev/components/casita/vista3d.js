@@ -85,6 +85,9 @@ function imagen(url, listo) {
 const conMedida = (svg, w, h) => String(svg).replace(/^\s*<svg\b([^>]*)>/, (m, at) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"${at.replace(/\s(?:xmlns|width|height)="[^"]*"/g, "")}>`);
 const svgUrl = (svg, w, h) => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(conMedida(svg, Math.max(1, Math.round(w)), Math.max(1, Math.round(h))));
 
+/** (Fase 119) Cada pared de un cuarto de ancho w: su punta A, su punta B y hacia dónde mira por dentro. */
+const geoMuro = (k, w) => ({ frente: [[w, 0], [0, 0], [0, 1]], izq: [[0, 0], [0, DZ], [1, 0]], der: [[w, DZ], [w, 0], [-1, 0]] })[k] || [[0, DZ], [w, DZ], [0, -1]];
+
 export class Vista3D {
   constructor(j) {
     this.j = j; this.abierta = false; this.cerrando = false; this.n = null;
@@ -93,11 +96,35 @@ export class Vista3D {
     this.modelos = new Map(); this.pats = new Map(); this.ptr = new Map(); this.vivas = new Map(); this._intentos = new Map();
     // (Fase 96) Acomodar en el 3D: lo elegido, lo que llevas con el dedo y dónde se vería.
     this.edita = false; this.selId = null; this.agarre = null; this.mueve = null;
+    // (Fase 119) «Ver por fuera»: las paredes de tu lado se quedan enteras y se ve (y se decora) su cara de afuera.
+    this.fuera = false;
     this.sucio = true; this._vol = []; this._faltan = 0;
     this._ciclo = this._ciclo.bind(this);
   }
   /** (Fase 117) La pared de este cuarto que tienes enfrente en el 3D (atras, izq, der o frente); fuera del 3D, null. */
   muroDeFrente() { return this.abierta && !this.cerrando ? this._frente || "atras" : null; }
+  /** (Fase 119) Viendo por fuera: la pared cuya cara de afuera tienes enfrente (la que más te ve). */
+  muroDeFuera() { return this._frenteF || "frente"; }
+  /** La pared donde cuelga lo que pongas ahora: por fuera, la de afuera que ves; si no, la de adentro que ves. */
+  _muroAhora() { return this.fuera ? this.muroDeFuera() : this._frente || "atras"; }
+  /** (Fase 119) Ver por fuera (o volver a ver por dentro). */
+  _verFuera(on, callado = false) {
+    on = !!on;
+    if (this.fuera === on) return;
+    this.fuera = on;
+    this.n?.classList.toggle("por-fuera", on);
+    this.fueraB?.setAttribute("aria-pressed", String(on));
+    if (this.fueraB) { const t = on ? "Ver por dentro" : "Ver por fuera"; this.fueraB.title = t; this.fueraB.setAttribute("aria-label", t); }
+    // (Lo elegido que no se ve desde aquí se suelta.)
+    const r = this.selId && this.j.objs.get(this.selId);
+    if (r && r.d.capa === "pared" && !!r.o.e?.fu !== on) this._elegir(null, true);
+    this.agarre = null; this.mueve = null;
+    // (Por fuera la cámara se aleja un poco y mira la fachada que tienes enfrente; al volver, a tu monito como estaba.)
+    if (on) { this._zoomAntes = this.zoom; this.zoom = 0.7; } else this.zoom = lim(this._zoomAntes || 1, 1, 2.4);
+    this.libre = false;
+    this._selAquiVer(); this._estAyuda = -1; this._ayuda(); this.sucio = true;
+    if (!callado) this.j.sonar?.(on ? "abrir" : "ding", { volumen: 0.45 });
+  }
   /** Sólo adentro (afuera no hay paredes que girar) y no mientras acomodas. */
   puede() { const j = this.j; return !!(j.vivo && j.vistaCuarto && !cuarto(j.vistaCuarto).afuera && !j.editando); }
 
@@ -137,7 +164,7 @@ export class Vista3D {
     if (!this.abierta || this.cerrando) return;
     const j = this.j;
     this.cerrando = true; this.vel = 0; this.arr = null; this.pinza = null; this.ptr.clear();
-    clearTimeout(this._tLargo); this.agarre = null; this.mueve = null; this._acomodar(false, true);
+    clearTimeout(this._tLargo); this.agarre = null; this.mueve = null; this._acomodar(false, true); this._verFuera(false, true);
     j.raiz?.classList.remove("vista3d-quieta");
     const fin = () => {
       this.n?.classList.remove("ver");
@@ -221,8 +248,10 @@ export class Vista3D {
           this.acomB = el("button.ca-3d-b.acomodar", { type: "button", "aria-label": "Acomodar en 3D", title: "Acomodar: mover, girar y quitar cosas", "aria-pressed": "false", onClick: () => this._acomodar(!this.edita) }, [el("i", { html: ICO.acomodar })]),
           // (Fase 118) Colgar algo en la pared que tienes enfrente.
           el("button.ca-3d-b.colgar", { type: "button", "aria-label": "Colgar en esta pared", title: "Colgar algo en la pared que tienes enfrente", onClick: () => this._colgarNuevo() }, [el("i", { html: ICO.colgar || ICO.pared })]),
-          // (Fase 117) El estilo de la pared que tienes enfrente (y de las demás).
-          el("button.ca-3d-b.paredes", { type: "button", "aria-label": "Paredes y piso", title: "Paredes y piso: el estilo de la pared que tienes enfrente", onClick: () => import("./paneles.js").then((P) => P.estiloCuarto(this.j, this.muroDeFrente())) }, [el("i", { html: ICO.pared || ICO.acomodar })]),
+          // (Fase 117) El estilo de la pared que tienes enfrente (y de las demás). (Fase 119: viendo por fuera, el de afuera.)
+          el("button.ca-3d-b.paredes", { type: "button", "aria-label": "Paredes y piso", title: "Paredes y piso: el estilo de la pared que tienes enfrente", onClick: () => import("./paneles.js").then((P) => P.estiloCuarto(this.j, this.fuera ? "fuera" : this.muroDeFrente())) }, [el("i", { html: ICO.pared || ICO.acomodar })]),
+          // (Fase 119) Ver la casita por fuera (y decorarla por fuera).
+          this.fueraB = el("button.ca-3d-b.fuera", { type: "button", "aria-label": "Ver por fuera", title: "Ver por fuera", "aria-pressed": "false", onClick: () => this._verFuera(!this.fuera) }, [el("i", { html: ICO.fuera || ICO.pared })]),
         ]),
         b("der", "Girar hacia la derecha", () => this.girarPaso(1)),
       ]),
@@ -363,7 +392,7 @@ export class Vista3D {
   }
   _acercar(f) {
     if (!this.abierta || this.cerrando) return;
-    this.zoom = lim(this.zoom * f, 1, 2.4); this.sucio = true;
+    this.zoom = lim(this.zoom * f, this.fuera ? 0.55 : 1, 2.4); this.sucio = true;
   }
   /** Un toque para jugar: lo de más enfrente que esté bajo el dedo; si no hay nada, el piso. */
   _tocar(cx, cy) {
@@ -384,6 +413,7 @@ export class Vista3D {
         if (h.ref === j.yo) j._menuYo(); else if (h.ref === j.suyo) j._menuSuyo();
         return;
       }
+      if (h.tipo === "muro") return;   // (Fase 119: viendo por fuera, la pared tapa lo de adentro)
       if (h.tipo === "puerta") { this.libre = false; j.puertasN?.tocar(h.ref); return; }
       if (h.tipo === "obj" && j.objs.get(h.ref.o.id) === h.ref) { this.libre = false; j._toqueXY = null; this._tocado = { id: h.ref.o.id, t: performance.now() }; j._tocarObj(h.ref); return; }
     }
@@ -401,7 +431,7 @@ export class Vista3D {
     const x = (cx - this.rect.left) * this.dpr, y = (cy - this.rect.top) * this.dpr;
     for (let i = this._hits.length - 1; i >= 0; i--) {
       const h = this._hits[i];
-      if (h.tipo === "puerta" || h.tipo === "mono") { if (this._dentro(h, x, y)) return null; continue; }
+      if (h.tipo === "puerta" || h.tipo === "mono" || h.tipo === "muro") { if (this._dentro(h, x, y)) return null; continue; }
       if (h.tipo === "obj" && this.j.objs.get(h.ref.o.id) === h.ref && this._dentro(h, x, y)) return h.ref;
     }
     return null;
@@ -433,11 +463,13 @@ export class Vista3D {
     const x = (e.clientX - this.rect.left) * this.dpr, y = (e.clientY - this.rect.top) * this.dpr;
     // (Fase 118) Lo colgado se lleva sobre su pared (arriba, abajo y a lo largo), no por el piso.
     if (r.d.capa === "pared") {
-      const k = muroDeObj(r.o), F = this._caras?.[k];
-      if (!F) return;
+      // (Fase 119) Lo de afuera, sobre la cara de afuera de su pared (que va al revés: lo que es izquierda adentro es
+      // derecha afuera).
+      const k = muroDeObj(r.o), fu = !!r.o.e?.fu, F = (fu ? this._carasF : this._caras)?.[k];
+      if (!F || fu !== this.fuera) return;
       const q0 = F.inv.transformPoint(new DOMPoint(x, y)), p0 = this._enPared(r, { L: F.L });
       this.arr = null;
-      this.agarre = { id: r.o.id, pid: e.pointerId, pared: k, q0: [q0.x, q0.y], u0: p0.u, hb0: p0.hb, mov: false, x0: e.clientX, y0: e.clientY };
+      this.agarre = { id: r.o.id, pid: e.pointerId, pared: k, fu, q0: [q0.x, q0.y], u0: p0.u, hb0: p0.hb, mov: false, x0: e.clientX, y0: e.clientY };
       this.mueve = null;
       this.j.sonar?.("levantar", { volumen: 0.5 });
       return;
@@ -455,13 +487,13 @@ export class Vista3D {
     if (!A.mov && Math.hypot(cx - A.x0, cy - A.y0) < 6) return;
     A.mov = true;
     if (A.pared) {
-      const F = this._caras?.[A.pared];
+      const F = (A.fu ? this._carasF : this._caras)?.[A.pared];
       if (!F) return;
       const q = F.inv.transformPoint(new DOMPoint((cx - this.rect.left) * this.dpr, (cy - this.rect.top) * this.dpr)), d = r.d;
-      const u = lim(A.u0 + (q.x - A.q0[0]), d.w / 2 + 4, Math.max(d.w / 2 + 4, F.L - d.w / 2 - 4));
-      // (Ni más abajo que el lambrín de su pared ni más arriba que la moldura.)
-      const hb = lim(A.hb0 - (q.y - A.q0[1]), 6, HW - d.h - 24);
-      this.mueve = { id: A.id, pared: A.pared, u, hb, noCabe: false };
+      const u = lim(A.u0 + (A.fu ? -1 : 1) * (q.x - A.q0[0]), d.w / 2 + 4, Math.max(d.w / 2 + 4, F.L - d.w / 2 - 4));
+      // (Ni más abajo que el lambrín de su pared ni más arriba que la moldura; por fuera, hasta el piso y hasta arriba.)
+      const hb = lim(A.hb0 - (q.y - A.q0[1]), A.fu ? 0 : 6, HW - d.h - (A.fu ? 4 : 24));
+      this.mueve = { id: A.id, pared: A.pared, fu: A.fu, u, hb, noCabe: false };
       this.sucio = true;
       return;
     }
@@ -487,8 +519,8 @@ export class Vista3D {
     if (M.noCabe) { j.sonar?.("nop", { volumen: 0.5 }); aviso("Ahí no cabe: regresó a su lugar", 1800); return; }
     if (M.pared) {
       // (Fase 118) En la de atrás, su x de siempre; en las otras, su lugar a lo largo de la pared.
-      const F = this._caras?.[M.pared], y = Math.round(PISO - M.hb * FONDO_3D);
-      if (M.pared === "atras") j._guardarObj(r, { x: Math.round(M.u), y }, "soltar");
+      const F = (M.fu ? this._carasF : this._caras)?.[M.pared], y = Math.round(PISO - M.hb * FONDO_3D);
+      if (M.pared === "atras" && !M.fu) j._guardarObj(r, { x: Math.round(M.u), y }, "soltar");
       else j._guardarObj(r, { y, e: { ...(r.o.e || {}), u: +(M.u / (F?.L || 1)).toFixed(3) } }, "soltar");
       const rn = j.objs.get(A.id);
       if (rn) this._elegir(rn, true);
@@ -509,26 +541,29 @@ export class Vista3D {
   /** (Fase 118) «A esta pared»: sólo para lo colgado que está en otra pared que la que tienes enfrente. */
   _selAquiVer() {
     const r = this.selId && this.j.objs.get(this.selId);
-    if (this.selAquiB) this.selAquiB.hidden = !(r && r.d.capa === "pared" && !r.d.techo && muroDeObj(r.o) !== (this._frente || "atras"));
+    // (Fase 119) Por fuera, a la cara de afuera que tienes enfrente.
+    if (this.selAquiB) this.selAquiB.hidden = !(r && r.d.capa === "pared" && !r.d.techo && (muroDeObj(r.o) !== this._muroAhora() || !!r.o.e?.fu !== this.fuera));
   }
   _selAqui() {
-    const j = this.j, r = j.objs.get(this.selId), k = this._frente || "atras";
+    const j = this.j, r = j.objs.get(this.selId), k = this._muroAhora();
     if (!r || r.d.capa !== "pared") return;
     const e = { ...(r.o.e || {}) }, L = letraMuro(k), cw = cuarto(r.o.c).w;
-    if (L) { e.m = L; e.u = 0.5; j._guardarObj(r, { e }, "whoosh"); }
-    else { delete e.m; delete e.u; j._guardarObj(r, { x: Math.round(cw / 2), e }, "whoosh"); }
+    if (this.fuera) { e.fu = 1; if (L) e.m = L; else delete e.m; e.u = 0.5; j._guardarObj(r, { x: Math.round(cw / 2), e }, "whoosh"); }
+    else if (L) { delete e.fu; e.m = L; e.u = 0.5; j._guardarObj(r, { e }, "whoosh"); }
+    else { delete e.fu; delete e.m; delete e.u; j._guardarObj(r, { x: Math.round(cw / 2), e }, "whoosh"); }
     const rn = j.objs.get(r.o.id);
     if (rn) this._elegir(rn, true);
     this._selAquiVer(); this.sucio = true;
   }
   /** (Fase 118) Colgar algo nuevo en la pared que tienes enfrente. */
   _colgarNuevo() {
-    import("./paneles.js").then((P) => P.colgarEnPared(this.j, this._frente || "atras", (k) => {
-      const r = this.j.colgar(k, this._frente || "atras");
+    const muro = this._muroAhora(), fuera = this.fuera;
+    import("./paneles.js").then((P) => P.colgarEnPared(this.j, muro, (k) => {
+      const r = this.j.colgar(k, muro, fuera);
       if (!r) return;
       if (!this.edita) this._acomodar(true, true);
       this._elegir(r, true); this.sucio = true;
-    }));
+    }, fuera));
   }
   _selVoltear() {
     const j = this.j, r = j.objs.get(this.selId);
@@ -570,7 +605,8 @@ export class Vista3D {
   /** ¿El punto (en pixeles del lienzo) cae en lo pintado de esa cosa? (con su transparencia, si se puede saber) */
   _dentro(h, x, y) {
     const q = h.m.transformPoint(new DOMPoint(x, y));
-    if (q.x < h.lx || q.y < h.ly || q.x > h.lx + h.lw || q.y > h.ly + h.lh) return false;
+    // ((Fase 119) Escrito al revés a propósito: si la cara está de canto, su inversa no existe (NaN) y no cuenta.)
+    if (!(q.x >= h.lx && q.y >= h.ly && q.x <= h.lx + h.lw && q.y <= h.ly + h.lh)) return false;
     const im = h.img;
     if (!im) return true;
     try {
@@ -684,7 +720,7 @@ export class Vista3D {
     if (mueve || this.sucio || ahora - (this._ultimo || 0) > cada) {
       this.sucio = false; this._ultimo = ahora;
       try { this._dibujar(ahora); } catch (e) { try { console.debug("DBG 3d", e?.message); } catch (e2) { /* nada */ } }
-      const est = (this._faltan > 0 ? 1 : 0) + (this.libre ? 2 : 0) + (this.edita ? 4 : 0) + (this.selId ? 8 : 0) + (this.agarre ? 16 : 0);
+      const est = (this._faltan > 0 ? 1 : 0) + (this.libre ? 2 : 0) + (this.edita ? 4 : 0) + (this.selId ? 8 : 0) + (this.agarre ? 16 : 0) + (this.fuera ? 32 : 0);
       if (est !== this._estAyuda) { this._estAyuda = est; this._ayuda(); }
     }
     if (ahora - (this._tRell || 0) > 400) { this._tRell = ahora; this._rellenar(); this._ayuda(); }
@@ -713,12 +749,18 @@ export class Vista3D {
   /** (Fase 83) La cámara sigue a tu monito (suavecito), a menos que estés mirando por tu cuenta. */
   _seguir(dt) {
     if (this.libre || this.arr || this.pinza) return false;
-    const p = this._dondeYo();
+    const p = this.fuera ? this._dondeFuera() : this._dondeYo();
     if (!p) return false;
     const f = 1 - Math.exp(-dt / 220), dx = p[0] - this.foco[0], dz = p[1] - this.foco[1];
     if (Math.abs(dx) + Math.abs(dz) < 0.3) return false;
     this.foco = [this.foco[0] + dx * f, this.foco[1] + dz * f];
     return true;
+  }
+  /** (Fase 119) Viendo por fuera, la cámara mira a la mitad del alto de la fachada que tienes enfrente: el punto del
+   *  piso que en la pantalla cae donde esa mitad (más hondo, en la dirección en que miras). */
+  _dondeFuera() {
+    const w = cuarto(this.j.vistaCuarto).w, [A, B] = geoMuro(this._frenteF || "frente", w), a = rad(this.th), d = (HW / 2 - 46) / E;
+    return [(A[0] + B[0]) / 2 + Math.sin(a) * d, (A[1] + B[1]) / 2 + Math.cos(a) * d];
   }
   /** (Fase 94) El lado de un objeto de código que se ve desde la cámara (null si no gira). */
   _gCod(r) {
@@ -758,7 +800,7 @@ export class Vista3D {
     })).catch(() => {}).finally(() => { this._pidiendo = false; });
   }
   _ayuda() {
-    const t = this.edita ? (this.agarre ? "Suéltalo donde lo quieras" : this.selId ? "Arrástralo para moverlo · o usa los botones" : "Acomodar: toca algo para elegirlo") : this._faltan > 0 ? "Preparando la vuelta…" : this.libre ? "Toca el botón de en medio para verte" : "Toca para caminar · deja el dedo en algo para moverlo";
+    const t = this.edita ? (this.agarre ? "Suéltalo donde lo quieras" : this.selId ? "Arrástralo para moverlo · o usa los botones" : this.fuera ? "Por fuera: toca algo de la fachada para elegirlo" : "Acomodar: toca algo para elegirlo") : this.fuera ? "Por fuera · las flechas le dan la vuelta a la casita" : this._faltan > 0 ? "Preparando la vuelta…" : this.libre ? "Toca el botón de en medio para verte" : "Toca para caminar · deja el dedo en algo para moverlo";
     if (this.cargaN && this.cargaN.textContent !== t) this.cargaN.textContent = t;
     this.cargaN?.classList.toggle("cargando", this._faltan > 0);
   }
@@ -852,11 +894,15 @@ export class Vista3D {
       { k: "der", A: [w, DZ], B: [w, 0], n: [-1, 0], o: [1, 0] },
     ];
     const porK = {};
+    let nzF = -Infinity;
     for (const M of MUROS) {
       M.nz = M.n[0] * si + M.n[1] * co; M.lejos = M.nz < -1e-6;
       // (Fase 117) La pared que tienes enfrente (la que más te ve): para el panel de paredes y para colgar cosas.
       if (M === MUROS[0] || M.nz < this._frenteNz) { this._frenteNz = M.nz; this._frente = M.k; }
-      M.h = M.lejos ? HW : CORTE + (HW - CORTE) * (1 - escalon(lim(M.nz / 0.32, 0, 1)));
+      // (Fase 119) Y la de tu lado cuya cara de afuera más te ve (para colgar por fuera).
+      if (M.nz > nzF) { nzF = M.nz; this._frenteF = M.k; }
+      // (Viendo por fuera, las de tu lado se quedan enteras: sin el corte de la casita de muñecas.)
+      M.h = M.lejos || this.fuera ? HW : CORTE + (HW - CORTE) * (1 - escalon(lim(M.nz / 0.32, 0, 1)));
       M.L = Math.hypot(M.B[0] - M.A[0], M.B[1] - M.A[1]); M.puertas = []; porK[M.k] = M;
     }
     // Las puertas de cada pared (dónde quedan a lo largo de la pared, desde su punta A).
@@ -872,7 +918,7 @@ export class Vista3D {
       { x: [-T, 0], z: [-T, 0], a: "frente", b: "izq" }, { x: [w, w + T], z: [-T, 0], a: "frente", b: "der" },
     ];
     for (const q of ESQ) { const A = porK[q.a], Bm = porK[q.b], d = Bm.h > A.h + 0.5 ? Bm : A; q.h = d.h; q.lejos = d.lejos; }
-    if (this._frenteAnt !== this._frente) { this._frenteAnt = this._frente; this._selAquiVer(); }
+    { const fk = this._frente + "|" + this._frenteF; if (this._frenteAnt !== fk) { this._frenteAnt = fk; this._selAquiVer(); } }
     const exterior = (M) => [[M.B[0] + M.o[0] * T, M.B[1] + M.o[1] * T], [M.A[0] + M.o[0] * T, M.A[1] + M.o[1] * T]];
     const tapaMuro = (M, h, u0 = 0, u1 = M.L) => {
       const ux = (M.B[0] - M.A[0]) / M.L, uz = (M.B[1] - M.A[1]) / M.L, p = (u, t) => [M.A[0] + ux * u + M.o[0] * t, M.A[1] + uz * u + M.o[1] * t];
@@ -932,7 +978,7 @@ export class Vista3D {
     // ventanas de cualquier pared (la que queda al fondo): el rayo sale de la pared hacia adentro, ladeado igual. ──
     if (!noche) {
       for (const r of j.objs.values()) {
-        if (r.o.c !== c || (r.d.k !== "ventana" && r.o.t !== "ventana" && !r.d.codigo?.ventana) || r.o.e?.cerrada || r.o.e?.tirado || r.n?.hidden) continue;
+        if (r.o.c !== c || (r.d.k !== "ventana" && r.o.t !== "ventana" && !r.d.codigo?.ventana) || r.o.e?.cerrada || r.o.e?.tirado || r.o.e?.fu || r.n?.hidden) continue;
         const M = porK[muroDeObj(r.o)];
         if (!M?.lejos) continue;
         const ux = (M.B[0] - M.A[0]) / M.L, uz = (M.B[1] - M.A[1]) / M.L, n = M.n, um = this._enPared(r, M).u, ww = r.d.w * 0.72, largo = tarde ? 460 : 400, dx = tarde ? 150 : 90;
@@ -995,6 +1041,11 @@ export class Vista3D {
       ctx.fillStyle = lz < 0 ? "rgba(255,250,246,.08)" : "rgba(70,30,60,.12)"; void col;
       for (const [u0, u1] of tramos) ctx.fillRect(u0, 0, u1 - u0, h);
       { const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, "rgba(255,255,255,.18)"); g.addColorStop(1, "rgba(80,30,60,.1)"); ctx.fillStyle = g; for (const [u0, u1] of tramos) ctx.fillRect(u0, 0, u1 - u0, h); }
+      // (Fase 119) Lo colgado por fuera (farolitos, macetitas, la corona…). Viendo por fuera, la pared tapa lo de adentro
+      // (al tocarla no se elige lo que está detrás) y su cara queda guardada para llevar con el dedo lo de afuera.
+      if (this.fuera && M.nz > 0.02) this._hit("muro", M.k, 0, 0, L, h);
+      try { (this._carasF ||= {})[M.k] = { inv: ctx.getTransform().inverse(), L, h, t: ahora }; } catch (er) { /* nada */ }
+      this._enMuro(ctx, c, ahora, M, h);
       // Los lados del hueco, el umbral y la tapa.
       for (const [g0, g1] of huecos) {
         const ux = (M.B[0] - M.A[0]) / L, uz = (M.B[1] - M.A[1]) / L, ui = (t) => L - t;   // de «desde B» a «desde A»
@@ -1022,23 +1073,26 @@ export class Vista3D {
 
   /** Lo colgado en una pared (cuadros, repisas, ventanas…), del tamaño de verdad. Ya está puesta su cara.
    *  (Fase 118) En la de atrás va donde siempre (su x); en las otras, en su lugar a lo largo de la pared (e.u). */
-  _enMuro(ctx, c, ahora, M) {
+  _enMuro(ctx, c, ahora, M, fuera = 0) {
     const j = this.j;
+    // (Fase 119) Por fuera (fuera = lo alto de la pared, que puede estar cortada): se ve de afuera, así que lo que en la
+    // pared va en u (desde su punta A) en su cara de afuera va en L − u; y lo que no cabe en lo alto se corta.
+    if (fuera) { ctx.save(); ctx.beginPath(); ctx.rect(-2, 0, M.L + 4, fuera); ctx.clip(); }
     for (const r of j.objs.values()) {
       const o = r.o, d = r.d, e = o.e || {};
-      if (o.c !== c || d.capa !== "pared" || e.tirado || d.techo || r.n?.hidden || muroDeObj(o) !== M.k) continue;
+      if (o.c !== c || d.capa !== "pared" || e.tirado || d.techo || r.n?.hidden || muroDeObj(o) !== M.k || !!e.fu !== !!fuera) continue;
       const C = colorDe(d, e), v = vistaFrenteYa(d, e, C);
       // (Fase 90) Lo tuyo (imagen o código) ya es su foto entera: sin orilla y sin dibujar encima otra vez.
       let img = v ? (v.cv || imagen(v.url, () => (this.sucio = true))) : null, iw = v?.w, ih = v?.h, pad = d.propio ? 0 : 4;
       if (!img) { img = imagen(svgUrl(d.arte(e, C), d.w, d.h), () => (this.sucio = true)); iw = d.w; ih = d.h; pad = 0; if (!img) continue; }
-      const q = this._enPared(r, M), vb = HW - q.hb, u = q.u;
+      const q = this._enPared(r, M), vb = (fuera || HW) - q.hb, u = fuera ? M.L - q.u : q.u, entero = !fuera || vb - d.h >= -1;
       ctx.save();
       ctx.translate(u, vb - d.h);
       if (+e.chueco) ctx.rotate(rad(+e.chueco));
       ctx.save();
       if (o.f) ctx.scale(-1, 1);
       ctx.drawImage(img, -iw / 2, d.h - ih + pad, iw, ih);
-      this._hit("obj", r, -iw / 2, d.h - ih + pad, iw, ih, img);
+      if (entero) this._hit("obj", r, -iw / 2, d.h - ih + pad, iw, ih, img);
       // (Y sus partes vivas encima —las hojas de la maceta, el neón, el cielo de la ventana—, como en la cajita.)
       if (pad) this._vivoPlano(ctx, r, -d.w / 2, 0);
       ctx.restore();
@@ -1054,6 +1108,7 @@ export class Vista3D {
       }
       ctx.restore();
     }
+    if (fuera) ctx.restore();
   }
   /** (Fase 118) Dónde va en su pared: u (a lo largo, desde la punta A de la pared) y hb (lo alto de su orilla de abajo).
    *  Llevándolo con el dedo, donde va. */
@@ -1061,7 +1116,8 @@ export class Vista3D {
     const mv = this.mueve;
     if (mv?.pared && mv.id === r.o.id) return { u: mv.u, hb: mv.hb, noCabe: mv.noCabe };
     const o = r.o, L = M?.L ?? this._caras?.[muroDeObj(o)]?.L ?? cuarto(o.c).w, d = r.d;
-    const u = muroDeObj(o) === "atras" ? o.x : lim(+(o.e?.u ?? 0.5) * L, d.w / 2 + 4, Math.max(d.w / 2 + 4, L - d.w / 2 - 4));
+    // (Lo de afuera va siempre en su lugar a lo largo de la pared, también en la de atrás.)
+    const u = muroDeObj(o) === "atras" && !o.e?.fu ? o.x : lim(+(o.e?.u ?? 0.5) * L, d.w / 2 + 4, Math.max(d.w / 2 + 4, L - d.w / 2 - 4));
     return { u, hb: (PISO - o.y) / FONDO_3D, noCabe: false };
   }
   /** Una alfombra: su dibujo acostado en el piso (lo que en la cajita se veía de lado, aquí mide lo hondo de verdad). */
@@ -1403,7 +1459,13 @@ export class Vista3D {
       const b = r.d.brilla, o = r.o, d = r.d, dx = (o.f ? d.w - b.x : b.x) - d.w / 2;
       let p;
       if (d.capa === "pared" && d.techo) p = P(o.x + dx, DZ * 0.5, HW - b.y);
-      else if (d.capa === "pared") p = P(o.x + dx, DZ - 4, (PISO - o.y) / FONDO_3D + d.h - b.y);
+      else if (d.capa === "pared" && muroDeObj(o) === "atras" && !o.e?.fu) p = P(o.x + dx, DZ - 4, (PISO - o.y) / FONDO_3D + d.h - b.y);
+      else if (d.capa === "pared") {
+        // (Fase 119) Lo colgado en otra pared, o por fuera (de afuera la pared se ve al revés y la luz queda afuera).
+        const fu = !!o.e?.fu, [A, B, n] = geoMuro(muroDeObj(o), cuarto(c).w), L = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1;
+        const ux = (B[0] - A[0]) / L, uz = (B[1] - A[1]) / L, q = this._enPared(r, { L }), uu = q.u + (fu ? -dx : dx), t = fu ? -(T + 4) : 4;
+        p = P(A[0] + ux * uu + n[0] * t, A[1] + uz * uu + n[1] * t, q.hb + d.h - b.y);
+      }
       else p = P(o.x + dx, hondo(o.y) + hondura(d) / 2, d.h - b.y);
       const n = /^#?([0-9a-f]{6})$/i.exec(b.c || "") ? parseInt(b.c.replace("#", ""), 16) : 0xfff1d0;
       lista.push({ p, r: b.cuarto ? 1100 : Math.max(170, b.r * 2.2), i: b.cuarto ? 1 : 0.9, c: [n >> 16, (n >> 8) & 255, n & 255] });

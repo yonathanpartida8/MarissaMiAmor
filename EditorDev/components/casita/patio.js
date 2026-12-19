@@ -10,6 +10,8 @@ import { el, aviso } from "../ui.js";
 import { inicioDe } from "./cuartos.js";
 import { MAPA, FACHADA, ESCENARIO, MEDIDAS, ES_ARBOL, hash, spriteEsc, pintarTerreno, pintarPanorama, pintarFachada, pintarNoEditable, huellaEsc } from "./exterior.js";
 import { Agua } from "./agua.js";
+import { paredDe } from "./cuartos.js";
+import { texFachadaR } from "./texturas.js";
 
 const sinMov = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -53,17 +55,26 @@ export class Patio {
   _nombre(e) { return { roble: "Roble", cerezo: "Cerezo en flor", frutal: e.v ? "Naranjo" : "Manzano", pino: "Pino", abedul: "Abedul", sauce: "Sauce", arbusto: "Arbusto", roca: "Roca", fuente: "Fuente de los deseos", letrero: "Letrero" }[e.k] || "Escenario"; }
   /** El paisaje y la fachada cambian con la hora (las ventanas se prenden de noche). */
   pintarHora(hora, clima) {
-    const clave = hora + "|" + clima;
+    // (Fase 119) La fachada con el acabado de afuera que escogiste en el jardín (si no, sus tablitas rosas de siempre).
+    const cfg = this.j.cfgCuarto?.("jardin") || {}, fa = cfg.xc || cfg.xt ? paredDe({ xc: cfg.xc || "#ffe1ec", xt: cfg.xt || "tablas" }, "fuera") : null;
+    const clave = hora + "|" + clima + "|" + (fa ? fa.pared + fa.patron : "");
     if (clave === this.hora || !this.pan) return;
-    this.hora = clave;
+    this.hora = clave; this._hora = [hora, clima];
     try {
       this.agua?.ponHora(hora);
       const r = pintarPanorama(this.pan, hora, clima);
-      const f = pintarFachada(this.fach, hora);
+      let acabado = null;
+      if (fa) {
+        const t = texFachadaR(fa.pared, fa.patron), d = t.cv.getContext("2d").getImageData(0, 0, t.tw, t.th).data;
+        acabado = (i, j) => { const o = ((j % t.th) * t.tw + (i % t.tw)) * 4; return [d[o], d[o + 1], d[o + 2]]; };
+      }
+      const f = pintarFachada(this.fach, hora, acabado);
       Object.assign(this.fach.style, { left: f.left + "px", top: f.top + "px", width: f.width + "px", height: f.height + "px" });
       this.n.querySelector(".ca-cielo")?.style.setProperty("background", r.arriba);
     } catch (e) { /* nada */ }
   }
+  /** (Fase 119) Volver a pintar la fachada (cambió su acabado). */
+  repintarFachada() { if (this._hora) this.pintarHora(...this._hora); }
   /** Al acomodar: la máscara naranja (se dibuja la primera vez que se necesita). */
   editando(on) {
     if (on && !this._mascaraLista) { this._mascaraLista = true; try { pintarNoEditable(this.mask); } catch (e) { /* nada */ } }

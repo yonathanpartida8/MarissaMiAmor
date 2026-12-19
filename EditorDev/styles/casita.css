@@ -2536,3 +2536,7 @@ html.ca-abierta .jt-capa, html.ca-abierta .jt-capa > .jt-secpanel { background: 
 .ca-colgar.ca-cat-tira { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); grid-auto-rows: 104px; gap: 8px; padding: 2px 2px 8px; overflow: visible; }
 .ca-colgar .ca-cat-b { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 0; border-radius: 16px; background: var(--tinte, #ffe3ec); color: #5b3552; font: 600 11px/1.15 inherit; padding: 6px 4px; cursor: pointer; }
 .ca-colgar .ca-cat-b:active { transform: scale(.96); }
+/* (Fase 119) La luz de lo colgado en otra pared o por fuera tampoco se ve en la pared de atrás. */
+.ca-brillo.otro-muro { display: none !important; }
+/* (Fase 119) «Ver por fuera» prendido: el botón se queda pintado, como «Acomodar». */
+.ca-3d-b.fuera[aria-pressed="true"] { background: linear-gradient(135deg, #ffcf9e, #e9855a); color: #fff; box-shadow: 0 6px 18px rgba(233, 133, 90, .38); }

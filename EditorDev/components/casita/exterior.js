@@ -369,8 +369,9 @@ export function pintarPanorama(cv, hora = "dia", clima = "sol") {
   return { arriba: CIELO[0] };
 }
 
-/** La fachada de la casa: techo de tejitas, paredes de tablitas, ventanas con jardinera, faroles y el marco de la puerta. */
-export function pintarFachada(cv, hora = "dia") {
+/** La fachada de la casa: techo de tejitas, paredes de tablitas, ventanas con jardinera, faroles y el marco de la puerta.
+ *  (Fase 119) `acabado(i, j)`: el color de cada cuadrito de la pared con el acabado que escogiste (ladrillo, tablas…). */
+export function pintarFachada(cv, hora = "dia", acabado = null) {
   const S = MAPA.px, x0 = FACHADA.x0 - 24, x1 = FACHADA.x1 + 24, y0 = FACHADA.techo - 8, y1 = FACHADA.base + 18;
   const W = Math.ceil((x1 - x0) / S), H = Math.ceil((y1 - y0) / S), L = lienzo(cv, W, H);
   const noche = hora === "noche", tarde = hora === "tarde";
@@ -380,7 +381,7 @@ export function pintarFachada(cv, hora = "dia") {
   const X = (x) => Math.floor((x - x0) / S), Y = (y) => Math.floor((y - y0) / S);
   const rect = (xa, ya, xb, yb, c) => { for (let j = Y(ya); j < Y(yb); j++) for (let i = X(xa); i < X(xb); i++) pon(L, i, j, typeof c === "function" ? c(i, j) : c); };
   // Paredes (tablitas horizontales con su rayita) y las esquinas blancas.
-  rect(FACHADA.x0, FACHADA.pared, FACHADA.x1, FACHADA.base - 18, (i, j) => (j % 5 === 0 ? PARED[3] : j % 5 === 1 ? PARED[2] : PARED[bayer(i, j) < 0.12 ? 1 : 0]));
+  rect(FACHADA.x0, FACHADA.pared, FACHADA.x1, FACHADA.base - 18, acabado || ((i, j) => (j % 5 === 0 ? PARED[3] : j % 5 === 1 ? PARED[2] : PARED[bayer(i, j) < 0.12 ? 1 : 0])));
   rect(FACHADA.x0, FACHADA.pared, FACHADA.x0 + 15, FACHADA.base - 18, MARCO[0]); rect(FACHADA.x1 - 15, FACHADA.pared, FACHADA.x1, FACHADA.base - 18, MARCO[1]);
   rect(FACHADA.x0, FACHADA.base - 18, FACHADA.x1, FACHADA.base, (i, j) => (j === Y(FACHADA.base - 18) ? BASE[2] : (i + (j % 2) * 3) % 6 === 0 ? BASE[1] : BASE[0]));
   // El techo: tejitas en escamas, con su alero y el frontón en medio (con su ventanita redonda).
@@ -393,7 +394,7 @@ export function pintarFachada(cv, hora = "dia") {
     const y = y0 + j * S, half = ((y - FACHADA.techo) / 92) * 210;
     for (let i = X(cx - half); i < X(cx + half); i++) pon(L, i, j, Math.abs(i - X(cx)) > (half / S) - 2 ? TEJA[4] : j % 3 === 2 ? TEJA[3] : TEJA[1]);
   }
-  for (let j = Y(FACHADA.techo + 18); j < Y(FACHADA.techo + 92); j++) { const y = y0 + j * S, half = ((y - FACHADA.techo - 18) / 74) * 150; for (let i = X(cx - half); i < X(cx + half); i++) pon(L, i, j, j % 5 === 0 ? PARED[3] : PARED[0]); }
+  for (let j = Y(FACHADA.techo + 18); j < Y(FACHADA.techo + 92); j++) { const y = y0 + j * S, half = ((y - FACHADA.techo - 18) / 74) * 150; for (let i = X(cx - half); i < X(cx + half); i++) pon(L, i, j, acabado ? acabado(i, j) : j % 5 === 0 ? PARED[3] : PARED[0]); }
   const vr = 22 / S, vcx = X(cx), vcy = Y(FACHADA.techo + 66);
   for (let j = vcy - 9; j <= vcy + 9; j++) for (let i = vcx - 9; i <= vcx + 9; i++) { const d = Math.hypot(i - vcx, j - vcy); if (d < vr + 2) pon(L, i, j, d > vr ? MARCO[0] : (i === vcx || j === vcy) ? MARCO[1] : (i - vcx) < -(j - vcy) ? VIDRIO[1] : VIDRIO[0]); }
   // La chimenea de ladrillo.

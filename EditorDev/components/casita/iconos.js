@@ -18,6 +18,8 @@ const ICONOS = {
   pared: ic('<rect x="4" y="3" width="14" height="6" rx="1.5"/><path d="M18 6h2v5h-8v3"/><rect x="10" y="14" width="4" height="7" rx="1"/>'),
   cerrar: ic('<path d="M6 6l12 12M18 6L6 18"/>'),
   // (Fase 118) Colgar en la pared: un cuadrito colgado de su clavito.
+  // (Fase 119) Ver la casita por fuera: su casita con la puerta y una ventanita.
+  fuera: ic('<path d="M3 11.5L12 4l9 7.5"/><path d="M5.5 10v10h13V10"/><rect x="10" y="14" width="4" height="6" rx="1"/><rect x="14.5" y="11.5" width="2.5" height="2.5" rx=".5"/>'),
   colgar: ic('<path d="M12 3v2.5M8.5 8.5L12 5.5l3.5 3"/><rect x="4.5" y="8.5" width="15" height="11.5" rx="2"/><path d="M7.5 17l3.2-3.4 2.3 2.2 3.5-3.8"/>'),
   mas: ic('<path d="M12 5v14M5 12h14"/>'),
   // (Fase 72) Más opciones, el mapita de la casa y salir del juego.

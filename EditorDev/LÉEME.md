@@ -2209,6 +2209,25 @@ decorar por fuera, y más cosas para colgar, techo y detalles. Esta es la primer
 - Todo se guarda en el estado de cada cosa (su pared y su lugar) y en el cuarto (el lugar de la puerta): lo ve tu
   amorcito y se puede deshacer.
 
+### Fase 119: por fuera (la casita más decorable, parte 3)
+
+- **Ver por fuera**: en el cuarto en 3D hay un botón nuevo con una casita. Al prenderlo, las paredes de tu lado se
+  quedan enteras (sin el corte de la casita de muñecas), la cámara se aleja un poquito y mira la fachada que tienes
+  enfrente. Con las flechas le das la vuelta para ver los cuatro lados por fuera. Al apagarlo vuelves a ver por dentro,
+  como estabas.
+- **Decorar por fuera**: viendo por fuera, el botón de **colgar** cuelga en la cara de afuera de esa pared (la lista
+  empieza con lo de la fachada). En «Acomodar» lo de afuera se arrastra sobre su pared, y **«A esta pared»** lo pasa a
+  la fachada que tienes enfrente (o de regreso adentro, si estás viendo por dentro). Viendo por fuera, tocar la pared
+  ya no elige lo que hay detrás, adentro.
+- **Cosas de fachada** (en el cajón, en «Fachada»), en pixel art: farolito de pared (titila y alumbra de noche),
+  jardinera de ventana (de varios colores), corona de la puerta, letrero «Bienvenidos», enredadera, buzón de pared (de
+  varios colores) y foquitos de fachada (titilan y alumbran de noche). También se pueden colgar adentro y en el patio.
+- **Letras en pixel**: los letreros nuevos se dibujan con una letrita de 3×5 cuadritos, así se leen igual en la casita,
+  en el 3D y en la miniatura (siempre se dibujan, nunca se meten como texto ni como HTML).
+- **La fachada del patio**: en «Pared y piso», estando en el jardín, ahora también escoges el color y el acabado de la
+  fachada de la casa (ladrillo, tablas, piedra, estuco o liso). Lo ve tu amorcito.
+- Lo de afuera no se ve en la casita de adentro (ni su luz); se guarda en el estado de cada cosa (`fu`) y se puede deshacer.
+
 ## Cómo está hecho
 
 ```

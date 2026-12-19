@@ -162,6 +162,19 @@ export function estiloCuarto(j, muroInicial = null) {
   const c = cuarto(j.cuartoActual);
   const poner = (v) => { j.ponerCuarto(c.k, v); j.sonar("pop", { volumen: 0.6 }); };
   const cfg = () => j.cfgCuarto(c.k);
+  // (Fase 119) En el patio, además del suelo, la fachada de la casa: su color y su acabado de afuera.
+  if (c.mapa) {
+    const cu2 = el("div"), pintarP = () => {
+      const f = cfg(), e = { pared: /^#[0-9a-f]{6}$/i.test(f.xc || "") ? f.xc : "#ffe1ec", patron: FACHADAS.some(([k]) => k === f.xt) ? f.xt : "tablas" };
+      cu2.replaceChildren(
+        sec("Suelo", chips(PISOS, f.piso, (k) => poner({ piso: k }))),
+        sec("Color de la fachada", colores(COLORES_FUERA, e.pared, (p) => poner({ xc: p }))),
+        sec("Acabado de la fachada", chips(FACHADAS, e.patron, (k) => poner({ xt: k }))),
+      );
+    };
+    pintarP();
+    return hoja(j, `Suelo y fachada: ${c.n}`, el("div.ca-deco", {}, [cu2]), "estilo");
+  }
   if (c.afuera) return hoja(j, `Suelo: ${c.n}`, el("div.ca-deco", {}, [sec("Suelo", chips(PISOS, cfg().piso, (k) => poner({ piso: k })))]), "estilo");
   let sel = muroInicial || j.vista3d?.muroDeFrente?.() || "todas";
   const cuerpo = el("div");
@@ -202,7 +215,7 @@ export function estiloCuarto(j, muroInicial = null) {
 const sinAcentos = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 /** El dibujito de cada categoría (lo más reconocible de ella). */
 const REPRESENTA = { sala: "sofa", cocina: "estufa", recamara: "cama", bano: "tina", estudio: "escritorio", cositas: "osito", adornos: "jarron_vidrio", plantas: "maceta", jardin: "arbolito", terraza: "hamaca", deco: "cuadro", techo: "foco_campana", limpieza: "escoba", mascotas: "gatito", amigos: "vecina" };
-const TINTE = { sala: "#ffd6e4", cocina: "#cdeedd", recamara: "#e4dafc", bano: "#d3ebfb", estudio: "#ffe2c9", cositas: "#fff0b8", adornos: "#ffd9ec", plantas: "#d6f2c6", jardin: "#cfeec0", rio: "#cdeefc", terraza: "#ffe0cc", deco: "#eadcff", techo: "#fff1c8", limpieza: "#d6eefa", mascotas: "#fff1c4", amigos: "#e4f4dc", recientes: "#ffe3ec" };
+const TINTE = { sala: "#ffd6e4", cocina: "#cdeedd", recamara: "#e4dafc", bano: "#d3ebfb", estudio: "#ffe2c9", cositas: "#fff0b8", adornos: "#ffd9ec", plantas: "#d6f2c6", jardin: "#cfeec0", rio: "#cdeefc", terraza: "#ffe0cc", deco: "#eadcff", fachada: "#ffe6d6", techo: "#fff1c8", limpieza: "#d6eefa", mascotas: "#fff1c4", amigos: "#e4f4dc", recientes: "#ffe3ec" };
 /** La imagen pixel de una cosa, a escala entera (nítida), para la tarjeta o el chip. */
 /* (Fase 73) Sin parpadeos: cada miniatura se hace UNA vez (se guarda su imagen y su tamaño) y ya no pasa primero por
    el dibujo liso: mientras se prepara queda su lugarcito vacío y luego aparece suavecito; la segunda vez sale al
@@ -242,9 +255,11 @@ function prepararMinis(ds, caja, max = 5) {
   uno();
 }
 /** (Fase 118) Colgar en la pared que tienes enfrente (en el cuarto en 3D): todo lo que se cuelga, con su dibujito. */
-export function colgarEnPared(j, muro, al) {
+export function colgarEnPared(j, muro, al, fuera = false) {
   const nombre = { atras: "la pared de atrás", izq: "la pared de la izquierda", der: "la pared de la derecha", frente: "la pared de enfrente" }[muro] || "esta pared";
+  // (Fase 119) Por fuera, primero lo de la fachada (farolito, macetero, corona…), y luego todo lo demás.
   const lista = Object.values(CATALOGO).filter((d) => d.capa === "pared" && !d.techo && !d.oculto);
+  if (fuera) lista.sort((a, b) => (b.cat === "fachada") - (a.cat === "fachada"));
   const io = "IntersectionObserver" in window ? new IntersectionObserver((l) => { for (const e of l) if (e.isIntersecting) { e.target._cargar?.(); io.unobserve(e.target); } }, { rootMargin: "60px" }) : null;
   const tira = el("div.ca-cat-tira.ca-colgar", { role: "list" }, lista.map((d) => {
     const mini = miniPixel(d, [60, 50]);
@@ -252,7 +267,7 @@ export function colgarEnPared(j, muro, al) {
     if (io) io.observe(mini); else mini._cargar?.();
     return b;
   }));
-  hoja(j, `Colgar en ${nombre}`, el("div.ca-deco", {}, [el("p.ca-nota", { text: "Toca algo para colgarlo; luego arrástralo sobre la pared a donde lo quieras." }), tira]), "colgar");
+  hoja(j, fuera ? `Colgar por fuera en ${nombre}` : `Colgar en ${nombre}`, el("div.ca-deco", {}, [el("p.ca-nota", { text: "Toca algo para colgarlo; luego arrástralo sobre la pared a donde lo quieras." }), tira]), "colgar");
   prepararMinis(lista, [60, 50]);
 }
 export function cajonCatalogo(j) {

@@ -628,7 +628,7 @@ export class Casita {
     const cosas = [], partes = [];
     for (const r of this.objs?.values() || []) {
       const o = r.o, d = r.d, muro = muroDeObj(o);
-      if (o.c !== k || d.capa !== "pared" || d.techo || o.e?.tirado || (muro !== "izq" && muro !== "der")) continue;
+      if (o.c !== k || d.capa !== "pared" || d.techo || o.e?.tirado || o.e?.fu || (muro !== "izq" && muro !== "der")) continue;
       const C = colorDe(d, o.e || {}), v = vistaFrenteYa(d, o.e || {}, C);
       if (!v) { if (!r._pidiendoVista) { r._pidiendoVista = true; vistaFrente(d, o.e || {}, C).then(() => { r._pidiendoVista = false; this._caja(k); }).catch(() => { r._pidiendoVista = false; }); } partes.push(o.id + ":…"); continue; }
       // Del lugar a lo largo de su pared (e.u: en la de la izquierda desde enfrente; en la derecha desde el fondo) a lo
@@ -1183,6 +1183,8 @@ export class Casita {
       n._muro?.style.setProperty("--pared", paredDe(cfg, "frente").pared);
       n.dataset.patron = A.patron; n.dataset.piso = cfg.piso;
       this._texturas(c.k, cfg);
+      // (Fase 119) La fachada del patio con su acabado de afuera (también cuando lo cambia tu amorcito).
+      if (c.mapa) { const xk = (cfg.xc || "") + "|" + (cfg.xt || ""); if (this._fachK !== xk) { const antes = this._fachK; this._fachK = xk; if (antes != null) this.patio?.repintarFachada?.(); } }
       // (Fase 62: afuera manda el sol: apagar el interruptor de afuera sólo apaga los faroles, nunca oscurece de día.)
       const oscuro = !c.afuera && cfg.luz === false;
       this.oscuroN.get(c.k).classList.toggle("apagado", oscuro);
@@ -1207,8 +1209,9 @@ export class Casita {
       this._estadoClases(r);
       // (Fase 118) Lo colgado en otra pared (izquierda, derecha o enfrente) no va en la de atrás de la casita: se ve en el
       // cuarto en 3D (y las de los lados, en perspectiva en la cajita).
-      const otro = d.capa === "pared" && muroDeObj(o) !== "atras" && !o.e?.tirado;
-      r.n.classList.toggle("otro-muro", otro); r.fr?.classList.toggle("otro-muro", otro);
+      // (Fase 119) Y lo colgado por fuera de la casa (se ve en el 3D, viendo por fuera).
+      const otro = d.capa === "pared" && (muroDeObj(o) !== "atras" || !!o.e?.fu) && !o.e?.tirado;
+      r.n.classList.toggle("otro-muro", otro); r.fr?.classList.toggle("otro-muro", otro); r.glow?.classList.toggle("otro-muro", otro);
       if (nuevo && this._yaPintada && !reducido()) { r.n.classList.add("aparece"); setTimeout(() => r.n.classList.remove("aparece"), 600); }
     }
     for (const [id, r] of this.objs) {
@@ -3172,16 +3175,17 @@ export class Casita {
   }
   /**
    * (Fase 118) Colgar algo en una pared del cuarto en el que estás (la que tienes enfrente en el 3D): al centro y a su
-   * altura de siempre. Devuelve lo que se puso.
+   * altura de siempre. Devuelve lo que se puso. (Fase 119) `fuera`: en la cara de afuera de esa pared.
    */
-  colgar(t, muro = "atras") {
+  colgar(t, muro = "atras", fuera = false) {
     const d = CATALOGO[t], c = this.vistaCuarto, cu = cuarto(c);
     if (!d || d.capa !== "pared" || d.techo || cu.afuera) return null;
     this._recordar(t);
     if (this.objs.size >= MAX_OBJETOS) { aviso("Ya hay muchísimas cosas: quita alguna para poner otra", 2800); this.sonar("nop"); return null; }
     const e = {}, L = letraMuro(muro);
-    if (L) { e.m = L; e.u = +(0.5 + (Math.random() - 0.5) * 0.12).toFixed(3); }
-    const x = L ? cu.w / 2 : lim(cu.w / 2 + (Math.random() * 80 - 40), d.w / 2 + 4, cu.w - d.w / 2 - 4);
+    if (L || fuera) { if (L) e.m = L; e.u = +(0.5 + (Math.random() - 0.5) * 0.12).toFixed(3); }
+    if (fuera) e.fu = 1;
+    const x = L || fuera ? cu.w / 2 : lim(cu.w / 2 + (Math.random() * 80 - 40), d.w / 2 + 4, cu.w - d.w / 2 - 4);
     const o = { id: nuevoId(), t, c, x: Math.round(x), y: Math.round(lim(d.y, TECHO_ATRAS + 10 + d.h * 0.75, PISO - 6)), f: false, e };
     this.pila.push([{ o: "quita", id: o.id }]);
     this.sync.op({ o: "pon", obj: o });
