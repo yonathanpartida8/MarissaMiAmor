@@ -69,7 +69,7 @@ export const ITEMS = {
       <circle cx="148" cy="48" r="8" fill="#c9a7ff" ${OL2}/>`),
   },
   guirnalda: {
-    n: "Foquitos", cat: "deco", capa: "pared", w: 240, h: 60, y: 110,
+    n: "Foquitos", cat: "deco", capa: "pared", w: 240, h: 60, y: 110, brilla: { x: 120, y: 30, r: 150, c: "#ffe2a0", siempre: true },   // (Fase 120: de noche alumbran)
     arte: () => svg(240, 60, `
       <path d="M2 8q118 46 236 0" stroke="#7d6a78" stroke-width="2" fill="none"/>
       ${[22, 52, 84, 120, 156, 188, 218].map((x, i) => { const y = 8 + Math.sin((x / 240) * Math.PI) * 22; return `<rect x="${x - 3}" y="${y - 2}" width="6" height="6" fill="#7d6a78"/><ellipse class="foco f${i % 3}" cx="${x}" cy="${y + 11}" rx="6.5" ry="9" fill="${["#ff86b0", "#ffd84d", "#8fd0ff", "#a0d995", "#c39bff", "#ff9e7a", "#ff86b0"][i]}" ${OL2}/>`; }).join("")}`),

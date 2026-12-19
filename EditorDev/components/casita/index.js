@@ -252,10 +252,13 @@ export class Casita {
     // terminar, se mide una sola vez, cuando el teclado ya se fue. (La barra de mensajes tiene su propio cuidado.)
     const campo = (n) => n && /^(INPUT|TEXTAREA)$/.test(n.tagName) && !/^(button|checkbox|radio|range|color|file)$/.test(n.type || "") && !n.closest?.(".ca-chat");
     this.raiz.addEventListener("focusin", (e) => { if (campo(e.target)) { clearTimeout(this._tTecla); this._tecleando = true; } });
+    // (Fase 120) Al escribir, el navegador puede recorrer la casita entera para enseñar el campo (aunque no tenga barra):
+    // al terminar se regresa a su lugar (si no, el cuarto en 3D se quedaba subido).
+    this._sinCorrer = () => { const R = this.raiz; if (R && (R.scrollTop || R.scrollLeft)) { R.scrollTop = 0; R.scrollLeft = 0; } };
     this.raiz.addEventListener("focusout", (e) => {
       if (!campo(e.target)) return;
       clearTimeout(this._tTecla);
-      this._tTecla = setTimeout(() => { if (campo(document.activeElement) && this.raiz?.contains(document.activeElement)) return; this._tecleando = false; if (this.vivo) this._medir(); }, 450);
+      this._tTecla = setTimeout(() => { if (campo(document.activeElement) && this.raiz?.contains(document.activeElement)) return; this._tecleando = false; this._sinCorrer(); if (this.vivo) this._medir(); }, 450);
     });
     // (Fase 76) Mientras mueves la cámara, haces zoom o arrastras, no se preparan vistas (eso daba tirones y parpadeos).
     for (const ev of ["touchstart", "touchmove", "wheel", "pointerdown"]) this.vistaN.addEventListener(ev, () => pausarVistas(1500), { passive: true });
@@ -1200,7 +1203,7 @@ export class Casita {
       // (Fase 104) Si su definición cambió (la ventana de siempre ahora es la ventana de código), se hace de nuevo.
       if (r && r.d !== d) { this.objs.delete(o.id); if (this.sel === r) this._seleccionar(null); this._quitarNodo(r); r = null; }
       if (!r) { r = this._crearObj(o, d); this.objs.set(o.id, r); }
-      else if ((r.o.e?.col | 0) !== (o.e?.col | 0) || giroDe(r.o) !== giroDe(o) || (r.o.e?.dano | 0) !== (o.e?.dano | 0)) this._dibujarObj(r, o);
+      else if ((r.o.e?.col | 0) !== (o.e?.col | 0) || giroDe(r.o) !== giroDe(o) || (r.o.e?.dano | 0) !== (o.e?.dano | 0) || r.d.redibuja?.some((k) => r.o.e?.[k] !== o.e?.[k])) this._dibujarObj(r, o);
       const movio = !nuevo && (r.o.x !== o.x || r.o.y !== o.y || r.o.c !== o.c);
       r.o = JSON.parse(JSON.stringify(o));
       if (o.id === this.arrastrandoId) continue;
@@ -1549,6 +1552,8 @@ export class Casita {
     if (!r) return;
     r.o.e = { ...(r.o.e || {}), ...cambios };
     o.e = r.o.e;
+    // (Fase 120) Lo que cambia su dibujo con su estado (lo que dice el letrero, la cortina abierta o cerrada).
+    if (r.d.redibuja?.some((k) => k in cambios)) { this._dibujarObj(r, r.o); if (this.vista3d) this.vista3d.sucio = true; }
     this._estadoClases(r);
     this.sync.op({ o: "estado", id: o.id, e: cambios });
     this._musicas();
@@ -3187,6 +3192,28 @@ export class Casita {
     if (fuera) e.fu = 1;
     const x = L || fuera ? cu.w / 2 : lim(cu.w / 2 + (Math.random() * 80 - 40), d.w / 2 + 4, cu.w - d.w / 2 - 4);
     const o = { id: nuevoId(), t, c, x: Math.round(x), y: Math.round(lim(d.y, TECHO_ATRAS + 10 + d.h * 0.75, PISO - 6)), f: false, e };
+    this.pila.push([{ o: "quita", id: o.id }]);
+    this.sync.op({ o: "pon", obj: o });
+    this._pintarCasa(this.sync.casa());
+    this.sonar("pop"); vibrar(8);
+    this.deshacerB.disabled = false;
+    return this.objs.get(o.id) || null;
+  }
+  /** (Fase 120) Otro igual junto a lo colgado `r` (en su misma pared y del mismo lado; `L`: lo largo de esa pared). */
+  duplicarColgado(r, L) {
+    if (!r || r.d.capa !== "pared" || r.d.techo) return null;
+    if (this.objs.size >= MAX_OBJETOS) { aviso("Ya hay muchísimas cosas: quita alguna para poner otra", 2800); this.sonar("nop"); return null; }
+    const o = JSON.parse(JSON.stringify(r.o)), d = r.d, e = (o.e ||= {}), paso = d.w + 16;
+    o.id = nuevoId(); delete e.tirado; delete e.chueco;
+    if (muroDeObj(o) === "atras" && !e.fu) {
+      const w = cuarto(o.c).w; let x = o.x + paso;
+      if (x > w - d.w / 2 - 4) x = o.x - paso;
+      o.x = Math.round(lim(x, d.w / 2 + 4, w - d.w / 2 - 4));
+    } else {
+      const u = +(e.u ?? 0.5) * L; let u2 = u + paso;
+      if (u2 > L - d.w / 2 - 4) u2 = u - paso;
+      e.u = +(lim(u2, d.w / 2 + 4, Math.max(d.w / 2 + 4, L - d.w / 2 - 4)) / L).toFixed(3);
+    }
     this.pila.push([{ o: "quita", id: o.id }]);
     this.sync.op({ o: "pon", obj: o });
     this._pintarCasa(this.sync.casa());

@@ -2228,6 +2228,31 @@ decorar por fuera, y más cosas para colgar, techo y detalles. Esta es la primer
   fachada de la casa (ladrillo, tablas, piedra, estuco o liso). Lo ve tu amorcito.
 - Lo de afuera no se ve en la casita de adentro (ni su luz); se guarda en el estado de cada cosa (`fu`) y se puede deshacer.
 
+### Fase 120: más para colgar, el techo y ayudas para acomodar (la casita más decorable, parte 4)
+
+- **Letrero con tu texto** (en «Decoración»): al tocarlo se abre una hojita para escribirle hasta 24 letras. Se ve al
+  momento en su dibujito y se guarda con «Listo». Sale en hasta tres renglones con las letritas de pixel, en la casita,
+  en el 3D y con tu amorcito. Lo escrito siempre se dibuja con cuadritos: nunca entra como texto ni como HTML. Se queda
+  sin acentos y en mayúsculas, y lo que no hay en las letritas queda como espacio. Viene de varios colores.
+- **Más para colgar** (en «Decoración»):
+  - cortinas sueltas para enmarcar una ventana (se abren y se cierran al tocarlas, de varios colores);
+  - un espejo ovalado con su reflejo que pasa (de varios colores);
+  - una maceta de macramé;
+  - una cortina de foquitos que titila y alumbra de noche;
+  - cuatro vinilos planitos y sin sombra: corazones, mariposas, rama con pajaritos, y luna con estrellas.
+  - Los foquitos de siempre ahora también alumbran de noche.
+- **Del techo** (en «Techo»): móvil de estrellas, nubecitas colgantes, corazones colgantes y banderines del techo. Se
+  mecen con una campanita al tocarlos y se ven en la casita y en el 3D.
+- **Ayudas para acomodar en la pared** (en «Acomodar» del 3D, al elegir algo colgado):
+  - **Centrar** lo pone a la mitad de su pared.
+  - **Alinear** lo deja a la misma altura que lo más cercano colgado en esa pared.
+  - **Otro igual** cuelga una copia junto.
+  - En los letreros, **Escribir**.
+- Al terminar de escribir, la casita regresa a su lugar (el navegador la recorría para enseñar el campo y el 3D se
+  quedaba subido).
+- **Lo que no se hizo de lo planeado**: las repisas de pared donde se ponen cositas encima, los marcos con tus propias
+  fotos, los esquineros y que las puertas de los lados cambien de pared.
+
 ## Cómo está hecho
 
 ```

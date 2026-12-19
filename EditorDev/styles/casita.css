@@ -2540,3 +2540,13 @@ html.ca-abierta .jt-capa, html.ca-abierta .jt-capa > .jt-secpanel { background: 
 .ca-brillo.otro-muro { display: none !important; }
 /* (Fase 119) «Ver por fuera» prendido: el botón se queda pintado, como «Acomodar». */
 .ca-3d-b.fuera[aria-pressed="true"] { background: linear-gradient(135deg, #ffcf9e, #e9855a); color: #fff; box-shadow: 0 6px 18px rgba(233, 133, 90, .38); }
+/* (Fase 120) El letrero con tu texto: su dibujito, dónde escribir y «Listo». Y los vinilos, sin sombra (son planitos). */
+.ca-letrero { display: grid; gap: 12px; justify-items: center; }
+.ca-letrero-vista { width: min(100%, 312px); aspect-ratio: 208 / 100; }
+.ca-letrero-vista svg { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.ca-letrero-campo { display: flex; width: 100%; height: 48px; padding: 0 14px; border-radius: 14px; background: var(--ca-rosa); box-sizing: border-box; }
+.ca-letrero-in { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ca-tinta); font: 800 18px/1 "Nunito", sans-serif; letter-spacing: .04em; text-transform: uppercase; -webkit-appearance: none; appearance: none; }
+.ca-letrero-campo:focus-within { box-shadow: 0 0 0 3px var(--ca-acento); }
+.ca-letrero-listo { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 22px; border: 0; border-radius: 999px; background: linear-gradient(135deg, #ff9cc6, #e0558e); color: #fff; font: 800 15px/1 "Nunito", sans-serif; cursor: pointer; }
+.ca-letrero-listo i { width: 18px; height: 18px; } .ca-letrero-listo i svg { width: 100%; height: 100%; }
+.ca.fx2 .ca-obj.capa-pared[class*=" vinilo_"] > .ca-obj-arte { filter: none; }

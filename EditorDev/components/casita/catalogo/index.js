@@ -27,6 +27,7 @@ import { ITEMS as TECHO } from "./techo.js";
 import { ITEMS as JARDIN2 } from "./jardin2.js";
 import { ITEMS as COCINITA } from "./cocinita.js";
 import { ITEMS as FACHADA } from "./fachada.js";
+import { ITEMS as COLGAR120 } from "./colgar120.js";
 import { colgadoY, usarAltos } from "../cuartos.js";
 import { REDIBUJOS } from "./redibujos.js";
 import { COCINA75 } from "./cocina75.js";
@@ -42,7 +43,7 @@ import { RECETAS, arteReceta } from "./recetas.js";
 export { COSAS_MANO };
 export { RECETAS, recetasDe, arteReceta, baseDe } from "./recetas.js";
 
-export const CATALOGO = { ...SALA, ...COCINA, ...RECAMARA, ...BANO, ...JARDIN, ...DECO, ...MASCOTAS, ...ESTUDIO, ...TERRAZA, ...COSITAS, ...LINDAS, ...LIMPIEZA, ...FINOS, ...FINOS2, ...TECHO, ...JARDIN2, ...COCINITA, ...FACHADA, ...MUEBLES100, ...MUEBLES101 };
+export const CATALOGO = { ...SALA, ...COCINA, ...RECAMARA, ...BANO, ...JARDIN, ...DECO, ...MASCOTAS, ...ESTUDIO, ...TERRAZA, ...COSITAS, ...LINDAS, ...LIMPIEZA, ...FINOS, ...FINOS2, ...TECHO, ...JARDIN2, ...COCINITA, ...FACHADA, ...COLGAR120, ...MUEBLES100, ...MUEBLES101 };
 // (Fase 64) Las herramientas de limpieza y la naranja también se traen en la mano; el árbol del columpio suelta hojitas.
 Object.assign(COSAS_MANO, MANO_LIMPIEZA);
 CATALOGO.arbol.hojas = "#7fd29b";
@@ -63,6 +64,7 @@ for (const [k, f] of Object.entries(REDIBUJOS)) if (CATALOGO[k]) { const nuevo =
 for (const [k, f] of Object.entries(COCINA75)) if (CATALOGO[k]) { const nuevo = f({ ...CATALOGO[k] }); delete CATALOGO[k].frente; Object.assign(CATALOGO[k], nuevo); }
 // (Fase 71) Los focos del techo cuelgan justo del techo (y la casa de entrada sabe cuánto miden).
 for (const d of Object.values(TECHO)) d.y = colgadoY(d.h);
+for (const d of Object.values(COLGAR120)) if (d.techo) d.y = colgadoY(d.h);   // (Fase 120: lo nuevo del techo, igual)
 usarAltos((t) => CATALOGO[t]?.h || 100);
 // (Fase 71) Su costado y su espalda dibujados a mano (las cuatro vistas).
 for (const [k, v] of Object.entries(VISTAS)) if (CATALOGO[k]) CATALOGO[k].vistas = v;

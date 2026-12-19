@@ -9,7 +9,7 @@ import { pix, E } from "./pixel.js";
 import { textoPx } from "./letras.js";
 
 /** Un lienzo de letras para dibujar con código (cuadrito por cuadrito) y sacar sus filas. */
-function rejilla(w, h) {
+export function rejilla(w, h) {
   const g = Array.from({ length: h }, () => Array(w).fill("."));
   const api = {
     p: (x, y, c) => { if (x >= 0 && y >= 0 && x < w && y < h) g[y][x] = c; return api; },

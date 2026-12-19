@@ -12,6 +12,7 @@ import { CUARTOS, PAREDES, PATRONES, PISOS, LAMBRINES, MOLDURAS, FACHADAS, COLOR
 import { SONIDOS } from "./sonidos.js";
 import { segundosDe } from "./cocina.js";
 import { PERFILES } from "./graficos.js";
+import { limpiarTexto } from "./catalogo/colgar120.js";
 
 /** Una hojita que sube desde abajo (se cierra con la ✕, jalando su pestañita o con Atrás). */
 export function hoja(j, titulo, cuerpo, clase = "") {
@@ -255,6 +256,27 @@ function prepararMinis(ds, caja, max = 5) {
   uno();
 }
 /** (Fase 118) Colgar en la pared que tienes enfrente (en el cuarto en 3D): todo lo que se cuelga, con su dibujito. */
+/** (Fase 120) Escribirle al letrero: lo que escribas se ve al momento en su dibujito (en letritas de pixel) y se guarda
+ *  con «Listo» (hasta 24 letras; sin acentos, en mayúsculas; lo que no hay en las letritas queda como espacio). */
+export function escribirLetrero(j, o) {
+  const r = j.objs.get(o.id);
+  if (!r || !r.d.texto) return;
+  const C = colorDe(r.d, r.o.e || {}), vista = el("div.ca-letrero-vista", { "aria-hidden": "true" });
+  // (El dibujito sólo tiene cuadritos de colores: lo escrito nunca entra como texto ni como HTML.)
+  const ver = () => { vista.innerHTML = r.d.arte({ ...(r.o.e || {}), tx: limpiarTexto(inp.value) }, C); };
+  const inp = el("input.ca-letrero-in", { type: "text", maxlength: "24", autocomplete: "off", spellcheck: "false", "aria-label": "Lo que dice el letrero", placeholder: "Escribe aquí", onInput: ver });
+  inp.value = r.o.e?.tx ?? r.d.texto;
+  const listo = () => {
+    const rr = j.objs.get(o.id);
+    if (rr) j.estado(rr.o, { tx: limpiarTexto(inp.value) });
+    try { inp.blur(); } catch (e) { /* nada */ }
+    j.cerrarHoja(); j.sonar("pop"); j._sinCorrer?.();
+  };
+  inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); listo(); } });
+  ver();
+  hoja(j, "Lo que dice el letrero", el("div.ca-deco.ca-letrero", {}, [vista, el("label.ca-letrero-campo", {}, [inp]), el("button.ca-letrero-listo", { type: "button", onClick: listo }, [el("i", { html: ICO.listo }), el("span", { text: "Listo" })])]), "letrero");
+  setTimeout(() => { try { inp.focus({ preventScroll: true }); } catch (e) { /* nada */ } }, 320);
+}
 export function colgarEnPared(j, muro, al, fuera = false) {
   const nombre = { atras: "la pared de atrás", izq: "la pared de la izquierda", der: "la pared de la derecha", frente: "la pared de enfrente" }[muro] || "esta pared";
   // (Fase 119) Por fuera, primero lo de la fachada (farolito, macetero, corona…), y luego todo lo demás.

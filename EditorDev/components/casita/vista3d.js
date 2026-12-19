@@ -237,6 +237,12 @@ export class Vista3D {
           el("button.ca-3d-sb", { type: "button", onClick: () => this._selVoltear() }, [el("i", { html: ICO.voltear }), el("span", { text: "Voltear" })]),
           // (Fase 118) Lo colgado en otra pared, a la que tienes enfrente.
           this.selAquiB = el("button.ca-3d-sb", { type: "button", hidden: true, onClick: () => this._selAqui() }, [el("i", { html: ICO.colgar || ICO.pared }), el("span", { text: "A esta pared" })]),
+          // (Fase 120) Ayudas para lo colgado: escribirle al letrero, centrarlo en su pared, alinearlo con lo de junto y
+          // ponerle otro igual al lado.
+          this.selEscribirB = el("button.ca-3d-sb", { type: "button", hidden: true, onClick: () => { const r = this.j.objs.get(this.selId); if (r) import("./paneles.js").then((P) => P.escribirLetrero(this.j, r.o)); } }, [el("i", { html: ICO.escribir }), el("span", { text: "Escribir" })]),
+          this.selCentrarB = el("button.ca-3d-sb", { type: "button", hidden: true, onClick: () => this._selCentrar() }, [el("i", { html: ICO.centrar }), el("span", { text: "Centrar" })]),
+          this.selAlinearB = el("button.ca-3d-sb", { type: "button", hidden: true, onClick: () => this._selAlinear() }, [el("i", { html: ICO.alinear }), el("span", { text: "Alinear" })]),
+          this.selDuplicarB = el("button.ca-3d-sb", { type: "button", hidden: true, onClick: () => this._selDuplicar() }, [el("i", { html: ICO.duplicar }), el("span", { text: "Otro igual" })]),
           el("button.ca-3d-sb.quita", { type: "button", onClick: () => this._selQuitar() }, [el("i", { html: ICO.borrar }), el("span", { text: "Quitar" })]),
           el("button.ca-3d-sb.listo", { type: "button", onClick: () => this._elegir(null) }, [el("i", { html: ICO.listo }), el("span", { text: "Listo" })]),
         ]),
@@ -543,6 +549,44 @@ export class Vista3D {
     const r = this.selId && this.j.objs.get(this.selId);
     // (Fase 119) Por fuera, a la cara de afuera que tienes enfrente.
     if (this.selAquiB) this.selAquiB.hidden = !(r && r.d.capa === "pared" && !r.d.techo && (muroDeObj(r.o) !== this._muroAhora() || !!r.o.e?.fu !== this.fuera));
+    const colgado = !!(r && r.d.capa === "pared" && !r.d.techo && !r.o.e?.tirado);
+    if (this.selCentrarB) { this.selCentrarB.hidden = !colgado; this.selAlinearB.hidden = !colgado; this.selDuplicarB.hidden = !colgado; this.selEscribirB.hidden = !(r && r.d.texto); }
+  }
+  /** (Fase 120) Lo largo de la pared de lo colgado (la de atrás y la de enfrente miden lo ancho del cuarto). */
+  _largoMuro(r) { const k = muroDeObj(r.o); return k === "izq" || k === "der" ? DZ : cuarto(r.o.c).w; }
+  /** (Fase 120) Centrar lo colgado a lo largo de su pared. */
+  _selCentrar() {
+    const j = this.j, r = j.objs.get(this.selId);
+    if (!r || r.d.capa !== "pared") return;
+    if (muroDeObj(r.o) === "atras" && !r.o.e?.fu) j._guardarObj(r, { x: Math.round(cuarto(r.o.c).w / 2) }, "whoosh");
+    else j._guardarObj(r, { e: { ...(r.o.e || {}), u: 0.5 } }, "whoosh");
+    const rn = j.objs.get(r.o.id); if (rn) this._elegir(rn, true);
+    this.sucio = true;
+  }
+  /** (Fase 120) Alinear: a la misma altura (por su centro) que lo más cercano colgado en su misma pared y lado. */
+  _selAlinear() {
+    const j = this.j, r = j.objs.get(this.selId);
+    if (!r || r.d.capa !== "pared") return;
+    const k = muroDeObj(r.o), fu = !!r.o.e?.fu, L = this._largoMuro(r), yo = this._enPared(r, { L });
+    let otro = null, dm = Infinity;
+    for (const q of j.objs.values()) {
+      if (q === r || q.o.c !== r.o.c || q.d.capa !== "pared" || q.d.techo || q.o.e?.tirado || muroDeObj(q.o) !== k || !!q.o.e?.fu !== fu) continue;
+      const d = Math.abs(this._enPared(q, { L }).u - yo.u);
+      if (d < dm) { dm = d; otro = q; }
+    }
+    if (!otro) { j.sonar?.("nop", { volumen: 0.4 }); aviso("No hay nada más colgado en esta pared para alinear", 2200); return; }
+    const hc = lim(this._enPared(otro, { L }).hb + otro.d.h / 2 - r.d.h / 2, fu ? 0 : 6, HW - r.d.h - (fu ? 4 : 24));
+    j._guardarObj(r, { y: Math.round(PISO - hc * FONDO_3D) }, "whoosh");
+    const rn = j.objs.get(r.o.id); if (rn) this._elegir(rn, true);
+    this.sucio = true;
+  }
+  /** (Fase 120) Otro igual junto a lo colgado (en su misma pared y del mismo lado), y queda elegido el nuevo. */
+  _selDuplicar() {
+    const j = this.j, r = j.objs.get(this.selId);
+    if (!r || r.d.capa !== "pared") return;
+    const rn = j.duplicarColgado?.(r, this._largoMuro(r));
+    if (rn) this._elegir(rn, true);
+    this.sucio = true;
   }
   _selAqui() {
     const j = this.j, r = j.objs.get(this.selId), k = this._muroAhora();

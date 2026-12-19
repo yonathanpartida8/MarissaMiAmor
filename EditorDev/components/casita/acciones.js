@@ -92,6 +92,10 @@ export const ACCIONES = {
   musica(j, o) { if (alternar(j, o, "on", "interruptor", "interruptor")) { j.particulas("nota", o, 0, -o.def.h, 4); j.emote("baila"); } },
   pecera(j, o, n) { rebote(n, "susto"); j.sonar("pez"); j.particulas("burbuja", o, 0, -110, 5); },
   cortinas(j, o) { j.estado(o, { cerrada: !o.e?.cerrada }); j.sonar("cortina"); },
+  /** (Fase 120) El letrero con tu texto: se abre su hojita para escribirle (sus letras siempre se dibujan en pixel). */
+  letrero(j, o) { P.escribirLetrero(j, o); },
+  /** (Fase 120) Lo que cuelga del techo (el móvil, las nubecitas…): se mece y suena una campanita. */
+  mece(j, o, n) { rebote(n, "columpia"); j.sonar("campanita", { volumen: 0.5 }); },
   // El reloj cambia la hora del día en la casita: día, tarde, noche o la de verdad (lo ven los dos).
   reloj(j, o, n) { rebote(n); j.sonar("tic"); j.cambiarHora(); },
   recoger(j, o) { return j.recoger(o); },
