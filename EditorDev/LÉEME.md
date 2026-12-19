@@ -2194,6 +2194,21 @@ decorar por fuera, y más cosas para colgar, techo y detalles. Esta es la primer
   un botón nuevo que lo abre con la pared que tienes enfrente ya elegida. Deshacer y tu amorcito ven lo mismo (se
   guarda en claves cortitas que el servidor ya acepta).
 
+### Fase 118: colgar en cualquier pared (la casita más decorable, parte 2)
+
+- **Girar y decorar**: en el cuarto en 3D giras a la pared que quieras y con el botón nuevo de **colgar** (el cuadrito
+  con su clavito) eliges qué colgar: cuadros, espejos, relojes, ventanas, repisas, tus cosas de código… Se cuelga en la
+  pared que tienes enfrente, al centro y a su altura.
+- **Acomodar en la pared**: en «Acomodar» del 3D, lo colgado se elige y se **arrastra sobre su pared** (a lo largo y
+  hacia arriba o abajo), con su marquito que late. **«A esta pared»** pasa lo que elegiste a la pared que estás viendo.
+- **Dónde se ve**: cada pared muestra lo suyo al girar el cuarto. En la casita de siempre, lo de las paredes de los
+  lados se pinta en ellas en perspectiva; lo de la pared de enfrente sólo en el 3D (en la casita ese lado está abierto).
+- **Ventanas en cualquier pared**: de día su rayo de sol entra desde su pared y cae ladeado en el piso.
+- **La puerta de atrás se recorre**: al acomodar, tocas la puerta y puedes moverla más a la izquierda o más a la derecha
+  (para que quepa lo que cuelgues). Las de los lados se quedan donde están.
+- Todo se guarda en el estado de cada cosa (su pared y su lugar) y en el cuarto (el lugar de la puerta): lo ve tu
+  amorcito y se puede deshacer.
+
 ## Cómo está hecho
 
 ```

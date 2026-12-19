@@ -30,7 +30,9 @@ export class Puertas {
     const j = this.j, cfg = j.cfgCuarto(c), lista = [];
     for (const s of PUERTAS[c] || []) {
       const va = cfg["p:" + s.id] ?? s.va;
-      if (va && va !== c && CUARTOS.some((q) => q.k === va)) lista.push({ ...s, c, va });
+      // (Fase 118) La de la pared de atrás se puede recorrer a lo largo de la pared (su lugar, `x:` en el cuarto).
+      const x = s.pared === "atras" && cfg["x:" + s.id] !== "" && Number.isFinite(+cfg["x:" + s.id]) && cfg["x:" + s.id] != null ? Math.max(56, Math.min(cuarto(c).w - 56, +cfg["x:" + s.id])) : s.x;
+      if (va && va !== c && CUARTOS.some((q) => q.k === va)) lista.push({ ...s, x, c, va });
     }
     for (const r of j.objs.values()) if (r.o.c === c && r.d.al === "puerta") lista.push({ id: "o:" + r.o.id, c, pared: "obj", r, va: this._vaObj(r) });
     return lista;
@@ -184,7 +186,20 @@ export class Puertas {
     const otras = this.de(p.c).filter((q) => q.id !== p.id).length;
     const opciones = CUARTOS.filter((c) => c.k !== p.c && (!c.extra || this.j.cfgCuarto(c.k).tiene)).map((c) => el("button.ca-pu-op" + (c.k === p.va ? ".on" : ""), { type: "button", onClick: () => elegir(c.k) }, [el("i", { html: ICO[c.k] || ICO.cuartos }), el("span", { text: nombre(c.k) })]));
     if (p.pared !== "obj" && otras > 0) opciones.push(el("button.ca-pu-op.quitar", { type: "button", onClick: () => elegir("") }, [el("i", { html: ICO.borrar }), el("span", { text: "Sin puerta" })]));
-    P.hoja(j, "¿A dónde lleva esta puerta?", el("div.ca-pu-opciones", {}, [el("p.ca-pu-ayuda", { text: p.va ? `Está en ${nombre(p.c)}. Ahorita lleva a ${nombre(p.va)}.` : `Aquí no hay puerta. Elige a dónde llevaría.` }), ...opciones]));
+    // (Fase 118) La de atrás: recorrerla a lo largo de la pared (para que quepa lo que cuelgues junto).
+    const mover = p.pared === "atras" && p.va ? el("div.ca-pu-mover", {}, [
+      el("button.ca-pu-op", { type: "button", onClick: () => { this._recorrer(p, -80); } }, [el("i", { html: ICO.volver }), el("span", { text: "Más a la izquierda" })]),
+      el("button.ca-pu-op", { type: "button", onClick: () => { this._recorrer(p, 80); } }, [el("i", { html: ICO.volver, style: { transform: "scaleX(-1)" } }), el("span", { text: "Más a la derecha" })]),
+    ]) : null;
+    P.hoja(j, "¿A dónde lleva esta puerta?", el("div.ca-pu-opciones", {}, [el("p.ca-pu-ayuda", { text: p.va ? `Está en ${nombre(p.c)}. Ahorita lleva a ${nombre(p.va)}.` : `Aquí no hay puerta. Elige a dónde llevaría.` }), ...opciones, mover].filter(Boolean)));
+  }
+  /** (Fase 118) Recorrer la puerta de atrás a lo largo de su pared (se guarda en el cuarto y lo ve tu amorcito). */
+  _recorrer(p, dx) {
+    const j = this.j, q = this.de(p.c).find((x) => x.id === p.id) || p, w = cuarto(p.c).w;
+    const x = Math.round(Math.max(56, Math.min(w - 56, (q.x ?? p.x) + dx)));
+    if (x === q.x) { j.sonar("nop"); return; }
+    j.ponerCuarto(p.c, { ["x:" + p.id]: x });
+    j.sonar("clic");
   }
   /** Las puertas que se quitaron, para poder volver a ponerlas (en el panel del cuarto). */
   quitadas(c) { const cfg = this.j.cfgCuarto(c); return (PUERTAS[c] || []).filter((s) => cfg["p:" + s.id] === "").map((s) => ({ ...s, c, va: "", quitada: true })); }

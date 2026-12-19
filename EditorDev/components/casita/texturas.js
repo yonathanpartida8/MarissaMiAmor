@@ -616,6 +616,27 @@ export function pintarCaja(cv, cfg, soloPuertas = false) {
     c.putImageData(img, 0, 0, i0, j0, i1 - i0 + 1, j1 - j0 + 1);
   }
 }
+/**
+ * (Fase 118) Lo colgado en las paredes de los lados, en la cajita (en perspectiva): cada cosa entre sus dos puntas a lo
+ * hondo (u0, u1: 0 al fondo … 1 enfrente) y su altura (hb: su orilla de abajo; h: lo que mide), del lado que va.
+ */
+export function pintarColgadoLado(cv, w, cosas) {
+  const c = cv.getContext("2d"), cx = w / 2, B = FONDO_3D, F = FRENTE_3D;
+  const pt = (lado, u, hgt) => { const se = B + u * (F - B), X = lado < 0 ? cx - se * w / 2 : cx + se * w / 2, Y = PISO_M + u * (H_M - PISO_M) - hgt * se; return [X / PXC, (Y - ARRIBA3D) / PXC]; };
+  c.save(); c.imageSmoothingEnabled = false;
+  for (const q of cosas) {
+    if (!q.img) continue;
+    // La cosa se pinta del lado de adentro: a la izquierda, de lo de enfrente (izquierda de la imagen) a lo del fondo.
+    const [ua, ub] = q.lado < 0 ? [q.u1, q.u0] : [q.u0, q.u1];
+    const tl = pt(q.lado, ua, q.hb + q.h), tr = pt(q.lado, ub, q.hb + q.h), bl = pt(q.lado, ua, q.hb);
+    const iw = q.img.width || q.img.naturalWidth, ih = q.img.height || q.img.naturalHeight;
+    if (!iw || !ih) continue;
+    c.setTransform((tr[0] - tl[0]) / iw, (tr[1] - tl[1]) / iw, (bl[0] - tl[0]) / ih, (bl[1] - tl[1]) / ih, tl[0], tl[1]);
+    if (q.f) { c.translate(iw, 0); c.scale(-1, 1); }
+    c.globalAlpha = 0.97; c.drawImage(q.img, 0, 0, iw, ih);
+  }
+  c.restore();
+}
 /** La clave con la que se guardó el tapiz / el piso (para la cajita 3D). */
 export const claveTapiz = (color, patron) => `p|${color}|${patron}|74`;
 export const clavePiso = (tipo) => (PISOS[tipo] || ["mosaico", "alfombra", "barro"].includes(tipo) ? `f|${tipo}|74` : "f|pasto|74");

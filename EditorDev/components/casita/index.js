@@ -28,7 +28,7 @@ import { el, aviso } from "../ui.js";
 import * as PF from "../perfil.js";
 import { vibrar } from "../../integraciones/plataforma.js";
 import { sinMovimiento as reducido } from "../transiciones.js";
-import { H, PISO, FONDO, FRENTE, SUELO, CUARTOS, CUARTOS_NUEVOS, ANCHO, inicioDe, cuarto, enCuarto, global, casaInicial, opsCuartoNuevo, proyectar, desproyectar, escala3d, corteDe, COLOR_PUERTA, LIMITE_EDIT, frenteDe, opsMudanza, FRENTE_3D, FONDO_3D, opsTecho, TECHO_ATRAS, paredDe } from "./cuartos.js";
+import { H, PISO, FONDO, FRENTE, SUELO, CUARTOS, CUARTOS_NUEVOS, ANCHO, inicioDe, cuarto, enCuarto, global, casaInicial, opsCuartoNuevo, proyectar, desproyectar, escala3d, corteDe, COLOR_PUERTA, LIMITE_EDIT, frenteDe, opsMudanza, FRENTE_3D, FONDO_3D, opsTecho, TECHO_ATRAS, paredDe, muroDeObj, letraMuro } from "./cuartos.js";
 import { MAPA, FACHADA, MUDANZA, editable as editableMapa } from "./exterior.js";
 import { Patio } from "./patio.js";
 import { Suciedad } from "./suciedad.js";
@@ -67,11 +67,11 @@ import { LasTraes, VEL_TRAES } from "./traes.js";
 import { VozEnVivo, puedeVoz } from "./voz.js";
 import { Espacio3d } from "./espacio3d.js";
 import { CieloVivo } from "./cielo.js";
-import { texPared, texPiso, texLambrin, texLluvia, texCharcos, pintarFrente, texAuto, texSol, texLuna, texRayos, pintarCaja, claveTapiz, clavePiso, claveLambrin, sombraPx, conoLuzPx, texSubsuelo, texTierra3d, rayoVentana } from "./texturas.js";
+import { texPared, texPiso, texLambrin, texLluvia, texCharcos, pintarFrente, texAuto, texSol, texLuna, texRayos, pintarCaja, claveTapiz, clavePiso, claveLambrin, sombraPx, conoLuzPx, texSubsuelo, texTierra3d, rayoVentana, pintarColgadoLado } from "./texturas.js";
 import { Luces } from "./luces.js";
 import { Puertas, hondoPuerta } from "./puertas.js";
 import { Navegacion } from "./ruta.js";
-import { Vista3D } from "./vista3d.js";
+import { Vista3D, DZ as DZ3D, yDeHondo } from "./vista3d.js";
 
 const lim = (v, a, b) => Math.max(a, Math.min(b, v));
 const MAX_OBJETOS = 300;
@@ -611,13 +611,37 @@ export class Casita {
       const lado = (pared) => { const q = this.puertasN?.de(k).find((x) => x.pared === pared); return q && { puerta: true, ap: Math.round((this.puertasN.ap.get(q.id) || 0) * 4) / 4, exterior: !!cuarto(q.va).afuera, color: COLOR_PUERTA[k] }; };
       const izq = lado("izq"), der = lado("der");
       const lam = (q) => (q.lambrin === "ninguno" ? "" : claveLambrin(q.pared, q.lambrin));
-      const c = { w: cu.w, pared: claveTapiz(pI.pared, pI.patron), paredI: claveTapiz(pI.pared, pI.patron), paredD: claveTapiz(pD.pared, pD.patron), piso: clavePiso(cfg.piso), lambrinI: lam(pI), lambrinD: lam(pD), moldura: pA.moldura, izq, der };
+      // (Fase 118) Lo colgado en las paredes de los lados (en perspectiva, encima de su tapiz).
+      const lados = this._colgadoLados(k);
+      const c = { w: cu.w, pared: claveTapiz(pI.pared, pI.patron), paredI: claveTapiz(pI.pared, pI.patron), paredD: claveTapiz(pD.pared, pD.patron), piso: clavePiso(cfg.piso), lambrinI: lam(pI), lambrinD: lam(pD), moldura: pA.moldura, izq, der, lados: lados.clave };
       const clave = JSON.stringify(c), base = JSON.stringify([c.paredI, c.paredD, c.piso, c.lambrinI, c.lambrinD, c.moldura]);
       if (cv._clave === clave) return;
       const soloP = soloPuertas && cv._base === base;
       cv._clave = clave; cv._base = base;
       pintarCaja(cv, c, soloP);
+      if (lados.cosas.length) pintarColgadoLado(cv, cu.w, lados.cosas);
     } catch (e) { /* nada: se queda la pared de siempre */ }
+  }
+  /** (Fase 118) Lo colgado en la pared de la izquierda y en la de la derecha de un cuarto: dónde va a lo hondo (de la
+   *  cajita) y su dibujo (si aún no está hecho, se pide y la cajita se vuelve a pintar cuando esté). */
+  _colgadoLados(k) {
+    const cosas = [], partes = [];
+    for (const r of this.objs?.values() || []) {
+      const o = r.o, d = r.d, muro = muroDeObj(o);
+      if (o.c !== k || d.capa !== "pared" || d.techo || o.e?.tirado || (muro !== "izq" && muro !== "der")) continue;
+      const C = colorDe(d, o.e || {}), v = vistaFrenteYa(d, o.e || {}, C);
+      if (!v) { if (!r._pidiendoVista) { r._pidiendoVista = true; vistaFrente(d, o.e || {}, C).then(() => { r._pidiendoVista = false; this._caja(k); }).catch(() => { r._pidiendoVista = false; }); } partes.push(o.id + ":…"); continue; }
+      // Del lugar a lo largo de su pared (e.u: en la de la izquierda desde enfrente; en la derecha desde el fondo) a lo
+      // hondo de la cajita (0 al fondo … 1 enfrente).
+      const L = DZ3D, uc = +(o.e?.u ?? 0.5) * L, z0 = uc - d.w / 2, z1 = uc + d.w / 2;
+      const aCajita = (z) => { const zz = muro === "izq" ? z : L - z; return Math.max(0, Math.min(1, (yDeHondo(Math.max(0, Math.min(L, zz))) - PISO) / (H - PISO))); };
+      let img = v.cv;
+      if (!img) { const im = (this._imgsLado ||= new Map()).get(v.url) || new Image(); if (!im.src) { im.onload = () => this._caja(k); im.src = v.url; this._imgsLado.set(v.url, im); } if (!im.complete) { partes.push(o.id + ":…"); continue; } img = im; }
+      const hb = (PISO - o.y) / FONDO_3D;
+      cosas.push({ img, lado: muro === "izq" ? -1 : 1, u0: Math.min(aCajita(z0), aCajita(z1)), u1: Math.max(aCajita(z0), aCajita(z1)), hb, h: d.h, f: !!o.f });
+      partes.push(`${o.id}:${o.t}:${o.e?.u}:${o.y}:${o.f ? 1 : 0}:${o.e?.col || 0}`);
+    }
+    return { cosas, clave: partes.join("|") };
   }
   /** (Fase 57) Paredes y pisos en pixel art: su tapiz y su piso como texturas chiquitas agrandadas sin suavizar. */
   _texturas(k, cfg) {
@@ -1181,6 +1205,10 @@ export class Casita {
       if (movio && !reducido()) { r.n.classList.add("se-mueve"); r.fr?.classList.add("se-mueve"); clearTimeout(r.tm); r.tm = setTimeout(() => { r.n.classList.remove("se-mueve"); r.fr?.classList.remove("se-mueve"); }, 520); }
       this._colocar(r);
       this._estadoClases(r);
+      // (Fase 118) Lo colgado en otra pared (izquierda, derecha o enfrente) no va en la de atrás de la casita: se ve en el
+      // cuarto en 3D (y las de los lados, en perspectiva en la cajita).
+      const otro = d.capa === "pared" && muroDeObj(o) !== "atras" && !o.e?.tirado;
+      r.n.classList.toggle("otro-muro", otro); r.fr?.classList.toggle("otro-muro", otro);
       if (nuevo && this._yaPintada && !reducido()) { r.n.classList.add("aparece"); setTimeout(() => r.n.classList.remove("aparece"), 600); }
     }
     for (const [id, r] of this.objs) {
@@ -1191,6 +1219,8 @@ export class Casita {
       this._quitarNodo(r);
     }
     this._yaPintada = true;
+    // (Fase 118) Lo colgado en las paredes de los lados va pintado en la cajita (se repinta sólo si cambió).
+    for (const c of CUARTOS) if (!c.afuera) this._caja(c.k);
     this.nav?.invalidar(); this.puertasN?.pintar();   // (Fase 63)
     this.suciedad?.pintar();   // (Fase 64)
     this.recolectar?.pintar();   // (Fase 67)
@@ -3139,6 +3169,26 @@ export class Casita {
     };
     addEventListener("pointermove", mover, { passive: false }); addEventListener("pointerup", soltar); addEventListener("pointercancel", soltar);
     this.deshacerB.disabled = false;
+  }
+  /**
+   * (Fase 118) Colgar algo en una pared del cuarto en el que estás (la que tienes enfrente en el 3D): al centro y a su
+   * altura de siempre. Devuelve lo que se puso.
+   */
+  colgar(t, muro = "atras") {
+    const d = CATALOGO[t], c = this.vistaCuarto, cu = cuarto(c);
+    if (!d || d.capa !== "pared" || d.techo || cu.afuera) return null;
+    this._recordar(t);
+    if (this.objs.size >= MAX_OBJETOS) { aviso("Ya hay muchísimas cosas: quita alguna para poner otra", 2800); this.sonar("nop"); return null; }
+    const e = {}, L = letraMuro(muro);
+    if (L) { e.m = L; e.u = +(0.5 + (Math.random() - 0.5) * 0.12).toFixed(3); }
+    const x = L ? cu.w / 2 : lim(cu.w / 2 + (Math.random() * 80 - 40), d.w / 2 + 4, cu.w - d.w / 2 - 4);
+    const o = { id: nuevoId(), t, c, x: Math.round(x), y: Math.round(lim(d.y, TECHO_ATRAS + 10 + d.h * 0.75, PISO - 6)), f: false, e };
+    this.pila.push([{ o: "quita", id: o.id }]);
+    this.sync.op({ o: "pon", obj: o });
+    this._pintarCasa(this.sync.casa());
+    this.sonar("pop"); vibrar(8);
+    this.deshacerB.disabled = false;
+    return this.objs.get(o.id) || null;
   }
   agregar(t) {
     const d = CATALOGO[t];

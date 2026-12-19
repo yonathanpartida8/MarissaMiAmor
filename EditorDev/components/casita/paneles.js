@@ -241,6 +241,20 @@ function prepararMinis(ds, caja, max = 5) {
   };
   uno();
 }
+/** (Fase 118) Colgar en la pared que tienes enfrente (en el cuarto en 3D): todo lo que se cuelga, con su dibujito. */
+export function colgarEnPared(j, muro, al) {
+  const nombre = { atras: "la pared de atrás", izq: "la pared de la izquierda", der: "la pared de la derecha", frente: "la pared de enfrente" }[muro] || "esta pared";
+  const lista = Object.values(CATALOGO).filter((d) => d.capa === "pared" && !d.techo && !d.oculto);
+  const io = "IntersectionObserver" in window ? new IntersectionObserver((l) => { for (const e of l) if (e.isIntersecting) { e.target._cargar?.(); io.unobserve(e.target); } }, { rootMargin: "60px" }) : null;
+  const tira = el("div.ca-cat-tira.ca-colgar", { role: "list" }, lista.map((d) => {
+    const mini = miniPixel(d, [60, 50]);
+    const b = el("button.ca-cat-b", { type: "button", role: "listitem", "aria-label": `Colgar ${d.n}`, style: { "--tinte": TINTE[d.cat] || "#ffe3ec" }, onClick: () => { j.cerrarHoja(); al(d.k); } }, [mini, el("span", { text: d.n })]);
+    if (io) io.observe(mini); else mini._cargar?.();
+    return b;
+  }));
+  hoja(j, `Colgar en ${nombre}`, el("div.ca-deco", {}, [el("p.ca-nota", { text: "Toca algo para colgarlo; luego arrástralo sobre la pared a donde lo quieras." }), tira]), "colgar");
+  prepararMinis(lista, [60, 50]);
+}
 export function cajonCatalogo(j) {
   const recientes = () => j.recientes().map((k) => CATALOGO[k]).filter(Boolean);
   const cats = () => (recientes().length ? [["recientes", "Recientes"], ...CATEGORIAS] : CATEGORIAS);

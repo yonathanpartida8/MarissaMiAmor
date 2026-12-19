@@ -30,7 +30,7 @@
  */
 import { el, aviso } from "../ui.js";
 import { sinMovimiento as reducido } from "../transiciones.js";
-import { H, PISO, FONDO, FONDO_3D, FRENTE_3D, cuarto, inicioDe, enCuarto, frenteDe, paredDe } from "./cuartos.js";
+import { H, PISO, FONDO, FONDO_3D, FRENTE_3D, cuarto, inicioDe, enCuarto, frenteDe, paredDe, muroDeObj, letraMuro, TECHO_ATRAS } from "./cuartos.js";
 import { vistaGirada, vistaFrenteYa, hondura, ELEV_GIRO as E } from "./girar.js";
 import { modelo, pintar, POSES, CEL } from "./monito3d.js";
 import { modeloBulto } from "./munecos.js";
@@ -52,9 +52,9 @@ const escalon = (t) => t * t * (3 - 2 * t);
 const B3 = FRENTE_3D - FONDO_3D, KZ = (H - PISO) / (E * B3);
 /** De la «y» del mundo (lo hondo en la cajita, con su perspectiva) a lo hondo de verdad, contado desde enfrente. */
 export const hondo = (y) => KZ * Math.log(FRENTE_3D / (FONDO_3D + B3 * lim((y - PISO) / (H - PISO), 0, 1)));
-const DZ = hondo(PISO);
+export const DZ = hondo(PISO);
 /** Al revés: de lo hondo de verdad (desde enfrente) a la «y» del mundo. */
-const yDeHondo = (z) => PISO + ((FRENTE_3D / Math.exp(z / KZ) - FONDO_3D) / B3) * (H - PISO);
+export const yDeHondo = (z) => PISO + ((FRENTE_3D / Math.exp(z / KZ) - FONDO_3D) / B3) * (H - PISO);
 const COL = { tapa: "#fff7f3", filo: "#cfa9bb", muro: "#f3e1e6", muroO: "#e5c9d3", base: "#e8cdd8", baseO: "#cfa7b9", umbral: "#d8ae8a", hueco: "#4b3047" };
 
 /** (Fase 99) Sin «lo de adentro» de los gabinetes (se ve sólo con las puertas abiertas). */
@@ -208,6 +208,8 @@ export class Vista3D {
         el("div.ca-3d-sel-bs", {}, [
           this.selGirarB = el("button.ca-3d-sb", { type: "button", onClick: () => this._selGirar() }, [el("i", { html: ICO.girar }), el("span", { text: "Girar" })]),
           el("button.ca-3d-sb", { type: "button", onClick: () => this._selVoltear() }, [el("i", { html: ICO.voltear }), el("span", { text: "Voltear" })]),
+          // (Fase 118) Lo colgado en otra pared, a la que tienes enfrente.
+          this.selAquiB = el("button.ca-3d-sb", { type: "button", hidden: true, onClick: () => this._selAqui() }, [el("i", { html: ICO.colgar || ICO.pared }), el("span", { text: "A esta pared" })]),
           el("button.ca-3d-sb.quita", { type: "button", onClick: () => this._selQuitar() }, [el("i", { html: ICO.borrar }), el("span", { text: "Quitar" })]),
           el("button.ca-3d-sb.listo", { type: "button", onClick: () => this._elegir(null) }, [el("i", { html: ICO.listo }), el("span", { text: "Listo" })]),
         ]),
@@ -217,6 +219,8 @@ export class Vista3D {
         el("div.ca-3d-medio", {}, [
           el("button.ca-3d-b.centro", { type: "button", "aria-label": "Ver a mi monito", title: "Ver a mi monito", onClick: () => this.centrar() }, [el("i", { html: ICO.enfocar || ICO.corazon })]),
           this.acomB = el("button.ca-3d-b.acomodar", { type: "button", "aria-label": "Acomodar en 3D", title: "Acomodar: mover, girar y quitar cosas", "aria-pressed": "false", onClick: () => this._acomodar(!this.edita) }, [el("i", { html: ICO.acomodar })]),
+          // (Fase 118) Colgar algo en la pared que tienes enfrente.
+          el("button.ca-3d-b.colgar", { type: "button", "aria-label": "Colgar en esta pared", title: "Colgar algo en la pared que tienes enfrente", onClick: () => this._colgarNuevo() }, [el("i", { html: ICO.colgar || ICO.pared })]),
           // (Fase 117) El estilo de la pared que tienes enfrente (y de las demás).
           el("button.ca-3d-b.paredes", { type: "button", "aria-label": "Paredes y piso", title: "Paredes y piso: el estilo de la pared que tienes enfrente", onClick: () => import("./paneles.js").then((P) => P.estiloCuarto(this.j, this.muroDeFrente())) }, [el("i", { html: ICO.pared || ICO.acomodar })]),
         ]),
@@ -403,7 +407,7 @@ export class Vista3D {
     return null;
   }
   /** Lo que se puede llevar por el piso (lo de la pared, el techo, las mascotas y lo que se recarga, no). */
-  _movible(r) { const d = r?.d; return !!d && (d.capa === "piso" || d.capa === "alfombra") && !d.mascota && !d.techo && !d.larga && !r.o.e?.tirado; }
+  _movible(r) { const d = r?.d; return !!d && (d.capa === "piso" || d.capa === "alfombra" || d.capa === "pared") && !d.mascota && !d.techo && !d.larga && !r.o.e?.tirado; }
   _acomodar(on, callado = false) {
     on = !!on;
     if (!on) { this._elegir(null, true); this.agarre = null; this.mueve = null; }
@@ -419,14 +423,26 @@ export class Vista3D {
     this.selId = r ? r.o.id : null;
     if (this.selN) {
       this.selN.hidden = !r;
-      if (r) { this.selT.textContent = r.d.n || "Lo que elegiste"; this.selGirarB.hidden = !this.j._girable(r.d); }
+      if (r) { this.selT.textContent = r.d.n || "Lo que elegiste"; this.selGirarB.hidden = !this.j._girable(r.d); this._selAquiVer(); }
     }
     if (r && !callado) this.j.sonar?.("pop", { volumen: 0.45 });
     this.sucio = true;
   }
   /** Empieza a llevarlo: lo que se mueva el dedo en el piso es lo que se mueve la cosa. */
   _agarrar(r, e) {
-    const x = (e.clientX - this.rect.left) * this.dpr, y = (e.clientY - this.rect.top) * this.dpr, f0 = this._alPiso(x, y);
+    const x = (e.clientX - this.rect.left) * this.dpr, y = (e.clientY - this.rect.top) * this.dpr;
+    // (Fase 118) Lo colgado se lleva sobre su pared (arriba, abajo y a lo largo), no por el piso.
+    if (r.d.capa === "pared") {
+      const k = muroDeObj(r.o), F = this._caras?.[k];
+      if (!F) return;
+      const q0 = F.inv.transformPoint(new DOMPoint(x, y)), p0 = this._enPared(r, { L: F.L });
+      this.arr = null;
+      this.agarre = { id: r.o.id, pid: e.pointerId, pared: k, q0: [q0.x, q0.y], u0: p0.u, hb0: p0.hb, mov: false, x0: e.clientX, y0: e.clientY };
+      this.mueve = null;
+      this.j.sonar?.("levantar", { volumen: 0.5 });
+      return;
+    }
+    const f0 = this._alPiso(x, y);
     if (!f0) return;
     this.arr = null;
     this.agarre = { id: r.o.id, pid: e.pointerId, f0, o0: [r.gx, r.o.y], mov: false, x0: e.clientX, y0: e.clientY, hs: null };
@@ -438,6 +454,17 @@ export class Vista3D {
     if (!r) { this.agarre = null; this.mueve = null; return; }
     if (!A.mov && Math.hypot(cx - A.x0, cy - A.y0) < 6) return;
     A.mov = true;
+    if (A.pared) {
+      const F = this._caras?.[A.pared];
+      if (!F) return;
+      const q = F.inv.transformPoint(new DOMPoint((cx - this.rect.left) * this.dpr, (cy - this.rect.top) * this.dpr)), d = r.d;
+      const u = lim(A.u0 + (q.x - A.q0[0]), d.w / 2 + 4, Math.max(d.w / 2 + 4, F.L - d.w / 2 - 4));
+      // (Ni más abajo que el lambrín de su pared ni más arriba que la moldura.)
+      const hb = lim(A.hb0 - (q.y - A.q0[1]), 6, HW - d.h - 24);
+      this.mueve = { id: A.id, pared: A.pared, u, hb, noCabe: false };
+      this.sucio = true;
+      return;
+    }
     const p = this._alPiso((cx - this.rect.left) * this.dpr, (cy - this.rect.top) * this.dpr);
     if (!p) return;
     const d = r.d, c = r.o.c, x0 = inicioDe(c), cw = cuarto(c).w, fr = frenteDe(c);
@@ -458,6 +485,15 @@ export class Vista3D {
     const r = A && j.objs.get(A.id);
     if (!r || !A.mov || !M || cancelado) return;
     if (M.noCabe) { j.sonar?.("nop", { volumen: 0.5 }); aviso("Ahí no cabe: regresó a su lugar", 1800); return; }
+    if (M.pared) {
+      // (Fase 118) En la de atrás, su x de siempre; en las otras, su lugar a lo largo de la pared.
+      const F = this._caras?.[M.pared], y = Math.round(PISO - M.hb * FONDO_3D);
+      if (M.pared === "atras") j._guardarObj(r, { x: Math.round(M.u), y }, "soltar");
+      else j._guardarObj(r, { y, e: { ...(r.o.e || {}), u: +(M.u / (F?.L || 1)).toFixed(3) } }, "soltar");
+      const rn = j.objs.get(A.id);
+      if (rn) this._elegir(rn, true);
+      return;
+    }
     const c = r.o.c, x0 = inicioDe(c);
     j._guardarObj(r, { x: Math.round(M.gx - x0), y: Math.round(M.y) }, "soltar");
     const rn = j.objs.get(A.id);
@@ -469,6 +505,30 @@ export class Vista3D {
     j._guardarObj(r, { e: { ...(r.o.e || {}), giro: (j._giro(r.d, r.o) + 90) % 360 } }, "whoosh");
     this._preparar([0, 90, 270, 180]);
     this.sucio = true;
+  }
+  /** (Fase 118) «A esta pared»: sólo para lo colgado que está en otra pared que la que tienes enfrente. */
+  _selAquiVer() {
+    const r = this.selId && this.j.objs.get(this.selId);
+    if (this.selAquiB) this.selAquiB.hidden = !(r && r.d.capa === "pared" && !r.d.techo && muroDeObj(r.o) !== (this._frente || "atras"));
+  }
+  _selAqui() {
+    const j = this.j, r = j.objs.get(this.selId), k = this._frente || "atras";
+    if (!r || r.d.capa !== "pared") return;
+    const e = { ...(r.o.e || {}) }, L = letraMuro(k), cw = cuarto(r.o.c).w;
+    if (L) { e.m = L; e.u = 0.5; j._guardarObj(r, { e }, "whoosh"); }
+    else { delete e.m; delete e.u; j._guardarObj(r, { x: Math.round(cw / 2), e }, "whoosh"); }
+    const rn = j.objs.get(r.o.id);
+    if (rn) this._elegir(rn, true);
+    this._selAquiVer(); this.sucio = true;
+  }
+  /** (Fase 118) Colgar algo nuevo en la pared que tienes enfrente. */
+  _colgarNuevo() {
+    import("./paneles.js").then((P) => P.colgarEnPared(this.j, this._frente || "atras", (k) => {
+      const r = this.j.colgar(k, this._frente || "atras");
+      if (!r) return;
+      if (!this.edita) this._acomodar(true, true);
+      this._elegir(r, true); this.sucio = true;
+    }));
   }
   _selVoltear() {
     const j = this.j, r = j.objs.get(this.selId);
@@ -812,6 +872,7 @@ export class Vista3D {
       { x: [-T, 0], z: [-T, 0], a: "frente", b: "izq" }, { x: [w, w + T], z: [-T, 0], a: "frente", b: "der" },
     ];
     for (const q of ESQ) { const A = porK[q.a], Bm = porK[q.b], d = Bm.h > A.h + 0.5 ? Bm : A; q.h = d.h; q.lejos = d.lejos; }
+    if (this._frenteAnt !== this._frente) { this._frenteAnt = this._frente; this._selAquiVer(); }
     const exterior = (M) => [[M.B[0] + M.o[0] * T, M.B[1] + M.o[1] * T], [M.A[0] + M.o[0] * T, M.A[1] + M.o[1] * T]];
     const tapaMuro = (M, h, u0 = 0, u1 = M.L) => {
       const ux = (M.B[0] - M.A[0]) / M.L, uz = (M.B[1] - M.A[1]) / M.L, p = (u, t) => [M.A[0] + ux * u + M.o[0] * t, M.A[1] + uz * u + M.o[1] * t];
@@ -857,25 +918,32 @@ export class Vista3D {
         ctx.drawImage(tpu.marcoCv, x, y, DW, DH);
         this._hit("puerta", p.id, x, y, DW, DH);
       }
-      // Lo colgado en la pared de atrás.
-      if (M.k === "atras") this._enMuro(ctx, c, ahora);
+      // Lo colgado en esa pared (Fase 118: en todas, no sólo en la de atrás). Su cara queda guardada para llevar con el
+      // dedo lo colgado sobre ella.
+      try { (this._caras ||= {})[M.k] = { inv: ctx.getTransform().inverse(), L: M.L, t: ahora }; } catch (er) { /* nada */ }
+      this._enMuro(ctx, c, ahora, M);
       // Y la sombrita del piso junto a la pared.
       plano(0);
       { const ux = (M.B[0] - M.A[0]) / M.L, uz = (M.B[1] - M.A[1]) / M.L, n = M.n, g = ctx.createLinearGradient(M.A[0], M.A[1], M.A[0] + n[0] * 44, M.A[1] + n[1] * 44); g.addColorStop(0, "rgba(70,30,60,.2)"); g.addColorStop(1, "rgba(70,30,60,0)"); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(M.A[0], M.A[1]); ctx.lineTo(M.B[0], M.B[1]); ctx.lineTo(M.B[0] + n[0] * 44, M.B[1] + n[1] * 44); ctx.lineTo(M.A[0] + n[0] * 44, M.A[1] + n[1] * 44); ctx.closePath(); ctx.fill(); void ux; void uz; }
     }
     for (const M of MUROS) if (M.lejos) tapaMuro(M, HW);
 
-    // ── (Fase 83) De día, el sol entra por las ventanas de la pared de atrás y cae en el piso (si la cortina está abierta) ──
-    if (!noche && porK.atras.lejos) {
+    // ── (Fase 83) De día, el sol entra por las ventanas y cae en el piso (si la cortina está abierta). (Fase 118) Por las
+    // ventanas de cualquier pared (la que queda al fondo): el rayo sale de la pared hacia adentro, ladeado igual. ──
+    if (!noche) {
       for (const r of j.objs.values()) {
-        if (r.o.c !== c || (r.d.k !== "ventana" && r.o.t !== "ventana") || r.o.e?.cerrada || r.n?.hidden) continue;
-        const ww = r.d.w * 0.72, xl = r.o.x - ww / 2, xr = r.o.x + ww / 2, largo = tarde ? 460 : 400, dx = tarde ? 150 : 90;
+        if (r.o.c !== c || (r.d.k !== "ventana" && r.o.t !== "ventana" && !r.d.codigo?.ventana) || r.o.e?.cerrada || r.o.e?.tirado || r.n?.hidden) continue;
+        const M = porK[muroDeObj(r.o)];
+        if (!M?.lejos) continue;
+        const ux = (M.B[0] - M.A[0]) / M.L, uz = (M.B[1] - M.A[1]) / M.L, n = M.n, um = this._enPared(r, M).u, ww = r.d.w * 0.72, largo = tarde ? 460 : 400, dx = tarde ? 150 : 90;
+        const pt = (u, t, s2) => [M.A[0] + ux * u + n[0] * t + ux * s2, M.A[1] + uz * u + n[1] * t + uz * s2];
+        const a0 = pt(um - ww / 2, 2, 0), a1 = pt(um + ww / 2, 2, 0), b1 = pt(um + ww / 2, largo, dx), b0 = pt(um - ww / 2, largo, dx);
         plano(0.3);
-        const g = ctx.createLinearGradient(r.o.x, DZ, r.o.x + dx, DZ - largo);
+        const g = ctx.createLinearGradient(...pt(um, 0, 0), ...pt(um, largo, dx));
         g.addColorStop(0, tarde ? "rgba(255,206,160,.5)" : "rgba(255,248,214,.55)"); g.addColorStop(0.55, tarde ? "rgba(255,206,160,.3)" : "rgba(255,248,214,.32)"); g.addColorStop(1, "rgba(255,248,214,0)");
-        ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(xl, DZ - 2); ctx.lineTo(xr, DZ - 2); ctx.lineTo(xr + dx, DZ - largo); ctx.lineTo(xl + dx, DZ - largo); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(...a0); ctx.lineTo(...a1); ctx.lineTo(...b1); ctx.lineTo(...b0); ctx.closePath(); ctx.fill();
         // (Con la cruz de la ventana: una franjita de sombra a la mitad.)
-        ctx.fillStyle = "rgba(120,70,60,.06)"; ctx.beginPath(); ctx.moveTo(r.o.x - 2, DZ - 2); ctx.lineTo(r.o.x + 2, DZ - 2); ctx.lineTo(r.o.x + 2 + dx, DZ - largo); ctx.lineTo(r.o.x - 2 + dx, DZ - largo); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "rgba(120,70,60,.06)"; ctx.beginPath(); ctx.moveTo(...pt(um - 2, 2, 0)); ctx.lineTo(...pt(um + 2, 2, 0)); ctx.lineTo(...pt(um + 2, largo, dx)); ctx.lineTo(...pt(um - 2, largo, dx)); ctx.closePath(); ctx.fill();
       }
     }
 
@@ -952,17 +1020,18 @@ export class Vista3D {
     this._limpiarCapas();
   }
 
-  /** Lo colgado en la pared de atrás (cuadros, repisas, ventanas…), del tamaño de verdad. Ya está puesta la cara. */
-  _enMuro(ctx, c, ahora) {
+  /** Lo colgado en una pared (cuadros, repisas, ventanas…), del tamaño de verdad. Ya está puesta su cara.
+   *  (Fase 118) En la de atrás va donde siempre (su x); en las otras, en su lugar a lo largo de la pared (e.u). */
+  _enMuro(ctx, c, ahora, M) {
     const j = this.j;
     for (const r of j.objs.values()) {
       const o = r.o, d = r.d, e = o.e || {};
-      if (o.c !== c || d.capa !== "pared" || e.tirado || d.techo || r.n?.hidden) continue;
+      if (o.c !== c || d.capa !== "pared" || e.tirado || d.techo || r.n?.hidden || muroDeObj(o) !== M.k) continue;
       const C = colorDe(d, e), v = vistaFrenteYa(d, e, C);
       // (Fase 90) Lo tuyo (imagen o código) ya es su foto entera: sin orilla y sin dibujar encima otra vez.
       let img = v ? (v.cv || imagen(v.url, () => (this.sucio = true))) : null, iw = v?.w, ih = v?.h, pad = d.propio ? 0 : 4;
       if (!img) { img = imagen(svgUrl(d.arte(e, C), d.w, d.h), () => (this.sucio = true)); iw = d.w; ih = d.h; pad = 0; if (!img) continue; }
-      const hb = (PISO - o.y) / FONDO_3D, vb = HW - hb, u = o.x;
+      const q = this._enPared(r, M), vb = HW - q.hb, u = q.u;
       ctx.save();
       ctx.translate(u, vb - d.h);
       if (+e.chueco) ctx.rotate(rad(+e.chueco));
@@ -975,9 +1044,25 @@ export class Vista3D {
       ctx.restore();
       // (Lo que va encima en la página: las fotos o iniciales de los dos en «Nuestras fotos».)
       if (d.dom && !d.codigo) this._fotos(ctx, r, -d.w / 2, 0);
+      // (Fase 118) Lo elegido para acomodar: su marquito que late (rojo si ahí no se puede).
+      if (this.edita && this.selId === o.id) {
+        const t = (ahora % 1100) / 1100;
+        ctx.save(); ctx.lineWidth = 4; ctx.setLineDash([12, 9]); ctx.lineDashOffset = -t * 42;
+        ctx.strokeStyle = q.noCabe ? "rgba(225,50,75,.95)" : `rgba(229,103,154,${(0.75 + 0.25 * Math.sin(t * Math.PI * 2)).toFixed(3)})`;
+        ctx.strokeRect(-d.w / 2 - 8, -8, d.w + 16, d.h + 16); ctx.restore();
+        this._caminan = true;
+      }
       ctx.restore();
     }
-    void ahora;
+  }
+  /** (Fase 118) Dónde va en su pared: u (a lo largo, desde la punta A de la pared) y hb (lo alto de su orilla de abajo).
+   *  Llevándolo con el dedo, donde va. */
+  _enPared(r, M) {
+    const mv = this.mueve;
+    if (mv?.pared && mv.id === r.o.id) return { u: mv.u, hb: mv.hb, noCabe: mv.noCabe };
+    const o = r.o, L = M?.L ?? this._caras?.[muroDeObj(o)]?.L ?? cuarto(o.c).w, d = r.d;
+    const u = muroDeObj(o) === "atras" ? o.x : lim(+(o.e?.u ?? 0.5) * L, d.w / 2 + 4, Math.max(d.w / 2 + 4, L - d.w / 2 - 4));
+    return { u, hb: (PISO - o.y) / FONDO_3D, noCabe: false };
   }
   /** Una alfombra: su dibujo acostado en el piso (lo que en la cajita se veía de lado, aquí mide lo hondo de verdad). */
   _alfombra(ctx, r, plano) {

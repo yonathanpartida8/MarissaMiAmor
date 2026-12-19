@@ -68,6 +68,10 @@ export const FACHADAS = [["ladrillo", "Ladrillo"], ["tablas", "Tablas"], ["piedr
 export const COLORES_FUERA = ["#f3e3d3", "#e9c9b0", "#d9a68a", "#c98e78", "#f6e7c8", "#dfe8dd", "#d6e4f0", "#ece3ff", "#ffe1ec", "#ffffff", "#c9c2cc", "#8f7f8e"];
 export const MUROS = [["atras", "Atrás"], ["izq", "Izquierda"], ["der", "Derecha"], ["frente", "Enfrente"]];
 const LETRA = { atras: "A", izq: "I", der: "D", frente: "F" };
+/** (Fase 118) En qué pared está colgada una cosa (su estado `m`: i, d o f; sin él, en la de atrás, como siempre). */
+const MURO_DE_LETRA = { i: "izq", d: "der", f: "frente" }, LETRA_DE_MURO = { izq: "i", der: "d", frente: "f" };
+export const muroDeObj = (o) => MURO_DE_LETRA[o?.e?.m] || "atras";
+export const letraMuro = (muro) => LETRA_DE_MURO[muro] || null;
 /** Las claves de una pared en el cuarto (color, tapiz, lambrín). */
 export const clavesMuro = (muro) => { const L = LETRA[muro] || "A"; return { pared: "p" + L, patron: "t" + L, lambrin: "l" + L }; };
 /** El estilo de verdad de una pared: { pared (color), patron, lambrin, moldura }; «fuera»: { pared, patron (acabado) }. */

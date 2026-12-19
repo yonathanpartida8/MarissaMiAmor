@@ -17,6 +17,8 @@ const ICONOS = {
   borrar: ic('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
   pared: ic('<rect x="4" y="3" width="14" height="6" rx="1.5"/><path d="M18 6h2v5h-8v3"/><rect x="10" y="14" width="4" height="7" rx="1"/>'),
   cerrar: ic('<path d="M6 6l12 12M18 6L6 18"/>'),
+  // (Fase 118) Colgar en la pared: un cuadrito colgado de su clavito.
+  colgar: ic('<path d="M12 3v2.5M8.5 8.5L12 5.5l3.5 3"/><rect x="4.5" y="8.5" width="15" height="11.5" rx="2"/><path d="M7.5 17l3.2-3.4 2.3 2.2 3.5-3.8"/>'),
   mas: ic('<path d="M12 5v14M5 12h14"/>'),
   // (Fase 72) Más opciones, el mapita de la casa y salir del juego.
   puntos: ic('<circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/>'),
