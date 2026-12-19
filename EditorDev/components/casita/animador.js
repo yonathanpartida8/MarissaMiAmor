@@ -28,6 +28,7 @@
  */
 import { modelo, pintar, carasExtra, CEL, mezclaPose } from "./monito3d.js";
 import { cicloMarcha, frenar } from "./andar.js";
+import { mismosOjos } from "./carita.js";
 import { ELEV_GIRO } from "./girar.js";
 import { esMuneco } from "./munecos.js";
 import { nivel } from "./graficos.js";
@@ -106,7 +107,7 @@ const CLIPS = {
     salida: [C(brazos([8, 30, -60], [8, 30, -60]), 120)] },
   // Ríe: las manos en la pancita y se sacude.
   rie: { entrada: [C({ ...brazos([24, 80, 32], [24, 80, 32]), tronco: 4 }, 90, "feliz")],
-    ciclo: [C({ ...brazos([28, 86, 36], [28, 86, 36]), ladeo: 3, tronco: 6 }, 90, "habla"), C({ ...brazos([28, 86, 36], [28, 86, 36]), ladeo: -3, tronco: 2, cabezaY: 0.5 }, 90, "feliz")],
+    ciclo: [C({ ...brazos([28, 86, 36], [28, 86, 36]), ladeo: 3, tronco: 6 }, 90, "sonriente"), C({ ...brazos([28, 86, 36], [28, 86, 36]), ladeo: -3, tronco: 2, cabezaY: 0.5 }, 90, "sonriente")],
     salida: [C(brazos([10, 30, 6], [10, 30, 6]), 110)] },
   // Guiña con su señal de paz junto a la carita.
   guino: { entrada: [C(brazos(null, [30, 90, 4]), 90), C({ ...brazos(null, [44, 128, -6]), cabezaX: 0.5 }, 110, "guino")],
@@ -125,7 +126,8 @@ const CLIPS = {
     salida: [C(brazos([6, 30, -60], [6, 30, -60]), 160)] },
   // Tristecito: se encorva, la cabeza baja, los brazos cuelgan; se mece despacito.
   triste: { entrada: [C({ tronco: 10, cabezaY: 0.5, rodilla: 4, rodillaD: 4, ...brazos([6, 10, 8], [6, 10, 8]) }, 260, "triste")],
-    ciclo: [C({ tronco: 12, cabezaY: 1, rodilla: 6, rodillaD: 6, ...brazos([10, 30, 14], [10, 30, 14]) }, 900, "triste"), C({ tronco: 13, cabezaY: 1.5, ladeo: -1, rodilla: 6, rodillaD: 6, ...brazos([10, 30, 14], [10, 30, 14]) }, 900, "dormido")],
+    // (Fase 116) Del tristecito al llanto (le salen lagrimitas) y vuelve, con la cabeza gacha.
+    ciclo: [C({ tronco: 12, cabezaY: 1, rodilla: 6, rodillaD: 6, ...brazos([10, 30, 14], [10, 30, 14]) }, 900, "llorando"), C({ tronco: 13, cabezaY: 1.5, ladeo: -1, rodilla: 6, rodillaD: 6, ...brazos([10, 30, 14], [10, 30, 14]) }, 900, "triste")],
     salida: [C({ tronco: 4 }, 160)] },
   // Enojadito: cruza los brazos y da pisotones.
   enojado: { entrada: [C(brazos([42, 104, 72], [42, 104, 72]), 140, "enojado")],
@@ -156,7 +158,7 @@ const CLIPS = {
   aterriza: { entrada: [C({ muslo: 30, rodilla: 56, musloD: 30, rodillaD: 56, tronco: 8, ...brazos([20, 30, -30], [20, 30, -30]) }, 140, "sorpresa"), C({ rodilla: 12, rodillaD: 12 }, 120)] },
   // Cosquillas (quien las hace): se inclina hacia su amorcito con las dos manos y mueve los dedos rapidito.
   cosquillas: { entrada: [C({ ...brazos([30, 60, 10], [30, 60, 10]), tronco: 4 }, 100, "feliz")],
-    ciclo: [C({ ...brazos([52, 40, 14], [44, 56, 10]), tronco: 8, rodilla: 6, rodillaD: 6 }, 75, "habla"), C({ ...brazos([44, 56, 10], [52, 40, 14]), tronco: 8, rodilla: 6, rodillaD: 6, cabezaY: 0.5 }, 75, "feliz")],
+    ciclo: [C({ ...brazos([52, 40, 14], [44, 56, 10]), tronco: 8, rodilla: 6, rodillaD: 6 }, 75, "sonriente"), C({ ...brazos([44, 56, 10], [52, 40, 14]), tronco: 8, rodilla: 6, rodillaD: 6, cabezaY: 0.5 }, 75, "sonriente")],
     salida: [C(brazos([14, 30, 4], [14, 30, 4]), 120)] },
   // Empujar el columpio: se echa para atrás (prepara), empuja con los brazos estirados dando un paso, y regresa.
   empuja: { entrada: [C({ ...brazos([30, 100, 6], [30, 100, 6]), tronco: -3, rodilla: 8, rodillaD: 8 }, 160), C({ ...brazos([78, 8, 6], [78, 8, 6]), tronco: 14, muslo: 26, rodilla: 18, rodillaD: 10 }, 110, "feliz"), C({ ...brazos([82, 4, 6], [82, 4, 6]), tronco: 16, muslo: 28, rodilla: 20, rodillaD: 12 }, 500, "feliz")],
@@ -164,7 +166,7 @@ const CLIPS = {
   // El besito de los dos (de frente uno al otro): se inclinan, cierran los ojitos y se quedan tantito, meciéndose.
   beso: { entrada: [C({ tronco: 4, ...brazos([14, 30, 4], [14, 30, 4]) }, 120, "feliz"), C({ tronco: 9, rodilla: 4, rodillaD: 4, ...brazos([20, 40, 10], [20, 40, 10]) }, 160, "besito")],
     ciclo: [C({ tronco: 10, rodilla: 4, rodillaD: 4, ...brazos([20, 44, 12], [20, 44, 12]) }, 500, "besito"), C({ tronco: 10, rodilla: 4, rodillaD: 4, ladeo: 1, ...brazos([20, 44, 12], [20, 44, 12]) }, 400, "besito")],
-    salida: [C({ tronco: 3, ...brazos([10, 20, 4], [10, 20, 4]) }, 140, "feliz")] },
+    salida: [C({ tronco: 3, ...brazos([10, 20, 4], [10, 20, 4]) }, 140, "avergonzado"), C({ tronco: 1 }, 700, "avergonzado")] },
 };
 /** El mismo clip del otro lado del cuerpo (para usar la mano que queda del lado de su amorcito). */
 const espejo = (clip) => {
@@ -330,9 +332,8 @@ export class Animador {
       if (!quieto && (m.quien === "yo" || this.j._visible?.(m))) for (const k of [0, 1]) if (fr.pies[k] && !G.pies[k]) { try { this.j.sonar(k ? "paso2" : "paso", { volumen: (m.quien === "yo" ? 0.9 : 0.5) * (G.e > 0.6 ? 1.1 : 1) }); } catch (e) { /* sin sonido */ } }
       G.pies = fr.pies;
       S.ultimoMarcha = fr;
-      let caraM = caraEstado(m.n.classList);
-      if (!caraM && !quieto) { if (!S.parpadeo) S.parpadeo = ahora + 1800 + Math.random() * 3500; if (ahora > S.parpadeo) { caraM = "dormido"; if (ahora > S.parpadeo + 120) S.parpadeo = ahora + 2200 + Math.random() * 4200; } }
-      this._mostrar(m, S, fr, caraM || "normal", S.dir);
+      const caraM = this._carita(S, caraEstado(m.n.classList), ahora, quieto);
+      this._mostrar(m, S, fr, caraM, S.dir);
       return;
     }
     // El tiempo: cada cuadro dura lo suyo.
@@ -364,11 +365,34 @@ export class Animador {
     const est = caraEstado(m.n.classList);
     if (est === "enamorado" && (!cara || cara === "feliz" || cara === "habla")) cara = est;
     else if (est && !cara) cara = est;
-    if (!cara && !quieto) {
-      if (!S.parpadeo) S.parpadeo = ahora + 1800 + Math.random() * 3500;
-      if (ahora > S.parpadeo) { cara = "dormido"; if (ahora > S.parpadeo + 120) S.parpadeo = ahora + 2200 + Math.random() * 4200; }
+    this._mostrar(m, S, fr, this._carita(S, cara, ahora, quieto), S.dir);
+  }
+  /**
+   * (Fase 116) La carita de ahorita, con vida: parpadea de verdad (a la mitad, cerrado, a la mitad: 45 + 75 + 45 ms, a
+   * ratos distintos y a veces dos veces seguidas) y, al cambiar de emoción, los ojos pasan por la mitad (como cuando
+   * uno parpadea al cambiar de cara) en vez de brincar de una forma a otra. Si cambia muy seguido (hablando, riendo) no.
+   */
+  _carita(S, cara, ahora, quieto) {
+    const c = cara || "normal";
+    if (quieto) { S.caraAnt = c; return c; }
+    // El cambio de emoción.
+    if (c !== S.caraAnt) {
+      const antes = S.caraAnt, duro = ahora - (S.caraDesde || 0);
+      S.caraAnt = c; S.caraDesde = ahora;
+      if (antes && duro > 250 && !mismosOjos(antes, c)) S.caraPaso = ahora + 60;
     }
-    this._mostrar(m, S, fr, cara || "normal", S.dir);
+    if (S.caraPaso && ahora < S.caraPaso) return "medio";
+    // El parpadeo (sólo con los ojos abiertos de siempre).
+    if (cara) return c;
+    if (!S.parpadeo) S.parpadeo = ahora + 1800 + Math.random() * 3500;
+    const t = ahora - S.parpadeo;
+    if (t >= 0) {
+      if (t < 45) return "medio";
+      if (t < 120) return "dormido";
+      if (t < 165) return "medio";
+      S.parpadeo = ahora + (Math.random() < 0.18 ? 140 : 2400 + Math.random() * 4200);
+    }
+    return "normal";
   }
   /** Cuánto dura un cuadro. */
   _ms(m, clip, fr) { return fr.ms; }

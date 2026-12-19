@@ -14,7 +14,7 @@
  *     monito pixel por pixel, y lo que está atrás (el respaldo) queda atrás. Nada se atraviesa ni flota: el asiento
  *     y el colchón se miden del mueble.
  */
-import { monitoSVG, ropaDe, PIELES } from "./monito.js";
+import { monitoSVG, ropaDe, PIELES, CARITAS, cssCarita, OCULTO_CARA } from "./monito.js";
 import { rasterizar, ELEV_GIRO as E } from "./girar.js";
 import { rampa } from "./cuerpo.js";
 
@@ -23,7 +23,7 @@ const CW = 25, R0 = -6, FILAS = 47, CEL = 3.52;   // (un cuadrito del monito mid
 // y el monito entero se pinta al doble de resolución (el contorno, delgadito como en la casita).
 const F = 2, CWF = CW * F, FILASF = FILAS * F;
 const MODELOS = new Map(), CUADROS = new Map();
-const OCULTO = ".ca-sombra,.ca-contacto,.ca-sienta,.ca-sienta-lado,.ca-mano-cosa,.ca-mano-larga,.ojo-f,.ojo-z,.ojo-c,.ojo-s,.ojo-g,.bo-a,.bo-o,.bo-b,.bo-t,.ca-cejas-e,.ca-cuchara";
+const OCULTO = ".ca-sombra,.ca-contacto,.ca-sienta,.ca-sienta-lado,.ca-mano-cosa,.ca-mano-larga,.ojo-f,.ojo-z,.ojo-c,.ojo-s,.ojo-g,.bo-a,.bo-o,.bo-b,.bo-t,.ca-cejas-e,.ca-cuchara," + OCULTO_CARA;
 const CARAS = { normal: "", dormido: ".ojo-n{display:none!important}.ojo-z{display:inline!important}", feliz: ".ojo-n{display:none!important}.ojo-f{display:inline!important}.bo-n{display:none!important}.bo-a{display:inline!important}",
   // (Fase 73) Comiendo: la boquita abierta (para morder y masticar).
   come: ".bo-n{display:none!important}.bo-a{display:none!important}.bo-o{display:inline!important}",
@@ -37,9 +37,11 @@ const CARAS = { normal: "", dormido: ".ojo-n{display:none!important}.ojo-z{displ
   bostezo: ".ojo-n{display:none!important}.ojo-z{display:inline!important}.bo-n{display:none!important}.bo-o{display:inline!important}",
   habla: ".bo-n{display:none!important}.bo-a{display:inline!important}",
   enamorado: ".ojo-n{display:none!important}.ojo-c{display:inline!important}.bo-n{display:none!important}.bo-a{display:inline!important}" };
+// (Fase 116) Las caritas nuevas (carita.js): cada una cambia ojos, cejas y boca (y el sonrojo o las lágrimas).
+for (const c of CARITAS) if (c !== "normal") CARAS[c] = cssCarita(c);
 /** (Fase 113) Las caritas de los gestos para un modelo ya hecho (de frente y de tres cuartos): se hacen aparte, cuando
  *  el animador de pixel las pide, para no tardar más en sentarse la primera vez. */
-const EXTRA = ["guino", "sorpresa", "triste", "enojado", "besito", "bostezo", "habla", "enamorado"];
+const EXTRA = CARITAS.filter((c) => !["normal", "dormido", "feliz", "come", "medio"].includes(c));
 export function carasExtra(M, ropa) {
   if (M._extra) return M._extra;
   M._extra = (async () => {
@@ -116,12 +118,13 @@ export function modelo(ropa) {
     const svgF = monitoSVG(ropa || {}), svgP = monitoSVG(ropa || {}, { plano: true }), R = { ...ropaDe(""), ...(ropa || {}) };
     // (Fase 67) La cabeza ya no es de cubitos: son los dibujos pixel de la cabeza (de frente, de tres cuartos y de
     // espaldas, con su carita y su peinado tal cual), y se escoge el que toca según hacia dónde ve el monito.
-    let [hF, hFz, hFf, hL, hLz, hLf, hA, cu, bi, bd, pi, pd, hFc, hLc] = await enFila([
+    let [hF, hFz, hFf, hL, hLz, hLf, hA, cu, bi, bd, pi, pd, hFc, hLc, hFm, hLm] = await enFila([
       () => celdasFinas(svgF, "frente", "normal"), () => celdasFinas(svgF, "frente", "dormido"), () => celdasFinas(svgF, "frente", "feliz"),
       () => celdasFinas(svgF, "lado", "normal"), () => celdasFinas(svgF, "lado", "dormido"), () => celdasFinas(svgF, "lado", "feliz"),
       () => celdasFinas(svgF, "atras", "normal"),
       () => celdas(svgP, "frente", "cuerpo", "normal", true, F), () => celdas(svgP, "frente", "bi", "normal", true, F), () => celdas(svgP, "frente", "bd", "normal", true, F), () => celdas(svgP, "frente", "pi", "normal", true, F), () => celdas(svgP, "frente", "pd", "normal", true, F),
       () => celdasFinas(svgF, "frente", "come"), () => celdasFinas(svgF, "lado", "come"),
+      () => celdasFinas(svgF, "frente", "medio"), () => celdasFinas(svgF, "lado", "medio"),
     ]);
     const en = (L, c, r) => (c < 0 || r < 0 || c >= CW || r >= FILAS ? null : L[r * CW + c]);
     const enF = (L, c, r) => (c < 0 || r < 0 || c >= CWF || r >= FILASF ? null : L[r * CWF + c]);
@@ -133,7 +136,7 @@ export function modelo(ropa) {
       for (let c = 16 * F; c <= 19 * F + 1; c++) { const f = enF(hF, c, r); if (f && (esPiel(f) || !enF(hA, c, r))) a34[r * CWF + c] = f; }
       for (let c = 4 * F; c <= 7 * F + 1; c++) { const a = enF(hA, c, r); if (esPiel(a)) a34[r * CWF + c] = enF(hA, c + F, r) && !esPiel(enF(hA, c + F, r)) ? enF(hA, c + F, r) : enF(hA, c + 2 * F, r) || a; }
     }
-    const cabezas = { frente: { normal: hF, dormido: hFz, feliz: hFf, come: hFc }, tres: { normal: hL, dormido: hLz, feliz: hLf, come: hLc }, espalda34: { normal: a34 }, espalda: { normal: hA } };
+    const cabezas = { frente: { normal: hF, dormido: hFz, feliz: hFf, come: hFc, medio: hFm }, tres: { normal: hL, dormido: hLz, feliz: hLf, come: hLc, medio: hLm }, espalda34: { normal: a34 }, espalda: { normal: hA } };
     const vox = [];   // { x, y, z, s (lo que mide: medio cuadrito), h (hueso), c: [frente, atrás, izq, der, arriba, abajo] }
     const zc = 5, zt = zc;
     /* (Fase 105) EL CUERPO REDONDO: cada parte en la rejilla fina (cubitos de medio cuadrito) y, en cada renglón, su corte

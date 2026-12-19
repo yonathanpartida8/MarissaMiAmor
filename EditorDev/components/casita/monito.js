@@ -18,6 +18,9 @@
  * picos y el chinito conservan su forma, y el rapado se ve rapado (no calvo).
  */
 import { cuerpoVista, cuerpoSentado, peloFino, sombraDelPelo } from "./cuerpo.js";
+import { caritaSVG, narizDeLado, CARITAS, cssCarita, OCULTO_CARA } from "./carita.js";
+/** (Fase 116) Las caritas (para el monito de bulto y las pruebas). */
+export { CARITAS, cssCarita, OCULTO_CARA };
 
 export const PIELES = ["#fff0e6", "#ffe6d2", "#ffe0c8", "#f6d3b8", "#e8b896", "#c98e68", "#9a6644", "#6e4630"];
 export const COLOR_PELO = ["#3a2a35", "#5a3b2e", "#8a5a3b", "#c2603a", "#d9a05b", "#f2d27a", "#e8e1d9", "#ff86b0", "#9b6be0", "#5b8fd9", "#2f2f3a", "#6fbfa0"];
@@ -173,6 +176,51 @@ function pecho(n, A, piel, B = null) {
 }
 /** (Fase 105) Marca una capa para que, en fino, lleve volumen (y sus retoques de forma: `pulir(capaFina)`). */
 const vol = (L, op) => { L._vol = op; return L; };
+/**
+ * (Fase 116) Las puntas del pelo en la rejilla fina (antes de sombrearlo): el fleco se abre en mechones con punta (un
+ * pico cada cuatro pixeles y una muesca entre uno y otro) y, en los peinados parados, la orilla de arriba y de los lados
+ * se eriza en mechoncitos que se ladean (no antenitas sueltas). `fleco`: [col0, col1, fila0, fila1] de lo que cae sobre
+ * la frente; `erizo`: 1 o 2 (qué tan parado).
+ */
+function puntasPelo(n, P, { fleco = null, erizo = 0, semilla = 0, lado = 0 } = {}) {
+  const hay = (c, r) => n.hay(c, r);
+  if (fleco) {
+    const [c0, c1, r0, r1] = fleco;
+    for (let c = c0; c <= c1; c++) {
+      let b = null;
+      for (let r = r1; r >= r0; r--) if (hay(c, r) && !hay(c, r + 1)) { b = r; break; }
+      if (b == null || !hay(c, b - 1)) continue;
+      const k = (c - c0 + semilla) % 4;
+      if (k === 0) n.quita(c, b);
+      else if (k === 2 && b + 1 <= r1) n.pon(c, b + 1, P);
+    }
+  }
+  if (erizo) {
+    const cs = [...n.m.values()].map((x) => x[0]), rs = [...n.m.values()].map((x) => x[1]);
+    const cmin = Math.min(...cs), cmax = Math.max(...cs), rmin = Math.min(...rs);
+    // Arriba: mechoncitos ladeados hacia afuera del centro (la coronilla está un poco a la izquierda de lado).
+    const centro = (cmin + cmax) / 2 + lado;
+    for (let c = cmin + 2; c <= cmax - 2; c++) {
+      let t = null;
+      for (let r = rmin - 1; r <= rmin + 14; r++) if (hay(c, r)) { t = r; break; }
+      if (t == null || (c + semilla) % 5 !== 0) continue;
+      const dx = c < centro ? -1 : 1;
+      n.pon(c, t - 1, P).pon(c + dx, t - 1, P);
+      if (erizo > 1) n.pon(c + dx, t - 2, P);
+      if (hay(c - dx * 2, t) && !hay(c - dx * 2, t - 1)) n.quita(c - dx * 2, t);
+    }
+    // Los lados: mechones que salen y apuntan para abajo.
+    for (let r = rmin + 6; r <= rmin + 22; r++) {
+      if ((r + semilla) % 4 !== 0) continue;
+      let a = null, b = null;
+      for (let c = cmin - 2; c <= cmax + 2; c++) if (hay(c, r)) { if (a == null) a = c; b = c; }
+      if (a == null) continue;
+      n.pon(a - 1, r, P).pon(a - 1, r + 1, P);
+      n.pon(b + 1, r, P).pon(b + 1, r + 1, P);
+    }
+  }
+  return n;
+}
 /** El contorno de un grupo de capas: cada orilla, del color de lo que bordea pero mucho más oscuro. */
 function contorno(capas, k = 0.42, sin = null) {
   const todo = new Map();
@@ -459,6 +507,8 @@ function ojosFinosL(estilo, I) {
   return n;
 }
 function caritas(r, P, I, piel) {
+  // (Fase 116) En la rejilla fina: la carita nueva (carita.js), de tres cuartos.
+  if (FINO) return caritaSVG({ Capa, osc, cla, sombraPiel }, { vista: "l", piel, P, I, ojos: r.ojos }, svgDe);
   const ceja = osc(P, 0.8);
   const g = (cls, ...capas) => `<g class="${cls}">${capas.map(S).join("")}</g>`;
   // (Fase 96) Fino: cejas delgaditas, los ojitos con pupila y brillitos y una boquita sonriente.
@@ -496,6 +546,7 @@ function ojitosF(estilo, I) {
   return n;
 }
 function caritasF(r, P, I, piel) {
+  if (FINO) return caritaSVG({ Capa, osc, cla, sombraPiel }, { vista: "f", piel, P, I, ojos: r.ojos }, svgDe);
   const ceja = osc(P, 0.8);
   const g = (cls, ...capas) => `<g class="${cls}">${capas.map(S).join("")}</g>`;
   const F = FINO;
@@ -600,35 +651,49 @@ function armarMonito(r0) {
   const cara = new Capa().filas(CARA, piel);
   // Sombrita debajo del fleco y del lado de atrás; la nariz y los cachetes.
   for (const [c, rr] of [[10, 6], [11, 6], [12, 7], [15, 7], [16, 6], [17, 6], [8, 11], [9, 12], [10, 13], [17, 10]]) cara.pon(c, rr, piel2);
-  cara.pon(17, 9, sombraPiel(piel, 0.12)).pon(12, 11, "#ffa3bd").pon(17, 11, "#ffa3bd");
+  cara.pon(17, 9, sombraPiel(piel, 0.12));
+  // (Fase 116: en fino, las chapitas y la nariz las pone carita.js, más suaves y en su lugar.)
+  if (!FINO) cara.pon(12, 11, "#ffa3bd").pon(17, 11, "#ffa3bd");
   if (r.pecas === "si") for (const [c, rr] of [[11, 11], [13, 11], [16, 11]]) cara.pon(c, rr, sombraPiel(piel, 0.42));
   const oreja = new Capa().pon(9, 8, piel).pon(9, 9, piel2).pon(9, 10, piel).pon(10, 9, sombraPiel(piel, 0.32));
   const { frente, atras } = pelo(r.pelo, P);
   const VP = { tipo: "pelo", arriba: 0.2, abajo: 0.24, piel: [piel, piel2, sombraPiel(piel, 0.1)] };
   // (Fase 106) El pelo por capas: la cabeza (esfera) en cada vista y lo que cuelga.
   const KP = { Capa, sombraPiel }, pieles = VP.piel, crespo = ["chino", "afro"].includes(r.pelo) ? 14 : 9;
-  const VPv = (cx, cuelga = false) => ({ ...VP, sombra: (n) => peloFino(KP, n, P, { pieles, cx, cuelga, mechas: crespo }) });
-  vol(frente, VPv(23.5)); vol(atras, VPv(20, true));
-  // (El pelo no tapa los ojitos ni la boca.)
-  for (const [c, rr] of [[13, 8], [14, 8], [13, 9], [14, 9], [13, 10], [14, 10], [16, 8], [16, 9], [16, 10], [15, 12], [16, 12]]) frente.quita(c, rr);
+  const VPv = (cx, cuelga = false, pulir = null) => ({ ...VP, pulir, sombra: (n) => peloFino(KP, n, P, { pieles, cx, cuelga, mechas: crespo }) });
+  // (Fase 116) Las puntas: el fleco en mechones y, si es un peinado parado, la orilla erizada.
+  const erizo = { picos: 2, corto: 1, copete: 1 }[r.pelo] || 0, conFleco = !["rapado", "afro", "chino"].includes(r.pelo);
+  const pul = (fleco, semilla, lado = 0) => (FINO ? (n) => puntasPelo(n, P, { fleco: conFleco ? fleco : null, erizo, semilla, lado }) : null);
+  vol(frente, VPv(23.5, false, pul([18, 36, 8, 17], 1, -2))); vol(atras, VPv(20, true));
+  // (El pelo no tapa los ojitos ni la boca.) (Fase 116: en fino, una ventanita en el fleco para cada ojo y su ceja.)
+  if (!FINO) for (const [c, rr] of [[13, 8], [14, 8], [13, 9], [14, 9], [13, 10], [14, 10], [16, 8], [16, 9], [16, 10], [15, 12], [16, 12]]) frente.quita(c, rr);
   const acc = r.accesorio === "bufanda" ? new Capa() : accesorio(r.accesorio, P);
   // (Fase 60) La cabeza DE FRENTE: la carita simétrica, las dos orejitas, el pelo reflejado y mechones a los lados.
   const caraF = new Capa().filas(CARA_F, piel);
   for (const [c, rr] of [[8, 11], [16, 11], [9, 12], [15, 12], [10, 13], [14, 13], [7, 10], [17, 10]]) caraF.pon(c, rr, piel2);
-  caraF.pon(12, 10, sombraPiel(piel, 0.12)).pon(9, 11, "#ffa3bd").pon(15, 11, "#ffa3bd").pon(10, 11, cla("#ffa3bd", 0.35)).pon(14, 11, cla("#ffa3bd", 0.35));
+  if (!FINO) caraF.pon(12, 10, sombraPiel(piel, 0.12)).pon(9, 11, "#ffa3bd").pon(15, 11, "#ffa3bd").pon(10, 11, cla("#ffa3bd", 0.35)).pon(14, 11, cla("#ffa3bd", 0.35));
   caraF.pon(11, 4, cla(piel, 0.22)).pon(12, 4, cla(piel, 0.22));
   if (r.pecas === "si") for (const [c, rr] of [[9, 12], [11, 11], [13, 11], [15, 12]]) caraF.pon(c, rr, sombraPiel(piel, 0.42));
   const orejaF = new Capa().caja(6, 8, 6, 10, piel).pon(6, 9, piel2).caja(18, 8, 18, 10, piel).pon(18, 9, piel2);
   const pf = pelo(r.pelo, P), PF = peloFrente(r.pelo, P, pf), frenteF = PF.frente, atrasF = PF.atras;
-  vol(frenteF, VPv(25)); vol(atrasF, VPv(25, true));
+  vol(frenteF, VPv(25, false, pul([14, 35, 8, 17], 0))); vol(atrasF, VPv(25, true));
   if (!["rapado", "afro", "chino"].includes(r.pelo)) { const L2 = new Capa().filas([[5, 6, 7], [6, 6, 7], [7, 6, 7], [8, 6, 6]], P); L2.sombrea(P); for (const [c, rr, col] of L2.m.values()) frenteF.pon(c, rr, col).pon(24 - c, rr, col); }
-  for (const c of [9, 10, 14, 15]) for (let rr = 8; rr <= 10; rr++) frenteF.quita(c, rr);
+  if (!FINO) for (const c of [9, 10, 14, 15]) for (let rr = 8; rr <= 10; rr++) frenteF.quita(c, rr);
   for (const c of [11, 12, 13]) frenteF.quita(c, 12).quita(c, 13);
   const accF = r.accesorio === "bufanda" ? new Capa() : accesorioF(r.accesorio, P);
   // (Fase 63) De espaldas: la nuca, sus orejitas, lo que cae por la espalda y lo que traiga en la cabeza (moño,
   // gorrito…). Sin carita. (Fase 96) Con la forma de su peinado (antes era una bolita igual para todos) y sin lentes.
   const PE = peloEspalda(r.pelo, P, piel), accA = r.accesorio === "lentes" ? new Capa() : accF;
-  vol(PE.nuca, VPv(25)); vol(PE.cae, VPv(25, true));
+  vol(PE.nuca, VPv(25, false, pul(null, 0))); vol(PE.cae, VPv(25, true));
+  // (Fase 116) Las ventanitas del fleco (en la rejilla fina): lo de los ojos y las cejas se ve; las puntas del fleco
+  // quedan arriba y a los lados, como mechones que se abren.
+  let frenteV = frente, frenteFV = frenteF;
+  if (FINO) {
+    const ventana = (L, vs) => { const n = new Capa(2); for (const [c, rr, col] of fino(L).m.values()) if (!vs.some(([c0, r0, c1, r1]) => c >= c0 && c <= c1 && rr >= r0 && rr <= r1)) n.pon(c, rr, col); n._vol = { sombra: true }; return n; };
+    frenteV = ventana(frente, [[25, 14, 29, 21], [26, 13, 28, 13], [32, 14, 34, 21], [33, 13, 33, 13], [30, 24, 35, 27]]);
+    frenteFV = ventana(frenteF, [[17, 14, 21, 21], [18, 13, 20, 13], [28, 14, 32, 21], [29, 13, 31, 13], [22, 24, 27, 27]]);
+  }
+  const narizL = FINO ? narizDeLado({ Capa }, piel) : new Capa();
   // (Fase 96) Fino, los lentes van delgaditos (y sin contorno, que los haría gruesos otra vez).
   const lentes = FINO && r.accesorio === "lentes", accL = lentes ? lentesFinos(false) : acc, accFL = lentes ? lentesFinos(true) : accF;
   const sombra = new Capa();
@@ -646,6 +711,6 @@ function armarMonito(r0) {
     ${extremidad("ca-bi", "bi", 41, ["ca-brazo-a", "ca-antebrazo"], "", ' style="transform-origin:31px 64px"')}
     <g class="ca-torso-f ca-torso-l ca-lado-solo">${parteSVG("l", "torso")}</g>
     ${extremidad("ca-bd", "bd", 41, ["ca-brazo-a", "ca-antebrazo"], cuchara + '<g class="ca-mano-cosa"></g>', ' style="transform-origin:69px 64px"', '<g class="ca-mano-larga"></g>')}
-    <g class="ca-cabeza"><g class="ca-lado-solo">${Bd(lentes ? [cara, frente, oreja] : [cara, frente, oreja, acc])}${svgDe(sombraDelPelo(KP, fino(cara), fino(frente), piel))}${S(oreja)}${caritas(r, P, I, piel)}${SP(frente, P, "tapa")}${S(accL)}</g><g class="ca-atras-solo">${Bd([PE.nuca, orejaF, accA])}${S(orejaF)}${SP(PE.nuca, P, r.pelo === "chino" || r.pelo === "afro" ? "tapa" : "nuca")}${PE.cae.m.size ? `<g class="ca-pelo-cae">${Bd([PE.cae], PE.nuca)}${SP(PE.cae, P, "cae")}</g>` : ""}${S(accA)}</g><g class="ca-frente-solo ca-cara-f">${Bd(lentes ? [caraF, frenteF, orejaF] : [caraF, frenteF, orejaF, accF])}${svgDe(sombraDelPelo(KP, fino(caraF), fino(frenteF), piel))}${S(orejaF)}${caritasF(r, P, I, piel)}${SP(frenteF, P, "tapa")}${S(accFL)}</g></g>
+    <g class="ca-cabeza"><g class="ca-lado-solo">${Bd(lentes ? [cara, frenteV, oreja, narizL] : [cara, frenteV, oreja, narizL, acc])}${svgDe(sombraDelPelo(KP, fino(cara), fino(frenteV), piel))}${S(narizL)}${S(oreja)}${caritas(r, P, I, piel)}${SP(frenteV, P, "tapa")}${S(accL)}</g><g class="ca-atras-solo">${Bd([PE.nuca, orejaF, accA])}${S(orejaF)}${SP(PE.nuca, P, r.pelo === "chino" || r.pelo === "afro" ? "tapa" : "nuca")}${PE.cae.m.size ? `<g class="ca-pelo-cae">${Bd([PE.cae], PE.nuca)}${SP(PE.cae, P, "cae")}</g>` : ""}${S(accA)}</g><g class="ca-frente-solo ca-cara-f">${Bd(lentes ? [caraF, frenteFV, orejaF] : [caraF, frenteFV, orejaF, accF])}${svgDe(sombraDelPelo(KP, fino(caraF), fino(frenteFV), piel))}${S(orejaF)}${caritasF(r, P, I, piel)}${SP(frenteFV, P, "tapa")}${S(accFL)}</g></g>
   </svg>`;
 }

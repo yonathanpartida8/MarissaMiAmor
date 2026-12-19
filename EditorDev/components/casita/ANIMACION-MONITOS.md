@@ -280,3 +280,57 @@ En gráficos «Máximo rendimiento» también se queda el dibujo de antes.
 - Las velocidades del juego no se cambiaron (caminar y correr van casi al mismo ritmo de pasos; correr se distingue
   por la mecánica). En el cuarto en 3D las piernas no giran hacia donde avanza (se ve desde otro lado).
 - No se probó en teléfonos de verdad.
+
+## 8. Fase 116: el rostro, el pelo y las expresiones
+
+### Análisis (cómo estaba)
+
+- La cabeza se dibuja en la rejilla fina (cuadritos de 2 en el dibujo de 100 × 170; en el juego, un pixel del monito de
+  bulto). La cara mide unos 22 × 22 pixeles.
+- Sólo la carita normal estaba en la rejilla fina. Feliz, dormido, guiño, sorpresa, triste, enojado, corazones y besito
+  eran cuadrotes del doble (de la rejilla de diseño): los ojos «^^» y la boca abierta eran bloques, los ojos de sorpresa
+  se salían de la cara, los corazones tapaban media cara y, de lado, varias quedaban fuera de lugar (la boca en la
+  orilla del cachete). Triste sólo cambiaba la boca; enojado, boca y cejas.
+- Las cejas casi no se veían (el fleco las tapaba), no había nariz ni párpados, las chapitas eran dos cuadros rosas
+  fuertes y el parpadeo era de golpe (abierto → cerrado → abierto).
+- El pelo oscuro se veía como una sola masa: sus tonos de luz casi no se separaban de la base; el peinado de picos
+  tenía tres «antenitas» arriba.
+
+### Lo que se hizo
+
+- **La carita, pixel por pixel** (`carita.js`, nuevo), de frente y de tres cuartos (el ojo de lejos angostito, como se
+  ve en perspectiva; la izquierda es la derecha reflejada, así que las dos vistas son idénticas):
+  - Ojos de 5 × 6: el párpado de arriba grueso que se alarga hacia afuera, el iris en cuatro tonos (hondo y frío arriba
+    por la sombra del párpado, cálido y claro abajo), la pupila, el brillo grande y el chiquito del mismo lado en los dos
+    ojos (la luz viene de arriba a la derecha).
+  - Cejas delgadas del color del pelo, en una ventanita del fleco (el fleco se abre en mechones sobre cada ojo).
+  - Nariz (una sombrita; de lado, su bultito en la orilla), chapitas suaves en tres tonos, el sonrojo con sus rayitas y
+    las lágrimas que bajan por el cachete.
+- **Diez expresiones de verdad**, cada una con sus propios ojos, cejas y boca: normal, feliz (el párpado de abajo
+  sube), sonriente (ojos cerrados «^^» y sonrisa grande), enamorado (brillo de corazón y sonrojo), sorprendido (ojos
+  abiertos con lo blanco, cejas arriba, boca en «o»), triste (párpados caídos hacia afuera, cejas juntas hacia arriba,
+  boca caída), enojado (párpado y cejas bajando hacia el centro, boca apretada), avergonzado (mirada baja y de lado,
+  sonrojo, boquita ondulada), dormido y llorando (ojos con lágrimas, lagrimitas por los cachetes, boca abierta). Además
+  guiño, besito, bostezo, hablar y comer, y la carita «a la mitad» para parpadear.
+- **Movimiento de la cara** (`animador.js`): parpadea a la mitad → cerrado → a la mitad (45 + 75 + 45 ms), a ratos
+  distintos y a veces dos veces seguidas; al cambiar de emoción, los ojos pasan por la mitad (60 ms) en vez de brincar
+  (no si cambia muy seguido, como al hablar o reír). Los gestos usan las caritas nuevas: reír y las cosquillas con la
+  sonriente, el tristecito llora a ratos, después de un beso se queda avergonzado.
+- **El pelo**: las puntas en la rejilla fina (el fleco en mechones con punta y muesca; los peinados parados, la orilla
+  erizada en mechoncitos ladeados, también de espaldas), más diferencia de tono entre mechón y mechón y luces más claras
+  en el pelo oscuro.
+- El dibujo de siempre (con «Máximo rendimiento») tiene las mismas piezas y sus estados prenden la carita que les toca.
+
+### Pruebas
+
+- Hojas de todas las caritas de frente y de lado, de todos los peinados (frente, lado, feliz y espaldas) y del monito de
+  bulto en las ocho direcciones con cada carita.
+- En el juego: el parpadeo y los cambios de emoción medidos cuadro por cuadro (tristecito ↔ llorando, reír, enojado,
+  sorpresa, corazón); gestos, sentarse, poses, cuatro direcciones, el 3D y vestirse sin errores.
+
+### Lo que no se pudo (honesto)
+
+- La cabeza mide lo mismo que antes (no se agrandó: cambiaría el cuerpo, los muebles y los asientos), así que los ojos
+  siguen siendo de 5 × 6 pixeles. Es pixel art de verdad a ese tamaño, no un retrato grande como la imagen de referencia.
+- De lado es tres cuartos (como todo el monito), no perfil puro; la izquierda es la derecha reflejada.
+- De espaldas no hay cara (sólo la nuca y el pelo). No se probó en teléfonos de verdad.

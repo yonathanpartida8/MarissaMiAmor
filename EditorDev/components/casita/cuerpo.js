@@ -178,7 +178,8 @@ export function rampa(col, tipo) {
     const so = (dl, t, ds) => deHsl(giro(H, frio, t), S > 0.6 ? S * (1 - ds * 2.4) : Math.min(1, S + ds), Math.max(0.05, L - dl));
     const lu = (dl, t, ds) => deHsl(giro(H, calido, t), Math.max(0, Math.min(1, S + ds)), Math.min(0.97, L + dl));
     const sh = piel ? [0.27, 0.13] : claro ? [0.34, 0.17] : oscuro ? [L * 0.42, L * 0.22] : [0.26, 0.13];
-    const lz = piel ? [0.06, 0.12] : claro ? [0.05, 0.1] : oscuro ? [0.1, 0.19] : [0.08, 0.15];
+    // (Fase 116) El pelo oscuro con luces más claras: si no, todos sus mechones se juntaban en una sola mancha oscura.
+    const lz = piel ? [0.06, 0.12] : claro ? [0.05, 0.1] : oscuro ? (tipo === "pelo" ? [0.13, 0.25] : [0.1, 0.19]) : [0.08, 0.15];
     r = [so(sh[0], 0.26, dS[0]), so(sh[1], 0.13, dS[1]), col, lu(lz[0], 0.08, -0.02), lu(lz[1], 0.15, -0.05)];
   }
   RAMPAS.set(k, r);
@@ -633,7 +634,7 @@ export function peloFino(K, L, P, { pieles = [], cx = 25, cy = 13.5, R = 13.5, c
     const m = Math.hypot(nx, ny, nz) || 1;
     let I = ((nx * LUZ[0] + ny * LUZ[1] + nz * LUZ[2]) / m + 0.6) / 1.6;
     const i = Math.floor(banda), fr = banda - i, h = azar(i);
-    I += (h - 0.5) * 0.2;   // cada mechón, su tono
+    I += (h - 0.5) * 0.26;   // cada mechón, su tono (Fase 116: más distinto del de junto)
     if (fr < 0.2 && L.hay(c, r - 1) && L.hay(c, r + 1)) I -= 0.17;   // la rayita entre mechones
     // El brillo: un anillo sobre la cabeza, cortado por mechones.
     if (!cuelga && d2 < 0.98 && dy > -0.72 && dy < -0.38 && dx > -0.55 && h > 0.3 && fr > 0.22) I += 0.24 + (dx > 0 ? 0.06 : 0);

@@ -2159,6 +2159,24 @@ El análisis y todo el detalle están en `components/casita/ANIMACION-MONITOS.md
 - **Transiciones**: arrancar, caminar ↔ correr (por el trote), frenar con inercia (y corriendo, primero se frena),
   voltear sin perder el paso; sombrita en cada pie que pisa y la del cuerpo se achica en el aire.
 
+### Fase 116: el rostro nuevo, sus expresiones, y los objetos de código que se deformaban
+
+El detalle está en `components/casita/ANIMACION-MONITOS.md` (sección 8).
+
+- **Objetos de código deformados**: al volver al cuarto, al girarlos o en el 3D, el marco del objeto se ponía visible
+  antes de que su página escondiera sus botones, y se veía su HTML (la interfaz completa, más grande que el objeto).
+  Ahora el marco sólo se ve cuando su ayudante ya lo preparó; mientras, se ve su foto.
+- **La carita, pixel por pixel** (`carita.js`): ojos con párpado, iris en cuatro tonos, pupila y dos brillos del mismo
+  lado; cejas que se ven (el fleco se abre sobre cada ojo); nariz, chapitas suaves, sonrojo y lágrimas; de frente y de
+  tres cuartos con la misma estructura (izquierda y derecha iguales).
+- **Diez expresiones**: normal, feliz, sonriente, enamorado, sorprendido, triste, enojado, avergonzado, dormido y
+  llorando, cada una con sus propios ojos, cejas y boca (antes casi todas eran cuadrotes encimados o sólo cambiaban la
+  boca). También guiño, besito, bostezo, hablar y comer.
+- **La cara se mueve**: parpadeo de verdad (a la mitad, cerrado, a la mitad) y, al cambiar de emoción, los ojos pasan
+  por la mitad; los gestos usan las caritas nuevas (reír, llorar, avergonzarse después de un beso).
+- **El pelo**: mechones con punta en el fleco, orilla erizada en los peinados parados y más diferencia de tono entre
+  mechones (el pelo oscuro ya no es una sola mancha).
+
 ## Cómo está hecho
 
 ```

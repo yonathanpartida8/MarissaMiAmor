@@ -2521,3 +2521,11 @@ html.ca-abierta .jt-capa, html.ca-abierta .jt-capa > .jt-secpanel { background: 
    contacto las pone cada pie que pisa (en su lienzo), en vez de la de siempre. ── */
 .ca-monito.px .ca-mono-svg .ca-sombra { transform: translateX(var(--sx, 0px)) scaleX(calc(var(--ss, 1) * var(--pxs, 1))); opacity: calc(var(--so, .85) * (.45 + .55 * var(--pxs, 1))); transition: opacity .6s; }
 .ca-monito.px .ca-mono-svg .ca-contacto { display: none; }
+
+/* (Fase 116) Las caritas nuevas (carita.js): de entrada sólo la normal; los estados de siempre prenden la suya. */
+.ca-mono-svg :is(.ojo-m, .ojo-a, .ojo-t, .ojo-e, .ojo-v, .ojo-l, .bo-s, .bo-e, .bo-v, .bo-z, .bo-l, .ca-cejas-f, .ca-cejas-s, .ca-cejas-t, .ca-rubor, .ca-lagrimas) { display: none; }
+.ca-monito.g-triste :is(.ojo-n, .ca-cejas) { display: none; } .ca-monito.g-triste :is(.ojo-t, .ca-cejas-t) { display: inline; }
+.ca-monito.g-enojado :is(.ojo-n, .bo-t) { display: none; } .ca-monito.g-enojado :is(.ojo-e, .bo-e) { display: inline; }
+.ca-monito:is(.enamorado, .g-corazon, .g-besito) .ca-rubor { display: inline; }
+.ca-monito:is(.sorpresa, .g-sorpresa) .ca-cejas { display: none; } .ca-monito:is(.sorpresa, .g-sorpresa) .ca-cejas-s { display: inline; }
+.ca-monito:is(.contento, .g-rie, .g-baila) .ca-cejas { display: none; } .ca-monito:is(.contento, .g-rie, .g-baila) .ca-cejas-f { display: inline; }

@@ -134,12 +134,16 @@ const LIENZO = 600;
 const sinTamano = (texto) => !/<meta[^>]+name=["'](?:tama(?:ñ|n|&ntilde;)o|size|casita-tamano)["']/i.test(String(texto || "").slice(0, 20000));
 function encajar(f, d) {
   const L = d.codigo.lienzo;
-  if (!L) return;
+  // (Fase 116) El marco se ve sólo cuando su ayudante ya lo preparó (sin su interfaz, con su dibujo): antes, al volver a
+  // prender un objeto que ya tenía su caja (al regresar al cuarto, al girarlo, en el 3D) se ponía visible de una vez y,
+  // mientras su página cargaba, se veía su HTML con botones y todo, más grande que el objeto («deformado»).
+  const ver = f._listo ? "1" : "0";
+  if (!L) { f.style.opacity = ver; return; }
   const c = (f._ruta && d.codigo.cajas?.[f._ruta]) || d.codigo.caja || { x: 0, y: 0, w: L, h: L }, k = Math.min(d.w / c.w, d.h / c.h);
   const tx = d.w / 2 - (c.x + c.w / 2) * k, ty = d.h - (c.y + c.h) * k;
   // (Fase 96) Reflejada (la vista de un lado hace del otro): x → d.w − x.
   f.style.transform = f._espejo ? `translate(${(d.w - tx).toFixed(2)}px, ${ty.toFixed(2)}px) scale(${(-k).toFixed(5)}, ${k.toFixed(5)})` : `translate(${tx.toFixed(2)}px, ${ty.toFixed(2)}px) scale(${k.toFixed(5)})`;
-  f.style.opacity = "1";
+  f.style.opacity = ver;
 }
 /** Lo que el ayudante contó al cargar: su caja (si se ajusta) y si es un objeto de juego que gira. */
 /** La caja de lo que dibuja, con un margencito arriba y a los lados (lo de 3D se dibuja apenas distinto en la foto);
@@ -222,7 +226,7 @@ function marco(d, html, clase, lienzo = d.codigo.lienzo) {
   f.setAttribute("scrolling", "no");
   f.style.cssText = lienzo
     ? `width:${lienzo}px;height:${lienzo}px;border:0;background:transparent;color-scheme:light;pointer-events:none;transform-origin:0 0;opacity:0`
-    : `width:${d.w}px;height:${d.h}px;border:0;background:transparent;color-scheme:light;pointer-events:none`;
+    : `width:${d.w}px;height:${d.h}px;border:0;background:transparent;color-scheme:light;pointer-events:none;opacity:0`;
   f.srcdoc = html;
   return f;
 }
@@ -398,7 +402,7 @@ async function encender(caja, n, id) {
   DE_MARCO.set(f.contentWindow, {
     alm: (m) => { v.alm = Array.isArray(m.rects) ? m.rects : null; if (m.fin && Array.isArray(m.lista)) alAlm(id, String(m.vista || "front"), m.lista); },
     listo: (m) => {
-      v.listo = true;
+      v.listo = true; f._listo = true;
       aprender(d, m, vi.ruta);
       encajar(f, d);
       n.classList.add("codigo-vivo");
@@ -458,7 +462,7 @@ async function encender3d(id, d, g) {
   if (d.codigo.caja) encajar(f, d);
   v.f = f;
   caja.append(f);
-  DE_MARCO.set(f.contentWindow, { listo: (m) => { v.listo = true; aprender(d, m, vi.ruta); encajar(f, d); estado3d(id); } });
+  DE_MARCO.set(f.contentWindow, { listo: (m) => { v.listo = true; f._listo = true; aprender(d, m, vi.ruta); encajar(f, d); estado3d(id); } });
 }
 function quitar3d(id) {
   const v = VIVOS3D.get(id);
@@ -675,7 +679,7 @@ export async function verCodigo(d, poner) {
     // (Fase 98) Aquí sí lo tocas tú directo (arrastrar las almohadas del sofá, por ejemplo).
     f.style.pointerEvents = "auto";
     DE_MARCO.set(f.contentWindow, { listo: (m) => {
-      aprender(d, m); if (c.lienzo) encajar(f, { ...cara, codigo: c }); mandarVer();
+      f._listo = true; aprender(d, m); encajar(f, { ...cara, codigo: c }); mandarVer();
       // (Fase 98) Sus colores (los de su paleta), para probarlos antes de ponerlo.
       if (d.colores && !tarjeta.querySelector(".ca-ver-colores")) {
         const cs = Object.assign(document.createElement("div"), { className: "ca-ver-colores" });
