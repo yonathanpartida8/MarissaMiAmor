@@ -150,7 +150,7 @@ export function pistaSentarse(M, L, cel, S1) {
     const H = cadera(t);
     return [p, [r2(H[0]), r2(H[1]), r2(H[2])], "cadera", yaw, cara(t)];
   };
-  return { dur: fin, en, sube };
+  return { dur: fin, en, sube, tContacto };
 }
 
 /**
@@ -220,7 +220,8 @@ export function pistaPararse(M, L, cel, S1, P0, H0) {
     };
     return [p, [r2(H[0]), r2(H[1]), r2(H[2])], "cadera", yaw, null];
   };
-  return { dur: fin, en };
+  // (Cuándo deja de pesar en el asiento: al bajarse de él, o al empezar a levantarse si el asiento es bajo.)
+  return { dur: fin, en, tDespega: sube ? 700 : 600 };
 }
 
 /**

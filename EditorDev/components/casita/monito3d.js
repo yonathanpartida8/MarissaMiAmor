@@ -270,6 +270,18 @@ function mitadCabeza(M) {
   for (let r = 0; r < FILASF; r++) for (let c = 0; c < CWF; c++) if (L[r * CWF + c]) { if (c < a) a = c; if (c > b) b = c; }
   return (M._mitadCab = b < 0 ? M.medio : (b - a + 1) / 2 / F);
 }
+/** (Fase 115) Hasta qué renglón de la cabeza es pelo de arriba (donde empieza la frente en medio): ahí acaba lo que se
+ *  mueve con inercia. Se calcula una vez por cabeza. */
+const FILA_FRENTE = new WeakMap();
+function filaFrente(M, cab) {
+  if (FILA_FRENTE.has(cab)) return FILA_FRENTE.get(cab);
+  const pp = M.pielRGB, esPiel = (c) => !!c && !!pp && Math.abs(c[0] - pp[0]) + Math.abs(c[1] - pp[1]) + Math.abs(c[2] - pp[2]) < 70;
+  let r0 = 0, primera = -1;
+  for (let f = 0; f < FILASF && !r0; f++) for (let c = Math.floor(CWF * 0.35); c < CWF * 0.65; c++) { const v = cab[f * CWF + c]; if (v && primera < 0) primera = f; if (esPiel(v)) { r0 = f; break; } }
+  const R = r0 > primera + 2 ? Math.round(primera + (r0 - primera) * 0.8) : Math.round(FILASF * 0.25);
+  FILA_FRENTE.set(cab, R);
+  return R;
+}
 /** (Fase 114) La sombrita que el pelo (el fleco) echa sobre la cara: el primer pixel de piel de cada columna, debajo
  *  del pelo, un tono más hondo (hacia el morado frío). Se hace una vez por cabeza. */
 const SOMBRA_PELO = new WeakMap();
@@ -295,10 +307,14 @@ export function pintar(M, pose, o) {
   if (CUADROS.has(clave)) { const r = CUADROS.get(clave); if (!r.url && !o.sinUrl) r.url = r.cv.toDataURL(); return r; }
   const cel = o.cel, co = Math.cos(rad(o.g)), si = Math.sin(rad(o.g)), cy = Math.cos(rad(o.yaw || 0)), sy = Math.sin(rad(o.yaw || 0));
   const ax = 12, ay = o.ancla3d === "centro" ? M.centro : M.cadera, az = M.zc;
-  const hy = M.cadera, hz = M.zc, ky = M.rodilla, sh = M.hombro;
+  const hy = M.cadera, hz = M.zc, ky = M.rodilla, sh = M.hombro, tob = M.pie - 1.6;
   const xr = (p, h) => {
     // Los huesos (en cuadritos del monito): rodilla, cadera, hombro; luego el cuerpo se inclina sobre la cadera.
     const pierna = h[0] === "m" || h[0] === "c", pD = pierna && h[1] === "d";
+    // (Fase 115) El TOBILLO: el pie (lo de la suela para abajo del tobillo) gira aparte de la canilla: así puede quedar
+    // plano en el piso mientras la canilla se inclina, despegar el talón al impulsarse y subir la punta al pisar.
+    // + = la punta hacia abajo.
+    if ((h === "ci" || h === "cd") && p[1] > tob) { const ta = pD ? pose.tobilloD ?? pose.tobillo : pose.tobilloI ?? pose.tobillo; if (ta) doblar(p, tob, hz, -ta); }
     if (h === "ci" || h === "cd") doblar(p, ky, hz, -(pD ? pose.rodillaD ?? pose.rodilla : pose.rodilla));
     // (Fase 80) Caminando: cada pierna va a su lado (una adelante y otra atrás) y los brazos al revés de las piernas.
     const z = pose.zancada || 0;
@@ -309,6 +325,9 @@ export function pintar(M, pose, o) {
       const a = (pD ? 1 : -1) * (pose.abre || 0) - (pD ? pose.cruza || 0 : 0);
       if (a) { const cx = pD ? 14.5 : 10.5, c = Math.cos(rad(a)), s2 = Math.sin(rad(a)), dx = p[0] - cx, dz = p[2] - hz; p[0] = cx + dx * c - dz * s2; p[2] = hz + dx * s2 + dz * c; }
       if (pD && pose.alzaD) p[1] -= pose.alzaD;
+      // (Fase 115) La PELVIS gira (vista desde arriba) con cada paso: la cadera de la pierna que va adelante se adelanta.
+      // + = el lado izquierdo del dibujo hacia adelante.
+      if (pose.pelvis) { const c = Math.cos(rad(pose.pelvis)), s2 = Math.sin(rad(pose.pelvis)), dx = p[0] - 12.5, dz = p[2] - hz; p[0] = 12.5 + dx * c - dz * s2; p[2] = hz + dx * s2 + dz * c; }
     }
     const izq = h === "bi" || h === "ai", der = h === "bd" || h === "ad";
     // (Fase 98) Primero el codo (el antebrazo se dobla hacia el frente). El derecho, mientras come (cuando lo lleva a la
@@ -338,6 +357,10 @@ export function pintar(M, pose, o) {
       p[1] -= pose.respira * 0.5 * w;
       if (h === "t") p[2] -= pose.respira * 0.4 * Math.sin(Math.PI * w);
     }
+    // (Fase 115) El torso gira al revés que la pelvis (los hombros contra las caderas) y se recorre tantito sobre la
+    // pierna que carga el peso (las piernas se quedan donde pisan).
+    if (pose.torsion && (h === "t" || izq || der)) { const c = Math.cos(rad(pose.torsion)), s2 = Math.sin(rad(pose.torsion)), dx = p[0] - 12.5, dz = p[2] - hz; p[0] = 12.5 + dx * c - dz * s2; p[2] = hz + dx * s2 + dz * c; }
+    if (pose.ladoX && (h === "t" || izq || der)) p[0] += pose.ladoX * Math.max(0, Math.min(1, (hy + 0.5 - p[1]) / 3));
     if (h === "t" || izq || der) doblar(p, hy, hz, pose.tronco);
     // (Fase 103) Ladearse (recargarse en un descansabrazos): el cuerpo, los brazos y la cabeza, sobre la cadera.
     if (pose.ladeo && (h === "t" || izq || der)) { const c = Math.cos(rad(pose.ladeo)), s2 = Math.sin(rad(pose.ladeo)), dx = p[0] - 12.5, dy = p[1] - hy; p[0] = 12.5 + dx * c - dy * s2; p[1] = hy + dx * s2 + dy * c; }
@@ -457,10 +480,22 @@ export function pintar(M, pose, o) {
   const alza = rs ? Math.max(0, mitadCabeza(M) - M.medio) * cel : 0;
   const Yn0 = Yn1 - alza, Yn = Yn0 + (pose.cabezaY || 0) * cel;
   const celdasCab = [];
+  // (Fase 115) El PELO con inercia: lo de arriba del pelo (las puntas) se queda tantito atrás del movimiento: hacia
+  // atrás al avanzar (peloX, en pixeles finos de la pantalla) y arriba o abajo al subir y bajar el cuerpo (peloY).
+  // Las puntas se mueven más que lo de junto a la frente; nunca se separa de la cabeza.
+  const pX = rs ? 0 : pose.peloX || 0, pY = rs ? 0 : pose.peloY || 0, Rp = (pX || pY) ? filaFrente(M, cab) : 0;
   for (let r = 0; r < FILASF; r++) for (let c = 0; c < CWF; c++) {
     const col = cab[r * CWF + c];
     if (!col) continue;
-    const dc = (espejo ? -1 : 1) * ((c + 0.5) / F - 12.5), dr = (r + 0.5) / F - M.cuello, X = Xn + (dc * rc - dr * rs) * cel, Y = Yn + (dc * rs + dr * rc) * cel;
+    const dc = (espejo ? -1 : 1) * ((c + 0.5) / F - 12.5), dr = (r + 0.5) / F - M.cuello;
+    let X = Xn + (dc * rc - dr * rs) * cel, Y = Yn + (dc * rs + dr * rc) * cel;
+    if (Rp && r < Rp) {
+      const w = 1 - r / Rp;
+      X += Math.round(pX * w * 1.6) * cp;
+      const dy = Math.round(pY * Math.min(1, w * 1.8));
+      if (dy < 0) celdasCab.push(X, Y, col);   // (sube: se estira, no deja hueco)
+      Y += dy * cp;
+    }
     celdasCab.push(X, Y, col);
     if (X - cel < X0) X0 = X - cel; if (X + cel > X1) X1 = X + cel; if (Y - cel < Y0) Y0 = Y - cel; if (Y + cel > Y1) Y1 = Y + cel;
   }
@@ -571,6 +606,24 @@ export function pintar(M, pose, o) {
   // (Fase 80) También el lienzo (el cuarto en 3D lo pinta directo, sin esperar a que se lea la imagen).
   const r = { url: o.sinUrl ? "" : cv.toDataURL(), cv, x: OX, y: OY, w: W * cp, h: H * cp };
   // (Fase 113) Dónde quedaron las manitas (en el mundo, como x/y): para que lo que trae en la mano vaya en su mano.
+  // (Fase 115) Dónde quedaron las suelas (para pisar el piso de verdad): lo más bajo de cada pie en el mundo (sin
+  // contar lo hondo: así el piso es el mismo de frente que de lado) y su lugar en la pantalla.
+  if (o.pies) {
+    // (Lo que pisa: el centro de lo que toca el piso de esa suela — el talón al pisar, toda la suela plana, la bola al
+    // despegar —; así la sombrita va justo abajo y el pie de apoyo se puede medir.)
+    for (const [h, k] of [["ci", "pieI"], ["cd", "pieD"]]) {
+      let mx = -1e9;
+      const ps = [];
+      for (const v of M.vox) {
+        if (v.h !== h || v.y < M.pie - 1.2) continue;
+        const sv = v.s || 1;
+        for (const dz of [0, sv]) { const q = [v.x + sv / 2, v.y + sv, v.z + dz]; xr(q, h); const w = local(q); ps.push(w); if (w[1] > mx) mx = w[1]; }
+      }
+      let cX = 0, cY = 0, n = 0;
+      for (const [x, y, z] of ps) if (y > mx - 0.35 * cel) { const P = proyectar(x, y, z); cX += P[0]; cY += P[1]; n++; }
+      r[k] = n ? [cX / n, cY / n, mx] : [0, 0, mx];
+    }
+  }
   if (o.manos) {
     const punta = (h) => { let y0 = -1e9; const ps = []; for (const v of M.vox) if (v.h === h) { if (v.y > y0 + 0.01) { y0 = v.y; ps.length = 0; } if (v.y >= y0 - 0.01) ps.push(v); } if (!ps.length) return null; const c = [0, 1, 2].map((k) => ps.reduce((a, v) => a + (k === 1 ? v.y : k === 0 ? v.x : v.z) + (v.s || 1) / 2, 0) / ps.length); xr(c, h); const [X, Y] = alMundo(c); return [X, Y]; };
     r.manoD = punta("ad"); r.manoI = punta("ai");

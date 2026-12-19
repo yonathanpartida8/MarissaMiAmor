@@ -11,9 +11,10 @@
  *   · Ocho direcciones de verdad (la luz siempre del mismo lado, nada de espejos), y al voltear pasa por las de en medio.
  *   · Cada acción tiene su ENTRADA (preparación y anticipación), su CICLO y su SALIDA (recuperación); entre una y otra,
  *     transiciones: arrancar (pasa el peso a un pie), frenar (se asienta y los brazos siguen tantito), etc.
- *   · Caminar: ciclo de ocho cuadros (contacto, recibe el peso, paso, impulso… y el otro pie), brazos al revés de las
- *     piernas con el codo suelto, la cabeza que llega un pixel después; su ritmo sale de la velocidad real a la que va,
- *     así los pies no se resbalan. Correr: inclinado, codos doblados que bombean y dos cuadros en el aire.
+ *   · Caminar y correr (Fase 115, andar.js): cada cuadro sale de dónde pisan los pies (el de apoyo fijo en el piso, del
+ *     talón a la bola del pie; el otro en arco), con la cadera a la altura que dejan las piernas, pelvis y torso que
+ *     giran al revés, peso sobre la pierna que carga, brazos y codos con su retraso, cabeza y pelo con inercia; correr
+ *     tiene otra mecánica (menos apoyo, momentos en el aire, amortigua). La fase avanza con lo que de veras avanzó.
  *   · Quieto: respira (los hombros suben y bajan), parpadea a ratos distintos, de vez en cuando pasa el peso a un pie o
  *     voltea a ver a un lado.
  *   · Los gestos (saludar, bailar, brincar, besito, beso volado, corazón, aplaudir, reír, guiñar, sorpresa, pensar,
@@ -25,7 +26,9 @@
  * con el dibujo de antes; sentado y acostado ya era el monito de bulto. En «Máximo rendimiento» se queda el dibujo de
  * antes. Los cuadros se dibujan una vez (se guardan) y los de caminar se adelantan cuando el teléfono no hace nada.
  */
-import { modelo, pintar, carasExtra, CEL } from "./monito3d.js";
+import { modelo, pintar, carasExtra, CEL, mezclaPose } from "./monito3d.js";
+import { cicloMarcha, frenar } from "./andar.js";
+import { ELEV_GIRO } from "./girar.js";
 import { esMuneco } from "./munecos.js";
 import { nivel } from "./graficos.js";
 import { sinMovimiento as reducido } from "../transiciones.js";
@@ -36,6 +39,21 @@ const CP = CEL / 2, LW = 80, LH = 110, X0 = -26.4, Y0 = 146.08 - 100 * CP, PISO 
 /** Hacia dónde ve en cada dirección (grados; 0 = de frente). De lado es de tres cuartos, como en el dibujo de siempre. */
 const YAW = { S: 0, SE: 34, E: 68, NE: 124, N: 180, NW: -124, W: -68, SW: -34 };
 const ANILLO = ["S", "SE", "E", "NE", "N", "NW", "W", "SW"];
+/* (Fase 115) De lado (E, W) va con su zancada; de frente, de espaldas y en diagonal, más larga: el dibujo aplana lo
+   hondo (0.36) más que el cuarto (1/1.6), así que con la misma zancada el pie tendría que pisar rapidísimo. */
+const ZANCADA = { lado: 1, frente: 1.2 };
+const claseDir = (d) => (d === "E" || d === "W" ? "lado" : "frente");
+/* Las piernas pisan hacia donde avanza en la pantalla (el cuerpo y la cabeza siguen viendo hacia su dirección): de lado
+   el dibujo está de tres cuartos (68°) pero camina derechito, así que las piernas giran sobre la cadera (de 12° a 36°
+   según la dirección); si no, el pie de apoyo se iba resbalando de lado. Es un giro fijo por dirección (el del centro
+   de cada una): así los cuadros se dibujan una vez y se guardan (cada cuadro de bulto cuesta). */
+const GIRO_MAX = 36, GIRO_PASO = 6;
+const giroPiernas = (vx, vy, d) => {
+  if (Math.hypot(vx, vy) < 1e-6) return 0;
+  const psi = (Math.atan2(vx, vy / ELEV_GIRO) * 180) / Math.PI, g = ((psi - YAW[d] + 540) % 360) - 180;
+  return Math.max(-GIRO_MAX, Math.min(GIRO_MAX, Math.round(g / GIRO_PASO) * GIRO_PASO));
+};
+const GIRO_CENTRO = Object.fromEntries(ANILLO.map((d, i) => [d, giroPiernas(Math.sin((i * Math.PI) / 4), Math.cos((i * Math.PI) / 4), d)]));
 const dir8 = (ang) => ANILLO[((Math.round(ang / 45) % 8) + 8) % 8];
 
 /* ── Las poses (en grados, del esqueleto de monito3d.js): muslo/musloD (adelante), rodilla/rodillaD (se dobla atrás),
@@ -50,30 +68,12 @@ const P = (o = {}) => ({ ...BASE, ...o, tronco: -(o.tronco || 0) });
 const C = (p, ms, cara = null, alza = 0) => ({ p: P(p), ms, cara, alza });
 const brazos = (I, D) => ({ ...(I ? { brazoI: I[0], codoI: I[1], juntaI: I[2] } : {}), ...(D ? { brazoD: D[0], codoD: D[1], juntaD: D[2] } : {}) });
 
-/* Caminar: la pierna A en los ocho tiempos (muslo, rodilla); la B va medio ciclo después. Los brazos, al revés. */
-const PIERNA = [[32, 4], [22, 16], [4, 8], [-16, 4], [-30, 16], [-16, 38], [6, 52], [24, 24]];
-const PASO_CAB = [0, 0, 0.5, 0, 0, 0, 0.5, 0];
-const caminar = () => PIERNA.map((_, i) => {
-  const [mI, rI] = PIERNA[i], [mD, rD] = PIERNA[(i + 4) % 8], bI = -mI * 0.8, bD = -mD * 0.8;
-  return C({ muslo: mI, rodilla: rI, musloD: mD, rodillaD: rD, ...brazos([bI, 10 + Math.max(0, bI) * 0.6, -4], [bD, 10 + Math.max(0, bD) * 0.6, -4]), tronco: 3, cabezaY: PASO_CAB[i] }, 80);
-});
-/* Correr: más zancada, rodillas altas, codos a 90°, inclinado, y en dos tiempos los dos pies en el aire. */
-const TROTE = [[40, 10], [26, 30], [0, 18], [-26, 8], [-42, 40], [-20, 80], [12, 92], [34, 46]];
-const correr = () => TROTE.map((_, i) => {
-  const [mI, rI] = TROTE[i], [mD, rD] = TROTE[(i + 4) % 8];
-  return C({ muslo: mI, rodilla: rI, musloD: mD, rodillaD: rD, ...brazos([-mI * 1.1, 88, -2], [-mD * 1.1, 88, -2]), tronco: 12, cabezaY: i % 4 === 2 ? 0.5 : 0, cabezaX: 0 }, 68, null, i % 4 === 3 ? 3 : 0);
-});
-
-/** Las animaciones: entrada (se toca una vez), ciclo (se repite mientras dure) y salida (al terminar). `paso`: su ritmo
- *  sale de la velocidad (caminar o trotar). `dirs`: false = siempre de frente a la cámara. */
+/** Las animaciones: entrada (se toca una vez), ciclo (se repite mientras dure) y salida (al terminar). (Caminar y
+ *  correr no van aquí: salen de andar.js.) */
 const CLIPS = {
   quieto: { ciclo: [C({}, 1100), C(brazos([0, 10, -6], [0, 10, -6]), 420), C({ ...brazos([0, 11, -7], [0, 11, -7]), cabezaY: -0.5 }, 900), C(brazos([0, 10, -6], [0, 10, -6]), 420)] },
   peso: { entrada: [C({ ladeo: 1, rodillaD: 4 }, 160)], ciclo: [C({ ladeo: 2, rodillaD: 9, musloD: 3, ...brazos([0, 10, -5], [2, 14, -2]) }, 2400)], salida: [C({ ladeo: 1, rodillaD: 4 }, 160)] },
   mira: { entrada: [C({ cabezaGiro: 20 }, 90)], ciclo: [C({ cabezaGiro: 42 }, 1100), C({ cabezaGiro: 42, cabezaY: -0.5 }, 500)], salida: [C({ cabezaGiro: 18 }, 90)] },
-  arranque: { entrada: [C({ muslo: 6, rodilla: 14, ladeo: -1, ...brazos([4, 12, -4], [-4, 12, -4]) }, 70)] },
-  frena: { entrada: [C({ rodilla: 8, rodillaD: 8, tronco: 2, ...brazos([10, 20, -4], [10, 20, -4]), cabezaX: 0.5 }, 90), C({ rodilla: 3, rodillaD: 3, ...brazos([4, 12, -4], [4, 12, -4]) }, 110)] },
-  camina: { ciclo: caminar(), paso: "camina" },
-  corre: { ciclo: correr(), paso: "corre" },
   // Saluda: baja tantito el brazo (preparación), lo sube y mueve la mano de lado a lado, y lo baja con calma.
   saluda: { entrada: [C({ ...brazos(null, [-8, 4, 2]), rodilla: 4, rodillaD: 4 }, 80), C(brazos(null, [10, 40, -110]), 90, "feliz")],
     ciclo: [C(brazos(null, [10, 22, -130]), 130, "feliz"), C({ ...brazos(null, [12, 64, -116]), cabezaX: 0.5 }, 130, "feliz")],
@@ -209,6 +209,7 @@ export class Animador {
       modelo(m.ropa).then((M) => {
         if (m._px !== S) return;
         S.M = M; S.pierna = (M.pie - M.cadera) * CEL;
+        S.ciclos = { lado: [0, 0.5, 1].map((e) => cicloMarcha(M, CEL, e, 16, ZANCADA.lado)), frente: [0, 0.5, 1].map((e) => cicloMarcha(M, CEL, e, 16, ZANCADA.frente)) };
         carasExtra(M, m.ropa).catch(() => {});
         this._adelantar(m);
       }, () => {});
@@ -284,8 +285,19 @@ export class Animador {
     if (base !== S.base || marca !== S.marca) {
       const antes = S.base, clipAntes = CLIPS[antes];
       S.cola = [];
-      if (LOCO.has(base) && !LOCO.has(antes)) S.cola.push(...CLIPS.arranque.entrada);
-      else if (!LOCO.has(base) && LOCO.has(antes)) S.cola.push(...CLIPS.frena.entrada);
+      if (LOCO.has(base) && !LOCO.has(antes)) {
+        // Arrancar: pasa el peso a la pierna que se queda, se inclina y despega el talón de la otra; luego el paso.
+        S.marcha = { u: 0.72, e: base === "corre" ? 0.5 : 0, pies: [true, true], giro: GIRO_CENTRO[S.dir] || 0 };
+        const f0 = this._enMarcha(S, S.marcha);
+        S.cola.push({ p: { ...mezclaPose(CLIPS.quieto.ciclo[0].p, f0.p, 0.4), tronco: (f0.p.tronco || 0) - 3, peloY: 0 }, ms: 90, cara: null, alza: 0 });
+      } else if (!LOCO.has(base) && LOCO.has(antes) && S.ultimoMarcha) {
+        // Frenar: el último paso se completa, el cuerpo sigue tantito por inercia (corriendo, primero se frena) y se asienta.
+        // (Las piernas, si iban giradas hacia donde avanzaba, regresan poco a poco con el cuerpo.) Sale del cuadro del paso
+        // más cercano de cuatro (pisando, pasando, pisando, pasando): así los cuadros de frenar se repiten y se guardan.
+        const G = S.marcha, q4 = G ? { ...G, u: Math.round(G.u * 4) / 4 } : null, ult = q4 ? this._enMarcha(S, q4, S.ultimoMarcha.dirGiro || S.dir) : S.ultimoMarcha;
+        const gi = ult.giro || 0, fs = frenar(S.M, CEL, ult, CLIPS.quieto.ciclo[0].p, (G?.e ?? 0) > 0.6);
+        S.cola.push(...fs.map((x, i) => ({ ...x, cara: null, alza: 0, giro: Math.round((gi * (1 - (i + 1) / fs.length)) / GIRO_PASO) * GIRO_PASO, dirGiro: ult.dirGiro })));
+      }
       else if (clipAntes?.salida && S.fase !== "fin" && !LOCO.has(base)) S.cola.push(...clipAntes.salida);
       // Entre caminar y correr (o al voltear) sigue en su paso.
       const sigue = LOCO.has(base) && LOCO.has(antes);
@@ -303,11 +315,30 @@ export class Animador {
         S.dir = quieto ? meta : ANILLO[(a + (d <= 4 ? 1 : 7)) % 8];
       }
     } else S.dirT = 0;
-    // El tiempo: cada cuadro dura lo suyo; al caminar o correr, lo que dé la velocidad real (los pies no se resbalan).
+    // (Fase 115) Caminando o corriendo: la fase del paso avanza con lo que de veras avanzó EN LA PANTALLA (así el pie de
+    // apoyo se queda quieto en el piso aunque vaya frenando), y entre caminar y correr pasa por el trote.
+    if (LOCO.has(S.base) && S.fase !== "cola" && S.ciclos) {
+      const G = S.marcha || (S.marcha = { u: 0.72, e: S.base === "corre" ? 1 : 0, pies: [true, true], giro: GIRO_CENTRO[S.dir] || 0 });
+      const meta = S.base === "corre" ? 1 : 0;
+      G.e += Math.sign(meta - G.e) * Math.min(Math.abs(meta - G.e), dt / 420);
+      if (!quieto) {
+        const cl = S.ciclos[claseDir(S.dir)], D = cl[0].D + (cl[2].D - cl[0].D) * G.e;
+        G.u = (G.u + this._avance(m, G, S.dir) / D) % 1;
+      }
+      const fr = this._enMarcha(S, G);
+      // Los pasos suenan cuando un pie toca el piso.
+      if (!quieto && (m.quien === "yo" || this.j._visible?.(m))) for (const k of [0, 1]) if (fr.pies[k] && !G.pies[k]) { try { this.j.sonar(k ? "paso2" : "paso", { volumen: (m.quien === "yo" ? 0.9 : 0.5) * (G.e > 0.6 ? 1.1 : 1) }); } catch (e) { /* sin sonido */ } }
+      G.pies = fr.pies;
+      S.ultimoMarcha = fr;
+      let caraM = caraEstado(m.n.classList);
+      if (!caraM && !quieto) { if (!S.parpadeo) S.parpadeo = ahora + 1800 + Math.random() * 3500; if (ahora > S.parpadeo) { caraM = "dormido"; if (ahora > S.parpadeo + 120) S.parpadeo = ahora + 2200 + Math.random() * 4200; } }
+      this._mostrar(m, S, fr, caraM || "normal", S.dir);
+      return;
+    }
+    // El tiempo: cada cuadro dura lo suyo.
     const clip = CLIPS[S.base] || CLIPS.quieto;
     const lista = () => (S.fase === "cola" ? S.cola : S.fase === "entrada" ? clip.entrada || [] : S.fase === "ciclo" ? clip.ciclo || [] : []);
     let L = lista();
-    const fiAntes = S.fase + S.fi;
     if (!quieto) {
       S.t += dt;
       for (let vueltas = 0; vueltas < 12; vueltas++) {
@@ -324,10 +355,6 @@ export class Animador {
       }
       L = lista();
     } else if (S.fase !== "ciclo" && clip.ciclo) { S.fase = "ciclo"; S.fi = 0; L = clip.ciclo; }
-    // Los pasos suenan cuando el talón toca el piso (cuadros 0 y 4 del ciclo), no con un reloj aparte.
-    if (clip.paso && S.fase === "ciclo" && S.fase + S.fi !== fiAntes && S.fi % 4 === 0 && (m.quien === "yo" || this.j._visible?.(m))) {
-      try { this.j.sonar(S.fi ? "paso2" : "paso", { volumen: m.quien === "yo" ? 0.9 : 0.5 }); } catch (e) { /* sin sonido */ }
-    }
     // Lo que se ve: el cuadro de ahora, o el último del gesto que ya terminó (se queda en su pose final).
     let fr = L[Math.min(S.fi, L.length - 1)];
     if (!fr) fr = clip.entrada ? clip.entrada[clip.entrada.length - 1] : CLIPS.quieto.ciclo[0];
@@ -343,27 +370,55 @@ export class Animador {
     }
     this._mostrar(m, S, fr, cara || "normal", S.dir);
   }
-  /** Cuánto dura un cuadro. Caminando o corriendo: la vuelta entera (dos pasos) = lo que avanza en ella ÷ la velocidad. */
-  _ms(m, clip, fr) {
-    if (!clip.paso || !m._paso || !(m._paso.ms > 0)) return fr.ms;
-    const P2 = m._paso, v = Math.hypot(P2.gx1 - P2.gx0, P2.y1 - P2.y0) / P2.ms;   // pixeles por milisegundo
-    if (!(v > 0.02)) return fr.ms;
-    const [a, b] = clip.paso === "corre" ? [40, 42] : [32, 30], zancada = m._px.pierna * (Math.sin((a * Math.PI) / 180) + Math.sin((b * Math.PI) / 180));
-    return Math.max(45, Math.min(160, (2 * zancada) / v / 8));
+  /** Cuánto dura un cuadro. */
+  _ms(m, clip, fr) { return fr.ms; }
+  /**
+   * (Fase 115) Cuánto avanzó el pie de apoyo desde el tic de antes, para que se quede FIJO en el piso. Se mide en la
+   * pantalla: dónde se ve el monito ahorita (con la curva de verdad del tramo, parejo o frenando) contra dónde se veía,
+   * pasado a pixeles de su dibujo (que va a la escala de su hondura), y se proyecta en hacia dónde pisan sus piernas
+   * en el dibujo (la hondura del dibujo se aplana con ELEV).
+   */
+  _avance(m, G, dir) {
+    const P = m._paso;
+    if (!P || !(P.ms > 0)) { G.vAnt = null; return 0; }
+    const f = Math.max(0, Math.min(1, (performance.now() - P.t0) / P.ms)), q = P.frena ? 1 - (1 - f) * (1 - f) : f;
+    const gx = P.gx0 + (P.gx1 - P.gx0) * q, y = P.y0 + (P.y1 - P.y0) * q;
+    const v = this.j._vista ? this.j._vista(gx, y, y) : { x: gx, y };
+    const esc = (P.e0 != null ? P.e0 + (P.e1 - P.e0) * q : parseFloat(m.n.style.getPropertyValue("--prof")) || 1) * (m.alto || 1);
+    const a = G.vAnt; G.vAnt = v;
+    if (!a) return 0;
+    const dx = (v.x - a.x) / esc, dy = (v.y - a.y) / esc;
+    if (Math.hypot(dx, dy) > 60) return 0;   // (brincó: cambió de cuarto o lo pusieron en otro lado)
+    // Hacia dónde pisan las piernas (por cada pixel que avanza el cuerpo en el dibujo) y cuánto giran.
+    G.giro = GIRO_CENTRO[dir] || 0;
+    const psi = ((YAW[dir] + G.giro) * Math.PI) / 180, fx = Math.sin(psi), fy = ELEV_GIRO * Math.cos(psi);
+    return Math.max(0, (dx * fx + dy * fy) / (fx * fx + fy * fy));
+  }
+  /** (Fase 115) El cuadro del ciclo que toca: caminar, trotar o correr según la energía, en la fase de ahora (el más
+   *  cercano: así lo que se adelanta o se atrasa el pie entre cuadro y cuadro queda repartido). */
+  _enMarcha(S, G, dir = S.dir) {
+    const cl = S.ciclos[claseDir(dir)], ci = cl[G.e < 0.25 ? 0 : G.e < 0.75 ? 1 : 2];
+    const fr = ci.cuadros[Math.round((((G.u % 1) + 1) % 1) * ci.N) % ci.N];
+    return G.giro ? { ...fr, giro: G.giro, dirGiro: dir } : fr;
   }
   /* ── Dibujar ── */
   _cuadro(m, S, fr, cara, dir) {
-    const k = dir + "|" + cara + "|" + JSON.stringify(fr.p);
+    // (Fase 115) El pelo se queda atrás de hacia donde avanza (en la pantalla: según hacia dónde ve).
+    let pose = fr.pelo ? { ...fr.p, peloX: Math.round(-Math.sin((YAW[dir] * Math.PI) / 180) * fr.pelo) } : fr.p;
+    // (Las piernas giradas hacia donde avanza, sólo en la dirección para la que se calculó: en el 3D se ve desde otro lado.)
+    if (fr.giro && fr.dirGiro === dir) pose = { ...pose, pelvis: (pose.pelvis || 0) + fr.giro, torsion: (pose.torsion || 0) + Math.round(fr.giro * 0.3) };
+    const k = dir + "|" + cara + "|" + (fr.suelo != null ? fr.suelo.toFixed(1) + "|" : "") + JSON.stringify(pose);
     let c = S.cache.get(k);
     if (c) return c;
     if (this._dibujados >= 1 && S.ultimo) return null;   // (uno nuevo por tic; mientras, el de antes)
     this._dibujados++;
-    const im = pintar(S.M, fr.p, { clave: "px" + S.clave, g: 0, yaw: YAW[dir], ancla: [0, 0, 0], ancla3d: "cadera", cel: CEL, cara, sinUrl: true, efimero: true, manos: true });
-    // Lo más bajo que pinta (los pies) va en el piso.
-    const d = im.cv.getContext("2d").getImageData(0, 0, im.cv.width, im.cv.height).data;
-    let fila = im.cv.height - 1;
-    for (; fila > 0; fila--) { let hay = false; for (let x = 0; x < im.cv.width; x++) if (d[(fila * im.cv.width + x) * 4 + 3] > 0) { hay = true; break; } if (hay) break; }
-    c = { cv: im.cv, x: Math.round(im.x / CP), fila, y: im.y, manoD: im.manoD };
+    const im = pintar(S.M, pose, { clave: "px" + S.clave, g: 0, yaw: YAW[dir], ancla: [0, 0, 0], ancla3d: "cadera", cel: CEL, cara, sinUrl: true, efimero: true, manos: true, pies: true });
+    // (Fase 115) El piso: donde dice el paso (corriendo, en el aire, queda abajo) o, si no, la suela más baja. Antes era
+    // el pixel más bajo del dibujo: de lado el pie de adelante y el de atrás quedan a distinta hondura, el «piso»
+    // brincaba de uno al otro y el cuerpo subía y bajaba disparejo (parecía que renqueaba).
+    const piso = fr.suelo != null ? fr.suelo : Math.max(im.pieI?.[2] ?? -1e9, im.pieD?.[2] ?? -1e9), fila = (piso - im.y) / CP;
+    const pies = [im.pieI, im.pieD].map((P2, i) => (P2 ? { x: (P2[0] - im.x) / CP, y: (P2[1] - im.y) / CP, toca: fr.pies ? fr.pies[i] : P2[2] > piso - 0.6 * CEL } : null));
+    c = { cv: im.cv, x: Math.round(im.x / CP), fila, y: im.y, manoD: im.manoD, pies };
     S.cache.set(k, c);
     if (S.cache.size > 700) S.cache.delete(S.cache.keys().next().value);
     return c;
@@ -372,12 +427,18 @@ export class Animador {
     const c = this._cuadro(m, S, fr, cara, dir) || S.ultimo;
     if (!c) return;
     S.ultimo = c;
-    const tx = 40 + c.x, ty = PISO - c.fila - 1 - (fr.alza || 0);
+    const tx = 40 + c.x, ty = PISO - Math.round(c.fila) - (fr.alza || 0);
     const clave = c.cv === S.pintado?.cv && tx === S.pintado.tx && ty === S.pintado.ty;
-    const lienzos = [...m.cuerpo.querySelectorAll(":scope > .ca-px > canvas")];
+    const lienzos = [...m.cuerpo.querySelectorAll(":scope > .ca-px > canvas")], propios = lienzos.length;
     if (m.reflejo) lienzos.push(...m.reflejo.querySelectorAll(":scope > .ca-px > canvas"));
     if (!clave || lienzos.some((l) => !l._px)) {
-      for (const l of lienzos) { const x = l.getContext("2d"); x.clearRect(0, 0, LW, LH); x.drawImage(c.cv, tx, ty); l._px = 1; }
+      lienzos.forEach((l, i) => { const x = l.getContext("2d"); x.clearRect(0, 0, LW, LH); if (i < propios) this._sombras(x, c, tx, ty); x.drawImage(c.cv, tx, ty); l._px = 1; });
+      // (Fase 115) La sombra del cuerpo se achica y se aclara cuando va en el aire (despega y aterriza). Se le pone sólo
+      // a la sombra (en todo el monito, cada cambio recalculaba los estilos de todo su dibujo) y en pasitos de 0.04.
+      const alto = fr.alto != null && S.ciclos ? Math.max(0, fr.alto - S.ciclos.lado[0].Gmed) : (fr.alza || 0) / 4;
+      const ks = (Math.round((1 - Math.min(1, alto / 1.6) * 0.22) * 25) / 25).toFixed(2);
+      const sb = m._pxsN?.isConnected ? m._pxsN : (m._pxsN = m.cuerpo.querySelector(".ca-sombra"));
+      if (sb && sb._pxs !== ks) { sb._pxs = ks; sb.style.setProperty("--pxs", ks); }
       S.pintado = { cv: c.cv, tx, ty };
       // Lo que trae en la mano, en su mano (si el dibujo de antes trae algo en .ca-mano-cosa).
       this._cosa(m, c, ty);
@@ -386,8 +447,18 @@ export class Animador {
     const D = this.j.vista3d?.doms?.get(m), l3 = D?.n?.isConnected ? D.n.querySelector(".ca-px canvas") : null;
     if (l3 && D.psi != null) {
       const d3 = dir8(D.psi);
-      const c3 = this._cuadro(m, S, fr, cara, d3) || c, t3x = 40 + c3.x, t3y = PISO - c3.fila - 1 - (fr.alza || 0);
-      if (l3._cv !== c3.cv || l3._t !== t3x + "," + t3y) { const x = l3.getContext("2d"); x.clearRect(0, 0, LW, LH); x.drawImage(c3.cv, t3x, t3y); l3._cv = c3.cv; l3._t = t3x + "," + t3y; }
+      const c3 = this._cuadro(m, S, fr, cara, d3) || c, t3x = 40 + c3.x, t3y = PISO - Math.round(c3.fila) - (fr.alza || 0);
+      if (l3._cv !== c3.cv || l3._t !== t3x + "," + t3y) { const x = l3.getContext("2d"); x.clearRect(0, 0, LW, LH); this._sombras(x, c3, t3x, t3y); x.drawImage(c3.cv, t3x, t3y); l3._cv = c3.cv; l3._t = t3x + "," + t3y; }
+    }
+  }
+  /** (Fase 115) La sombrita de cada pie que está pisando (la del que va en el aire no está): un óvalo de pixeles. */
+  _sombras(x, c, tx, ty) {
+    if (!c.pies) return;
+    x.fillStyle = "rgba(52, 30, 64, .32)";
+    for (const p of c.pies) {
+      if (!p?.toca) continue;
+      const px = Math.round(tx + p.x), py = Math.round(ty + p.y);
+      x.fillRect(px - 3, py - 1, 7, 2); x.fillRect(px - 2, py + 1, 5, 1);
     }
   }
   _cosa(m, c, ty) {
@@ -408,15 +479,16 @@ export class Animador {
   _adelantar(m) {
     const S = m._px, lista = [];
     for (const fr of CLIPS.quieto.ciclo) lista.push([fr, "S"]);
-    for (const d of ANILLO) for (const fr of CLIPS.camina.ciclo) lista.push([fr, d]);
+    // (Fase 115) Caminar y correr en las ocho direcciones, con las piernas giradas como pisan en el centro de cada una.
+    if (S.ciclos) for (const k of [0, 2]) for (const d of ANILLO) for (const fr of S.ciclos[claseDir(d)][k].cuadros) lista.push([GIRO_CENTRO[d] ? { ...fr, giro: GIRO_CENTRO[d], dirGiro: d } : fr, d]);
     for (const d of ["E", "W", "SE", "SW"]) lista.push([CLIPS.quieto.ciclo[0], d]);
     const pide = window.requestIdleCallback || ((f) => setTimeout(() => f({ timeRemaining: () => 12 }), 60));
     const uno = (deadline) => {
       this.idle = 0;
       if (m._px !== S || !this.j.vivo) return;
       while (lista.length && deadline.timeRemaining() > 8) {
-        const [fr, d] = lista.shift(), k = d + "|normal|" + JSON.stringify(fr.p);
-        if (!S.cache.has(k)) { const g = this._dibujados; this._dibujados = 0; this._cuadro(m, S, fr, "normal", d); this._dibujados = g; }
+        const [fr, d] = lista.shift(), g = this._dibujados;
+        this._dibujados = 0; this._cuadro(m, S, fr, "normal", d); this._dibujados = g;
       }
       if (lista.length) this.idle = pide(uno);
     };

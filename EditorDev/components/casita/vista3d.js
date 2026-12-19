@@ -1069,7 +1069,10 @@ export class Vista3D {
     // tapan); de frente, el monito va encima del asiento.
     const codSent = gCam != null && monos.length ? monos.filter((m) => m._3d) : [];
     const atras = codSent.length && gCam !== 0;
-    if (atras) for (const m of codSent) this._sentado(ctx, m, m._3d.v?.H ? { H: m._3d.v.H } : null, gCam, { x: -d.w / 2, y: -ay + (h - d.h) });
+    // (Fase 115) Visto del mismo lado en que se midió (de frente), con su volumen: el cojín y los brazos le tapan lo que
+    // queda adentro (la cadera hundida), como en la cajita.
+    const volDe = (m) => (m._3d.v?.zb && gCam === m._3d.g ? m._3d.v : m._3d.v?.H ? { H: m._3d.v.H } : null);
+    if (atras) for (const m of codSent) this._sentado(ctx, m, volDe(m), gCam, { x: -d.w / 2, y: -ay + (h - d.h) });
     ctx.drawImage(img, -ax, -ay, w, h);
     this._hit("obj", r, -ax, -ay, w, h, img);
     // Sus partes vivas encima (la flamita, la pantalla, las hojas…): con la vista girada, en su plano; con la de frente,
@@ -1078,7 +1081,7 @@ export class Vista3D {
     else if (v && !d.propio) this._vivoPlano(ctx, r, bx - ax, by - ay);
     // Si alguien está sentado aquí (una silla chiquita, la hamaca, o mientras se prepara la vista de este ángulo), con
     // la vista de siempre de ese mueble, igualito que en la cajita.
-    if (codSent.length) { if (!atras) for (const m of codSent) this._sentado(ctx, m, m._3d.v?.H ? { H: m._3d.v.H } : null, gCam, { x: -d.w / 2, y: -ay + (h - d.h) }); return; }
+    if (codSent.length) { if (!atras) for (const m of codSent) this._sentado(ctx, m, volDe(m), gCam, { x: -d.w / 2, y: -ay + (h - d.h) }); return; }
     for (const m of monos) {
       const S = m._3d;
       if (!S) continue;

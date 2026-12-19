@@ -2139,6 +2139,26 @@ El análisis y todo el detalle están en `components/casita/ANIMACION-MONITOS.md
   la sombra del fleco en la frente.
 - De paso: en el animador de pixel (Fase 113) el tronco se inclinaba al revés en varios gestos; ya no.
 
+### Fase 115: el sillón esmeralda y caminar y correr reconstruidos
+
+El análisis y todo el detalle están en `components/casita/ANIMACION-MONITOS.md` (sección 7).
+
+- **El sillón esmeralda**: como es un objeto de código, su foto se medía plana y el monito quedaba parado o flotando
+  encima. Ahora se mide como asiento (con la altura de cojín que dicen sus lugares) y se sienta con la animación nueva
+  (prepararse, subir, sentón, acomodarse, vida sentado y pararse), en 2D y en 3D; el cojín se apachurra justo cuando
+  toca.
+- **Por qué renqueaba**: cada cuadro se pegaba al piso por su pixel más bajo, y de lado el pie de adelante y el de atrás
+  quedan a distinta hondura: el cuerpo subía y bajaba disparejo, un paso sí y otro no. Ahora el piso es el que dice el
+  paso.
+- **Caminar y correr, desde los pies** (`andar.js`): el pie de apoyo fijo (talón, plano, empuja con la bola del pie),
+  el que va en el aire en arco, la cadera a la altura que dejan las piernas, tobillo, pelvis, torso que gira al revés,
+  brazos con retraso, la cabeza estable y el pelo que llega tarde. Correr es otra mecánica: momentos en el aire,
+  amortigua al caer, la rodilla sube, los codos bombean, más inclinado; entre los dos, un trote.
+- **Pies que no se resbalan**: el paso avanza con lo que de veras avanzó en la pantalla, las piernas pisan hacia donde
+  va y de frente la zancada es más larga. Medido en el juego: el pie plano se mueve ±2–5 px (antes 15–40 px).
+- **Transiciones**: arrancar, caminar ↔ correr (por el trote), frenar con inercia (y corriendo, primero se frena),
+  voltear sin perder el paso; sombrita en cada pie que pisa y la del cuerpo se achica en el aire.
+
 ## Cómo está hecho
 
 ```

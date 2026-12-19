@@ -2516,3 +2516,8 @@ html.ca-abierta .jt-capa, html.ca-abierta .jt-capa > .jt-secpanel { background: 
 .ca-px-cosa svg { display: block; width: 100%; height: 100%; }
 .ca-monito.px .ca-mono-svg > :not(.ca-sombra):not(.ca-contacto) { opacity: 0 !important; }
 .ca-monito.px .ca-mono-svg *, .ca-monito.px .ca-mono-flip, .ca-monito.px .ca-mono-cuerpo { animation: none !important; }
+
+/* ── (Fase 115) El monito de pixel: su sombra responde al paso (se achica y se aclara en el aire) y las sombritas de
+   contacto las pone cada pie que pisa (en su lienzo), en vez de la de siempre. ── */
+.ca-monito.px .ca-mono-svg .ca-sombra { transform: translateX(var(--sx, 0px)) scaleX(calc(var(--ss, 1) * var(--pxs, 1))); opacity: calc(var(--so, .85) * (.45 + .55 * var(--pxs, 1))); transition: opacity .6s; }
+.ca-monito.px .ca-mono-svg .ca-contacto { display: none; }

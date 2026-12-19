@@ -198,3 +198,85 @@ En gráficos «Máximo rendimiento» también se queda el dibujo de antes.
 - Lo que no se pudo: la compresión del cojín es por hundimiento y sombra (el dibujo del mueble es una imagen fija:
   no se deforma); las transiciones entre posturas ya sentado (cruzar la pierna, recargarse) siguen con su mezcla de
   antes; no se probó en teléfonos de verdad.
+
+## 7. Fase 115: el sillón esmeralda, y caminar y correr reconstruidos
+
+### El sillón esmeralda (sofá de código)
+
+- **Qué fallaba**: el sillón esmeralda es un objeto de código (HTML vivo). Su dibujo para medir es una foto
+  (`<image class="cod-foto">`) y, como trae una clase, `girar.js` la tomaba como parte «viva» y lo medía plano: sin
+  cojín ni respaldo, el monito quedaba parado/flotando encima (la captura de la Fase 115: arriba del brazo).
+- **Arreglo** (`_dMedible` en `index.js`): para medirlo se usa la foto sin esa clase, como asiento, con la altura del
+  cojín que dicen sus propios lugares (`getSeatAnchors`). Ahora se mide (61 × 31 × 19 cuadritos) y se sienta con la
+  misma animación del sillón de la sala (prepararse, subir, sentón, acomodarse, vida sentado y pararse), en 2D y en
+  el 3D. El cojín de código se apachurra justo cuando la cadera toca (`setOccupied` a tiempo con la animación) y se
+  esponja cuando despega al pararse.
+
+### Análisis de caminar y correr (cómo estaba)
+
+- Caminar y correr eran ocho poses de ángulos escritos a mano (Fase 113); cada cuadro se pegaba al piso por su pixel
+  más bajo. **Por eso renqueaba**: de lado y de tres cuartos, el pie de adelante y el de atrás quedan a distinta
+  hondura en el dibujo; el «piso» brincaba de un pie al otro y el cuerpo subía y bajaba disparejo, un paso sí y otro
+  no.
+- El pie de apoyo se resbalaba: los ángulos no salían de dónde pisa el pie, y el paso avanzaba con la distancia en el
+  mundo, pero el dibujo del monito aplana lo hondo distinto que el cuarto (0.36 contra 1/1.6) y de lado el monito
+  está volteado a 68°, no a 90°. Medido en el juego: el pie de apoyo se corría 15–40 px por paso (de frente y en
+  diagonal, lo peor).
+- No había tobillo (el pie no podía quedar plano ni despegar el talón), ni pelvis, ni torso que girara al revés, ni
+  diferencia real entre caminar y correr (correr era caminar más rápido e inclinado).
+
+### Lo que se hizo
+
+- **El esqueleto** (`pintar`): tobillo (el pie gira aparte de la canilla), pelvis (gira con el paso), torso que gira
+  al revés (hombros contra caderas), recorrido del torso sobre la pierna que carga, e inercia del pelo (de lado y al
+  subir y bajar).
+- **El ciclo, desde los pies** (`andar.js`, nuevo): cada cuadro sale de dónde están los pies.
+  - El pie de apoyo queda **fijo**: se recorre hacia atrás justo lo que avanza el cuerpo; pisa con el talón (punta
+    arriba), queda plano, despega el talón y empuja con la bola del pie. El que va en el aire viaja en arco.
+  - La cadera va a la altura que dejan las piernas (más baja con los pies abiertos, más alta al pasar), con la
+    rodilla tantito doblada al recibir el peso; muslo y rodilla salen por cinemática inversa.
+  - Brazos al revés de las piernas con retraso (el codo, más), ladeo y peso sobre la pierna que carga, la cabeza
+    sube y baja menos que el cuerpo, el pelo llega tarde.
+  - **Correr es otra mecánica**: menos tiempo en el piso, dos momentos en el aire, la cadera más baja al aterrizar
+    (amortigua) y más alta en el aire, el talón sube hacia la pompa y la rodilla jala al pie adelante, el torso más
+    inclinado, los codos a 90° que bombean. Entre los dos hay un **trote** (la mezcla) para cambiar sin brinco.
+- **Pegado al piso de verdad** (`animador.js`): el piso de cada cuadro es el que dice el paso (o la suela más baja),
+  no el pixel más bajo. Ya no renquea.
+- **Pies que no se resbalan**: la fase del paso avanza con lo que el monito de veras avanzó **en la pantalla**
+  (con la curva de verdad del tramo, también frenando, y la escala de su hondura), proyectado en hacia dónde pisan sus
+  piernas en el dibujo. Las piernas giran sobre la cadera hacia donde avanza (de 12° a 36°, fijo por dirección: así
+  los cuadros se dibujan una vez y se guardan) y de frente, de espaldas y en diagonal la zancada es 1.2 veces más larga
+  (si no, para no resbalarse tendría que pisar rapidísimo). 16 cuadros por ciclo (antes 8–12).
+- **Transiciones**: arrancar (pasa el peso, se inclina, despega el talón), caminar ↔ correr por el trote, frenar (el
+  último paso se completa, el cuerpo sigue tantito por inercia, si venía corriendo primero se frena echándose para
+  atrás y doblando las rodillas, y las piernas regresan de su giro poco a poco). Voltear pasa por las direcciones de
+  en medio sin perder el paso.
+- **Sombras**: una sombrita por cada pie que pisa (la del que va en el aire no está) justo bajo lo que toca el piso
+  (talón, suela o bola); la sombra del cuerpo se achica y se aclara cuando va en el aire.
+- **Rendimiento**: los cuadros de caminar y correr de las ocho direcciones se adelantan cuando el teléfono no hace
+  nada; los de frenar salen de uno de cuatro momentos del paso para que se repitan y se guarden; la sombra se ajusta
+  sólo en su elemento (cambiarla en todo el monito recalculaba los estilos de todo su dibujo y bajaba a la mitad los
+  cuadros por segundo con la CPU lenta).
+
+### Pruebas
+
+- **Medido en el juego** (`p115-resbala`: dónde queda en la pantalla lo que pisa, en cada cuadro): mientras el pie
+  está plano se mueve ±2–5 px (lo que da cambiar de cuadro a 16 por ciclo y el pixelado), a la derecha, izquierda, de
+  frente, de espaldas y en diagonal; antes, 15–40 px. Corriendo, ±3–10 px.
+- Hojas de cuadros con «rastro» (todos los cuadros de un ciclo encimados recorridos lo que avanza: los pies de apoyo
+  caen en el mismo lugar), video en tiempo real del juego a 25 cuadros por segundo, arrancar y frenar caminando y
+  corriendo.
+- Rendimiento con la CPU 4 veces más lenta: igual que antes caminando con los cuadros ya hechos (11 cuadros por segundo
+  en el navegador de prueba); la primera caminata tras cargar, algo más lenta mientras se adelantan los cuadros.
+- Regresiones: gestos, poses, sentarse (sala, banca, 4 direcciones, sillón de código), comer en 3D, cama, florecita,
+  reflejo, el cuarto en 3D.
+
+### Lo que no se pudo (honesto)
+
+- Entre dirección y dirección (hay ocho), si camina en un ángulo de en medio, queda un resbaloncito de lado (como en
+  todo juego de ocho direcciones); en el centro de cada dirección no.
+- La ropa no se simula como tela: las arrugas salen de lo doblado de cada articulación. El pelo es parte del dibujo
+  de la cabeza, así que su inercia es un corrimiento, no mechones sueltos.
+- Las velocidades del juego no se cambiaron (caminar y correr van casi al mismo ritmo de pasos; correr se distingue
+  por la mecánica). En el cuarto en 3D las piernas no giran hacia donde avanza (se ve desde otro lado).
+- No se probó en teléfonos de verdad.

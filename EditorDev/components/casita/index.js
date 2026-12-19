@@ -1803,8 +1803,11 @@ export class Casita {
     m.n.style.zIndex = zMono(Math.max(m.y, y));
     // (Fase 68) Lo chiquito del piso por donde pasa se patea.
     if (m === this.yo && s > 0.15 && !ya) this.fisica?.tramo(m, m.gx, m.y, gx, y, s, corre);
-    m._paso = { gx0: m.gx, y0: m.y, gx1: gx, y1: y, t0: performance.now(), ms: s * 1000, frena };
+    // ((Fase 115) Con la escala de su hondura al salir y al llegar: su dibujo se achica o crece en el camino y el paso
+    // del pie se mide en pixeles de su dibujo.)
+    m._paso = { gx0: m.gx, y0: m.y, gx1: gx, y1: y, t0: performance.now(), ms: s * 1000, frena, e0: parseFloat(m.n.style.getPropertyValue("--prof")) || 1 };
     this._ponerMono(m, gx, y);
+    m._paso.e1 = parseFloat(m.n.style.getPropertyValue("--prof")) || 1;
     m.gx = gx; m.y = y;
     m.llega = performance.now() + s * 1000;
     if (ultimo) m.llegaFin = m.llega;
@@ -1859,7 +1862,8 @@ export class Casita {
   _plazasDe(r) {
     const o = [];
     for (const m of [this.yo, this.suyo]) {
-      if (!m?.mueble || m.accion !== "sentado") continue;
+      // (Fase 115) Mientras todavía no se sienta de veras (va llegando) o ya se bajó, el cojín no lleva su peso.
+      if (!m?.mueble || m.accion !== "sentado" || m._apoyado === false) continue;
       const [id, jx] = m.mueble.split(":");
       const l = id === r.o.id ? r.d.lugares?.[+jx] : null;
       if (l) o[l.slot ?? +jx] = true;
@@ -1913,6 +1917,7 @@ export class Casita {
         if (!ya && !reducido() && sienta) { m.n.classList.remove("sentandose"); void m.n.offsetWidth; m.n.classList.add("sentandose"); setTimeout(() => m.n.classList.remove("sentandose"), 500); }
         m.y = ySit; this._ponerMono(m, gx, ySit, r.o.y);
         const zo = parseInt(r.n.style.zIndex, 10) || 0, z = (sienta || l.pose === "cocinando") && G.cara === "atras" ? zo - 1 : sienta && G.cara !== "frente" ? zo + 1 : l.z != null ? zo + l.z : Math.round(ySit);
+        m._apoyado = !(sienta && !ya && !reducido() && nivel(this.gfx) >= 1);
         this._pose(m, l.pose, `${r.o.id}:${jx}`, z);
         // (Fase 66) Sentado, acostado, en la tina o en el columpio: el monito de bulto, adentro del mueble.
         if (POSE_3D.has(l.pose)) this._sentar3d(m, r, jx, ya);
@@ -1928,7 +1933,7 @@ export class Casita {
     if (!l) return;
     try {
       const g = this._giro(r.d, r.o);
-      const [M, vg] = await Promise.all([modeloBulto(m.ropa), vistaGirada(r.d, r.o.e, colorDe(r.d, r.o.e), g)]);
+      const [M, vg] = await Promise.all([modeloBulto(m.ropa), vistaGirada(this._dMedible(r), r.o.e, colorDe(r.d, r.o.e), g)]);
       if (m._t3 !== tk || m.mueble !== clave || !this.objs.has(r.o.id) || !this.vivo) return;
       const v = vg && !vg.plano ? vg : null, cel = CEL3D * (m.alto || 1), L = lugar3d(M, r.d, l, jx, v, cel);
       // (Fase 103) Su postura (piernas cruzadas, recargado en el brazo…): se sienta normal y luego se acomoda así.
@@ -1949,7 +1954,10 @@ export class Casita {
         // (Fase 114) Camina hasta la orilla, se voltea y se sienta con su pista (sentarse.js): preparación, impulso o
         // bajada, el sentón, acomodarse y la postura final; luego, si escogió otra postura, se pasa a ella.
         if (!(await this._reproducir3d(m, [...sec.aSilla, [POSES3D.parado, sec.S1, "cadera", L.yaw, 0]], sigue))) return;
-        if (!(await this._pista3d(m, pistaSentarse(M, L, cel, sec.S1), sigue))) return;
+        const pi = pistaSentarse(M, L, cel, sec.S1);
+        // (Al caer en el cojín, el sofá de código hunde su cojín: ahí empieza a pesar.)
+        pi.marcas = [[pi.tContacto, () => { m._apoyado = true; this._avisarAsiento(r); }]];
+        if (!(await this._pista3d(m, pi, sigue))) return;
         if (Lv !== L && !(await this._reproducir3d(m, [[conPose(L.pose), L.ancla, L.ancla3d, L.yaw, 200], ...this._entre3d(m._3d, L, Lv), [conPose(Lv.pose), Lv.ancla, Lv.ancla3d, Lv.yaw, 0]], sigue))) return;
       } else {
         const cuadros = sec ? sec.llegar : [];
@@ -1959,10 +1967,22 @@ export class Casita {
         if (!(await this._reproducir3d(m, cuadros, sigue))) return;
       }
       m._3dOcupado = false; m._3dBase = [conPose(Lv.pose), Lv.ancla, Lv.ancla3d, Lv.yaw];
+      if (m._apoyado === false) { m._apoyado = true; this._avisarAsiento(r); }
       if (m.accion === "sentado" && L.geo && !reducido() && nivel(this.gfx) >= 1) this._vida3d(m, tk);
       else this._parpadeo3d(m, tk);
       this._acomodo3d(m, tk);
     } catch (e) { if (m._t3 === tk) { m.n.classList.remove("en3d"); m._3d = null; m._img3d?.remove(); } }
+  }
+  /** (Fase 115) Un asiento de código (el sofá esmeralda) también se mide: su foto como dibujo quieto (la foto lleva una
+   *  clase y se tomaba por «viva», así que su volumen salía plano: el monito no se podía apoyar y quedaba flotando
+   *  encima, en la orilla), con forma de asiento y la altura del cojín que dice el mismo sofá (getSeatAnchors). Si
+   *  todavía no hay foto, como antes. */
+  _dMedible(r) {
+    const d = r.d;
+    if (!d.codigo?.asientos || !d.lugares?.length) return d;
+    const arte = (e, C) => d.arte({ ...(e || {}), giro: 0 }, C).replace(/ class="cod-foto"/, "");
+    if (!/<image/.test(arte(r.o.e))) return d;
+    return { ...d, k: d.k + "~asiento", forma: "asiento", asiento: Math.min(...d.lugares.map((l) => d.h + (l.dy || 0) - 34)), arte };
   }
   /** (Fase 103) ¿Ese punto de la pantalla cae en el monito de bulto (en un pixel suyo, no en lo transparente)? */
   _tocaBulto(m, x, y) {
@@ -2084,12 +2104,15 @@ export class Casita {
     m._3dAnima = true;
     try { return await this._pista3dCorre(m, pista, sigue); } finally { m._3dAnima = false; }
   }
+  /** (Fase 115) El sofá de código se entera de quién pesa en él (hunde o suelta su cojín). */
+  _avisarAsiento(r) { if (r?.d?.codigo?.asientos) this.codigo?.avisar(r.o.id); }
   async _pista3dCorre(m, pista, sigue) {
-    const t0 = performance.now(), cuadro = () => new Promise((ok) => requestAnimationFrame(ok));
+    const t0 = performance.now(), cuadro = () => new Promise((ok) => requestAnimationFrame(ok)), marcas = [...(pista.marcas || [])];
     let antes = -1e9;
     for (;;) {
       if (!sigue()) return false;
       const t = performance.now() - t0;
+      for (let i = marcas.length - 1; i >= 0; i--) if (t >= marcas[i][0]) { try { marcas[i][1](); } catch (e) { /* nada */ } marcas.splice(i, 1); }
       if (t >= pista.dur) break;
       if (t - antes >= 33) {
         antes = t;
@@ -2182,7 +2205,7 @@ export class Casita {
   /** Quitar el monito de bulto (al pararse: un cuadrito agachándose y vuelve el de siempre). */
   _quitar3d(m, animar = true) {
     const S = m._3d, n = m._img3d;
-    m._3d = null; m._t3 = (m._t3 || 0) + 1; clearTimeout(m._tParp); clearTimeout(m._tVida); m._cara3d = null; m._3dOcupado = false; m._3dBase = null;
+    m._3d = null; m._t3 = (m._t3 || 0) + 1; clearTimeout(m._tParp); clearTimeout(m._tVida); m._cara3d = null; m._3dOcupado = false; m._3dBase = null; m._apoyado = undefined;
     // (Fase 77) Si en ese ratito ya se volvió a sentar (la misma imagen se reusa), no se quita: antes desaparecía
     // sentado hasta su siguiente parpadeo.
     const fin = () => { if (m._3d) return; n?.remove(); m.n.classList.remove("en3d"); };
@@ -2278,7 +2301,9 @@ export class Casita {
       // y se endereza; luego voltea y camina.
       if (previo.length && !(await this._reproducir3d(m, [[de.pose, de.ancla, de.ancla3d, de.yaw, 70], ...previo], sigue))) return;
       const U = m._3dUlt;
-      if (!(await this._pista3d(m, pistaPararse(S.M, S.L, S.cel, sec.S1, U[0], U[1]), sigue))) return;
+      const pp = pistaPararse(S.M, S.L, S.cel, sec.S1, U[0], U[1]);
+      pp.marcas = [[pp.tDespega, () => { m._apoyado = false; this._avisarAsiento(S.r); }]];
+      if (!(await this._pista3d(m, pp, sigue))) return;
       await this._reproducir3d(m, [[POSES3D.parado, sec.S1, "cadera", S.L.yaw, 60], ...sec.deSilla], sigue);
       return;
     }
