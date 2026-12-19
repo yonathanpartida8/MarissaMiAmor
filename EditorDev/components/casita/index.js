@@ -28,7 +28,7 @@ import { el, aviso } from "../ui.js";
 import * as PF from "../perfil.js";
 import { vibrar } from "../../integraciones/plataforma.js";
 import { sinMovimiento as reducido } from "../transiciones.js";
-import { H, PISO, FONDO, FRENTE, SUELO, CUARTOS, CUARTOS_NUEVOS, ANCHO, inicioDe, cuarto, enCuarto, global, casaInicial, opsCuartoNuevo, proyectar, desproyectar, escala3d, corteDe, COLOR_PUERTA, LIMITE_EDIT, frenteDe, opsMudanza, FRENTE_3D, FONDO_3D, opsTecho, TECHO_ATRAS } from "./cuartos.js";
+import { H, PISO, FONDO, FRENTE, SUELO, CUARTOS, CUARTOS_NUEVOS, ANCHO, inicioDe, cuarto, enCuarto, global, casaInicial, opsCuartoNuevo, proyectar, desproyectar, escala3d, corteDe, COLOR_PUERTA, LIMITE_EDIT, frenteDe, opsMudanza, FRENTE_3D, FONDO_3D, opsTecho, TECHO_ATRAS, paredDe } from "./cuartos.js";
 import { MAPA, FACHADA, MUDANZA, editable as editableMapa } from "./exterior.js";
 import { Patio } from "./patio.js";
 import { Suciedad } from "./suciedad.js";
@@ -603,15 +603,19 @@ export class Casita {
     const cu = cuarto(k), n = this.cuartosN?.get(k), cv = n?.querySelector(":scope > .ca-caja-cv");
     if (!cv || cu.afuera) return;
     try {
-      texPared(cfg.pared, cfg.patron); texPiso(cfg.piso); texLambrin(cfg.pared);   // (deja listos los cuadritos del tapiz, el piso y el lambrín)
+      // (Fase 117) Cada pared con su estilo: los cuadritos del tapiz y del lambrín de cada lado, y el piso.
+      const pI = paredDe(cfg, "izq"), pD = paredDe(cfg, "der"), pA = paredDe(cfg, "atras");
+      for (const q of [pI, pD]) { texPared(q.pared, q.patron); if (q.lambrin !== "ninguno") texLambrin(q.pared, q.lambrin); }
+      texPiso(cfg.piso);
       // (Fase 63) Las puertas de los lados de ESTE cuarto (si las hay), qué tan abiertas y de qué color.
       const lado = (pared) => { const q = this.puertasN?.de(k).find((x) => x.pared === pared); return q && { puerta: true, ap: Math.round((this.puertasN.ap.get(q.id) || 0) * 4) / 4, exterior: !!cuarto(q.va).afuera, color: COLOR_PUERTA[k] }; };
       const izq = lado("izq"), der = lado("der");
-      const c = { w: cu.w, pared: claveTapiz(cfg.pared, cfg.patron), piso: clavePiso(cfg.piso), lambrin: claveLambrin(cfg.pared), izq, der };
-      const clave = JSON.stringify(c);
+      const lam = (q) => (q.lambrin === "ninguno" ? "" : claveLambrin(q.pared, q.lambrin));
+      const c = { w: cu.w, pared: claveTapiz(pI.pared, pI.patron), paredI: claveTapiz(pI.pared, pI.patron), paredD: claveTapiz(pD.pared, pD.patron), piso: clavePiso(cfg.piso), lambrinI: lam(pI), lambrinD: lam(pD), moldura: pA.moldura, izq, der };
+      const clave = JSON.stringify(c), base = JSON.stringify([c.paredI, c.paredD, c.piso, c.lambrinI, c.lambrinD, c.moldura]);
       if (cv._clave === clave) return;
-      const soloP = soloPuertas && cv._base === `${cfg.pared}|${cfg.patron}|${cfg.piso}`;
-      cv._clave = clave; cv._base = `${cfg.pared}|${cfg.patron}|${cfg.piso}`;
+      const soloP = soloPuertas && cv._base === base;
+      cv._clave = clave; cv._base = base;
       pintarCaja(cv, c, soloP);
     } catch (e) { /* nada: se queda la pared de siempre */ }
   }
@@ -619,7 +623,9 @@ export class Casita {
   _texturas(k, cfg) {
     const n = this.cuartosN?.get(k);
     if (!n) return;
-    const on = this.raiz.classList.contains("pixel"), clave = on ? `${cfg.pared}|${cfg.patron}|${cfg.piso}` : "";
+    // (Fase 117) La de atrás con su estilo; la de enfrente (jugando) con el suyo.
+    const A = paredDe(cfg, "atras"), Fr = paredDe(cfg, "frente");
+    const on = this.raiz.classList.contains("pixel"), clave = on ? JSON.stringify([A, Fr, cfg.piso]) : "";
     this._caja(k, cfg);
     if (n._tex === clave) return;
     n._tex = clave;
@@ -627,13 +633,14 @@ export class Casita {
     const limpiar = (x) => Object.assign(x.style, { backgroundImage: "", backgroundSize: "", backgroundRepeat: "" });
     if (!on) { limpiar(pared); limpiar(piso); return; }
     try {
-      const tp = texPared(cfg.pared, cfg.patron);
+      const tp = texPared(A.pared, A.patron);
       Object.assign(pared.style, tp); Object.assign(piso.style, texPiso(cfg.piso));
-      // (Fase 73) La pared de enfrente (jugando) lleva el mismo tapiz que el cuarto.
-      n._muro?.style.setProperty("--tapiz", tp.backgroundImage); n._muro?.style.setProperty("--tapiz-tam", tp.backgroundSize);
-      // (Fase 74) El lambrín de la pared de atrás (con su zoclo), del mismo color que la pared.
-      const lam = n.querySelector(":scope > .ca-lambrin"), tl = texLambrin(cfg.pared);
-      if (lam) Object.assign(lam.style, { backgroundImage: tl.url, backgroundSize: `${tl.w}px ${tl.h}px` });
+      // (Fase 73) La pared de enfrente (jugando) con su tapiz (Fase 117: el suyo, si tiene).
+      const tpF = texPared(Fr.pared, Fr.patron);
+      n._muro?.style.setProperty("--tapiz", tpF.backgroundImage); n._muro?.style.setProperty("--tapiz-tam", tpF.backgroundSize); n._muro?.style.setProperty("--pared", Fr.pared);
+      // (Fase 74) El lambrín de la pared de atrás (con su zoclo), del mismo color que la pared (Fase 117: su estilo, o sin él).
+      const lam = n.querySelector(":scope > .ca-lambrin");
+      if (lam) { if (A.lambrin === "ninguno") lam.style.display = "none"; else { const tl = texLambrin(A.pared, A.lambrin); Object.assign(lam.style, { display: "", backgroundImage: tl.url, backgroundSize: `${tl.w}px ${tl.h}px` }); } }
     }
     catch (e) { limpiar(pared); limpiar(piso); }
   }
@@ -1136,7 +1143,8 @@ export class Casita {
   cfgCuarto(k) { const c = cuarto(k); return { pared: c.pared, patron: c.patron, piso: c.piso, luz: true, ...(this.casa?.cuartos?.[k] || {}) }; }
   ponerCuarto(k, v) {
     const antes = this.cfgCuarto(k);
-    this.pila.push([{ o: "cuarto", k, v: Object.fromEntries(Object.keys(v).map((x) => [x, antes[x]])) }]);
+    // ((Fase 117) Lo que no tenía (el estilo de una pared, por ejemplo) se deshace con "": vuelve a usar el de todo el cuarto.)
+    this.pila.push([{ o: "cuarto", k, v: Object.fromEntries(Object.keys(v).map((x) => [x, antes[x] ?? ""])) }]);
     this.sync.op({ o: "cuarto", k, v });
     this._pintarCasa(this.sync.casa());
   }
@@ -1146,10 +1154,10 @@ export class Casita {
     if (!casa) return;
     this.casa = casa;
     for (const c of CUARTOS) {
-      const n = this.cuartosN.get(c.k), cfg = this.cfgCuarto(c.k);
-      n.style.setProperty("--pared", cfg.pared);
-      n._muro?.style.setProperty("--pared", cfg.pared);
-      n.dataset.patron = cfg.patron; n.dataset.piso = cfg.piso;
+      const n = this.cuartosN.get(c.k), cfg = this.cfgCuarto(c.k), A = paredDe(cfg, "atras");
+      n.style.setProperty("--pared", A.pared);
+      n._muro?.style.setProperty("--pared", paredDe(cfg, "frente").pared);
+      n.dataset.patron = A.patron; n.dataset.piso = cfg.piso;
       this._texturas(c.k, cfg);
       // (Fase 62: afuera manda el sol: apagar el interruptor de afuera sólo apaga los faroles, nunca oscurece de día.)
       const oscuro = !c.afuera && cfg.luz === false;

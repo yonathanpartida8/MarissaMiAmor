@@ -8,7 +8,7 @@ import { ICO } from "./iconos.js";
 import { ESTILOS, esMuneco, conColores, munecoSVG } from "./munecos.js";
 import { monitoSVG, PIELES, COLOR_PELO, COLOR_OJOS, COLOR_ROPA, PEINADOS, ARRIBAS, ABAJOS, ACCESORIOS, CALZADOS, OJOS, PECAS } from "./monito.js";
 import { CATALOGO, CATEGORIAS, deCategoria, colorDe, recetasDe, arteReceta } from "./catalogo/index.js";
-import { CUARTOS, PAREDES, PATRONES, PISOS, cuarto } from "./cuartos.js";
+import { CUARTOS, PAREDES, PATRONES, PISOS, LAMBRINES, MOLDURAS, FACHADAS, COLORES_FUERA, MUROS, clavesMuro, paredDe, cuarto } from "./cuartos.js";
 import { SONIDOS } from "./sonidos.js";
 import { segundosDe } from "./cocina.js";
 import { PERFILES } from "./graficos.js";
@@ -156,15 +156,41 @@ export function vaciar(j) {
   ]), "vaciar");
 }
 
-/** La pared y el piso del cuarto en el que estás. */
-export function estiloCuarto(j) {
-  const c = cuarto(j.cuartoActual), cfg = j.cfgCuarto(c.k);
+/** La pared y el piso del cuarto en el que estás. (Fase 117) Cada pared con su estilo: todas juntas, una por una
+ *  (atrás, izquierda, derecha, enfrente) o por fuera. Desde el cuarto en 3D ya viene elegida la que tienes enfrente. */
+export function estiloCuarto(j, muroInicial = null) {
+  const c = cuarto(j.cuartoActual);
   const poner = (v) => { j.ponerCuarto(c.k, v); j.sonar("pop", { volumen: 0.6 }); };
-  hoja(j, `Pared y piso: ${c.n}`, el("div.ca-deco", {}, [
-    c.afuera ? null : sec("Color de la pared", colores(PAREDES, cfg.pared, (p) => poner({ pared: p }))),
-    c.afuera ? null : sec("Tapiz", chips(PATRONES, cfg.patron, (k) => poner({ patron: k }))),
-    sec(c.afuera ? "Suelo" : "Piso", chips(PISOS, cfg.piso, (k) => poner({ piso: k }))),
-  ].filter(Boolean)), "estilo");
+  const cfg = () => j.cfgCuarto(c.k);
+  if (c.afuera) return hoja(j, `Suelo: ${c.n}`, el("div.ca-deco", {}, [sec("Suelo", chips(PISOS, cfg().piso, (k) => poner({ piso: k })))]), "estilo");
+  let sel = muroInicial || j.vista3d?.muroDeFrente?.() || "todas";
+  const cuerpo = el("div");
+  const OPC = [["todas", "Todas"], ...MUROS, ["fuera", "Por fuera"]];
+  const pintar = () => {
+    const f = cfg();
+    cuerpo.replaceChildren();
+    if (sel === "fuera") {
+      const e = paredDe(f, "fuera");
+      cuerpo.append(sec("Color de afuera", colores(COLORES_FUERA, e.pared, (p) => poner({ xc: p }))), sec("Acabado de afuera", chips(FACHADAS, e.patron, (k) => poner({ xt: k }))));
+      return;
+    }
+    // «Todas»: lo de todo el cuarto (y las paredes que tenían lo suyo vuelven a ser iguales).
+    const todas = sel === "todas", K = todas ? null : clavesMuro(sel), e = todas ? paredDe({ ...f, pA: "", tA: "", lA: "" }, "atras") : paredDe(f, sel);
+    const limpia = (tipo) => Object.fromEntries(MUROS.map(([m]) => [clavesMuro(m)[tipo], ""]));
+    cuerpo.append(
+      sec(todas ? "Color de las paredes" : "Color de esta pared", colores(PAREDES, e.pared, (p) => poner(todas ? { pared: p, ...limpia("pared") } : { [K.pared]: p }))),
+      sec("Tapiz", chips(PATRONES, e.patron, (k) => poner(todas ? { patron: k, ...limpia("patron") } : { [K.patron]: k }))),
+      sec("Lambrín", chips(LAMBRINES, e.lambrin, (k) => poner(todas ? { lam: k, ...limpia("lambrin") } : { [K.lambrin]: k }))),
+      sec("Moldura del techo", chips(MOLDURAS, e.moldura, (k) => poner({ mo: k }))),
+    );
+    if (todas) cuerpo.append(sec("Piso", chips(PISOS, f.piso, (k) => poner({ piso: k }))));
+  };
+  const cual = el("div.ca-ops.ca-muros", { role: "radiogroup", "aria-label": "Qué pared" }, OPC.map(([k, t]) => {
+    const b = el("button.ca-chip" + (sel === k ? ".on" : ""), { type: "button", text: t, role: "radio", "aria-checked": String(sel === k), onClick: () => { sel = k; for (const x of cual.children) { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-checked", String(on)); } pintar(); } });
+    return b;
+  }));
+  pintar();
+  hoja(j, `Paredes y piso: ${c.n}`, el("div.ca-deco", {}, [sec("Qué pared", cual), cuerpo]), "estilo");
 }
 
 /** (Fase 69) EL CAJÓN DE «ACOMODAR», NUEVO: una tiendita de cositas en pixel.

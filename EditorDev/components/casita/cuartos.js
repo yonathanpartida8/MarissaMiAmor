@@ -55,7 +55,30 @@ export const frenteDe = (k) => (cuarto(k).mapa ? MAPA_FRENTE : FRENTE);
 export const altoDe = (k) => (cuarto(k).mapa ? MAPA_ALTO : H);
 
 export const PAREDES = ["#ffe1ec", "#ffd6e0", "#fde8d0", "#f9e4d6", "#fff4c8", "#e6f6ea", "#dff3fb", "#e3ecff", "#ece3ff", "#f3e7da", "#ffffff", "#ffc9de", "#d8f0e6", "#f6dbe9"];
-export const PATRONES = [["liso", "Liso"], ["rayas", "Rayitas"], ["puntos", "Puntitos"], ["corazones", "Corazones"], ["ladrillo", "Ladrillo"], ["azulejo", "Azulejo"], ["cuadros", "Cuadritos"], ["estrellas", "Estrellitas"]];
+export const PATRONES = [["liso", "Liso"], ["rayas", "Rayitas"], ["puntos", "Puntitos"], ["corazones", "Corazones"], ["ladrillo", "Ladrillo"], ["azulejo", "Azulejo"], ["cuadros", "Cuadritos"], ["estrellas", "Estrellitas"],
+  // (Fase 117) Tapices nuevos.
+  ["flores", "Flores"], ["rombos", "Rombos"], ["panal", "Panal"], ["nubes", "Nubes"], ["cuadricula", "Cuadrícula"], ["madera", "Madera"], ["piedra", "Piedrita"], ["ondas", "Ondas"]];
+/* (Fase 117) CADA PARED CON SU ESTILO. Las paredes de un cuarto: la de atrás, la de la izquierda, la de la derecha y la
+   de enfrente (la que se ve al girar el cuarto en 3D), más «por fuera» (la cara de afuera de la casita). Cada una puede
+   tener su color, su tapiz y su lambrín (claves cortas en el cuarto: el servidor guarda valores sencillos y nombres
+   cortitos); si no los tiene, usa los de todo el cuarto (`pared`, `patron`), así que las casas de antes se ven igual. */
+export const LAMBRINES = [["tablero", "Tableros"], ["tablitas", "Tablitas"], ["azulejo", "Azulejo"], ["ninguno", "Sin lambrín"]];
+export const MOLDURAS = [["fina", "Fina"], ["ancha", "Ancha"], ["no", "Sin moldura"]];
+export const FACHADAS = [["ladrillo", "Ladrillo"], ["tablas", "Tablas"], ["piedra", "Piedra"], ["estuco", "Estuco"], ["liso", "Liso"]];
+export const COLORES_FUERA = ["#f3e3d3", "#e9c9b0", "#d9a68a", "#c98e78", "#f6e7c8", "#dfe8dd", "#d6e4f0", "#ece3ff", "#ffe1ec", "#ffffff", "#c9c2cc", "#8f7f8e"];
+export const MUROS = [["atras", "Atrás"], ["izq", "Izquierda"], ["der", "Derecha"], ["frente", "Enfrente"]];
+const LETRA = { atras: "A", izq: "I", der: "D", frente: "F" };
+/** Las claves de una pared en el cuarto (color, tapiz, lambrín). */
+export const clavesMuro = (muro) => { const L = LETRA[muro] || "A"; return { pared: "p" + L, patron: "t" + L, lambrin: "l" + L }; };
+/** El estilo de verdad de una pared: { pared (color), patron, lambrin, moldura }; «fuera»: { pared, patron (acabado) }. */
+export function paredDe(cfg, muro = "atras") {
+  if (muro === "fuera") return { pared: /^#[0-9a-f]{6}$/i.test(cfg.xc || "") ? cfg.xc : "#f3e3d3", patron: FACHADAS.some(([k]) => k === cfg.xt) ? cfg.xt : "ladrillo" };
+  const k = clavesMuro(muro), ok = (v, L) => L.some(([x]) => x === v);
+  const pared = /^#[0-9a-f]{6}$/i.test(cfg[k.pared] || "") ? cfg[k.pared] : cfg.pared;
+  const patron = ok(cfg[k.patron], PATRONES) ? cfg[k.patron] : cfg.patron;
+  const lambrin = ok(cfg[k.lambrin], LAMBRINES) ? cfg[k.lambrin] : ok(cfg.lam, LAMBRINES) ? cfg.lam : "tablero";
+  return { pared, patron, lambrin, moldura: ok(cfg.mo, MOLDURAS) ? cfg.mo : "fina" };
+}
 export const PISOS = [["madera", "Madera"], ["clara", "Madera clara"], ["mosaico", "Mosaico"], ["alfombra", "Alfombrita"], ["barro", "Barro"], ["pasto", "Pasto"], ["duela", "Duela de terraza"]];
 
 /** Lo que hay la primera vez en cada cuarto: [tipo, x, y?, volteado?, estado?] (Fase 99: las sillas del comedor ya

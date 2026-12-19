@@ -30,12 +30,12 @@
  */
 import { el, aviso } from "../ui.js";
 import { sinMovimiento as reducido } from "../transiciones.js";
-import { H, PISO, FONDO, FONDO_3D, FRENTE_3D, cuarto, inicioDe, enCuarto, frenteDe } from "./cuartos.js";
+import { H, PISO, FONDO, FONDO_3D, FRENTE_3D, cuarto, inicioDe, enCuarto, frenteDe, paredDe } from "./cuartos.js";
 import { vistaGirada, vistaFrenteYa, hondura, ELEV_GIRO as E } from "./girar.js";
 import { modelo, pintar, POSES, CEL } from "./monito3d.js";
 import { modeloBulto } from "./munecos.js";
 import { colorDe } from "./catalogo/index.js";
-import { texParedR, texPisoR, texLambrin, texPuerta, texTierra3d, texPasto3d, TIERRA3D_PX } from "./texturas.js";
+import { texParedR, texPisoR, texLambrin, texPuerta, texTierra3d, texPasto3d, TIERRA3D_PX, texFachadaR } from "./texturas.js";
 import { Espacio3d } from "./espacio3d.js";
 import { hondoPuerta } from "./puertas.js";
 import { ICO } from "./iconos.js";
@@ -96,6 +96,8 @@ export class Vista3D {
     this.sucio = true; this._vol = []; this._faltan = 0;
     this._ciclo = this._ciclo.bind(this);
   }
+  /** (Fase 117) La pared de este cuarto que tienes enfrente en el 3D (atras, izq, der o frente); fuera del 3D, null. */
+  muroDeFrente() { return this.abierta && !this.cerrando ? this._frente || "atras" : null; }
   /** Sólo adentro (afuera no hay paredes que girar) y no mientras acomodas. */
   puede() { const j = this.j; return !!(j.vivo && j.vistaCuarto && !cuarto(j.vistaCuarto).afuera && !j.editando); }
 
@@ -215,6 +217,8 @@ export class Vista3D {
         el("div.ca-3d-medio", {}, [
           el("button.ca-3d-b.centro", { type: "button", "aria-label": "Ver a mi monito", title: "Ver a mi monito", onClick: () => this.centrar() }, [el("i", { html: ICO.enfocar || ICO.corazon })]),
           this.acomB = el("button.ca-3d-b.acomodar", { type: "button", "aria-label": "Acomodar en 3D", title: "Acomodar: mover, girar y quitar cosas", "aria-pressed": "false", onClick: () => this._acomodar(!this.edita) }, [el("i", { html: ICO.acomodar })]),
+          // (Fase 117) El estilo de la pared que tienes enfrente (y de las demás).
+          el("button.ca-3d-b.paredes", { type: "button", "aria-label": "Paredes y piso", title: "Paredes y piso: el estilo de la pared que tienes enfrente", onClick: () => import("./paneles.js").then((P) => P.estiloCuarto(this.j, this.muroDeFrente())) }, [el("i", { html: ICO.pared || ICO.acomodar })]),
         ]),
         b("der", "Girar hacia la derecha", () => this.girarPaso(1)),
       ]),
@@ -790,6 +794,8 @@ export class Vista3D {
     const porK = {};
     for (const M of MUROS) {
       M.nz = M.n[0] * si + M.n[1] * co; M.lejos = M.nz < -1e-6;
+      // (Fase 117) La pared que tienes enfrente (la que más te ve): para el panel de paredes y para colgar cosas.
+      if (M === MUROS[0] || M.nz < this._frenteNz) { this._frenteNz = M.nz; this._frente = M.k; }
       M.h = M.lejos ? HW : CORTE + (HW - CORTE) * (1 - escalon(lim(M.nz / 0.32, 0, 1)));
       M.L = Math.hypot(M.B[0] - M.A[0], M.B[1] - M.A[1]); M.puertas = []; porK[M.k] = M;
     }
@@ -812,18 +818,32 @@ export class Vista3D {
       poli([p(u0, 0), p(u1, 0), p(u1, T), p(u0, T)], h, COL.tapa);
       plano(h); ctx.beginPath(); ctx.moveTo(...p(u0, 0)); ctx.lineTo(...p(u1, 0)); ctx.strokeStyle = COL.filo; ctx.lineWidth = 2.2; ctx.stroke();
     };
-    const tp2 = texParedR(pared, patron), tl = texLambrin(pared), tpu = texPuerta(colorP);
+    const tpu = texPuerta(colorP);
+    // (Fase 117) Cada pared con su estilo (color, tapiz, lambrín y moldura) y, por fuera, su acabado.
+    for (const M of MUROS) { M.est = paredDe(cfg.pared ? cfg : { ...cfg, pared, patron }, M.k); M.tp = texParedR(M.est.pared, M.est.patron); M.tl = M.est.lambrin === "ninguno" ? null : texLambrin(M.est.pared, M.est.lambrin); }
+    const fuera = paredDe(cfg, "fuera"), tfu = texFachadaR(fuera.pared, fuera.patron);
     const pilares = (lejos) => { for (const q of ESQ) if (q.lejos === lejos) caja(q.x[0], q.x[1], q.z[0], q.z[1], 0, q.h, COL.muro, COL.muroO, COL.tapa); };
     // Las de atrás (de su lado de adentro, con su tapiz).
     pilares(true);
     for (const M of MUROS) {
       if (!M.lejos) continue;
-      const L = cara(M.A, M.B, HW);
-      ctx.fillStyle = this._pat("p" + pared + patron, tp2.cv, 4); ctx.fillRect(0, 0, L, HW - LAMB);
-      ctx.fillStyle = this._pat("l" + pared, tl.cv, LAMB / tl.th, 0, HW - LAMB); ctx.fillRect(0, HW - LAMB, L, LAMB);
-      // (Fase 83) La moldura de arriba (cornisa): su filo claro, su cuerpo y su sombrita sobre el tapiz.
-      ctx.fillStyle = "#fffaf6"; ctx.fillRect(0, 0, L, 9); ctx.fillStyle = "#f1e1e6"; ctx.fillRect(0, 9, L, 5);
-      ctx.fillStyle = "rgba(110,50,90,.16)"; ctx.fillRect(0, 14, L, 3);
+      const L = cara(M.A, M.B, HW), E2 = M.est;
+      if (M.tl) {
+        ctx.fillStyle = this._pat("p" + E2.pared + E2.patron, M.tp.cv, 4); ctx.fillRect(0, 0, L, HW - LAMB);
+        ctx.fillStyle = this._pat("l" + E2.pared + E2.lambrin, M.tl.cv, LAMB / M.tl.th, 0, HW - LAMB); ctx.fillRect(0, HW - LAMB, L, LAMB);
+      } else {
+        // (Sin lambrín: el tapiz hasta abajo y su zoclo.)
+        ctx.fillStyle = this._pat("p" + E2.pared + E2.patron, M.tp.cv, 4); ctx.fillRect(0, 0, L, HW);
+        ctx.fillStyle = "#fffaf6"; ctx.fillRect(0, HW - 22, L, 4); ctx.fillStyle = "#f3e4ea"; ctx.fillRect(0, HW - 18, L, 14); ctx.fillStyle = "#cfb2c0"; ctx.fillRect(0, HW - 4, L, 4);
+      }
+      // (Fase 83) La moldura de arriba (cornisa): su filo claro, su cuerpo y su sombrita sobre el tapiz (Fase 117: fina,
+      // ancha o sin moldura).
+      if (E2.moldura !== "no") {
+        const g = E2.moldura === "ancha" ? 1.6 : 1;
+        ctx.fillStyle = "#fffaf6"; ctx.fillRect(0, 0, L, 9 * g); ctx.fillStyle = "#f1e1e6"; ctx.fillRect(0, 9 * g, L, 5 * g);
+        if (g > 1) { ctx.fillStyle = "#fffaf6"; ctx.fillRect(0, 14 * g - 3, L, 2); }
+        ctx.fillStyle = "rgba(110,50,90,.16)"; ctx.fillRect(0, 14 * g, L, 3);
+      } else { ctx.fillStyle = "rgba(110,50,90,.14)"; ctx.fillRect(0, 0, L, 3); }
       // Su luz: la que mira a la izquierda, más clarita; arriba un poquito más clara; y las esquinas en su sombrita.
       const lz = luzDe(M.n[0], M.n[1]);
       ctx.fillStyle = lz < 0 ? `rgba(255,252,246,${(-lz * 0.1).toFixed(3)})` : `rgba(70,30,60,${(lz * 0.12).toFixed(3)})`; ctx.fillRect(0, 0, L, HW);
@@ -900,9 +920,12 @@ export class Vista3D {
       if (u < L) tramos.push([u, L]);
       const lz = luzDe(M.o[0], M.o[1]), col = lz < 0 ? COL.muro : COL.muroO;
       cara(Ao, Bo, h);
-      ctx.fillStyle = col;
+      // (Fase 117) Por fuera, su acabado (ladrillo, tablas, piedra, estuco o liso) del color que escogiste, con su luz.
+      ctx.fillStyle = this._pat("x" + fuera.pared + fuera.patron, tfu.cv, 4, 0, h % (tfu.th * 4));
       for (const [u0, u1] of tramos) ctx.fillRect(u0, 0, u1 - u0, h);
       if (h > DH) for (const [g0, g1] of huecos) ctx.fillRect(g0, 0, g1 - g0, h - DH);
+      ctx.fillStyle = lz < 0 ? "rgba(255,250,246,.08)" : "rgba(70,30,60,.12)"; void col;
+      for (const [u0, u1] of tramos) ctx.fillRect(u0, 0, u1 - u0, h);
       { const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, "rgba(255,255,255,.18)"); g.addColorStop(1, "rgba(80,30,60,.1)"); ctx.fillStyle = g; for (const [u0, u1] of tramos) ctx.fillRect(u0, 0, u1 - u0, h); }
       // Los lados del hueco, el umbral y la tapa.
       for (const [g0, g1] of huecos) {

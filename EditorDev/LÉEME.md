@@ -2177,6 +2177,23 @@ El detalle está en `components/casita/ANIMACION-MONITOS.md` (sección 8).
 - **El pelo**: mechones con punta en el fleco, orilla erizada en los peinados parados y más diferencia de tono entre
   mechones (el pelo oscuro ya no es una sola mancha).
 
+### Fase 117: cada pared con su estilo (la casita más decorable, parte 1)
+
+El plan completo (cuatro fases) está en la sesión: estilo por pared, colgar en cualquier pared girando el cuarto en 3D,
+decorar por fuera, y más cosas para colgar, techo y detalles. Esta es la primera parte.
+
+- **Cada pared con lo suyo**: atrás, izquierda, derecha y enfrente pueden tener su propio color, tapiz y lambrín; por
+  fuera, su color y su acabado (ladrillo, tablas, piedra, estuco o liso). Si una pared no tiene lo suyo, usa lo del
+  cuarto: las casas de antes se ven igual.
+- **Tapices nuevos**: flores, rombos, panal, nubes, cuadrícula, madera, piedrita y ondas (pixel art con relieve, como
+  los de antes). **Lambrín**: tableros, tablitas, azulejo o sin lambrín. **Moldura del techo**: fina, ancha o sin
+  moldura.
+- **Dónde se ve**: en la casita de siempre (la pared de atrás, las de los lados en perspectiva y la de enfrente al
+  jugar) y en el cuarto en 3D (cada pared al girarlo; por fuera, la cara de afuera de las paredes de tu lado).
+- **El panel «Paredes y piso»**: escoges Todas, Atrás, Izquierda, Derecha, Enfrente o Por fuera. En el cuarto en 3D hay
+  un botón nuevo que lo abre con la pared que tienes enfrente ya elegida. Deshacer y tu amorcito ven lo mismo (se
+  guarda en claves cortitas que el servidor ya acepta).
+
 ## Cómo está hecho
 
 ```

@@ -60,6 +60,10 @@ const FIG = {
   brillo: [".X.", "XXX", ".X."],
   punto: [".XX.", "XXXX", "XXXX", ".XX."],
   flor: [".X.", "X.X", ".X."],
+  // (Fase 117)
+  florG: ["..X..", ".X.X.", "X.X.X", ".X.X.", "..X.."],
+  hoja: [".X", "XX", "X."],
+  nube: ["...XX....", ".XXXXX.X.", "XXXXXXXXX", ".XXXXXXX."],
 };
 /** (Fase 80) El tapiz tal cual (con su lienzo `cv`), para pintarlo también en el cuarto en 3D. */
 export function texPared(color, patron) { return css(texParedR(color, patron)); }
@@ -103,6 +107,41 @@ export function texParedR(color, patron) {
         figuraRelieve(pon, FIG.flor, x0 + 4, y0 + 4, L, L2, D2); pon(x0 + 5, y0 + 5, cla(B, 0.25));
       }
     }
+    // (Fase 117) Los tapices nuevos.
+    if (patron === "flores") {
+      for (const [x, y] of [[3, 3], [15, 15]]) { figuraRelieve(pon, FIG.florG, x, y, L, L2, S); pon(x + 2, y + 2, cla(mez(B, [255, 190, 120], 0.5), 0.2)); figuraRelieve(pon, FIG.hoja, x + 5, y + 4, mez(B, [120, 170, 120], 0.35), mez(B, [170, 210, 160], 0.4), D2); }
+      for (const [x, y] of [[16, 5], [5, 17]]) pon(x, y, L);
+    }
+    if (patron === "rombos") {
+      // Arlequín: rombos que se alternan de tono, con su filo claro arriba y su sombrita abajo.
+      for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) {
+        const u = Math.abs(((x + 6) % 12) - 6) + Math.abs((y % 12) - 6), cel = (Math.floor((x + 6) / 12) + Math.floor(y / 12)) % 2;
+        if (u === 6) pon(x, y, (y % 12) < 6 ? L2 : D2); else if (cel) pon(x, y, cla(B, 0.22));
+      }
+    }
+    if (patron === "panal") {
+      // Hexágonos de colmena: su orilla clarita y la sombrita de adentro.
+      for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) {
+        const fx = (x + (Math.floor(y / 12) % 2) * 6) % 12, fy = y % 12, dx = Math.abs(fx - 6), dy = Math.abs(fy - 6);
+        const borde = dy === 5 && dx <= 3 || (dx + Math.floor(dy / 2) === 6 && dy <= 5) || (dy === 6 && dx <= 3);
+        if (borde) pon(x, y, fy < 6 ? L2 : L); else if (dy === 4 && dx <= 2) pon(x, y, D2);
+      }
+    }
+    if (patron === "nubes") { figuraRelieve(pon, FIG.nube, 2, 4, L2, cla(B, 0.9), D2); figuraRelieve(pon, FIG.nube, 13, 15, L, L2, D2); pon(20, 4, L); pon(6, 19, L); }
+    if (patron === "cuadricula") for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) { if (x % 8 === 0 || y % 8 === 0) pon(x, y, x % 8 === 0 && y % 8 === 0 ? S : D2); else if (x % 8 === 1 || y % 8 === 1) pon(x, y, cla(B, 0.12)); }
+    if (patron === "madera") {
+      // Tablas verticales de 6, cada una de su tono, con su ranura, su filo y sus vetas.
+      for (let x = 0; x < 24; x++) for (let y = 0; y < 24; y++) {
+        const t = Math.floor(x / 6), k = osc(B, 0.93 + hsh(t, 3, 21) * 0.08), fx = x % 6;
+        pon(x, y, fx === 5 ? osc(B, 0.8) : fx === 0 ? cla(k, 0.25) : hsh(x, y, 23) < 0.1 || (y + t * 5) % 9 === 0 && fx === 2 ? osc(k, 0.94) : k);
+      }
+    }
+    if (patron === "piedra") {
+      // Piedritas de tamaños distintos con su junta, su luz y su sombra.
+      const J = cla(B, 0.55), P = [[0, 0, 9, 6], [9, 0, 8, 5], [17, 0, 7, 7], [0, 6, 6, 7], [6, 6, 10, 6], [16, 7, 8, 6], [0, 13, 10, 5], [10, 12, 7, 7], [17, 13, 7, 6], [0, 18, 7, 6], [7, 19, 9, 5], [16, 19, 8, 5]];
+      for (const [x0, y0, w, h] of P) { const k = osc(B, 0.9 + hsh(x0, y0, 5) * 0.12); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) pon(x0 + x, y0 + y, x === w - 1 || y === h - 1 ? J : x === 0 || y === 0 ? cla(k, 0.22) : x === w - 2 || y === h - 2 ? osc(k, 0.92) : k); }
+    }
+    if (patron === "ondas") for (let x = 0; x < 24; x++) { const y0 = Math.round(Math.sin((x / 24) * Math.PI * 2) * 2); for (const b of [5, 17]) { pon(x, b + y0, L); pon(x, b + y0 + 1, L2); pon(x, b + y0 + 2, D2); } }
     if (patron === "cuadros") {
       // Cuadritos de mantel (vichy): las bandas se cruzan y donde se encuentran se ve más oscuro, con su tejido.
       for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) {
@@ -188,7 +227,21 @@ export function texPisoR(tipo) {
  * y = 316 a y = 432 del mundo.
  */
 export const LAMBRIN_ARRIBA = 316, LAMBRIN_ALTO = 116;
-export function texLambrin(color) {
+export function texLambrin(color, estilo = "tablero") {
+  // (Fase 117) Otros estilos: tablitas (machimbre) y azulejo; «ninguno» no se pide (no se dibuja lambrín).
+  if (estilo === "tablitas" || estilo === "azulejo") return comoUrlR(claveLambrin(color, estilo), 24, 29, ({ pon }) => {
+    const P = mez(rgb(color), [255, 252, 246], estilo === "azulejo" ? 0.5 : 0.62), PL = cla(P, 0.55), PD = osc(P, 0.92), PDD = osc(P, 0.82), LIN = osc(P, 0.7);
+    for (let y = 0; y < 29; y++) for (let x = 0; x < 24; x++) {
+      let c = P;
+      if (y === 0) c = PL; else if (y === 1) c = P; else if (y === 2) c = PD; else if (y === 3) c = PDD;
+      else if (y <= 21) {
+        if (estilo === "tablitas") { const fx = x % 4; c = fx === 3 ? PDD : fx === 0 ? cla(P, 0.3) : y === 4 ? osc(P, 0.95) : hsh(x, y, 43) < 0.05 ? PD : P; }
+        else { const fx = x % 6, fy = (y - 4) % 6; c = fx === 5 || fy === 5 ? cla(P, 0.6) : fx === 0 || fy === 0 ? cla(P, 0.35) : fx === 4 || fy === 4 ? PD : (fx + fy) % 7 === 0 ? cla(P, 0.18) : P; }
+      }
+      else if (y === 22) c = PL; else if (y === 23 || y === 24) c = P; else if (y === 25) c = PDD; else if (y === 26 || y === 27) c = PD; else c = LIN;
+      pon(x, y, c);
+    }
+  });
   return comoUrlR(`lam|${color}|74`, 24, 29, ({ pon }) => {
     const P = mez(rgb(color), [255, 252, 246], 0.68), PL = cla(P, 0.55), PD = osc(P, 0.92), PDD = osc(P, 0.82), LIN = osc(P, 0.7);
     for (let y = 0; y < 29; y++) for (let x = 0; x < 24; x++) {
@@ -455,7 +508,11 @@ export function pintarCaja(cv, cfg, soloPuertas = false) {
   if (!img || cv.width !== W || cv.height !== HH || !soloPuertas) { cv.width = W; cv.height = HH; c = cv.getContext("2d"); img = c.createImageData(W, HH); cv._c = c; cv._img = img; }
   // (Fase 62) B: ancho al fondo; F: ancho enfrente (menos que el cuarto: a los lados queda el corte de la pared, que se dibuja aparte).
   const d = img.data, w = cfg.w, cx = w / 2, B = FONDO_3D, F = FRENTE_3D, L = cx - (w * B) / 2, Rr = cx + (w * B) / 2, FL = cx - (w * F) / 2;
-  const tp = datosDe(cache.get(cfg.pared)), tf = datosDe(cache.get(cfg.piso)), tl = datosDe(cfg.lambrin ? cache.get(cfg.lambrin) : null);
+  // (Fase 117) Cada pared de lado con su tapiz y su lambrín (o sin lambrín).
+  const tf = datosDe(cache.get(cfg.piso));
+  const tpI = datosDe(cache.get(cfg.paredI || cfg.pared)), tpD = datosDe(cache.get(cfg.paredD || cfg.pared));
+  const tlDe = (k) => (k === "" ? null : datosDe(k ? cache.get(k) : null)), tlI = tlDe(cfg.lambrinI ?? cfg.lambrin), tlD = tlDe(cfg.lambrinD ?? cfg.lambrin);
+  const MOL = cfg.moldura === "ancha" ? 1.45 : cfg.moldura === "no" ? 0 : 1;
   const ZOC = [255, 250, 247], ZOC2 = [232, 214, 222], LINEA = [120, 80, 105];
   const put = (i, j, k, f = 1, a = 255) => { const o = (j * W + i) * 4; d[o] = Math.min(255, k[0] * f); d[o + 1] = Math.min(255, k[1] * f); d[o + 2] = Math.min(255, k[2] * f); d[o + 3] = a; };
   // (Fase 62) La puerta, en la pared de su lado: de 0.24 a 0.58 de hondo y poquito más alta que el monito (160), con su marco claro,
@@ -504,10 +561,15 @@ export function pintarCaja(cv, cfg, soloPuertas = false) {
         if (tabla < 2.2) return put(i, j, [214, 194, 196], f);       // la junta entre tablitas
         return put(i, j, tabla < 8 ? [255, 250, 246] : [249, 240, 236], f + (b - 0.5) * 0.03);
       }
-      const m = Y - yT;
+      const m0 = Y - yT;
       // (Fase 74) La moldura con su perfil: su línea, el bocel clarito, la media caña en sombra, otro filo y su orilla.
-      if (m < 14) return put(i, j, m < 2 ? LINEA : m < 5 ? [255, 253, 250] : m < 8 ? [236, 222, 228] : m < 10 ? [250, 244, 246] : m < 12 ? [214, 194, 204] : [150, 120, 140], 1, m >= 12 ? 190 : 255);
-      if (m < 30) aoT = 1 - (m - 14) / 16;
+      // (Fase 117) Fina, ancha o sin moldura (sólo la línea del techo).
+      if (!MOL) { if (m0 < 2) return put(i, j, LINEA); if (m0 < 12) aoT = 1 - m0 / 12; }
+      else {
+        const m = m0 / MOL;
+        if (m < 14) return put(i, j, m < 2 ? LINEA : m < 5 ? [255, 253, 250] : m < 8 ? [236, 222, 228] : m < 10 ? [250, 244, 246] : m < 12 ? [214, 194, 204] : [150, 120, 140], 1, m >= 12 ? 190 : 255);
+        if (m < 30) aoT = 1 - (m - 14) / 16;
+      }
     }
     if (Y >= PISO_M) {
       const t = (Y - PISO_M) / (H_M - PISO_M), s = B + (F - B) * Math.min(1, t), half = (w / 2) * s, ax = Math.abs(X - cx);
@@ -537,6 +599,7 @@ export function pintarCaja(cv, cfg, soloPuertas = false) {
     let f = (lado < 0 ? 0.9 : 0.95) * (0.92 + 0.08 * u) * (1 - 0.1 * aoT);
     if (hgt < 1.8) return put(i, j, LINEA, 0.9);
     // (Fase 74) El lambrín con su zoclo también en las paredes de los lados (en perspectiva, como el de atrás).
+    const tl = lado < 0 ? tlI : tlD, tp = lado < 0 ? tpI : tpD;
     if (tl && hgt < LAMBRIN_ALTO) return put(i, j, muestra(tl, (u * PARED_3D) / PXC, (LAMBRIN_ALTO - hgt) / PXC), f + 0.04);
     if (hgt < 14) return put(i, j, hgt > 12 ? ZOC2 : ZOC, f + 0.06);
     if (!tp) return put(i, j, [255, 225, 236], f);
@@ -556,7 +619,21 @@ export function pintarCaja(cv, cfg, soloPuertas = false) {
 /** La clave con la que se guardó el tapiz / el piso (para la cajita 3D). */
 export const claveTapiz = (color, patron) => `p|${color}|${patron}|74`;
 export const clavePiso = (tipo) => (PISOS[tipo] || ["mosaico", "alfombra", "barro"].includes(tipo) ? `f|${tipo}|74` : "f|pasto|74");
-export const claveLambrin = (color) => `lam|${color}|74`;
+export const claveLambrin = (color, estilo = "tablero") => (estilo === "tablero" || !estilo ? `lam|${color}|74` : `lam|${color}|${estilo}|117`);
+/** (Fase 117) La cara de afuera de las paredes: ladrillo, tablas (siding), piedra, estuco o liso, del color que elijas. */
+export function texFachadaR(color, tipo) {
+  if (tipo !== "tablas" && tipo !== "estuco" && tipo !== "liso") return texParedR(color, tipo === "piedra" ? "piedra" : "ladrillo");
+  return comoUrlR(`x|${color}|${tipo}|117`, 24, 24, ({ pon }) => {
+    const B = rgb(color);
+    for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) {
+      let c = B;
+      if (tipo === "tablas") { const fy = y % 6; c = fy === 5 ? osc(B, 0.78) : fy === 4 ? osc(B, 0.9) : fy === 0 ? cla(B, 0.22) : hsh(x, y, 61) < 0.06 ? osc(B, 0.95) : B; }
+      else if (tipo === "estuco") { const h = hsh(x, y, 67); c = h < 0.16 ? osc(B, 0.93) : h > 0.86 ? cla(B, 0.16) : B; }
+      else { const h = hsh(x, y, 71); c = h < 0.05 ? osc(B, 0.96) : B; }
+      pon(x, y, c);
+    }
+  });
+}
 
 /* ── (Fase 66) Sombras y luces en pixel (nada de degradados lisos) ── */
 /** La sombrita pixel de algo del piso: un óvalo de `celdas` cuadritos de ancho (de 4 del mundo), con su centro más
