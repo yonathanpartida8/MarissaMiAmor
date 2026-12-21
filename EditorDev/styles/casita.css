@@ -529,6 +529,8 @@ body.ca-en-completa { overflow: hidden; }
 
 /* ── Sombras suaves ── */
 .ca.fx2 .ca-obj.capa-pared > .ca-obj-arte { filter: drop-shadow(0 6px 5px rgba(90, 40, 70, .15)); }
+/* (Fase 121) Lo colgado que ya trae su sombra pixel en la pared (dibujada en su imagen) no lleva la sombra borrosa. */
+.ca.fx2 .ca-obj.capa-pared.plana > .ca-obj-arte { filter: none; }
 .ca.fx3 .ca-obj.capa-piso > .ca-obj-arte { filter: drop-shadow(0 3px 2px rgba(90, 40, 70, .1)); }
 
 /* ── La terraza: ciudad a lo lejos y barandal ── */

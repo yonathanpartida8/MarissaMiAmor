@@ -2,6 +2,7 @@
 import { el } from "../../ui.js";
 import * as PF from "../../perfil.js";
 import { svg, OL, OL2, tono, brillo, corazon, estrella, hoja, MADERA, MADERA_O } from "./arte.js";
+import { letrasSvg } from "./letras.js";   // (Fase 121: letras en pixel, que se leen al hacerse cuadritos)
 
 export const ITEMS = {
   planta: {
@@ -94,7 +95,7 @@ export const ITEMS = {
     arte: (e, C) => svg(168, 66, `
       <path d="M58 6L84 0l26 6" stroke="#b39a8a" stroke-width="2" fill="none"/>
       <rect x="2" y="8" width="164" height="54" rx="14" fill="${C}" ${OL}/>
-      <text x="84" y="44" text-anchor="middle" font-family="Caveat, Nunito, sans-serif" font-size="26" font-weight="700" fill="#c2336b">Nuestro hogar</text>
+      ${letrasSvg(["Nuestro", "hogar"], 84, 12, 4, "#c2336b")}
       ${corazon(16, 34, 0.7, "#ff86b0")}${corazon(152, 34, 0.7, "#ff86b0")}`),
   },
   banderines: {

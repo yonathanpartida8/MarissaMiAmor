@@ -2253,6 +2253,52 @@ decorar por fuera, y más cosas para colgar, techo y detalles. Esta es la primer
 - **Lo que no se hizo de lo planeado**: las repisas de pared donde se ponen cositas encima, los marcos con tus propias
   fotos, los esquineros y que las puertas de los lados cambien de pared.
 
+### Fase 121: todas las cosas con mucho más acabado (material, volumen y sombras), sin dejar de ser pixel art
+
+- **Un acabado por material para TODAS las cosas** (las 292 del catálogo, de frente y giradas, las dibujadas con
+  vectores y las que ya venían en pixel): `components/casita/acabado.js`. Cada cuadrito sabe de qué está hecho, por su
+  paleta (en lo de pixel) o por su color y por lo que es la cosa (un sofá es de tela, un lavabo de cerámica, una tele
+  tiene pantalla). En la rejilla fina (2 del mundo por pixel, como los monitos) se le pone:
+  - **Madera:** veta que ondula y se corta, vetas claras, uniones entre tablas con su filito de luz y algún nudo.
+  - **Madera pintada** (un ropero lila, un buró blanco): la veta se adivina bajo la pintura.
+  - **Tela:** acolchado (orillas redondeadas en sombra, centro con luz, lo de abajo más apagado) y costuras. Lo que
+    cuelga (cortinas, cobijas, la tienda) hace pliegues.
+  - **Cuero:** su brillo, sus costuras y un desgaste sutil.
+  - **Metal y latón:** reflejo fuerte, otro suave, el lado contrario en sombra y el filo de arriba brillante.
+  - **Vidrio:** brillos en diagonal, su filo de luz y su orilla en sombra.
+  - **Cerámica:** un brillito redondo y lo de abajo un poquito más apagado (superficie lisa).
+  - **Plantas:** la luz arriba de cada hoja, sombritas entre hojas y algún brillo.
+  - **Pantallas:** su reflejo en diagonal.
+  - **Piedra:** su granito.
+  - **Para todo:** su volumen (filo de luz arriba y a la izquierda, porque la luz de la casita viene de ahí; orilla de
+    abajo y de la derecha en sombra) y la oclusión ambiental. La oclusión es la sombrita debajo de lo que sobresale
+    (la tapa de una mesa, el cojín sobre la base), en las esquinas de adentro y, en lo girado, detrás de lo que está
+    más cerca (el asiento detrás del brazo, el fondo de un librero).
+  - Todo va en escalones de pocos tonos: sin degradados, sin desenfoque y sin tramado de ajedrez (el que había en lo
+    grande se cambió por un escalón parejo, porque se veía como ruido).
+- **Lo vivo también en pixel:** las hojas que se mecen, la copa de los árboles, lo que flota, lo que titila, los
+  pececitos, el rehilete y la rueda del hámster se seguían viendo lisos encima de su cosa. Ahora cada una de esas
+  partes se hace pixel por separado, en la rejilla fina, con su acabado y su contorno, y se pone dentro de su misma
+  parte del dibujo: se sigue moviendo igual. Lo que cambia de color con su estado (focos, pantallas, cielos) se quedó
+  como estaba.
+- **Sombra pixel de lo colgado:** las cosas colgadas traen su sombra pixel en la pared (abajo a la derecha), en la
+  casita y en el 3D, en lugar de la sombra borrosa de antes. Lo que va en el piso conserva su sombra de contacto y su
+  sombra en el piso.
+- **Retoques a mano:**
+  - Las puertas de los cuartos: veta bajo la pintura, bisagras con brillo, perilla con su placa y su cerradura, el
+    travesaño de abajo gastadito y la moldura del marco con su ranura.
+  - El letrero «Nuestro hogar» y la pizarrita «Te amo» ahora se leen: antes sus letras se desbarataban al hacerse
+    pixel, y ahora son letritas de pixel.
+  - Las letritas de pixel tienen la M, la N y la W más anchas, y los renglones del letrero con tu texto se miden de
+    verdad.
+  - Los peluches (osito, peluche) ya no salen con veta de madera: son de tela.
+  - Un juguete verde (como el dinosaurio) ya no lleva hojas: sólo lo que es planta.
+- Las vistas guardadas en el teléfono se rehacen una sola vez con el acabado nuevo (`VER_VISTAS` = 121); hacerlas
+  tarda como un 20 % más que antes y luego salen al instante.
+- **Lo que no se hizo:** la luz de cada cuarto en su dirección (todas las cosas usan la misma luz de arriba a la
+  izquierda, como el resto de la casita) y las sombras proyectadas largas en el piso (lo de piso conserva su sombra
+  de contacto y la de su base).
+
 ## Cómo está hecho
 
 ```

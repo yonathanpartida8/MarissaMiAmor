@@ -976,18 +976,29 @@ export function texTierra3d(k, wm) {
 export function texPuerta(color = "#f2b1c6") {
   const C = /^#?([0-9a-f]{6})$/i.test(color || "") ? rgb(color.startsWith("#") ? color : "#" + color) : [242, 177, 198];
   const f = (k) => osc(C, k), cl = (t) => cla(C, t);
-  const marco = comoUrl("pmarco", 21, 42, ({ pon, caja }) => {
-    const O = [150, 110, 130], L = [255, 250, 246], M = [240, 226, 230], S = [206, 182, 194];
+  const marco = comoUrl("pmarco121", 21, 42, ({ pon, caja }) => {
+    const O = [150, 110, 130], L = [255, 250, 246], M = [240, 226, 230], S = [206, 182, 194], S2 = [226, 208, 216];
     caja(0, 0, 21, 3, M); caja(0, 0, 21, 1, O); caja(0, 1, 21, 1, L);
     caja(0, 3, 2, 39, L); caja(19, 3, 2, 39, S); for (let y = 0; y < 42; y++) { pon(0, y, O); pon(20, y, O); }
     caja(2, 2, 17, 1, S);
+    // (Fase 121) La moldura del marco: su ranura a lo largo, los bloquecitos de las esquinas y su sombra donde entra la hoja.
+    for (let y = 4; y < 41; y++) { pon(1, y, y % 6 === 0 ? M : L); pon(19, y, y % 6 === 0 ? S2 : S); }
+    caja(0, 0, 2, 3, S2); caja(19, 0, 2, 3, S2); pon(0, 0, O); pon(20, 0, O); pon(1, 1, L); pon(19, 1, L);
+    for (let x = 2; x < 19; x++) pon(x, 2, x % 2 ? S : S2);
     for (const [x, y] of [[9, 1], [11, 1], [9, 2], [10, 2], [11, 2], [10, 3]]) pon(x, y > 2 ? 2 : y, [236, 120, 160]);
     pon(10, 1, [255, 170, 200]);
   });
-  const hoja = comoUrl("phoja|" + C.join(","), 17, 39, ({ pon, caja }) => {
+  const hoja = comoUrl("phoja121|" + C.join(","), 17, 39, ({ pon, caja }) => {
     caja(0, 0, 17, 39, C);
+    // (Fase 121) La madera pintada: su veta se adivina debajo de la pintura (a lo largo de los largueros y travesaños).
+    for (let y = 1; y < 38; y++) for (let x = 1; x < 16; x++) {
+      const h = ((x * 73856093) ^ (y * 19349663)) >>> 0, larguero = x < 3 || x > 13;
+      if (larguero ? (y + (x * 5)) % 7 === 0 && h % 3 : (x + ((y * 3) >> 1)) % 11 === 0 && h % 4) pon(x, y, f(0.95));
+    }
     for (let y = 0; y < 39; y++) { pon(0, y, f(0.62)); pon(16, y, f(0.62)); pon(1, y, cl(0.18)); pon(15, y, f(0.88)); }
     caja(0, 0, 17, 1, f(0.62)); caja(0, 38, 17, 1, f(0.5));
+    // El travesaño de abajo, un poco gastado de tanto abrir y cerrar (más oscurito y con su filo de luz).
+    caja(1, 36, 15, 2, f(0.9)); caja(1, 36, 15, 1, f(0.94));
     const tablero = (y0, y1) => {
       caja(3, y0, 11, y1 - y0 + 1, cl(0.08));
       for (let x = 3; x <= 13; x++) { pon(x, y0, f(0.82)); pon(x, y1, cl(0.22)); }
@@ -997,8 +1008,12 @@ export function texPuerta(color = "#f2b1c6") {
     // La ventanita de corazón (vidrio claro) en el tablero de arriba.
     const cor = [".XX.XX.", "XXXXXXX", "XXXXXXX", ".XXXXX.", "..XXX..", "...X..."];
     cor.forEach((fila, j) => [...fila].forEach((ch, i) => { if (ch === "X") pon(5 + i, 7 + j, j < 2 && i < 3 ? [255, 250, 252] : [255, 228, 240]); }));
-    // La perilla.
-    pon(13, 19, [255, 220, 130]); pon(14, 19, [214, 160, 70]); pon(13, 20, [214, 160, 70]); pon(14, 20, [170, 116, 60]);
+    // (Fase 121) Las bisagras de metal (con su brillito) del lado izquierdo.
+    for (const y0 of [5, 31]) { caja(0, y0, 2, 3, [176, 170, 190]); pon(0, y0, [236, 234, 244]); pon(1, y0 + 2, [120, 114, 136]); pon(1, y0 + 1, [204, 200, 216]); }
+    // La perilla con su placa (y su ojito de la cerradura), con brillo y sombrita en la hoja.
+    caja(13, 18, 2, 6, [222, 184, 110]); pon(13, 18, [255, 236, 170]); pon(14, 23, [170, 116, 60]); pon(15, 19, f(0.78)); pon(15, 20, f(0.8)); pon(15, 21, f(0.84));
+    pon(13, 19, [255, 220, 130]); pon(14, 19, [214, 160, 70]); pon(13, 20, [214, 160, 70]); pon(14, 20, [170, 116, 60]); pon(12, 19, [255, 244, 200]);
+    pon(13, 22, [92, 62, 48]); pon(14, 22, [120, 84, 60]);
   });
   return { marco: marco.url, hoja: hoja.url, marcoCv: marco.cv, hojaCv: hoja.cv };
 }

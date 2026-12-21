@@ -41,6 +41,7 @@ const VEL_PASO = 168, VEL_TROTE = 246, TROTE_DESDE = 640;
 import { guisoDe } from "./catalogo/cocina75.js";
 import { cargarPropios } from "./catalogo/propios.js";
 import { cargarCodigo, conectarCodigo, reencajar } from "./catalogo/codigo.js";
+import { vivoPx, vivoPxYa, ponerVivoPx } from "./girar.js";
 import { giroDe, vistaGirada, vistaFrente, vistaFrenteYa, vistasListas, lugarGirado, hondura, ELEV_GIRO, NOMBRE_VISTA, soloFrenteAtras, pausarVistas } from "./girar.js";
 import { modelo as modelo3d, pintar as pintar3d, lugarEn as lugar3d, POSES as POSES3D, CEL as CEL3D, POSTURAS, mezclaPose } from "./monito3d.js";
 import { CATALOGO, COSAS_MANO, RECETAS, colorDe } from "./catalogo/index.js";
@@ -1270,6 +1271,13 @@ export class Casita {
       if (r.n.isConnected) { this._colocar(r); this._estadoClases(r); }
     }
   }
+  /** (Fase 121) Lo vivo del dibujo (las hojas, la copa, lo que flota…) también en pixel, dentro de su misma parte. */
+  _ponerVivoPx(r, o, C, arte, t) {
+    if (r.d.pixel || r.d.mascota) return;
+    const svg = () => arte.querySelector(":scope > svg"), ya = vivoPxYa(r.d, o.e, C);
+    if (ya) { if (ponerVivoPx(svg(), ya)) r._vpx = 1; return; }
+    vivoPx(r.d, o.e, C).then((l) => { if (r._tg === t && r.n.isConnected && ponerVivoPx(svg(), l)) { r._vpx = 1; if (this.vista3d) this.vista3d.sucio = true; } }, () => {});
+  }
   _dibujarObj(r, o) {
     const C = colorDe(r.d, o.e);
     const arte = r.n.querySelector(":scope > .ca-obj-arte") || r.n.appendChild(el("div.ca-obj-arte"));
@@ -1291,7 +1299,7 @@ export class Casita {
         // (Fase 75) La tapa también se toca (para agarrar el mueble por arriba, donde se ve).
         r.tapa34 = v34 ? Math.max(0, v.fy - 4) : 0;
         if (v34) r.n.style.setProperty("--tapa34", v.fy - 4 + "px"); else r.n.style.removeProperty("--tapa34");
-        if (v) { arte.insertAdjacentHTML("afterbegin", `<img class="ca-plana${v34 ? " ca-34" : ""}" alt="" draggable="false" decoding="sync" src="${v.url}" style="width:${v.w}px;height:${v.h}px${v34 ? `;left:${-v.fx}px;top:${-v.fy}px` : ""}">`); marcarQuieto(arte.querySelector(":scope > svg")); r.n.classList.add("plana"); }
+        if (v) { arte.insertAdjacentHTML("afterbegin", `<img class="ca-plana${v34 ? " ca-34" : ""}" alt="" draggable="false" decoding="sync" src="${v.url}" style="width:${v.w}px;height:${v.h}px${v34 ? `;left:${-v.fx}px;top:${-v.fy}px` : ""}">`); marcarQuieto(arte.querySelector(":scope > svg")); r.n.classList.add("plana"); this._ponerVivoPx(r, o, C, arte, t); }
         this._reponer3d(r);
       };
       const ya = vistaFrenteYa(r.d, o.e, C), vacio = !arte.firstChild;

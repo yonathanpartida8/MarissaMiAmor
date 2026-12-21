@@ -4,6 +4,7 @@
  * gigante, juego de té, pizarrita de amor, gatito en su canasta y una rosita.
  */
 import { svg, OL, OL2, tono, brillo, corazon, estrella, sentado } from "./arte.js";
+import { letrasSvg } from "./letras.js";   // (Fase 121: letras en pixel)
 
 export const ITEMS = {
   cojin_corazon: {
@@ -70,8 +71,8 @@ export const ITEMS = {
     n: "Pizarrita de amor", cat: "deco", capa: "pared", w: 92, h: 70, y: 210,
     arte: () => svg(92, 70, `
       <rect x="2" y="2" width="88" height="66" rx="5" fill="#c79a6d" ${OL}/><rect x="9" y="9" width="74" height="52" rx="3" fill="#3f5a4f"/>
-      <text x="46" y="38" text-anchor="middle" font-family="Caveat, cursive" font-size="20" font-weight="700" fill="#fff">Te amo</text>
-      ${corazon(46, 50, 0.55, "#ffb3cf")}<path d="M14 54h12" stroke="#fff" stroke-opacity=".5" stroke-width="2"/>`),
+      ${letrasSvg(["Te", "amo"], 46, 12, 4, "#fff")}
+      ${corazon(74, 20, 0.45, "#ffb3cf")}<path d="M12 58h8" stroke="#fff" stroke-opacity=".5" stroke-width="2"/>`),
   },
   canasta_gatito: {
     n: "Gatito en su canasta", cat: "mascotas", w: 86, h: 62, al: "miau",

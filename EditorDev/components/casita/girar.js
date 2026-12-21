@@ -18,6 +18,7 @@
  * con la misma paleta de su frente.
  */
 import { PAL, rampa } from "./catalogo/pixel.js";
+import { materiales, acabar, sombraPared } from "./acabado.js";
 
 const PX = 4, ELEV = 0.36, CACHE = new Map(), PEND = new Map(), PODADO = new Map();
 /**
@@ -25,7 +26,7 @@ const PX = 4, ELEV = 0.36, CACHE = new Map(), PEND = new Map(), PODADO = new Map
  * (IndexedDB). La siguiente vez que abres el juego (y las miniaturas de «Acomodar») salen al instante, sin pasar por el
  * dibujo liso ni aparecer de a poquito. Si cambia la forma de dibujar, cambia VER_VISTAS y se hacen de nuevo.
  */
-const VER_VISTAS = "103", BD_VISTAS = "casita-vistas";
+const VER_VISTAS = "121", BD_VISTAS = "casita-vistas";
 let BD = null;
 const abrirBD = () => new Promise((ok) => {
   try {
@@ -154,12 +155,12 @@ const escalon = (f) => PASOS_LUZ.reduce((a, b) => (Math.abs(b - f) < Math.abs(a 
  * sombreado de pixel art. Lo que ya viene en pixel (`d.pixel`) se queda tal cual.
  */
 const REJ = new Map(), REJ_P = new Map();
-export async function rejilla(d, quieto) {
-  const clave = `rej74|${d.k}|${huella(quieto)}`;
+export async function rejilla(d, quieto, C = null, paso = PX) {
+  const clave = `rej121|${paso}|${d.k}|${huella(quieto)}`;
   if (REJ.has(clave)) return REJ.get(clave);
   if (REJ_P.has(clave)) return REJ_P.get(clave);
   const pr = (async () => {
-    const W = Math.max(4, Math.round(d.w)), H = Math.max(4, Math.round(d.h)), cw = Math.ceil(W / PX), ch = Math.ceil(H / PX);
+    const PX = paso, W = Math.max(4, Math.round(d.w)), H = Math.max(4, Math.round(d.h)), cw = Math.ceil(W / PX), ch = Math.ceil(H / PX), minN = Math.ceil(PX * PX * 0.44), minO = Math.ceil(PX * PX * 0.3);
     const src = await rasterizar(quieto, W, H), out = new Uint8ClampedArray(cw * ch * 4);
     const lum = (c) => c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
     for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) {
@@ -172,15 +173,18 @@ export async function rejilla(d, quieto) {
         const key = ((src[k] >> 4) << 8) | ((src[k + 1] >> 4) << 4) | (src[k + 2] >> 4), c = cubetas.get(key);
         if (c) { c.n++; c.r += src[k]; c.g += src[k + 1]; c.b += src[k + 2]; } else cubetas.set(key, { n: 1, r: src[k], g: src[k + 1], b: src[k + 2] });
       }
-      if (n < 7) continue;
+      if (n < minN) continue;
       let mejor = null, oscuro = null;
       for (const c of cubetas.values()) { c.r /= c.n; c.g /= c.n; c.b /= c.n; if (!mejor || c.n > mejor.n) mejor = c; }
-      for (const c of cubetas.values()) if (c !== mejor && c.n >= 5 && lum(c) < lum(mejor) * 0.55 && (!oscuro || c.n > oscuro.n)) oscuro = c;
+      for (const c of cubetas.values()) if (c !== mejor && c.n >= minO && lum(c) < lum(mejor) * 0.55 && (!oscuro || c.n > oscuro.n)) oscuro = c;
       const c = oscuro || mejor, k = (j * cw + i) * 4;
       out[k] = c.r; out[k + 1] = c.g; out[k + 2] = c.b; out[k + 3] = 255;
     }
+    // (Fase 121) De qué está hecho cada cuadrito (con sus colores de verdad, antes del sombreado).
+    let mats = null;
+    try { mats = materiales(d, out, cw, ch, C); } catch (e) { /* sin acabado */ }
     if (!d.pixel) { paleta(out, cw * ch); sombrear(out, cw, ch); }
-    const r = { cw, ch, out };
+    const r = { cw, ch, out, mat: mats?.mat || null, reg: mats?.reg || null, rasgos: mats?.R || null };
     REJ.set(clave, r);
     if (REJ.size > 260) REJ.delete(REJ.keys().next().value);
     return r;
@@ -223,7 +227,7 @@ function contornar(src, cw, ch, sinContorno) {
  * delgadito (donde toca lo de adentro, se vuelve del color de lo de adentro). Mide lo mismo en el mundo: sólo tiene el
  * doble de cuadritos (como los monitos).
  */
-function afinar(o2, W, H, marca) {
+function afinar(o2, W, H, marca, post = null) {
   const W2 = W * 2, H2 = H * 2, px = new Uint32Array(o2.buffer.slice(0)), out = new Uint32Array(W2 * H2), m2 = new Uint8Array(W2 * H2);
   const en = (i, j) => (i < 0 || j < 0 || i >= W || j >= H ? 0 : px[j * W + i]);
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
@@ -255,6 +259,8 @@ function afinar(o2, W, H, marca) {
     }
     out.set(sal);
   }
+  // (Fase 121) El acabado fino (material, volumen y oclusión), ya al doble de resolución.
+  if (post) { try { post(new Uint8ClampedArray(out.buffer), W2, H2, m2); } catch (e) { try { console.debug("DBG acabado", e?.message); } catch (e2) { /* nada */ } } }
   const cv = document.createElement("canvas");
   cv.width = W2; cv.height = H2;
   cv.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(out.buffer), W2, H2), 0, 0);
@@ -289,7 +295,7 @@ export function vistaGirada(d, e, C, g) {
   if (PEND.has(clave)) return PEND.get(clave).then((r) => r && { ...r, vivo: partes.vivo });
   const pr = (async () => {
     try {
-      const R = await rejilla(d, partes.quieto), W = R.cw, H = R.ch, src = R.out;
+      const R = await rejilla(d, partes.quieto, C), W = R.cw, H = R.ch, src = R.out;
       const op = new Uint8Array(W * H);
       let nq = 0;
       for (let q = 0; q < W * H; q++) if (src[q * 4 + 3] === 255) { op[q] = 1; nq++; }
@@ -431,7 +437,7 @@ export function vistaGirada(d, e, C, g) {
       const P = (u, v, z) => { const a = u - cu, b = z - cz, X = a * co - b * si, Z = a * si + b * co; return [X, v - Z * ELEV, Z]; };
       let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
       for (const [u, v] of [[0, 0], [W, 0], [0, H], [W, H]]) for (const z of [0, D]) { const [X, Y] = P(u, v, z); x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y); }
-      const OW = Math.ceil(x1 - x0) + 3, OH = Math.ceil(y1 - y0) + 3, zb = new Float32Array(OW * OH).fill(1e9), out = new Uint8ClampedArray(OW * OH * 4), cara = new Uint8Array(OW * OH);
+      const OW = Math.ceil(x1 - x0) + 3, OH = Math.ceil(y1 - y0) + 3, zb = new Float32Array(OW * OH).fill(1e9), out = new Uint8ClampedArray(OW * OH * 4), cara = new Uint8Array(OW * OH), celda = new Int32Array(OW * OH).fill(-1);
       // La luz viene de arriba a la izquierda: arriba un escalón más clara; lo que mira para la derecha, más oscuro.
       // (Lo que sigue casi de frente —menos de unos 35°— conserva EXACTAMENTE sus colores de frente; sólo lo que de verdad
       // se voltea hacia la derecha baja un escalón o dos. Así girarlo poquito no le cambia el estilo.)
@@ -489,7 +495,7 @@ export function vistaGirada(d, e, C, g) {
             else { const orilla = f === 3 ? izq[v] : der[v]; c = plano ? base : orilla || base; k = f === 3 ? L.l : L.r; }
             if (k != null) c = mezcla(c, k);
             const q = j * OW + i;
-            zb[q] = Z; cara[q] = f; out[q * 4] = c[0]; out[q * 4 + 1] = c[1]; out[q * 4 + 2] = c[2]; out[q * 4 + 3] = 255;
+            zb[q] = Z; cara[q] = f; celda[q] = v * W + u; out[q * 4] = c[0]; out[q * 4 + 1] = c[1]; out[q * 4 + 2] = c[2]; out[q * 4 + 3] = 255;
             break;
           }
           pu = u; pv = v; pz = z;
@@ -552,7 +558,13 @@ export function vistaGirada(d, e, C, g) {
         }
       }
       // (Fase 97) Al doble de resolución (mide lo mismo en el mundo).
-      const oc = afinar(o2, OW2, OH2, marca);
+      const oc = afinar(o2, OW2, OH2, marca, R.mat && !d.sinAcabado ? (px, W2, H2, m2) => acabar(px, W2, H2, (x, y) => {
+        if (m2[y * W2 + x]) return null;
+        const i = (x >> 1) - 1, j = (y >> 1) - 1;
+        if (i < 0 || j < 0 || i >= OW || j >= OH) return null;
+        const q = j * OW + i, c = celda[q];
+        return c < 0 || !cara[q] ? null : { m: R.mat[c], r: R.reg[c], f: cara[q], z: zb[q] };
+      }, { cuelga: R.rasgos?.cuelga }) : null);
       // (Con el contorno la imagen creció un cuadrito por lado: todo se recorre uno.)
       const X0 = x0 - 1, Y0 = y0 - 1;
       const [AX, AY] = P(cu, H, cz);
@@ -652,10 +664,21 @@ export function vistaPlana(d, e, C) {
     await esperarPausa();
     await new Promise((r) => setTimeout(r, 0));
     try {
-      const { cw, ch, out } = await rejilla(d, partes.quieto);
+      const R = await rejilla(d, partes.quieto, C), { cw, ch, out } = R;
       // (Fase 69) Lo delicado (un cable, una guirnalda) no lleva contorno: se vería gordo.
       const { o2, OW2, OH2, marca } = contornar(out, cw, ch, d.sinContorno);
-      const cv = afinar(o2, OW2, OH2, marca);   // (Fase 97: al doble de resolución)
+      // (Fase 97: al doble de resolución.) (Fase 121: con su acabado de material y, lo colgado, su sombra pixel en la pared.)
+      const pared = d.capa === "pared" && !d.techo && !d.sinSombra;
+      const cv = afinar(o2, OW2, OH2, marca, R.mat || pared ? (px, W2, H2, m2) => {
+        if (R.mat && !d.sinAcabado) acabar(px, W2, H2, (x, y) => {
+          if (m2[y * W2 + x]) return null;
+          const i = (x >> 1) - 1, j = (y >> 1) - 1;
+          if (i < 0 || j < 0 || i >= cw || j >= ch) return null;
+          const q = j * cw + i;
+          return out[q * 4 + 3] === 255 ? { m: R.mat[q], r: R.reg[q], f: 1 } : null;
+        }, { cuelga: R.rasgos?.cuelga });
+        if (pared) sombraPared(px, W2, H2);
+      } : null);
       const r = { url: cv.toDataURL(), w: OW2 * PX, h: OH2 * PX };
       CACHE.set(clave, r); recordar(clave, r);
       if (CACHE.size > 700) CACHE.delete(CACHE.keys().next().value);
@@ -664,6 +687,85 @@ export function vistaPlana(d, e, C) {
   }));
   PEND.set(clave, pr);
   return pr;
+}
+
+/**
+ * (Fase 121) LO VIVO TAMBIÉN EN PIXEL: las hojas que se mecen, la copa de los árboles, lo que flota, lo que titila, las
+ * aspas del rehilete y los pececitos se seguían viendo lisos (de vectores) encima de su cosa en pixel. Ahora cada una
+ * de esas partes se hace pixel por separado (con su acabado de material y su contorno) y en el dibujo se pone su imagen
+ * dentro de su misma parte: así se sigue moviendo igual (la animación es de la parte) y se ve del mismo pixel art que
+ * lo demás. Lo que cambia de color con su estado (focos, pantallas, cielos) se queda como estaba.
+ */
+export const VIVO_PX = ["hojas", "copa", "flota", "tilin", "rehilete-aspas", "pez1", "pez2", "rueda"];
+const SEL_VIVO = VIVO_PX.map((c) => "." + c).join(",");
+/** Las partes vivas que se hacen pixel, en orden (sólo las de más afuera: una dentro de otra va con la de afuera). */
+export const vivosPx = (raiz) => [...raiz.querySelectorAll(SEL_VIVO)].filter((n) => !n.parentElement?.closest(SEL_VIVO));
+const claveVivo = (d, arte) => `vivo|${d.k}|${huella(arte)}`;
+export function vivoPxYa(d, e, C) { try { return CACHE.get(claveVivo(d, d.arte(e || {}, C))) || null; } catch (er) { return null; } }
+export function vivoPx(d, e, C) {
+  if (d.pixel || d.mascota || d.propio || d.codigo) return Promise.resolve([]);
+  let arte; try { arte = d.arte(e || {}, C); } catch (er) { return Promise.resolve([]); }
+  if (!arte.includes("class=")) return Promise.resolve([]);
+  const clave = claveVivo(d, arte);
+  if (CACHE.has(clave)) return Promise.resolve(CACHE.get(clave));
+  if (PEND.has(clave)) return PEND.get(clave);
+  const pr = (COLA = COLA.then(async () => {
+    if (CACHE.has(clave)) return CACHE.get(clave);
+    await esperarPausa();
+    const lista = [];
+    try {
+      const doc = new DOMParser().parseFromString(svgConMedida(arte, 10, 10), "image/svg+xml"), raiz = doc.documentElement;
+      const n = raiz.nodeName === "svg" ? vivosPx(raiz).length : 0;
+      for (let i = 0; i < n; i++) {
+        const copia = raiz.cloneNode(true), meta = vivosPx(copia)[i];
+        // Sólo esa parte (y lo que la contiene, y las definiciones de degradados).
+        const podar = (nodo) => { for (const h of [...nodo.children]) { if (h === meta) continue; if (h.contains(meta)) { podar(h); continue; } if (!["defs", "linearGradient", "radialGradient", "clipPath", "mask", "pattern", "filter"].includes(h.nodeName)) h.remove(); } };
+        podar(copia);
+        const sola = new XMLSerializer().serializeToString(copia).replace(/ xmlns="http:\/\/www\.w3\.org\/2000\/svg"/, "").replace(/ width="10" height="10"/, "");
+        // (Directo en la rejilla fina —2 del mundo por cuadrito, el mismo tamaño de pixel que lo demás ya afinado—: las
+        // hojas delgaditas, las guías y los pétalos no se vuelven bolitas.)
+        const R = await rejilla({ ...d, k: d.k + "~" + i, pixel: false }, sola, C, 2), { cw, ch, out } = R;
+        let hay = false; for (let q = 0; q < cw * ch; q++) if (out[q * 4 + 3] === 255) { hay = true; break; }
+        if (!hay) { lista.push(null); continue; }
+        const { o2, OW2, OH2, marca } = contornar(out, cw, ch, d.sinContorno);
+        if (R.mat) acabar(o2, OW2, OH2, (x, y) => {
+          if (marca[y * OW2 + x]) return null;
+          const a = x - 1, b = y - 1;
+          if (a < 0 || b < 0 || a >= cw || b >= ch) return null;
+          const q = b * cw + a;
+          return out[q * 4 + 3] === 255 ? { m: R.mat[q], r: R.reg[q], f: 1 } : null;
+        }, { cuelga: R.rasgos?.cuelga });
+        const cv = document.createElement("canvas"); cv.width = OW2; cv.height = OH2;
+        cv.getContext("2d").putImageData(new ImageData(o2, OW2, OH2), 0, 0);
+        // Recortada a lo que tiene (así su caja es la misma de la parte y gira o se mece desde el mismo lugar).
+        const W2 = cv.width, H2 = cv.height, px = cv.getContext("2d").getImageData(0, 0, W2, H2).data;
+        let x0 = W2, y0 = H2, x1 = -1, y1 = -1;
+        for (let y = 0; y < H2; y++) for (let x = 0; x < W2; x++) if (px[(y * W2 + x) * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+        const c2 = document.createElement("canvas"); c2.width = x1 - x0 + 1; c2.height = y1 - y0 + 1;
+        c2.getContext("2d").drawImage(cv, -x0, -y0);
+        lista.push({ url: c2.toDataURL(), x: x0 * 2 - 2, y: y0 * 2 - 2, w: c2.width * 2, h: c2.height * 2 });
+      }
+    } catch (er) { try { console.debug("DBG vivo px", d.k, er?.message); } catch (e2) { /* nada */ } }
+    CACHE.set(clave, lista);
+    return lista;
+  }).finally(() => PEND.delete(clave)));
+  PEND.set(clave, pr);
+  return pr;
+}
+/** Pone las partes vivas en pixel dentro del dibujo (el `<svg>` de la cosa en la página). */
+export function ponerVivoPx(svg, lista) {
+  if (!svg || !lista?.length) return false;
+  const partes = vivosPx(svg);
+  let n = 0;
+  lista.forEach((p, i) => {
+    const g = partes[i];
+    if (!g || !p) return;
+    const im = document.createElementNS("http://www.w3.org/2000/svg", "image");
+    im.setAttribute("href", p.url); im.setAttribute("x", p.x); im.setAttribute("y", p.y); im.setAttribute("width", p.w); im.setAttribute("height", p.h);
+    im.setAttribute("preserveAspectRatio", "none"); im.setAttribute("style", "image-rendering:pixelated");
+    g.replaceChildren(im); n++;
+  });
+  return n > 0;
 }
 
 /**
@@ -710,7 +812,8 @@ function sombrear(out, cw, ch) {
     else if (alto > 2 && otra(q, i, j + 1)) marca[q] = 2;
     else if (ancho > 3 && otra(q, i + 1, j)) marca[q] = 2;
     else if (ancho > 3 && otra(q, i - 1, j) && L > 60) marca[q] = 5;
-    else if (alto >= 6 && j > y0[id] + alto * 0.62 && ((i + j) % 2 === 0 || j > y0[id] + alto * 0.8)) marca[q] = 4;
+    // (Fase 121: sin tramado de ajedrez —se veía como ruido en lo grande—: lo de abajo baja un escalón parejo.)
+    else if (alto >= 6 && j > y0[id] + alto * 0.74) marca[q] = 4;
   }
   for (let q = 0; q < N; q++) {
     const m = marca[q], k = q * 4;

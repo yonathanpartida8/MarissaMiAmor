@@ -1348,7 +1348,7 @@ export class Vista3D {
   _foto(r) {
     const sv = r.n?.querySelector(":scope > .ca-obj-arte > svg");
     if (!sv) return "";
-    const j = this.j, k = r.o.id + "|" + JSON.stringify(r.o.e || {}) + "|" + (j.mundo?.className || "") + "|" + r.n.className + "|" + sv.childElementCount;
+    const j = this.j, k = r.o.id + "|" + JSON.stringify(r.o.e || {}) + "|" + (j.mundo?.className || "") + "|" + r.n.className + "|" + sv.childElementCount + "|" + (r._vpx || 0);
     let url = VIVOS.get(k);
     if (url != null) return url;
     url = "";

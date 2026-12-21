@@ -22,14 +22,15 @@ const TELAS = ["#ef8bb4", "#937ac8", "#5a83c2", "#58b4a0", "#e9c23c", "#f3e5c8"]
 /** Lo que se guarda: sin cosas raras y cortito (24 letras). */
 export const limpiarTexto = (t) => String(t ?? "").replace(/[\u0000-\u001f\u007f<>]/g, "").replace(/\s+/g, " ").trim().slice(0, 24);
 /** El texto en renglones de hasta `n` letras (máximo tres; lo que no quepa se queda fuera). */
-export function partirTexto(t, n = 12) {
-  const out = []; let cur = "";
+export function partirTexto(t, n = 12, maxAncho = 46) {
+  // (Fase 121: se mide lo que de veras ocupa —la M y la W son más anchas—, no sólo cuántas letras son.)
+  const cabe = (x) => x.length <= n && textoPx(x).ancho <= maxAncho, out = [];
+  let cur = "";
   for (const w0 of normalTexto(t).split(/\s+/).filter(Boolean)) {
     let w = w0;
     while (w.length) {
-      const cabe = cur ? n - cur.length - 1 : n;
-      if (w.length <= cabe) { cur = cur ? cur + " " + w : w; w = ""; }
-      else if (!cur) { out.push(w.slice(0, n)); w = w.slice(n); }
+      if (cabe(cur ? cur + " " + w : w)) { cur = cur ? cur + " " + w : w; w = ""; }
+      else if (!cur) { let k = w.length; while (k > 1 && !cabe(w.slice(0, k))) k--; out.push(w.slice(0, k)); w = w.slice(k); }
       else { out.push(cur); cur = ""; }
     }
   }
