@@ -28,6 +28,7 @@
  */
 import { modelo, pintar, carasExtra, CEL, mezclaPose } from "./monito3d.js";
 import { cicloMarcha, frenar } from "./andar.js";
+import { qPaso } from "./paso.js";
 import { mismosOjos } from "./carita.js";
 import { ELEV_GIRO } from "./girar.js";
 import { esMuneco } from "./munecos.js";
@@ -405,7 +406,7 @@ export class Animador {
   _avance(m, G, dir) {
     const P = m._paso;
     if (!P || !(P.ms > 0)) { G.vAnt = null; return 0; }
-    const f = Math.max(0, Math.min(1, (performance.now() - P.t0) / P.ms)), q = P.frena ? 1 - (1 - f) * (1 - f) : f;
+    const q = qPaso(P, (performance.now() - P.t0) / P.ms);
     const gx = P.gx0 + (P.gx1 - P.gx0) * q, y = P.y0 + (P.y1 - P.y0) * q;
     const v = this.j._vista ? this.j._vista(gx, y, y) : { x: gx, y };
     const esc = (P.e0 != null ? P.e0 + (P.e1 - P.e0) * q : parseFloat(m.n.style.getPropertyValue("--prof")) || 1) * (m.alto || 1);

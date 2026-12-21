@@ -84,6 +84,77 @@ export function cuadrosDe(tr, { x0 = 0, y0 = 0, redondo = false } = {}) {
   return { mov, giro };
 }
 
+/**
+ * (Fase 123) EL DESLIZAMIENTO DE VERDAD (lo que se patea o sale empujado por el piso): se simula en el plano del piso
+ * (lo hondo vale 1.6 veces más que lo ancho, como lo ve la cámara), en pasitos de 1/240 s:
+ *   · fricción de Coulomb según el material (lo redondo rueda y casi no frena; lo blandito frena enseguida);
+ *   · choca de verdad contra las paredes del cuarto y contra la huella de cada mueble (círculo contra rectángulo: se
+ *     saca por la normal, rebota con su coeficiente de restitución y pierde algo de lo que llevaba de lado);
+ *   · si choca con otra cosita ligera, le pasa su impulso (conservando el momento, con su restitución): esa sale
+ *     también, y la primera sigue con lo que le quedó;
+ *   · lo redondo gira según lo que avanza (rueda sin resbalar).
+ * Regresa los cuadros (cada 1/40 s, en el mundo), dónde se queda, sus golpes y a quién le pegó (y cuándo y con qué).
+ */
+const K_HONDO = 1.6, G_PISO = 2300;
+export function deslizar({ x, y, vx, vy, radio = 16, mu = 0.45, e = 0.35, caja, obstaculos = [], otros = [], redondo = false }) {
+  const dt = 1 / 240, cuadros = [{ t: 0, x, y, rot: 0 }], golpes = [], choques = [], tocados = new Set();
+  let X = x, Y = y * K_HONDO, VX = vx, VY = vy * K_HONDO, t = 0, sig = 1 / 40, rot = 0;
+  const x0 = caja.x0 + radio, x1 = caja.x1 - radio, y0 = caja.y0 * K_HONDO + radio * 0.5, y1 = caja.y1 * K_HONDO - radio * 0.5;
+  for (let paso = 0; paso < 240 * 3; paso++) {
+    const v = Math.hypot(VX, VY);
+    if (v < 5) break;
+    // Fricción: le quita μ·g·dt de rapidez (sin pasarse de cero ni cambiar de dirección).
+    const baja = mu * G_PISO * dt, f = baja >= v ? 0 : (v - baja) / v;
+    VX *= f; VY *= f;
+    X += VX * dt; Y += VY * dt;
+    if (redondo) rot += (Math.hypot(VX, VY) * dt / Math.max(6, radio)) * 57.3 * (VX >= 0 ? 1 : -1);
+    // Las paredes del cuarto.
+    if (X < x0) { X = x0; if (VX < 0) { golpes.push({ t, fuerza: -VX }); VX = -VX * e; VY *= 0.85; } }
+    else if (X > x1) { X = x1; if (VX > 0) { golpes.push({ t, fuerza: VX }); VX = -VX * e; VY *= 0.85; } }
+    if (Y < y0) { Y = y0; if (VY < 0) { golpes.push({ t, fuerza: -VY / K_HONDO }); VY = -VY * e; VX *= 0.85; } }
+    else if (Y > y1) { Y = y1; if (VY > 0) { golpes.push({ t, fuerza: VY / K_HONDO }); VY = -VY * e; VX *= 0.85; } }
+    // Los muebles (su huella en el piso): círculo contra rectángulo.
+    for (const h of obstaculos) {
+      const cx = Math.max(h.x0, Math.min(X, h.x1)), cy = Math.max(h.y0 * K_HONDO, Math.min(Y, h.y1 * K_HONDO)), dx = X - cx, dy = Y - cy, d = Math.hypot(dx, dy);
+      if (d >= radio) continue;
+      let nx, ny;
+      if (d > 1e-6) { nx = dx / d; ny = dy / d; }
+      else { // (el centro quedó adentro: sale por el lado más cercano)
+        const izq = X - h.x0, der = h.x1 - X, arr = Y - h.y0 * K_HONDO, aba = h.y1 * K_HONDO - Y, m = Math.min(izq, der, arr, aba);
+        [nx, ny] = m === izq ? [-1, 0] : m === der ? [1, 0] : m === arr ? [0, -1] : [0, 1];
+      }
+      X = cx + nx * radio; Y = cy + ny * radio;
+      const vn = VX * nx + VY * ny;
+      if (vn < 0) { golpes.push({ t, fuerza: -vn }); VX -= (1 + e) * vn * nx; VY -= (1 + e) * vn * ny; VX *= 0.9; VY *= 0.9; }
+    }
+    // Las otras cositas ligeras: le pasa su impulso (masas parecidas) y ésa sale también.
+    for (const o of otros) {
+      if (tocados.has(o.id)) continue;
+      const dx = o.x - X, dy = o.y * K_HONDO - Y, d = Math.hypot(dx, dy), r2 = radio + o.radio;
+      if (d >= r2 || d < 1e-6) continue;
+      const nx = dx / d, ny = dy / d, vn = VX * nx + VY * ny;
+      if (vn <= 0) continue;
+      const j = (1 + e) * vn / 2;   // impulso por unidad de masa (las dos pesan parecido)
+      VX -= j * nx; VY -= j * ny;
+      choques.push({ id: o.id, t, vx: j * nx, vy: (j * ny) / K_HONDO });
+      tocados.add(o.id);
+      X -= nx * (r2 - d); Y -= ny * (r2 - d);
+    }
+    t += dt;
+    if (t >= sig) { cuadros.push({ t, x: X, y: Y / K_HONDO, rot }); sig += 1 / 40; }
+  }
+  cuadros.push({ t, x: X, y: Y / K_HONDO, rot });
+  return { cuadros, dur: t, x: X, y: Y / K_HONDO, golpes, choques };
+}
+/** El roce de cada cosa con el piso (μ): lo redondo rueda, lo blandito se frena, lo de vidrio resbala. */
+export function friccionDe(d) {
+  if (d.torno || /pelota|bola|balon|naranja|manzana|dona|rueda/.test(d.k)) return { mu: 0.1, e: 0.55, redondo: true };
+  if (/cojin|almohada|peluche|osito|puff|pouf|cobija|toalla|ropa|cesta|canasta|tapete/.test(d.k)) return { mu: 0.85, e: 0.18 };
+  if (d.fragil === "vidrio") return { mu: 0.3, e: 0.3 };
+  if (d.pesado) return { mu: 0.7, e: 0.1 };
+  return { mu: 0.45, e: 0.32 };
+}
+
 export class Fisica {
   constructor(j) { this.j = j; this.patadas = new Map(); this.avisos = new Set(); }
   apagar() { for (const t of this.patadas.values()) clearTimeout(t); this.patadas.clear(); }
@@ -176,23 +247,51 @@ export class Fisica {
       this.patadas.set(r.o.id, setTimeout(() => { this.patadas.delete(r.o.id); this.patear(r.o.id, dx / L, dy / L / 1.6, corre); }, Math.max(0, u * s * 1000 - 50)));
     }
   }
-  patear(id, ux, uy, corre) {
+  /**
+   * (Fase 123) Lo patea (o le pegan): sale con la rapidez del golpe (`v0`, o la del paso de tu monito) y se desliza de
+   * verdad (deslizar): frena con su roce, rebota en paredes y muebles, empuja a lo ligero de junto (que sale con su
+   * parte del impulso) y se anima con esos mismos cuadros. Donde se queda es lo que se guarda (tu amorcito lo ve igual).
+   */
+  patear(id, ux, uy, corre, v0 = null) {
     const j = this.j, r = j.objs.get(id);
     if (!r || !j.vivo || j.editando) return;
-    if (corre && r.d.fragil) { this.romper(r, r.gx + ux * 22, r.o.y + uy * 22); return; }
-    const c = r.o.c, x0 = inicioDe(c), cu = cuarto(c), dist = corre ? 58 : 30;
-    let gx = lim(r.gx + ux * dist, x0 + 24, x0 + cu.w - 24), y = lim(r.o.y + uy * dist, FONDO + 8, frenteDe(c) - 8);
+    if (corre && r.d.fragil && v0 == null) { this.romper(r, r.gx + ux * 22, r.o.y + uy * 22); return; }
+    const c = r.o.c, x0 = inicioDe(c), cu = cuarto(c), F = friccionDe(r.d), rapidez = v0 ?? (corre ? 430 : 250);
+    const L = Math.hypot(ux, uy * K_HONDO) || 1, vx = (ux / L) * rapidez, vy = ((uy * K_HONDO) / L) * rapidez / K_HONDO;
+    const caja = { x0: x0 + 6, x1: x0 + cu.w - 6, y0: FONDO + 6, y1: frenteDe(c) - 6 };
+    const obstaculos = cu.mapa ? [] : j._huellasOtros(r);
+    const otros = [...j.objs.values()].filter((q) => q !== r && q.o.c === c && ligero(q.d) && q.o.id !== j.arrastrandoId && !j._esEncima(q)).map((q) => ({ id: q.o.id, x: q.gx, y: q.o.y, radio: Math.max(8, q.d.w * 0.36) }));
+    const sim = deslizar({ x: r.gx, y: r.o.y, vx, vy, radio: Math.max(8, r.d.w * 0.36), mu: F.mu, e: F.e, caja, obstaculos, otros, redondo: F.redondo });
+    let gx = sim.x, y = sim.y;
     if (cu.mapa) [gx, y] = j.nav.libre(c, gx, y);
     const e = { ...(r.o.e || {}) };
     // Trotando, lo alto (un jarrón, una lámpara) se cae de lado.
     if (corre && r.d.h > r.d.w * 1.25 && !e.pose) { e.pose = "suelo"; e.ang = ux >= 0 ? 90 : -90; }
-    if (!sinMov()) { r.n.style.transition = "left .38s cubic-bezier(.2,.7,.3,1), top .38s cubic-bezier(.2,.7,.3,1)"; setTimeout(() => { if (r.n) r.n.style.transition = ""; }, 460); }
+    const desde = j._vista(r.gx, r.o.y);
     j.sync.op({ o: "pon", obj: { ...copia(r.o), x: Math.round(gx - x0), y: Math.round(y), e } });
     j._pintarCasa(j.sync.casa());
     const rn = j.objs.get(id);
+    if (rn && !sinMov() && sim.dur > 0.05) {
+      // Los cuadros de la simulación, como desplazamientos desde donde se quedó (en la perspectiva de la casita).
+      const fin = j._vista(gx, y), T = sim.dur;
+      const K = sim.cuadros.map((q) => { const v = j._vista(q.x, q.y); return { offset: Math.min(1, q.t / T), translate: `${(v.x - fin.x).toFixed(1)}px ${(v.y - fin.y).toFixed(1)}px` }; });
+      K[K.length - 1].offset = 1; K[K.length - 1].translate = "0px 0px";
+      try {
+        rn.n.animate(K, { duration: T * 1000, easing: "linear" });
+        if (F.redondo) rn.n.querySelector(":scope > .ca-obj-arte")?.animate(sim.cuadros.map((q) => ({ offset: Math.min(1, q.t / T), rotate: `${(q.rot - sim.cuadros[sim.cuadros.length - 1].rot).toFixed(1)}deg` })), { duration: T * 1000, easing: "linear", composite: "add" });
+      } catch (er) { /* sin animación: ya quedó en su lugar */ }
+      void desde;
+    }
     if (rn && e.pose === "suelo") j._volcar(rn);
     j.sonar("tok", { volumen: 0.6 });
-    j.particulas("polvo", { gx, y }, 0, 0, 2);
+    j.particulas("polvo", { gx: r.gx, y: r.o.y }, 0, 0, 2);
+    // Cada choque suena (más quedito si fue suave).
+    for (const g of sim.golpes.slice(0, 3)) if (g.fuerza > 60) setTimeout(() => j.vivo && j.sonar("tok", { volumen: Math.min(0.5, g.fuerza / 900) }), g.t * 1000);
+    // Lo que le pegó sale con su parte del impulso (si fue suficiente para moverlo).
+    for (const ch of sim.choques) {
+      const v = Math.hypot(ch.vx, ch.vy * K_HONDO);
+      if (v > 40) setTimeout(() => this.patear(ch.id, ch.vx / v, ch.vy / v, false, v), ch.t * 1000);
+    }
   }
 
   /** (Fase 71) Lo que aventaste cae: lo chiquito de junto sale rodando un poquito para afuera (como en la vida real). */
@@ -201,7 +300,8 @@ export class Fisica {
     for (const q of [...j.objs.values()]) {
       if (q === r || q.o.c !== r.o.c || !ligero(q.d) || q.o.id === j.arrastrandoId) continue;
       const dx = q.gx - r.gx, dy = q.o.y - r.o.y, d = Math.hypot(dx, dy * 1.6);
-      if (d > 2 && d < 54) setTimeout(() => this.patear(q.o.id, dx / d, dy / d, false), 90);
+      // (Fase 123: con un empujón que depende de qué tan cerca cayó, no siempre el mismo.)
+      if (d > 2 && d < 54) setTimeout(() => this.patear(q.o.id, dx / d, dy / d, false, 120 + (54 - d) * 5), 90);
     }
   }
   /** Al llegar: si corría hacia la pared, ¡pum!; si hay vidrios cerquita, te avisa. */

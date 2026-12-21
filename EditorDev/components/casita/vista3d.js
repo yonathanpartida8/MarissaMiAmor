@@ -33,6 +33,7 @@ import { sinMovimiento as reducido } from "../transiciones.js";
 import { H, PISO, FONDO, FONDO_3D, FRENTE_3D, cuarto, inicioDe, enCuarto, frenteDe, paredDe, muroDeObj, letraMuro, TECHO_ATRAS } from "./cuartos.js";
 import { vistaGirada, vistaFrenteYa, hondura, ELEV_GIRO as E } from "./girar.js";
 import { modelo, pintar, POSES, CEL } from "./monito3d.js";
+import { qPaso } from "./paso.js";
 import { modeloBulto } from "./munecos.js";
 import { colorDe } from "./catalogo/index.js";
 import { texParedR, texPisoR, texLambrin, texPuerta, texTierra3d, texPasto3d, TIERRA3D_PX, texFachadaR } from "./texturas.js";
@@ -181,9 +182,10 @@ export class Vista3D {
     fin();
     if (!rapido) j.sonar?.("whoosh", { volumen: 0.35 });
   }
-  destruir() { this.cerrando = true; this.abierta = false; cancelAnimationFrame(this.raf); this._ro?.disconnect(); this.n?.remove(); this.cola.clear(); this.vistas.clear(); this._quitarDoms(); }
+  destruir() { this.cerrando = true; this.abierta = false; cancelAnimationFrame(this.raf); this._ro?.disconnect(); this.n?.remove(); this.cola?.clear(); this.vistas?.clear(); this._quitarDoms(); }
   /** (Fase 97) Fuera los monitos y los objetos vivos del 3D. */
-  _quitarDoms() { for (const D of this.doms.values()) D.n.remove(); this.doms.clear(); this._codsDom.clear(); try { this.j.codigo?.quitarTodo3d?.(); } catch (e) { /* nada */ } }
+  // (Fase 123: si nunca se abrió el 3D, todavía no hay lista; antes salir de la casita sin haberlo abierto daba un error.)
+  _quitarDoms() { for (const D of this.doms?.values() || []) D.n.remove(); this.doms?.clear(); this._codsDom?.clear(); try { this.j.codigo?.quitarTodo3d?.(); } catch (e) { /* nada */ } }
   /** (Fase 94) Mirar la pared de al lado: un cuarto de vuelta exacto, con un fundido (sin pasar por la diagonal). */
   girarPaso(dir) {
     if (!this.abierta || this.cerrando) return;
@@ -795,9 +797,12 @@ export class Vista3D {
     if (this.libre || this.arr || this.pinza) return false;
     const p = this.fuera ? this._dondeFuera() : this._dondeYo();
     if (!p) return false;
-    const f = 1 - Math.exp(-dt / 220), dx = p[0] - this.foco[0], dz = p[1] - this.foco[1];
-    if (Math.abs(dx) + Math.abs(dz) < 0.3) return false;
-    this.foco = [this.foco[0] + dx * f, this.foco[1] + dz * f];
+    // (Fase 123) Un resorte críticamente amortiguado (con su velocidad): sigue a tu monito sin tirones ni brincos, y al
+    // pararse se asienta sin pasarse.
+    const T = Math.min(0.05, Math.max(0.001, dt / 1000)), w = 5.2, dx = p[0] - this.foco[0], dz = p[1] - this.foco[1], V = (this._vfoco ||= [0, 0]);
+    if (Math.abs(dx) + Math.abs(dz) < 0.3 && Math.abs(V[0]) + Math.abs(V[1]) < 2) { V[0] = V[1] = 0; return false; }
+    V[0] += (w * w * dx - 2 * w * V[0]) * T; V[1] += (w * w * dz - 2 * w * V[1]) * T;
+    this.foco = [this.foco[0] + V[0] * T, this.foco[1] + V[1] * T];
     return true;
   }
   /** (Fase 119) Viendo por fuera, la cámara mira a la mitad del alto de la fachada que tienes enfrente: el punto del
@@ -1462,7 +1467,7 @@ export class Vista3D {
     if (Q && Q.ms > 0) {
       const t = ahora - Q.t0;
       if (t >= 0 && t < Q.ms) {
-        const f = t / Q.ms, q = Q.frena ? 1 - (1 - f) * (1 - f) : f;
+        const q = qPaso(Q, t / Q.ms);
         return { gx: Q.gx0 + (Q.gx1 - Q.gx0) * q, y: Q.y0 + (Q.y1 - Q.y0) * q, mov: true, dx: Q.gx1 - Q.gx0, dz: hondo(Q.y1) - hondo(Q.y0) };
       }
     }

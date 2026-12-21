@@ -406,10 +406,10 @@ body.ca-en-completa { overflow: hidden; }
 
 /* Tema oscuro: los controles se oscurecen (la casita sigue de colores). */
 :root[data-tema="oscuro"] .ca { --ca-tinta: #f6e9f1; --ca-suave: #b9a6b7; --ca-rosa: #3c2433; background: #1f1822; }
-:root[data-tema="oscuro"] .ca :is(.ca-hud-izq, .ca-r:not(.primario), .ca-hud-cuartos, .ca-volver, .ca-menu, .ca-ed-arriba, .ca-cajon, .ca-sel, .ca-hoja, .ca-chip, .ca-cat-b, .ca-campo, .ca-basura i) { background-color: #2a2130; color: var(--ca-tinta); }
+/* (Fase 123: las superficies del tema oscuro salen de las variables de la capa de diseño, al final.) */
 @media (prefers-color-scheme: dark) {
   :root:not([data-tema="claro"]) .ca { --ca-tinta: #f6e9f1; --ca-suave: #b9a6b7; --ca-rosa: #3c2433; background: #1f1822; }
-  :root:not([data-tema="claro"]) .ca :is(.ca-hud-izq, .ca-r:not(.primario), .ca-hud-cuartos, .ca-volver, .ca-menu, .ca-ed-arriba, .ca-cajon, .ca-sel, .ca-hoja, .ca-chip, .ca-cat-b, .ca-campo, .ca-basura i) { background-color: #2a2130; color: var(--ca-tinta); }
+
 }
 
 /* ── Animaciones ── */
@@ -2556,3 +2556,218 @@ html.ca-abierta .jt-capa, html.ca-abierta .jt-capa > .jt-secpanel { background: 
 .ca-penumbra { position: absolute; top: 0; height: 720px; z-index: 4998; pointer-events: none; image-rendering: crisp-edges; image-rendering: pixelated; }
 .ca.fx1 .ca-penumbra, .ca:not(.fx1) .ca-penumbra { opacity: .9; }
 .ca:not(.fx1) .ca-penumbra { display: none; }
+
+/* ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   (Fase 123) LA INTERFAZ NUEVA DE LA CASITA: una sola dirección de diseño para todo lo que tocas.
+     · Tipografía: títulos en Cormorant Garamond (elegante, romántica) y todo lo demás en Jost (moderna, limpia), en
+       pesos ligeros; adiós a lo redondito y pesado.
+     · Superficies de vidrio esmerilado (con su línea finita, su brillito arriba y su sombra en capas), del mismo color en
+       todos lados; en el tema oscuro, vidrio ciruela. Con gráficos sencillos (fx1 o menos) el vidrio se vuelve sólido.
+     · Acento rosa vino y dorado viejo; los estados se ven igual en todo: encima (compu), al presionar (se hunde un poco),
+       elegido, con el teclado (anillo) y apagado.
+     · Movimiento con propósito: las hojas suben con un resorte suave, los menús crecen desde su botón, todo dura poco y
+       con «sin movimiento» del sistema no hay animaciones.
+   Todo va con variables (--ui-*): las capas de antes siguen funcionando y aquí se les da el acabado nuevo.
+   ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+.ca {
+  --ui-fuente: "Jost", "Nunito", system-ui, sans-serif; --ui-titulo: "Cormorant Garamond", Georgia, serif;
+  --ui-tinta: #3a2433; --ui-suave: #876f80; --ui-tenue: #b39fad;
+  --ui-acento: #b4436f; --ui-acento-2: #d78aa3; --ui-oro: #c3955f; --ui-acento-suave: rgba(180, 67, 111, .11); --ui-acento-medio: rgba(180, 67, 111, .2);
+  --ui-vidrio: rgba(255, 250, 247, .8); --ui-vidrio-fuerte: rgba(255, 251, 249, .93); --ui-campo: rgba(255, 255, 255, .7);
+  --ui-linea: rgba(74, 34, 58, .1); --ui-linea-fuerte: rgba(74, 34, 58, .18);
+  --ui-sombra-1: inset 0 1px 0 rgba(255, 255, 255, .7), 0 8px 22px -12px rgba(58, 20, 44, .42), 0 1px 3px rgba(58, 20, 44, .08);
+  --ui-sombra-2: inset 0 1px 0 rgba(255, 255, 255, .75), 0 22px 48px -18px rgba(58, 20, 44, .5), 0 3px 10px rgba(58, 20, 44, .1);
+  --ui-r-s: 12px; --ui-r-m: 18px; --ui-r-l: 28px;
+  --ui-rapido: 140ms; --ui-medio: 220ms; --ui-lento: 360ms;
+  --ui-suave: cubic-bezier(.2, .8, .2, 1); --ui-salida: cubic-bezier(.22, 1, .36, 1); --ui-resorte: cubic-bezier(.34, 1.36, .54, 1);
+  --ui-vidrio-filtro: blur(18px) saturate(1.4);
+  /* (Las variables de antes, con los colores nuevos: así lo que ya las usaba se ve del mismo juego.) */
+  --ca-tinta: var(--ui-tinta); --ca-suave: var(--ui-suave); --ca-acento: var(--ui-acento); --ca-rosa: #f5e3ea;
+}
+:root[data-tema="oscuro"] .ca {
+  --ui-tinta: #f6eaf0; --ui-suave: #c3afbd; --ui-tenue: #8e7a89; --ui-acento: #e68fb2; --ui-acento-2: #f0b3c8; --ui-oro: #e0b884;
+  --ui-acento-suave: rgba(230, 143, 178, .14); --ui-acento-medio: rgba(230, 143, 178, .24);
+  --ui-vidrio: rgba(38, 25, 36, .78); --ui-vidrio-fuerte: rgba(36, 24, 34, .94); --ui-campo: rgba(255, 240, 246, .07);
+  --ui-linea: rgba(255, 228, 240, .1); --ui-linea-fuerte: rgba(255, 228, 240, .18);
+  --ui-sombra-1: inset 0 1px 0 rgba(255, 255, 255, .06), 0 10px 26px -12px rgba(0, 0, 0, .7);
+  --ui-sombra-2: inset 0 1px 0 rgba(255, 255, 255, .07), 0 24px 52px -18px rgba(0, 0, 0, .8);
+  --ca-rosa: rgba(230, 143, 178, .16);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema="claro"]) .ca {
+    --ui-tinta: #f6eaf0; --ui-suave: #c3afbd; --ui-tenue: #8e7a89; --ui-acento: #e68fb2; --ui-acento-2: #f0b3c8; --ui-oro: #e0b884;
+    --ui-acento-suave: rgba(230, 143, 178, .14); --ui-acento-medio: rgba(230, 143, 178, .24);
+    --ui-vidrio: rgba(38, 25, 36, .78); --ui-vidrio-fuerte: rgba(36, 24, 34, .94); --ui-campo: rgba(255, 240, 246, .07);
+    --ui-linea: rgba(255, 228, 240, .1); --ui-linea-fuerte: rgba(255, 228, 240, .18);
+    --ui-sombra-1: inset 0 1px 0 rgba(255, 255, 255, .06), 0 10px 26px -12px rgba(0, 0, 0, .7);
+    --ui-sombra-2: inset 0 1px 0 rgba(255, 255, 255, .07), 0 24px 52px -18px rgba(0, 0, 0, .8);
+    --ca-rosa: rgba(230, 143, 178, .16);
+  }
+}
+
+/* (Fase 123) La raíz no se puede recorrer nunca: la capa de luz (WebGL) es más ancha que la pantalla a propósito y, al
+   abrir un menú o escribir, el navegador recorría la casita entera de lado (se veía cortado el menú y el HUD). */
+.ca { overflow: clip; }
+
+/* ── La letra: Jost en todo lo que tocas, Cormorant en los títulos ── */
+.ca :is(.ca-hud, .ca-nec, .ca-menu, .ca-hoja, .ca-ed-arriba, .ca-cajon, .ca-sel, .ca-3d-arriba, .ca-3d-sel, .ca-3d-abajo, .ca-barra, .ca-carga, .ca-canasta, .ca-hud-cuartos, .ca-globo, .ca-globos, .ca-basura) :is(b, span, small, button, input, textarea, p, label, em, strong, figcaption) {
+  font-family: var(--ui-fuente) !important; letter-spacing: .005em;
+}
+.ca :is(.ca-hud, .ca-menu, .ca-hoja, .ca-cajon, .ca-ed-arriba, .ca-sel, .ca-barra, .ca-3d-sel, .ca-3d-abajo) :is(span, small, button, label, p) { font-weight: 500 !important; }
+.ca :is(.ca-hud, .ca-menu, .ca-hoja, .ca-cajon, .ca-ed-arriba, .ca-barra) b { font-weight: 600 !important; }
+.ca :is(.ca-hoja > header b, .ca-hud-cuarto, .ca-carga-caja b, .ca-ed-t b, .ca-3d-t b, .ca-canasta-tit b) {
+  font-family: var(--ui-titulo) !important; font-weight: 600 !important; letter-spacing: .01em; line-height: 1.05 !important;
+}
+.ca .ca-hoja > header b { font-size: 24px !important; }
+.ca .ca-hud-cuarto { font-size: 21px !important; }
+.ca :is(.ca-ed-t b, .ca-3d-t b) { font-size: 19px !important; }
+
+/* ── El vidrio: lo mismo para todo lo que flota sobre la casita ── */
+.ca :is(.ca-hud-izq, .ca-hud-der, .ca-hud-cuartos, .ca-nec, .ca-menu, .ca-ed-arriba, .ca-cajon, .ca-sel, .ca-girar3d, .ca-enfocar, .ca-canasta-b, .ca-3d-arriba > *, .ca-3d-sel, .ca-3d-b, .ca-3d-sb, .ca-barra, .ca-volver) {
+  background-color: var(--ui-vidrio) !important; color: var(--ui-tinta); border: 1px solid var(--ui-linea); box-shadow: var(--ui-sombra-1);
+}
+.ca :is(.ca-hoja, .ca-menu) { background-color: var(--ui-vidrio-fuerte) !important; color: var(--ui-tinta); border: 1px solid var(--ui-linea); box-shadow: var(--ui-sombra-2); }
+.ca.fx2 :is(.ca-hud-izq, .ca-hud-der, .ca-hud-cuartos, .ca-nec, .ca-menu, .ca-ed-arriba, .ca-cajon, .ca-sel, .ca-girar3d, .ca-enfocar, .ca-canasta-b, .ca-hoja, .ca-3d-sel, .ca-barra) {
+  -webkit-backdrop-filter: var(--ui-vidrio-filtro); backdrop-filter: var(--ui-vidrio-filtro);
+}
+.ca:not(.fx2) { --ui-vidrio: rgba(255, 250, 247, .96); }
+:root[data-tema="oscuro"] .ca:not(.fx2) { --ui-vidrio: rgba(38, 25, 36, .96); }
+
+/* ── Estados (los mismos para todo botón de la casita) ── */
+.ca :is(.ca-r, .ca-menu-b, .ca-chip, .ca-sel-b, .ca-cat-b, .ca-cat-tab, .ca-cuarto-b, .ca-girar3d, .ca-enfocar, .ca-canasta-b, .ca-hoja-x, .ca-boton, .ca-3d-b, .ca-3d-sb, .ca-color, .ca-vaciar-b, .ca-carta-b, .ca-carta-nueva, .ca-letrero-listo) {
+  transition: transform var(--ui-rapido) var(--ui-suave), background-color var(--ui-medio) var(--ui-suave), box-shadow var(--ui-medio) var(--ui-suave), color var(--ui-medio), opacity var(--ui-medio);
+  -webkit-tap-highlight-color: transparent;
+}
+.ca :is(.ca-r, .ca-menu-b, .ca-chip, .ca-sel-b, .ca-cat-b, .ca-cat-tab, .ca-cuarto-b, .ca-girar3d, .ca-enfocar, .ca-canasta-b, .ca-hoja-x, .ca-boton, .ca-3d-b, .ca-3d-sb, .ca-vaciar-b, .ca-carta-b, .ca-carta-nueva, .ca-letrero-listo):active:not(:disabled) { transform: scale(.95); }
+.ca :is(button, [role="button"], input, textarea, select):focus-visible { outline: 2px solid var(--ui-acento); outline-offset: 2px; }
+.ca :is(button, [role="button"]):focus:not(:focus-visible) { outline: none; }
+.ca :is(button):disabled { opacity: .42; filter: saturate(.5); cursor: default; }
+@media (hover: hover) and (pointer: fine) {
+  .ca :is(.ca-r, .ca-menu-b, .ca-sel-b, .ca-cuarto-b, .ca-cat-tab, .ca-3d-sb):hover:not(:disabled) { background-color: var(--ui-acento-suave) !important; }
+  .ca :is(.ca-chip, .ca-cat-b, .ca-girar3d, .ca-enfocar, .ca-canasta-b, .ca-3d-b, .ca-vaciar-b, .ca-carta-b):hover:not(:disabled) { box-shadow: var(--ui-sombra-2); transform: translateY(-1px); }
+}
+
+/* ── El HUD de arriba: el cuarto a la izquierda y las acciones juntas en una sola cápsula ── */
+.ca .ca-hud { gap: 10px; padding-top: calc(12px + env(safe-area-inset-top, 0px)); }
+.ca .ca-hud-izq { padding: 9px 16px 10px; border-radius: var(--ui-r-m); }
+.ca .ca-hud-estado, .ca .ca-hud-guardado { font-size: 11px !important; color: var(--ui-suave) !important; letter-spacing: .02em; }
+.ca .ca-hud-estado::before { width: 6px; height: 6px; }
+.ca .ca-hud-der { gap: 2px; padding: 4px; border-radius: 20px; }
+.ca .ca-hud-der .ca-r { width: 56px; height: 52px; border-radius: 15px; background-color: transparent !important; border: 0; box-shadow: none; color: var(--ui-tinta); }
+.ca .ca-hud-der .ca-r + .ca-r::before { content: ""; position: absolute; left: -1px; top: 14px; bottom: 14px; width: 1px; background: var(--ui-linea); }
+.ca .ca-r i svg { width: 21px; height: 21px; stroke-width: 1.8; }
+.ca .ca-r span { font-size: 10.5px !important; letter-spacing: .01em !important; color: var(--ui-suave) !important; }
+.ca .ca-r[aria-pressed="true"], .ca .ca-r.on { background-color: var(--ui-acento-suave) !important; color: var(--ui-acento); }
+.ca .ca-r.primario { background-color: var(--ui-acento) !important; color: #fff; box-shadow: 0 8px 18px -8px var(--ui-acento); }
+.ca .ca-r.primario span { color: #fff !important; }
+
+/* ── Las necesidades: medidores finitos, redondeados, con su brillo ── */
+.ca .ca-nec { top: calc(92px + env(safe-area-inset-top, 0px)); gap: 6px 12px; padding: 8px 12px; border-radius: 16px; }
+.ca .ca-nec-f { color: var(--ui-suave); }
+.ca .ca-nec-ico { width: 14px; height: 14px; }
+.ca .ca-nec-barra { width: 34px; height: 6px; border-radius: 99px; background: var(--ui-linea); box-shadow: none; }
+.ca .ca-nec-barra b { border-radius: 99px; background: linear-gradient(180deg, color-mix(in srgb, var(--c) 70%, #fff) 0 35%, var(--c) 35%); box-shadow: 0 0 6px -1px color-mix(in srgb, var(--c) 70%, transparent); }
+.ca .ca-nec.abierta .ca-nec-barra { width: 58px; }
+.ca .ca-nec-f small { font-size: 11px !important; color: var(--ui-tinta) !important; }
+.ca .ca-nec-f.baja { color: #c8424e; }
+
+/* ── Los botones flotantes (3D, ver a mi monito, la canasta) y los cuartos ── */
+.ca :is(.ca-girar3d, .ca-enfocar, .ca-canasta-b) { border-radius: 999px; color: var(--ui-acento); }
+.ca .ca-girar3d { gap: 6px; padding-inline: 14px 16px; font-weight: 600; letter-spacing: .06em; }
+.ca .ca-hud-cuartos { padding: 4px; border-radius: 18px; }
+.ca .ca-cuarto-b { border-radius: 13px; color: var(--ui-suave); }
+.ca .ca-cuarto-b.on { background: var(--ui-acento-suave) !important; color: var(--ui-acento); box-shadow: inset 0 0 0 1px var(--ui-acento-medio); }
+
+/* ── Los menús: crecen desde su botón; mosaico de acciones o lista ── */
+.ca .ca-menu { padding: 10px; gap: 4px; border-radius: 22px; transform-origin: 50% 100%; transform: scale(.94) translateY(-4px); opacity: 0;
+  transition: transform var(--ui-medio) var(--ui-resorte), opacity var(--ui-rapido) var(--ui-suave); }
+.ca .ca-menu.ver { transform: none; opacity: 1; }
+.ca .ca-menu.ca-menu-mas { transform-origin: 100% 0; }
+.ca .ca-menu-t { font-family: var(--ui-titulo) !important; font-size: 18px !important; font-weight: 600 !important; text-transform: none; letter-spacing: .01em; color: var(--ui-acento); padding: 2px 6px 4px; }
+.ca .ca-menu-b { border-radius: 16px; padding: 9px 6px 8px; color: var(--ui-tinta); }
+.ca .ca-menu-b i { width: 40px; height: 40px; border-radius: 50%; background: var(--ui-acento-suave); color: var(--ui-acento); box-shadow: inset 0 0 0 1px var(--ui-acento-medio); }
+.ca .ca-menu-b i svg { width: 20px; height: 20px; }
+.ca .ca-menu-b span { font-size: 11.5px !important; color: var(--ui-tinta); }
+.ca .ca-menu-lista .ca-menu-b { flex-direction: row; justify-content: flex-start; gap: 12px; min-width: 232px; padding: 6px 12px 6px 6px; border-radius: 14px; }
+.ca .ca-menu-lista .ca-menu-b i { width: 34px; height: 34px; }
+.ca .ca-menu-lista .ca-menu-b span { font-size: 14px !important; text-align: left; max-width: none; }
+.ca .ca-menu-lista .ca-menu-b[data-k="salir"] { margin-top: 4px; border-top: 1px solid var(--ui-linea); border-radius: 0 0 14px 14px; }
+.ca .ca-menu-lista .ca-menu-b[data-k="salir"] i { background: rgba(200, 66, 78, .1); color: #c8424e; box-shadow: none; }
+
+/* ── Las hojas: suben con un resorte suave, con su asa, su título y sus secciones ── */
+.ca .ca-hoja { border-radius: var(--ui-r-l) var(--ui-r-l) 0 0; border-bottom: 0; transition: transform var(--ui-lento) var(--ui-salida); }
+.ca .ca-hoja-asa::before { width: 38px; height: 4px; background: var(--ui-linea-fuerte); }
+.ca .ca-hoja > header { padding: 0 14px 10px 22px; }
+.ca .ca-hoja-x { width: 36px; height: 36px; background: var(--ui-acento-suave); color: var(--ui-acento); }
+.ca .ca-hoja-x svg { width: 18px; height: 18px; }
+.ca .ca-sec { gap: 10px; }
+.ca .ca-sec > b { font-size: 10.5px !important; font-weight: 600 !important; letter-spacing: .16em !important; color: var(--ui-suave) !important; display: flex; align-items: center; gap: 10px; }
+.ca .ca-sec > b::after { content: ""; flex: 1; height: 1px; background: var(--ui-linea); }
+.ca .ca-chip { height: 36px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--ui-linea-fuerte); background: var(--ui-campo) !important; color: var(--ui-tinta); font-size: 13.5px !important; }
+.ca .ca-chip.on { background: var(--ui-acento) !important; color: #fff; border-color: transparent; box-shadow: 0 8px 16px -10px var(--ui-acento); }
+.ca .ca-chip.primario { background: var(--ui-acento) !important; color: #fff; border-color: transparent; }
+.ca .ca-color { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .08); }
+.ca .ca-color.on { box-shadow: 0 0 0 2px var(--ui-vidrio-fuerte), 0 0 0 4px var(--ui-acento); }
+.ca :is(.ca-campo, .ca-msg-campo, .ca-cat-buscar) { font-size: 15px !important; }
+.ca .ca-campo { border: 1px solid var(--ui-linea-fuerte); border-radius: 14px; background: var(--ui-campo); color: var(--ui-tinta); }
+.ca .ca-campo:focus { border-color: var(--ui-acento); box-shadow: 0 0 0 3px var(--ui-acento-suave); }
+.ca .ca-boton { border-radius: 14px; background: var(--ui-acento); box-shadow: 0 10px 20px -10px var(--ui-acento); font-weight: 600 !important; letter-spacing: .02em; }
+.ca .ca-nota { color: var(--ui-suave); font-size: 13px; line-height: 1.5; }
+@media (min-width: 900px) {
+  .ca .ca-hoja { bottom: 16px; border-radius: var(--ui-r-l); border-bottom: 1px solid var(--ui-linea); width: 600px; }
+}
+
+/* ── Acomodar: la barra de arriba, el cajón y lo elegido ── */
+.ca .ca-ed-arriba { border-radius: 20px; padding: 6px 6px 6px 16px; }
+.ca .ca-ed-t small { color: var(--ui-suave) !important; font-size: 11.5px !important; }
+.ca .ca-ed-arriba .ca-r { background-color: var(--ui-acento-suave) !important; border: 0; box-shadow: none; border-radius: 14px; }
+.ca .ca-ed-arriba .ca-r.primario { background-color: var(--ui-acento) !important; }
+.ca .ca-cajon { border-radius: var(--ui-r-l); }
+.ca .ca-cat-tab { border-radius: 10px; color: var(--ui-suave); font-size: 12.5px !important; }
+.ca .ca-cat-tab.on { background: var(--ui-acento-suave) !important; color: var(--ui-acento); box-shadow: inset 0 -2px 0 var(--ui-acento); }
+.ca .ca-cat-b { border-radius: 16px; background-color: var(--ui-campo) !important; border: 1px solid var(--ui-linea); box-shadow: none; }
+.ca .ca-cat-b small { color: var(--ui-tinta) !important; font-size: 10.5px !important; }
+.ca .ca-sel { border-radius: 18px; padding: 5px; gap: 3px; }
+.ca .ca-sel-b { border-radius: 12px; background: transparent; color: var(--ui-tinta); }
+.ca .ca-sel-b.peligro { color: #c8424e; }
+.ca .ca-sel-b.peligro:hover { background: rgba(200, 66, 78, .1) !important; }
+
+/* ── El cuarto en 3D: los mismos botones y la misma barra ── */
+.ca .ca-3d-b { color: var(--ui-acento); }
+.ca .ca-3d-b[aria-pressed="true"] { background: var(--ui-acento) !important; color: #fff; box-shadow: 0 10px 20px -10px var(--ui-acento); }
+.ca .ca-3d-sb { color: var(--ui-tinta); border-radius: 12px; }
+.ca .ca-3d-sb.listo { background: var(--ui-acento) !important; color: #fff; }
+.ca .ca-3d-listo { background: var(--ui-acento) !important; color: #fff; border-radius: 14px; box-shadow: 0 10px 22px -10px var(--ui-acento); }
+
+/* ── La burbujita de lo que dice tu monito, y la barra de abajo ── */
+.ca .ca-globo { border-radius: 16px; padding: 8px 13px; font-size: 13.5px !important; font-weight: 500 !important; box-shadow: 0 10px 24px -12px rgba(58, 20, 44, .55), 0 1px 3px rgba(58, 20, 44, .1); }
+.ca .ca-barra { border-left: 0; border-right: 0; border-bottom: 0; box-shadow: 0 -10px 24px -16px rgba(58, 20, 44, .4); }
+
+/* ── La pantalla de «preparando»: atardecer ciruela, título elegante y una barrita finita con su brillo ── */
+.ca .ca-carga { background: radial-gradient(120% 70% at 50% 110%, #d98a8f 0%, transparent 60%), linear-gradient(180deg, #1c1427 0%, #3b2140 52%, #7a3c58 100%); }
+.ca .ca-carga-ico { width: 46px; height: 46px; color: #f3c9a4; animation: caCargaLate 2.4s var(--ui-suave) infinite; }
+.ca .ca-carga-caja b { font-size: 26px !important; color: #fff4ec; }
+.ca .ca-carga-caja small { font-size: 12px !important; letter-spacing: .08em; color: rgba(255, 240, 232, .75); }
+.ca .ca-carga-pista { height: 3px; padding: 0; border-radius: 99px; background: rgba(255, 255, 255, .16); box-shadow: none; overflow: hidden; }
+.ca .ca-carga-barra { border-radius: 99px; background: linear-gradient(90deg, #f3c9a4, #e68fb2); box-shadow: 0 0 10px rgba(243, 201, 164, .6); }
+@keyframes caCargaLate { 0%, 100% { transform: scale(1); opacity: .9; } 50% { transform: scale(1.06); opacity: 1; } }
+
+/* ── Pantallas chiquitas y grandes ── */
+@media (max-width: 360px) { .ca .ca-hud-der .ca-r { width: 48px; } .ca .ca-r span { display: none; } .ca .ca-hud-der .ca-r { height: 44px; } .ca .ca-hud-cuarto { font-size: 18px !important; } }
+@media (min-width: 900px) { .ca .ca-hud-der .ca-r { width: 62px; height: 56px; } .ca .ca-nec { top: calc(98px + env(safe-area-inset-top, 0px)); } }
+
+/* ── Sin movimiento (lo pide el sistema): todo aparece sin animarse ── */
+@media (prefers-reduced-motion: reduce) {
+  .ca :is(.ca-menu, .ca-hoja, .ca-r, .ca-chip, .ca-menu-b, .ca-sel-b, .ca-cat-b, .ca-girar3d, .ca-enfocar, .ca-3d-b, .ca-3d-sb) { transition: none !important; }
+  .ca .ca-carga-ico { animation: none; }
+}
+/* (Fase 123) Ajustes finos: los botones del HUD a su medida (sin cortar «Acomodar»), una sola línea finita en todo el
+   vidrio y las necesidades sin cajita por cada una (una sola cápsula). */
+.ca .ca-hud-der .ca-r { width: auto; min-width: 54px; padding: 0 9px; }
+.ca .ca-hud-der .ca-r span { max-width: none; }
+.ca :is(.ca-hud-izq, .ca-hud-der, .ca-hud-cuartos, .ca-nec, .ca-menu, .ca-ed-arriba, .ca-cajon, .ca-sel, .ca-girar3d, .ca-enfocar, .ca-canasta-b, .ca-hoja, .ca-3d-sel) { border: 1px solid var(--ui-linea) !important; outline: 0; }
+.ca .ca-nec-f { background: transparent !important; box-shadow: none !important; border: 0 !important; }
+
+/* (Fase 123) Lo que está en los cuartos que no se ven (los de lejos ya están escondidos): sus animaciones se pausan
+   para no gastar un cuadro tras otro en estrellitas, nubes y cositas que nadie ve. Al volver, siguen donde iban. */
+.ca .lejos, .ca .lejos * { animation-play-state: paused !important; }

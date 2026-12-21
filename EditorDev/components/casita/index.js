@@ -36,8 +36,11 @@ import { Viento } from "./viento.js";
 import { Recolectar, FORRAJE, imagenForraje } from "./recolectar.js";
 import { Vida } from "./vida.js";
 import { Fisica, trayecto, cuadrosDe } from "./fisica.js";
+import { LINEAL, perfilPaso, qPaso, ARRANQUE, FRENADA } from "./paso.js";
 /** (Fase 68) El paso de los monitos (del mundo por segundo): caminando, trotando (viajes de más de TROTE_DESDE). */
 const VEL_PASO = 168, VEL_TROTE = 246, TROTE_DESDE = 640;
+/** (Fase 123) Marca la continuación de una caminata que sigue en otro tramo (ver `_caminar`). */
+const sigueTramo = (fn) => ((fn.sigue = true), fn);
 import { guisoDe } from "./catalogo/cocina75.js";
 import { cargarPropios } from "./catalogo/propios.js";
 import { cargarCodigo, conectarCodigo, reencajar } from "./catalogo/codigo.js";
@@ -938,7 +941,9 @@ export class Casita {
     // (Fase 72) Cámara suave de verdad: sigue una posición con decimales (no salta de pixel en pixel), sin zona muerta
     // que la haga arrancar y frenar a tirones, con un acercamiento exponencial que no depende de los cuadros por segundo
     // y que, al llegar, se asienta despacito en lugar de pararse en seco.
-    let cx = v.scrollLeft, cy = v.scrollTop, t0 = performance.now(), quieto = 0;
+    // (Fase 123) Un resorte críticamente amortiguado (con su velocidad: no arranca ni frena en seco y no se pasa) y una
+    // mirada adelante: mientras caminas, la cámara deja un poco más de lugar hacia donde vas (y lo hace suavecito).
+    let cx = v.scrollLeft, cy = v.scrollTop, vx = 0, vy = 0, ade = 0, t0 = performance.now(), quieto = 0;
     const paso = (ahora) => {
       this._rqCam = 0;
       if (!this.vivo || this._dedoAbajo || this._congelado || this._camLibre || this._pellizcando || performance.now() < (this._camPausa || 0)) return;
@@ -947,14 +952,18 @@ export class Casita {
       // (Si alguien más movió la vista —el dedo, otro cuarto—, se parte de donde está.)
       if (Math.abs(v.scrollLeft - Math.round(cx)) > 2) cx = v.scrollLeft;
       if (Math.abs(v.scrollTop - Math.round(cy)) > 2) cy = v.scrollTop;
-      const metaX = lim(cx + (R.left + R.width / 2 - V.left - v.clientWidth / 2), 0, Math.max(0, v.scrollWidth - v.clientWidth));
-      const metaY = lim(cy + (R.top + R.height * 0.5 - V.top - v.clientHeight / 2), 0, Math.max(0, v.scrollHeight - v.clientHeight));
       const dt = Math.min(0.05, Math.max(0.001, (ahora - t0) / 1000)); t0 = ahora;
-      const a = 1 - Math.exp(-dt * (anda ? 5.2 : 3.4));
-      cx += (metaX - cx) * a; if (mapa) cy += (metaY - cy) * a;
+      const P = this.yo._paso, dir = anda && P ? Math.sign(P.gx1 - P.gx0) : 0;
+      ade += (dir * Math.min(70, v.clientWidth * 0.14) - ade) * (1 - Math.exp(-dt * 2.2));
+      const metaX = lim(v.scrollLeft + (R.left + R.width / 2 - V.left - v.clientWidth / 2) + ade, 0, Math.max(0, v.scrollWidth - v.clientWidth));
+      const metaY = lim(v.scrollTop + (R.top + R.height * 0.5 - V.top - v.clientHeight / 2), 0, Math.max(0, v.scrollHeight - v.clientHeight));
+      const w = anda ? 5.6 : 4, kk = w * w, cc = 2 * w;
+      vx += (kk * (metaX - cx) - cc * vx) * dt; cx += vx * dt;
+      if (mapa) { vy += (kk * (metaY - cy) - cc * vy) * dt; cy += vy * dt; }
+      cx = lim(cx, 0, Math.max(0, v.scrollWidth - v.clientWidth)); if (mapa) cy = lim(cy, 0, Math.max(0, v.scrollHeight - v.clientHeight));
       pausarVistas(500);
       v.scrollLeft = cx; if (mapa) v.scrollTop = cy;
-      quieto = !anda && Math.abs(metaX - cx) < 0.8 && (!mapa || Math.abs(metaY - cy) < 0.8) ? quieto + 1 : 0;
+      quieto = !anda && Math.abs(metaX - cx) < 0.8 && Math.abs(vx) < 4 && (!mapa || (Math.abs(metaY - cy) < 0.8 && Math.abs(vy) < 4)) ? quieto + 1 : 0;
       if (quieto < 3) this._rqCam = requestAnimationFrame(paso);
     };
     this._rqCam = requestAnimationFrame(paso);
@@ -1775,6 +1784,26 @@ export class Casita {
     return py > v.scrollTop + my && py - 140 * this.k < v.scrollTop + v.clientHeight - my;
   }
   /** Caminar hasta (gx, y) (y es lo hondo del piso) y luego `luego()`. */
+  /**
+   * (Fase 123) Redondea las vueltas de una ruta: cada esquina se cambia por un arquito de tres puntos (antes de la
+   * esquina, su punto medio jalado hacia ella y después), sólo si esos puntos están libres (nunca se mete a un mueble).
+   */
+  _suavizarRuta(c, x0, y0, ruta) {
+    if (!ruta || ruta.length < 2 || reducido()) return ruta;
+    const pts = [[x0, y0], ...ruta], out = [];
+    for (let i = 1; i < pts.length; i++) {
+      const P = pts[i];
+      if (i === pts.length - 1) { out.push(P); break; }
+      const A = pts[i - 1], B = pts[i + 1], l1 = Math.hypot(P[0] - A[0], (P[1] - A[1]) * 1.6), l2 = Math.hypot(B[0] - P[0], (B[1] - P[1]) * 1.6);
+      const cr = Math.min(30, l1 * 0.45, l2 * 0.45);
+      if (cr < 8) { out.push(P); continue; }
+      const a = [P[0] + ((A[0] - P[0]) * cr) / l1, P[1] + ((A[1] - P[1]) * cr) / l1], b = [P[0] + ((B[0] - P[0]) * cr) / l2, P[1] + ((B[1] - P[1]) * cr) / l2];
+      const mid = [(a[0] + b[0]) / 4 + P[0] / 2, (a[1] + b[1]) / 4 + P[1] / 2];
+      const libre = [a, mid, b].every(([x, y]) => { try { return this.nav.libreEn(c, x, y); } catch (e) { return false; } });
+      if (libre) out.push(a, mid, b); else out.push(P);
+    }
+    return out;
+  }
   _caminar(m, gx, y, luego = null, ya = false, tramo = false, viaje = null, ultimo = true) {
     // (Fase 80) Si estaba sentado o acostado (de bulto), primero se para de verdad (y da sus pasitos para enfrente);
     // luego sí camina. Si mientras le das otra orden, al terminar de pararse va a la última.
@@ -1819,18 +1848,19 @@ export class Casita {
         return this._caminar(m, gx, y, luego, true, false, viaje);   // (no hay puerta hacia allá: aparece de una vez)
       }
       // (Fase 63) En el mismo cuarto: la ruta que rodea los muebles (nunca los atraviesa ni se sube), tramo por tramo.
-      const ruta = this.nav.ruta(ci, m.gx, m.y, gx, y);
+      // (Fase 123) Las esquinas de la ruta, redondeadas (cuando hay lugar): ya no gira de golpe en cada vuelta.
+      const ruta = this._suavizarRuta(ci, m.gx, m.y, this.nav.ruta(ci, m.gx, m.y, gx, y));
       // (Fase 68) Cuándo llega al final de TODO el camino (no sólo del primer tramo): así lo que hace al llegar (empujar
       // el columpio, abrazar…) se ve a su tiempo en el teléfono de tu amorcito.
       {
         const v0 = (this.traes?.activo ? VEL_TRAES : viaje.corre ? VEL_TROTE : VEL_PASO) * (!this.traes?.activo && m.n.classList.contains("n-sueno") ? 0.7 : 1);
         let tot = 0, px = m.gx, py = m.y;
         for (const [rx, ry] of ruta.length ? ruta : [[gx, y]]) { tot += Math.max(0.18, Math.hypot(rx - px, (ry - py) * 1.6) / v0) + 0.03; px = rx; py = ry; }
-        m.llegaFin = performance.now() + (tot + 56 / v0) * 1000;
+        m.llegaFin = performance.now() + (tot + (FRENADA + (m.n.classList.contains("camina") ? 0 : ARRANQUE)) / v0) * 1000;   // (frenar y arrancar cuestan un trechito más)
       }
       if (ruta.length > 1) {
         m._enRuta = true;
-        const ir = (i) => { const fin = i === ruta.length - 1; this._caminar(m, ruta[i][0], ruta[i][1], fin ? () => { m._enRuta = false; luego?.(); } : () => ir(i + 1), false, true, viaje, fin); };
+        const ir = (i) => { const fin = i === ruta.length - 1; this._caminar(m, ruta[i][0], ruta[i][1], fin ? () => { m._enRuta = false; luego?.(); } : sigueTramo(() => ir(i + 1)), false, true, viaje, fin); };
         return ir(0);
       }
       [gx, y] = ruta[0] || [gx, y];
@@ -1851,21 +1881,42 @@ export class Casita {
     const vel = (this.traes?.activo ? VEL_TRAES : corre ? VEL_TROTE : VEL_PASO) * lento;
     // (Fase 68) Frenar de verdad: llega a su paso parejo y sólo en los últimos pasitos frena suave (antes la curva de
     // frenado aceleraba a la mitad para llegar a tiempo y se veía un jaloncito).
-    if (ultimo && !ya && !reducido() && !this.traes?.activo && d > 96) {
-      const q = 56 / d, px = gx - (gx - m.gx) * q, py = y - (y - m.y) * q;
-      return this._caminar(m, px, py, () => this._caminar(m, gx, y, luego, false, true, viaje, true), false, true, viaje, false);
+    // (Fase 123) Arrancar de verdad: si estaba quieto, los primeros pasitos aceleran (de cero a su paso, con la curva de
+    // una aceleración pareja) en lugar de salir ya a toda su velocidad.
+    // (Fase 123) Donde se puede, el tramo entero es UNA transición con su perfil de verdad (paso.js): arranca desde
+    // quieto acelerando parejo, sigue a su paso y, si es el último, frena parejo. Sin relojes de por medio, así no se
+    // queda parado entre el arranque, el camino y el frenado aunque el teléfono vaya ocupado.
+    const debeArrancar = !ya && !reducido() && !this.traes?.activo && !m.n.classList.contains("camina") && !!viaje && !viaje.arranco;
+    let perfil = null;
+    if (LINEAL) {
+      const arr = debeArrancar && d > 8, fre = ultimo && !ya && !reducido() && d > 8;
+      if (arr) viaje.arranco = true;
+      if (arr || fre) perfil = perfilPaso(d, vel, arr, fre);
+    } else {
+      if (debeArrancar && d > 70) {
+        viaje.arranco = true;
+        const q = ARRANQUE / d, px = m.gx + (gx - m.gx) * q, py = m.y + (y - m.y) * q;
+        m._arranca = true;
+        return this._caminar(m, px, py, sigueTramo(() => this._caminar(m, gx, y, luego, false, true, viaje, ultimo)), false, true, viaje, false);
+      }
+      if (ultimo && !ya && !reducido() && !this.traes?.activo && d > 96) {
+        const q = FRENADA / d, px = gx - (gx - m.gx) * q, py = y - (y - m.y) * q;
+        return this._caminar(m, px, py, sigueTramo(() => this._caminar(m, gx, y, luego, false, true, viaje, true)), false, true, viaje, false);
+      }
     }
-    const frena = ultimo && !ya && !reducido() && d > 8;
-    const s = ya || reducido() ? 0 : frena ? Math.max(0.3, (2 * d) / vel) : Math.max(0.18, d / vel);
+    const frena = !perfil && ultimo && !ya && !reducido() && d > 8, arranca = !perfil && !frena && !!m._arranca && !ya && !reducido();
+    m._arranca = false;
+    const s = ya || reducido() ? 0 : perfil ? Math.max(0.12, perfil.T) : frena || arranca ? Math.max(arranca ? 0.12 : 0.3, (2 * d) / vel) : Math.max(0.18, d / vel);
     m.n.classList.toggle("corre", corre && s > 0.2);
     m.n.style.transitionDuration = s + "s";
-    m.n.style.transitionTimingFunction = frena ? "cubic-bezier(.33, .67, .67, 1)" : "linear";
+    // (La curva de frenar es 1 − (1 − t)²; la de arrancar, t²: las dos exactas, así los pies no se resbalan.)
+    m.n.style.transitionTimingFunction = perfil ? perfil.css : frena ? "cubic-bezier(.33, .67, .67, 1)" : arranca ? "cubic-bezier(.33, 0, .67, .33)" : "linear";
     m.n.style.zIndex = zMono(Math.max(m.y, y));
     // (Fase 68) Lo chiquito del piso por donde pasa se patea.
     if (m === this.yo && s > 0.15 && !ya) this.fisica?.tramo(m, m.gx, m.y, gx, y, s, corre);
     // ((Fase 115) Con la escala de su hondura al salir y al llegar: su dibujo se achica o crece en el camino y el paso
     // del pie se mide en pixeles de su dibujo.)
-    m._paso = { gx0: m.gx, y0: m.y, gx1: gx, y1: y, t0: performance.now(), ms: s * 1000, frena, e0: parseFloat(m.n.style.getPropertyValue("--prof")) || 1 };
+    m._paso = { gx0: m.gx, y0: m.y, gx1: gx, y1: y, t0: performance.now(), ms: s * 1000, frena, arranca, curva: perfil && s > 0 ? perfil.pts : null, e0: parseFloat(m.n.style.getPropertyValue("--prof")) || 1 };
     this._ponerMono(m, gx, y);
     m._paso.e1 = parseFloat(m.n.style.getPropertyValue("--prof")) || 1;
     m.gx = gx; m.y = y;
@@ -1880,7 +1931,12 @@ export class Casita {
       // (Fase 113) Al monito de pixel le suenan los pasos desde su animación (cuando el pie toca el piso).
       if ((!m.n.classList.contains("px") || reducido()) && (m.quien === "yo" || this._visible(m))) { let i = 0; clearInterval(m.tp); m.tp = setInterval(() => this.sonar(i++ % 2 ? "paso" : "paso2", { volumen: m.quien === "yo" ? 0.9 : 0.5 }), corre ? 300 : 400); }
     }
+    // (Fase 123) Si el camino sigue en otro tramo, el que sigue sale tantito ANTES de que éste acabe (desde donde va de
+    // verdad): antes se quedaba parado un ratito entre tramo y tramo (los 30 ms de margen más lo que se atrasa el reloj)
+    // y, con las esquinas redondeadas y el arranque, se veían jaloncitos.
+    const encadena = !!luego?.sigue && s > 0.1;
     m.tc = setTimeout(() => {
+      if (encadena) { this._dondeVa(m); this._sombra(m); return luego(); }
       const iba = m.n.classList.contains("camina");
       clearInterval(m.tp); m.n.style.zIndex = zMono(y);
       if (ultimo) {
@@ -1894,7 +1950,7 @@ export class Casita {
       }
       this._sombra(m);
       luego?.();
-    }, s * 1000 + 30);
+    }, encadena ? Math.max(0, s * 1000 - 24) : s * 1000 + 30);
     if (m.quien === "yo" && !ya) this._seguir(gx);
   }
   /** (Fase 77) Dónde está el monito ahorita mismo si va a medio paso (el paso es una transición de CSS: su posición
@@ -1904,7 +1960,7 @@ export class Casita {
     if (!P) return;
     const t = performance.now() - P.t0;
     if (t >= P.ms || P.ms <= 0) { m._paso = null; return; }
-    const f = Math.max(0, Math.min(1, t / P.ms)), q = P.frena ? 1 - (1 - f) * (1 - f) : f;   // (frenando: curva que empieza rápido)
+    const q = qPaso(P, t / P.ms);   // (con la curva del tramo: parejo, arrancando, frenando o las tres)
     m.gx = P.gx0 + (P.gx1 - P.gx0) * q; m.y = P.y0 + (P.y1 - P.y0) * q;
     m._paso = null;
   }
