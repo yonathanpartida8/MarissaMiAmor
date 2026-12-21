@@ -26,9 +26,12 @@ function sillonGrande() {
       if (esquina) continue;
       L.pon(x, y, y === 3 ? "{" : y === 4 ? "]" : x === x0 ? "]" : x === x1 ? ")" : y >= 14 ? ")" : "[");
     }
-    // Los pliegues: líneas suaves en diamante entre botón y botón.
-    const B = [[x0 + 5, 7], [x0 + 14, 7], [x0 + 9, 11]];
-    for (const [ax, ay] of B) for (const [bx, by] of B) { if (ax >= bx) continue; const n = Math.max(Math.abs(bx - ax), Math.abs(by - ay)); for (let t = 1; t < n; t++) { const px = Math.round(ax + ((bx - ax) * t) / n), py = Math.round(ay + ((by - ay) * t) / n); if (L.en(px, py) === "[") L.pon(px, py, (px + py) % 3 ? "[" : ")"); } }
+    // Los pliegues: el capitonado de verdad (Fase 122): botones en tresbolillo —tres arriba y dos abajo— unidos en
+    // diamante por sus pliegues (antes eran tres botones que parecían una carita).
+    const B = [[x0 + 4, 6], [x0 + 10, 6], [x0 + 16, 6], [x0 + 7, 10], [x0 + 13, 10]];
+    for (const [ax, ay] of B) for (const [bx, by] of B) { if (ax >= bx || Math.abs(by - ay) !== 4 || Math.abs(bx - ax) > 4) continue; const n = Math.max(Math.abs(bx - ax), Math.abs(by - ay)); for (let t = 1; t < n; t++) { const px = Math.round(ax + ((bx - ax) * t) / n), py = Math.round(ay + ((by - ay) * t) / n); if (L.en(px, py) === "[") L.pon(px, py, (px + py) % 2 ? "]" : ")"); } }
+    // (Y de los botones de arriba sube su pliegue hasta la orilla del cojín.)
+    for (const [bx, by] of B.slice(0, 3)) for (let y = 4; y < by; y++) if (L.en(bx, y) === "[") L.pon(bx, y, y % 2 ? ")" : "[");
     // Los botones hundidos (con su brillito arriba y su sombra abajo).
     for (const [bx, by] of B) { L.pon(bx, by, "("); L.pon(bx + 1, by, "("); L.pon(bx, by - 1, "{"); L.pon(bx + 1, by + 1, ")"); L.pon(bx, by + 1, ")"); }
   }

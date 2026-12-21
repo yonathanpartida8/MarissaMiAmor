@@ -106,10 +106,10 @@ export const ITEMS = {
     arte: (e, C) => svg(92, 196, `
       <path d="M8 6h76v184H8z" fill="${C}" ${OL}/><path d="M8 6h76v20H8z" fill="${tono(C, 0.8)}"/>${estrella(46, 16, 7, "#ffd84d")}
       <rect class="pantalla" x="16" y="34" width="60" height="50" rx="4" fill="#3d3440"/>
-      <g class="juego"><rect x="16" y="72" width="60" height="12" fill="#7fd29b"/><g class="brinca-j">${corazon(34, 66, 0.6, "#ff5c93")}</g><g class="monedas"><circle cx="54" cy="52" r="3" fill="#ffd84d"/><circle cx="64" cy="52" r="3" fill="#ffd84d"/></g></g>
+      <g class="juego"><rect x="16" y="72" width="60" height="12" fill="#7fd29b"/><g class="brinca-j">${corazon(34, 66, 0.6, "#ff5c93")}</g><rect x="46" y="62" width="14" height="4" fill="#5fb36a"/><rect x="24" y="46" width="10" height="4" fill="#5fb36a"/><g class="monedas"><circle cx="50" cy="56" r="2.4" fill="#ffd84d"/><circle cx="29" cy="40" r="2.4" fill="#ffd84d"/><circle cx="66" cy="70" r="2.4" fill="#ffd84d"/></g></g>
       <path d="M4 92h84l-6 22H10z" fill="${tono(C, 1.1)}" ${OL}/><circle cx="30" cy="102" r="5" fill="#ff5c7a"/><path d="M30 102v-8" stroke="#4a3346" stroke-width="3"/>
       <circle cx="56" cy="104" r="4" fill="#ffd84d"/><circle cx="68" cy="100" r="4" fill="#8fd0ff"/>
-      <rect x="34" y="140" width="24" height="12" rx="3" fill="#4a3346"/><rect x="40" y="144" width="12" height="3" rx="1.5" fill="#ffd84d"/>
+      <rect x="22" y="134" width="48" height="30" rx="2" fill="${tono(C, 0.86)}" ${OL2}/><rect x="30" y="140" width="4" height="12" rx="1" fill="#4a3346"/><rect x="31" y="142" width="2" height="8" fill="#ffd84d"/><rect x="46" y="154" width="16" height="6" rx="1" fill="#4a3346"/><path d="M40 140h22M40 144h22M40 148h22" stroke="${tono(C, 0.72)}" stroke-width="1.5"/>
       ${brillo(12, 30, 4, 140, 2, 0.3)}`),
   },
   // Lo que se queda tirado en el piso (lo que soltaste): se dibuja con lo que es y se recoge al tocarlo.

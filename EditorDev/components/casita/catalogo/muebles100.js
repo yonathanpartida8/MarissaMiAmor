@@ -233,42 +233,6 @@ const ESTRELLITAS = [
   { clase: "px-on px-b", t: 1.1, p: HOYOS.filter((_, i) => !(i % 2)).map(([x, y]) => [x, y, "#"]) },
 ];
 
-/* ═════════════ TIPI (34 × 46): sus palos cruzados arriba, la lona crema con su franja de zigzag y triangulitos, la
-   entrada con la cortina amarrada, el cojín (del color elegido) y los foquitos por la orilla. ═════════════ */
-const AX = 17, AYT = 7;
-function tipi() {
-  const L = lienzo(34, 46);
-  const izq = (y) => AX - ((y - AYT) / (45 - AYT)) * 15, der = (y) => AX + ((y - AYT) / (45 - AYT)) * 15;
-  // La lona.
-  for (let y = AYT; y <= 45; y++) for (let x = Math.ceil(izq(y)); x <= Math.floor(der(y)); x++) L.pon(x, y, x > der(y) - 2 ? "E" : x > AX + 5 ? "D" : "C");
-  // La franja de zigzag y los triangulitos.
-  for (let y = 31; y <= 33; y++) for (let x = 0; x < 34; x++) if (L.en(x, y) !== ".") L.pon(x, y, (x + (y - 31) * 1) % 4 < 2 ? "I" : "H");
-  for (let x = 0; x < 34; x++) if (L.en(x, 34) !== "." && x % 4 === 1) L.pon(x, 34, "H");
-  for (let x = 0; x < 34; x++) if (L.en(x, 23) !== "." && x % 3 !== 2) L.pon(x, 23, x % 6 < 3 ? "A" : "Z");
-  // La entrada (oscura por dentro, más clarita en la orilla) y la cortina amarrada a un lado.
-  for (let y = 22; y <= 45; y++) { const w = ((y - 22) / 23) * 6.5; for (let x = Math.ceil(AX - w); x <= Math.floor(AX + w); x++) L.pon(x, y, Math.abs(x + 0.5 - AX) > w - 1 ? "&" : "%"); }
-  for (let y = 26; y <= 42; y++) { const x = Math.floor(AX - ((y - 22) / 23) * 6.5) - 1; L.pon(x, y, "D"); L.pon(x - 1, y, y % 3 ? "C" : "E"); }
-  L.pon(9, 34, "w"); L.pon(10, 34, "x"); L.pon(9, 35, "w");
-  // Los palos que se cruzan arriba.
-  for (const [x0, x1] of [[12, 20], [22, 14], [17, 17]]) L.linea(x0, 0, x1 + (x1 - x0) * 0.1, 9, x0 === x1 ? "d" : "c");
-  L.linea(AX, AYT, 2, 45, "c"); L.linea(AX, AYT, 32, 45, "b");
-  L.caja(16, 6, 18, 7, "b"); L.pon(16, 6, "c");
-  // Los banderines de colores.
-  for (let x = 13; x <= 21; x++) L.pon(x, 17 + (x === 17 ? 1 : 0), "F");
-  [["I", 13], ["!", 16], ["A", 19]].forEach(([c, x]) => { const y = 18 + (x === 16 ? 1 : 0); L.pon(x, y, c); L.pon(x + 1, y, c); L.pon(x, y + 1, c); L.pon(x + 1, y + 1, c); L.pon(x + (x === 19 ? 1 : 0), y + 2, c); });
-  // El cojín de la entrada.
-  L.elipse(AX, 43.3, 5.4, 1.9, "[", ")"); L.caja(13, 42, 20, 42, "]"); L.pon(17, 43, "(");
-  // Los foquitos (apagados) por la orilla.
-  for (let y = 12; y <= 44; y += 4) { L.pon(Math.round(izq(y)), y, "j"); L.pon(Math.round(der(y)), y, "j"); }
-  return L.filas();
-}
-const FOQUITOS_TIPI = (() => {
-  const izq = (y) => AX - ((y - AYT) / (45 - AYT)) * 15, der = (y) => AX + ((y - AYT) / (45 - AYT)) * 15, a = [], b = [];
-  const COL = ["W", "J", "B", "?"];
-  let i = 0;
-  for (let y = 12; y <= 44; y += 4) for (const x of [Math.round(izq(y)), Math.round(der(y))]) { const c = COL[i % COL.length]; (i % 2 ? a : b).push([x, y, c]); (i % 2 ? b : a).push([x, y, "V"]); i++; }
-  return [{ clase: "px-on px-a", t: 0.9, p: a }, { clase: "px-on px-b", t: 0.9, p: b }];
-})();
 
 /* ═════════════ FUTBOLITO (42 × 28): el marcador de cuentas arriba, los jugadores de los dos equipos asomando, la
    caja (del color elegido) con su escudo, las barras con sus mangos y las patas. Jugando, la pelotita vuela. ═════════════ */
@@ -353,8 +317,8 @@ const FASES = [
 const COLORES_BRILLANTES = ["#e8505b", "#ef8bb4", "#5a83c2", "#58b4a0", "#e9c23c", "#937ac8"];
 const COLORES_SUAVES = ["#ffc6dc", "#c8b6ef", "#bfe6ff", "#bfe6d4", "#ffe2a8"];
 
-/** Los muebles nuevos (se suman al catálogo en index.js). (Fase 101: el carrito de palomitas y el tipi ya no salen en
- *  Acomodar —«oculto»—; los que ya estaban puestos siguen funcionando.) */
+/** Los muebles nuevos (se suman al catálogo en index.js). (Fase 101: el carrito de palomitas ya no sale en
+ *  Acomodar —«oculto»—; el que ya estaba puesto sigue funcionando. Fase 122: el tipi, una casa de campaña, ya no existe.) */
 export const MUEBLES100 = {
   maquina_chicles: pix({ n: "Máquina de chicles", cat: "cocina", al: "chicles", colores: COLORES_BRILLANTES, torno: true, filas: chicles(), capas: MANIJA }),
   palomitas: pix({
@@ -373,13 +337,6 @@ export const MUEBLES100 = {
     n: "Proyector de estrellas", cat: "recamara", al: "estrellas", colores: ["#937ac8", "#5a83c2", "#ef8bb4", "#58b4a0"], torno: true, cielo: true,
     brilla: { x: 24, y: 18, r: 120, c: "#c9b6ff", propio: "on" },
     filas: proyector(), capas: ESTRELLITAS,
-  }),
-  tipi: pix({
-    n: "Tipi", cat: "oculto", al: "tipi", colores: COLORES_BRILLANTES, hondo: 120, torno: true,
-    // (Es un cono: redondo por todos lados. Se sienta en su cojín del suelo, en la entrada; no encima de la lona.)
-    lugares: [{ ...sentado(0, -16), suelo: true }],
-    brilla: { x: 68, y: 120, r: 170, c: "#ffd9a0", propio: "on" },
-    filas: tipi(), capas: FOQUITOS_TIPI,
   }),
   futbolito: pix({ n: "Futbolito", cat: "estudio", al: "futbolito", colores: ["#58b4a0", "#5a83c2", "#e8505b", "#e9c23c"], hondo: 76, forma: "mesa", pata: 2, filas: futbolito(), capas: PELOTITA }),
   fuente_chocolate: pix({ n: "Fuente de chocolate", cat: "cocina", al: "chocolate", torno: true, filas: fuente(), capas: CHOCO }),

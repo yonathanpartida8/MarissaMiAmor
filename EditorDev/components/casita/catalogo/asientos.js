@@ -20,5 +20,4 @@ export const ASIENTOS = {
   sofa_antiguo: { asiento: 52, brazos: 24, altoBrazos: 32 },
   mecedora: { asiento: 57, brazos: 12, altoBrazos: 44 },
   sillon_masaje: { asiento: 58, brazos: 20, altoBrazos: 52 },
-  fuerte_cobijas: { enElSuelo: true },
 };

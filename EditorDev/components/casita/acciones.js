@@ -232,11 +232,6 @@ export const ACCIONES = {
   },
   // El proyector: prendido, el cuarto se llena de estrellitas.
   estrellas(j, o) { if (alternar(j, o, "on", "interruptor", "clic")) j.particulas("estrella", o, 0, -30, 6); },
-  // El tipi: se prenden sus foquitos y te sientas en su cojín de la entrada.
-  async tipi(j, o) {
-    if (!o.e?.on) { j.estado(o, { on: true }); j.sonar("interruptor"); j.particulas("estrella", o, 0, -130, 4); }
-    await j.usarLugar(o, 0);
-  },
   // El futbolito: vas y juegas una partida (la pelotita vuela, «tok tok»): ¡gol! (o casi).
   async futbolito(j, o) {
     if (!(await j.irJunto(o))) return;

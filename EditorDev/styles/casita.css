@@ -1212,11 +1212,11 @@ body.ca-escribiendo .jt-nav { display: none; }
 /* (Fase 79) Sin mezcla «soft-light»: obligaba al teléfono a dibujar todo el cuarto otra vez debajo de este velo en cada
    cuadro (en el jardín, 2400 × 2700). Un velo de color normal, más suave, se ve casi igual y no cuesta nada. */
 .ca.fx2 .ca-ambiente { opacity: .45; }
-.ca-ambiente.sala { background-color: rgba(255, 170, 120, .32); }
+.ca-ambiente.sala { background-color: rgba(255, 166, 112, .34); }   /* (Fase 122: ámbar de tarde, más íntimo) */
 .ca-ambiente.cocina { background-color: rgba(255, 215, 110, .32); }
-.ca-ambiente.recamara { background-color: rgba(200, 140, 255, .3); }
-.ca-ambiente.bano { background-color: rgba(110, 210, 255, .3); }
-.ca-ambiente.estudio { background-color: rgba(255, 200, 150, .26); }
+.ca-ambiente.recamara { background-color: rgba(226, 140, 196, .32); }   /* (Fase 122: rosa malva, cálido) */
+.ca-ambiente.bano { background-color: rgba(160, 214, 230, .26); }   /* (Fase 122: perla, más suave) */
+.ca-ambiente.estudio { background-color: rgba(255, 190, 130, .3); }
 /* (Fase 72) Los cuartos que se obtienen también tienen su luz (cálida, menta, rosita y cielo). */
 .ca-ambiente.extra1 { background-color: rgba(255, 214, 140, .28); }
 .ca-ambiente.extra2 { background-color: rgba(150, 230, 190, .26); }
@@ -1455,7 +1455,7 @@ body.ca-escribiendo .jt-nav { display: none; }
 .ca-sucio { position: absolute; width: 15px; height: 10px; margin: -6px 0 0 -7px; pointer-events: none; scale: var(--s3, 1); background: linear-gradient(155deg, transparent 44%, rgba(40, 30, 20, .28) 45% 55%, transparent 56%), var(--c, #7cc36a);
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 4' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h3v1h1v1h1v1H5v1H2V3H1V2H0V1h1z'/%3E%3C/svg%3E") center / 100% 100%; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 4' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h3v1h1v1h1v1H5v1H2V3H1V2H0V1h1z'/%3E%3C/svg%3E") center / 100% 100%; }
 .ca-sucio.r1 { rotate: 70deg; } .ca-sucio.r2 { rotate: 180deg; } .ca-sucio.r3 { rotate: -40deg; }
-.ca-sucio.polvo { width: 21px; height: 14px; margin: -11px 0 0 -10px; rotate: none; background: radial-gradient(circle at 36% 45%, #4a3a52 0 1.6px, transparent 2px), radial-gradient(circle at 62% 45%, #4a3a52 0 1.6px, transparent 2px), linear-gradient(#eee8f2, var(--c, #cfc6d6));
+.ca-sucio.polvo { width: 21px; height: 14px; margin: -11px 0 0 -10px; rotate: none; background: center / 100% 100% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 5' shape-rendering='crispEdges'%3E%3Crect x='2' y='0' width='1' height='1' fill='%23eee8f2'/%3E%3Crect x='3' y='0' width='1' height='1' fill='%23eee8f2'/%3E%3Crect x='4' y='0' width='1' height='1' fill='%23eee8f2'/%3E%3Crect x='1' y='1' width='1' height='1' fill='%23eee8f2'/%3E%3Crect x='2' y='1' width='1' height='1' fill='%23d6cddc'/%3E%3Crect x='3' y='1' width='1' height='1' fill='%23eee8f2'/%3E%3Crect x='4' y='1' width='1' height='1' fill='%23eee8f2'/%3E%3Crect x='5' y='1' width='1' height='1' fill='%23d6cddc'/%3E%3Crect x='0' y='2' width='1' height='1' fill='%23eee8f2'/%3E%3Crect x='1' y='2' width='1' height='1' fill='%23d6cddc'/%3E%3Crect x='2' y='2' width='1' height='1' fill='%23d6cddc'/%3E%3Crect x='3' y='2' width='1' height='1' fill='%23b7adbf'/%3E%3Crect x='4' y='2' width='1' height='1' fill='%23d6cddc'/%3E%3Crect x='5' y='2' width='1' height='1' fill='%23eee8f2'/%3E%3Crect x='6' y='2' width='1' height='1' fill='%23d6cddc'/%3E%3Crect x='0' y='3' width='1' height='1' fill='%23d6cddc'/%3E%3Crect x='1' y='3' width='1' height='1' fill='%23b7adbf'/%3E%3Crect x='2' y='3' width='1' height='1' fill='%23d6cddc'/%3E%3Crect x='3' y='3' width='1' height='1' fill='%23968ca0'/%3E%3Crect x='4' y='3' width='1' height='1' fill='%23b7adbf'/%3E%3Crect x='5' y='3' width='1' height='1' fill='%23d6cddc'/%3E%3Crect x='6' y='3' width='1' height='1' fill='%23b7adbf'/%3E%3Crect x='1' y='4' width='1' height='1' fill='%23b7adbf'/%3E%3Crect x='2' y='4' width='1' height='1' fill='%23b7adbf'/%3E%3Crect x='3' y='4' width='1' height='1' fill='%23968ca0'/%3E%3Crect x='4' y='4' width='1' height='1' fill='%23b7adbf'/%3E%3Crect x='5' y='4' width='1' height='1' fill='%23b7adbf'/%3E%3C/svg%3E"), var(--c, #cfc6d6);   /* (Fase 122: pelusa de polvo de verdad, sin ojitos) */
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 5' shape-rendering='crispEdges'%3E%3Cpath d='M2 0h3v1h1v1h1v2H6v1H1V4H0V2h1V1h1z'/%3E%3C/svg%3E") center / 100% 100%; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 5' shape-rendering='crispEdges'%3E%3Cpath d='M2 0h3v1h1v1h1v2H6v1H1V4H0V2h1V1h1z'/%3E%3C/svg%3E") center / 100% 100%; animation: caPelusa 3.4s ease-in-out infinite; }
 @keyframes caPelusa { 50% { translate: 0 -2px; } }
 /* Volver a ver a tu monito: chiquito, translúcido, abajo a la derecha. */
@@ -2552,3 +2552,7 @@ html.ca-abierta .jt-capa, html.ca-abierta .jt-capa > .jt-secpanel { background: 
 .ca-letrero-listo { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 22px; border: 0; border-radius: 999px; background: linear-gradient(135deg, #ff9cc6, #e0558e); color: #fff; font: 800 15px/1 "Nunito", sans-serif; cursor: pointer; }
 .ca-letrero-listo i { width: 18px; height: 18px; } .ca-letrero-listo i svg { width: 100%; height: 100%; }
 .ca.fx2 .ca-obj.capa-pared[class*=" vinilo_"] > .ca-obj-arte { filter: none; }
+/* (Fase 122) La penumbra de los rincones: encima del cuarto (debajo de la luz de noche), en pixel, sin desenfocar. */
+.ca-penumbra { position: absolute; top: 0; height: 720px; z-index: 4998; pointer-events: none; image-rendering: crisp-edges; image-rendering: pixelated; }
+.ca.fx1 .ca-penumbra, .ca:not(.fx1) .ca-penumbra { opacity: .9; }
+.ca:not(.fx1) .ca-penumbra { display: none; }

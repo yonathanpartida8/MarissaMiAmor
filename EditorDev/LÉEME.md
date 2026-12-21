@@ -2299,6 +2299,35 @@ decorar por fuera, y más cosas para colgar, techo y detalles. Esta es la primer
   izquierda, como el resto de la casita) y las sombras proyectadas largas en el piso (lo de piso conserva su sombra
   de contacto y la de su base).
 
+### Fase 122: una casita para dos, más íntima, madura y trabajada (sin empezar de cero)
+
+- **Sin casas de campaña:** el fuerte de cobijas y el tipi ya no existen (ni en el catálogo, ni su acción, ni su
+  asiento). Si una casa guardada todavía tenía alguno, al abrirla se quita solo, una vez.
+- **Menos infantil, más para pareja:**
+  - El sofá capitonado tiene sus botones en tresbolillo (tres arriba y dos abajo), unidos por pliegues en diamante;
+    antes eran tres botones que parecían una carita.
+  - La lámpara de nube ya no tiene carita: brilla por dentro.
+  - La maquinita de arcade ya no parece cara: monedas en sus plataformas y una puerta de monedas de verdad.
+  - Las pelusas de polvo ya no tienen ojos: son pelusitas.
+  - La alfombra de piso ya no tiene corazones: pelo corto con un rombito tono sobre tono.
+  - La tele tiene tres canales nuevos en pixel: un atardecer en el mar con una pareja sentada en el muelle, una noche
+    de estrellas sobre la ciudad y una chimenea encendida (las estrellas titilan, las flamas y el corazón respiran).
+- **Paredes:** todos los tapices son los mismos dibujos, pero tono sobre tono, en relieve, como papel gofrado (sin el
+  contraste de caricatura). Van en un papel del doble de grande, con manchitas muy suaves (como yeso o papel hecho a
+  mano) y sus fibras, así no se ven planos ni repetidos. Los ladrillos y la piedra tienen más variación y su junta
+  irregular.
+- **Pisos:** la madera tiene veta que corre a lo largo de cada tabla, el filo de abajo redondeado y su barniz que
+  brilla a ratos. El mosaico tiene vidriado con brillo y su junta con hondura.
+- **Lambrín:** tableros en relieve (el marco hundido y el centro con su bisel) y la veta de la madera bajo la pintura.
+- **Techo:** yeso cálido con vigas de madera clara, con su luz y su sombra (antes eran muchas tablitas que se veían
+  como una reja).
+- **Penumbra:** los rincones de los lados, el techo y lo de enfrente del piso quedan un poco en sombra, en escalones
+  de pixel. La luz se junta en medio del cuarto y se siente íntimo.
+- **Ambiente:** la luz de cada cuarto es más cálida: ámbar de tarde en la sala, rosa malva en la recámara, perla en
+  el baño y cálida en el estudio.
+- **El tejido de la tela:** una sarga finita que se ve al acercarse, sólo adentro de las partes grandes.
+- Todo sigue igual en cómo se juega: mecánicas, interacciones y animaciones son las mismas.
+
 ## Cómo está hecho
 
 ```

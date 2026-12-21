@@ -68,87 +68,99 @@ const FIG = {
 /** (Fase 80) El tapiz tal cual (con su lienzo `cv`), para pintarlo también en el cuarto en 3D. */
 export function texPared(color, patron) { return css(texParedR(color, patron)); }
 export function texParedR(color, patron) {
-  return comoUrlR(`p|${color}|${patron}|74`, 24, 24, ({ pon, caja }) => {
-    const B = rgb(color), L = cla(B, 0.5), L2 = cla(B, 0.78), D = osc(B, 0.955), D2 = osc(B, 0.9), S = osc(B, 0.86);
-    caja(0, 0, 24, 24, B);
-    // El papel: motitas finitas (no plano), siempre en el mismo lugar.
-    for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) { const h = hsh(x, y, 7); if (h < 0.07) pon(x, y, D); else if (h > 0.975) pon(x, y, cla(B, 0.18)); }
-    if (patron === "liso") { for (const [x, y] of [[5, 5], [17, 17]]) figuraRelieve(pon, FIG.flor, x, y, L, L2, D2); for (const [x, y] of [[17, 6], [6, 18]]) pon(x, y, L); }
+  // (Fase 122) EL TAPIZ, MÁS FINO Y MÁS DE VERDAD: el mismo dibujo de cada tapiz, pero tono sobre tono (en relieve, como
+  // papel gofrado, sin el contraste de caricatura de antes), en un lienzo del doble (48 × 48) con su papel: manchitas
+  // grandes muy suaves (como yeso o papel hecho a mano, en tres tonos y escalones) y sus fibras. Así la pared no se ve
+  // plana ni repetida y los dibujos se sienten bordados o impresos en el papel.
+  return comoUrlR(claveTapiz(color, patron), 48, 48, ({ pon }) => {
+    const B = rgb(color), L = cla(B, 0.2), L2 = cla(B, 0.34), D = osc(B, 0.965), D2 = osc(B, 0.93), S = osc(B, 0.9);
+    const G = new Array(48 * 48).fill(null);
+    // Lo que se dibuja en un módulo de 24 sale en los cuatro (con su papel distinto debajo).
+    const ponM = (x, y, c) => { x = Math.round(x); y = Math.round(y); for (const [ox, oy] of [[0, 0], [24, 0], [0, 24], [24, 24]]) { const X = (((x + ox) % 48) + 48) % 48, Y = (((y + oy) % 48) + 48) % 48; G[Y * 48 + X] = c; } };
+    const rel = (f, x, y, a = L, b = L2, c = D2) => figuraRelieve(ponM, f, x, y, a, b, c);
+    if (patron === "liso") { for (const [x, y] of [[5, 5], [17, 17]]) rel(FIG.flor, x, y, cla(B, 0.08), cla(B, 0.16), D); }
     if (patron === "rayas") for (let y = 0; y < 24; y++) {
-      // Una raya ancha clarita con su filo, una finita, y su sombrita (como papel con relieve).
-      for (let x = 2; x < 8; x++) pon(x, y, x === 2 ? L2 : L);
-      pon(8, y, S); pon(14, y, D2); pon(15, y, cla(B, 0.3));
-      if (y % 8 === 4) { pon(19, y, L2); pon(20, y, L); pon(19, y + 1, L); }   // puntitos bordados entre rayas
+      // Una raya ancha satinada con su filo, una finita, y su sombrita (como papel con relieve).
+      for (let x = 2; x < 8; x++) ponM(x, y, x === 2 ? L2 : x === 3 ? cla(B, 0.14) : cla(B, 0.1));
+      ponM(8, y, S); ponM(14, y, D2); ponM(15, y, cla(B, 0.16));
+      if (y % 8 === 4) { ponM(19, y, L2); ponM(20, y, L); ponM(19, y + 1, L); }   // puntitos bordados entre rayas
     }
-    if (patron === "puntos") { for (const [x, y] of [[2, 2], [14, 14]]) figuraRelieve(pon, FIG.punto, x, y, L, L2, S); for (const [x, y] of [[14, 3], [3, 15]]) figuraRelieve(pon, FIG.brillo, x, y, cla(B, 0.35), L, D2); }
-    if (patron === "corazones") { figuraRelieve(pon, FIG.corazon, 2, 3, L, L2, S); figuraRelieve(pon, FIG.chico, 15, 15, cla(B, 0.38), L, D2); pon(17, 5, L); pon(5, 18, L); }
-    if (patron === "estrellas") { figuraRelieve(pon, FIG.estrella, 2, 2, L, L2, S); figuraRelieve(pon, FIG.brillo, 15, 15, L, L2, D2); pon(19, 4, L2); pon(5, 19, L); pon(20, 12, cla(B, 0.3)); }
+    if (patron === "puntos") { for (const [x, y] of [[3, 3], [15, 15]]) rel(FIG.punto, x, y, cla(B, 0.14), L, S); for (const [x, y] of [[15, 4], [4, 16]]) ponM(x, y, L); }
+    if (patron === "corazones") {
+      // Corazoncitos tono sobre tono en celosía (como un damasco), unidos por puntitos.
+      rel(FIG.chico, 3, 4); rel(FIG.chico, 15, 16);
+      for (const [x, y] of [[11, 7], [9, 9], [11, 11], [13, 9], [23, 19], [21, 21], [23, 23], [1, 21]]) ponM(x, y, cla(B, 0.12));
+    }
+    if (patron === "estrellas") { rel(FIG.brillo, 4, 4, cla(B, 0.16), L2, D2); rel(FIG.brillo, 16, 15, cla(B, 0.12), L, D2); for (const [x, y] of [[20, 5], [9, 19], [13, 10], [2, 14]]) ponM(x, y, L); }
     if (patron === "ladrillo") {
       // Ladrillos de 12 × 6 cuadritos, cada uno de su tono, con su filo claro, su sombrita y la mezcla entre ellos.
-      const M = cla(B, 0.62);
-      for (let f = 0; f < 4; f++) for (let b = -1; b < 2; b++) {
-        const x0 = b * 12 + (f % 2) * 6, y0 = f * 6, t = 0.94 + hsh(b + 5, f, 3) * 0.1, K = osc(B, t), KL = cla(K, 0.22), KS = osc(K, 0.9);
+      const M = cla(B, 0.5);
+      for (let f = 0; f < 8; f++) for (let b = -1; b < 4; b++) {
+        const x0 = b * 12 + (f % 2) * 6, y0 = f * 6, t = 0.93 + hsh(b + 5, f, 3) * 0.12, K = osc(B, t), KL = cla(K, 0.2), KS = osc(K, 0.9);
         for (let y = 0; y < 6; y++) for (let x = 0; x < 12; x++) {
-          const X = ((x0 + x) % 24 + 24) % 24, Y = y0 + y;
-          if (y === 5 || x === 11) { pon(X, Y, M); continue; }
-          pon(X, Y, y === 0 || x === 0 ? KL : y === 4 || x === 10 ? KS : hsh(X, Y, 9) < 0.08 ? osc(K, 0.93) : K);
+          const X = ((x0 + x) % 48 + 48) % 48, Y = y0 + y;
+          G[Y * 48 + X] = y === 5 || x === 11 ? (hsh(X, Y, 4) < 0.3 ? osc(M, 0.95) : M) : y === 0 || x === 0 ? KL : y === 4 || x === 10 ? KS : hsh(X, Y, 9) < 0.1 ? osc(K, 0.93) : hsh(X, Y, 8) > 0.96 ? cla(K, 0.12) : K;
         }
       }
     }
     if (patron === "azulejo") {
-      // Azulejos de 12 × 12 con su junta, su bisel y una florecita en medio.
-      const J = cla(B, 0.7);
+      // Azulejos de 12 × 12 con su junta, su bisel, su vidriado que brilla en la esquina y una florecita en medio.
+      const J = cla(B, 0.6);
       for (const [x0, y0] of [[0, 0], [12, 0], [0, 12], [12, 12]]) {
         for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) {
           const X = x0 + x, Y = y0 + y;
-          if (x === 11 || y === 11) { pon(X, Y, J); continue; }
-          pon(X, Y, x === 0 || y === 0 ? L2 : x === 10 || y === 10 ? D2 : (x + y) % 9 === 0 ? cla(B, 0.12) : B);
+          if (x === 11 || y === 11) { ponM(X, Y, J); continue; }
+          ponM(X, Y, x === 0 || y === 0 ? L2 : x === 10 || y === 10 ? D2 : (x === 2 && y < 5) || (y === 2 && x < 5) ? cla(B, 0.3) : B);
         }
-        figuraRelieve(pon, FIG.flor, x0 + 4, y0 + 4, L, L2, D2); pon(x0 + 5, y0 + 5, cla(B, 0.25));
+        rel(FIG.flor, x0 + 4, y0 + 4, cla(B, 0.18), L2, D2);
       }
     }
-    // (Fase 117) Los tapices nuevos.
     if (patron === "flores") {
-      for (const [x, y] of [[3, 3], [15, 15]]) { figuraRelieve(pon, FIG.florG, x, y, L, L2, S); pon(x + 2, y + 2, cla(mez(B, [255, 190, 120], 0.5), 0.2)); figuraRelieve(pon, FIG.hoja, x + 5, y + 4, mez(B, [120, 170, 120], 0.35), mez(B, [170, 210, 160], 0.4), D2); }
-      for (const [x, y] of [[16, 5], [5, 17]]) pon(x, y, L);
+      for (const [x, y] of [[3, 3], [15, 15]]) { rel(FIG.florG, x, y, cla(B, 0.14), L, D2); ponM(x + 2, y + 2, cla(mez(B, [255, 190, 120], 0.3), 0.1)); rel(FIG.hoja, x + 5, y + 4, mez(B, [120, 170, 120], 0.18), mez(B, [170, 210, 160], 0.22), D2); }
+      for (const [x, y] of [[16, 5], [5, 17]]) ponM(x, y, L);
     }
-    if (patron === "rombos") {
-      // Arlequín: rombos que se alternan de tono, con su filo claro arriba y su sombrita abajo.
-      for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) {
-        const u = Math.abs(((x + 6) % 12) - 6) + Math.abs((y % 12) - 6), cel = (Math.floor((x + 6) / 12) + Math.floor(y / 12)) % 2;
-        if (u === 6) pon(x, y, (y % 12) < 6 ? L2 : D2); else if (cel) pon(x, y, cla(B, 0.22));
-      }
+    if (patron === "rombos") for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) {
+      const u = Math.abs(((x + 6) % 12) - 6) + Math.abs((y % 12) - 6), cel = (Math.floor((x + 6) / 12) + Math.floor(y / 12)) % 2;
+      if (u === 6) ponM(x, y, (y % 12) < 6 ? L : D2); else if (cel) ponM(x, y, cla(B, 0.08));
     }
-    if (patron === "panal") {
-      // Hexágonos de colmena: su orilla clarita y la sombrita de adentro.
-      for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) {
-        const fx = (x + (Math.floor(y / 12) % 2) * 6) % 12, fy = y % 12, dx = Math.abs(fx - 6), dy = Math.abs(fy - 6);
-        const borde = dy === 5 && dx <= 3 || (dx + Math.floor(dy / 2) === 6 && dy <= 5) || (dy === 6 && dx <= 3);
-        if (borde) pon(x, y, fy < 6 ? L2 : L); else if (dy === 4 && dx <= 2) pon(x, y, D2);
-      }
+    if (patron === "panal") for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) {
+      const fx = (x + (Math.floor(y / 12) % 2) * 6) % 12, fy = y % 12, dx = Math.abs(fx - 6), dy = Math.abs(fy - 6);
+      const borde = dy === 5 && dx <= 3 || (dx + Math.floor(dy / 2) === 6 && dy <= 5) || (dy === 6 && dx <= 3);
+      if (borde) ponM(x, y, fy < 6 ? L : cla(B, 0.12)); else if (dy === 4 && dx <= 2) ponM(x, y, D);
     }
-    if (patron === "nubes") { figuraRelieve(pon, FIG.nube, 2, 4, L2, cla(B, 0.9), D2); figuraRelieve(pon, FIG.nube, 13, 15, L, L2, D2); pon(20, 4, L); pon(6, 19, L); }
-    if (patron === "cuadricula") for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) { if (x % 8 === 0 || y % 8 === 0) pon(x, y, x % 8 === 0 && y % 8 === 0 ? S : D2); else if (x % 8 === 1 || y % 8 === 1) pon(x, y, cla(B, 0.12)); }
-    if (patron === "madera") {
-      // Tablas verticales de 6, cada una de su tono, con su ranura, su filo y sus vetas.
-      for (let x = 0; x < 24; x++) for (let y = 0; y < 24; y++) {
-        const t = Math.floor(x / 6), k = osc(B, 0.93 + hsh(t, 3, 21) * 0.08), fx = x % 6;
-        pon(x, y, fx === 5 ? osc(B, 0.8) : fx === 0 ? cla(k, 0.25) : hsh(x, y, 23) < 0.1 || (y + t * 5) % 9 === 0 && fx === 2 ? osc(k, 0.94) : k);
-      }
+    if (patron === "nubes") { rel(FIG.nube, 2, 4, cla(B, 0.14), L, D2); rel(FIG.nube, 13, 15, cla(B, 0.1), cla(B, 0.2), D2); }
+    if (patron === "cuadricula") for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) { if (x % 8 === 0 || y % 8 === 0) ponM(x, y, x % 8 === 0 && y % 8 === 0 ? S : D2); else if (x % 8 === 1 || y % 8 === 1) ponM(x, y, cla(B, 0.1)); }
+    if (patron === "madera") for (let x = 0; x < 48; x++) for (let y = 0; y < 48; y++) {
+      // Tablas verticales de 6, cada una de su tono, con su ranura, su filo y su veta que sube ondulando.
+      const t = Math.floor(x / 6), k = osc(B, 0.93 + hsh(t, 3, 21) * 0.08), fx = x % 6, ola = Math.round(Math.sin(y * 0.3 + t) * 0.8);
+      G[y * 48 + x] = fx === 5 ? osc(B, 0.8) : fx === 0 ? cla(k, 0.22) : (fx === 2 + ola && hsh(t, y >> 2, 23) > 0.35) ? osc(k, 0.93) : hsh(x, y, 23) < 0.05 ? osc(k, 0.95) : k;
     }
     if (patron === "piedra") {
-      // Piedritas de tamaños distintos con su junta, su luz y su sombra.
-      const J = cla(B, 0.55), P = [[0, 0, 9, 6], [9, 0, 8, 5], [17, 0, 7, 7], [0, 6, 6, 7], [6, 6, 10, 6], [16, 7, 8, 6], [0, 13, 10, 5], [10, 12, 7, 7], [17, 13, 7, 6], [0, 18, 7, 6], [7, 19, 9, 5], [16, 19, 8, 5]];
-      for (const [x0, y0, w, h] of P) { const k = osc(B, 0.9 + hsh(x0, y0, 5) * 0.12); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) pon(x0 + x, y0 + y, x === w - 1 || y === h - 1 ? J : x === 0 || y === 0 ? cla(k, 0.22) : x === w - 2 || y === h - 2 ? osc(k, 0.92) : k); }
-    }
-    if (patron === "ondas") for (let x = 0; x < 24; x++) { const y0 = Math.round(Math.sin((x / 24) * Math.PI * 2) * 2); for (const b of [5, 17]) { pon(x, b + y0, L); pon(x, b + y0 + 1, L2); pon(x, b + y0 + 2, D2); } }
-    if (patron === "cuadros") {
-      // Cuadritos de mantel (vichy): las bandas se cruzan y donde se encuentran se ve más oscuro, con su tejido.
-      for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) {
-        const bx = Math.floor(x / 6) % 2 === 0, by = Math.floor(y / 6) % 2 === 0;
-        const k = bx && by ? osc(B, 0.95) : bx || by ? B : cla(B, 0.55);
-        pon(x, y, (x + y) % 2 && (bx || by) ? mez(k, cla(B, 0.55), 0.18) : k);
+      const J = cla(B, 0.5), P = [[0, 0, 9, 6], [9, 0, 8, 5], [17, 0, 7, 7], [0, 6, 6, 7], [6, 6, 10, 6], [16, 7, 8, 6], [0, 13, 10, 5], [10, 12, 7, 7], [17, 13, 7, 6], [0, 18, 7, 6], [7, 19, 9, 5], [16, 19, 8, 5]];
+      for (const [ox, oy] of [[0, 0], [24, 0], [0, 24], [24, 24]]) for (const [x0, y0, w, h] of P) {
+        const k = osc(B, 0.88 + hsh(x0 + ox, y0 + oy, 5) * 0.14);
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const X = ox + x0 + x, Y = oy + y0 + y; G[Y * 48 + X] = x === w - 1 || y === h - 1 ? J : x === 0 || y === 0 ? cla(k, 0.2) : x === w - 2 || y === h - 2 ? osc(k, 0.92) : hsh(X, Y, 6) < 0.08 ? osc(k, 0.94) : k; }
       }
+    }
+    if (patron === "ondas") for (let x = 0; x < 24; x++) { const y0 = Math.round(Math.sin((x / 24) * Math.PI * 2) * 2); for (const b of [5, 17]) { ponM(x, b + y0, L); ponM(x, b + y0 + 1, cla(B, 0.1)); ponM(x, b + y0 + 2, D2); } }
+    if (patron === "cuadros") for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) {
+      // Cuadritos de mantel (vichy): las bandas se cruzan y donde se encuentran se ve más oscuro, con su tejido.
+      const bx = Math.floor(x / 6) % 2 === 0, by = Math.floor(y / 6) % 2 === 0, k = bx && by ? osc(B, 0.95) : bx || by ? B : cla(B, 0.4);
+      ponM(x, y, (x + y) % 2 && (bx || by) ? mez(k, cla(B, 0.4), 0.18) : k);
+    }
+    // El papel: manchitas grandes muy suaves (en tres tonos, en escalones) y sus fibras, distintas en todo el lienzo.
+    const ruido = (x, y) => {
+      const gx = x / 12, gy = y / 12, x0 = Math.floor(gx), y0 = Math.floor(gy), fx = gx - x0, fy = gy - y0, v = (a, b) => hsh(((a % 4) + 4) % 4, ((b % 4) + 4) % 4, 77) * 2 - 1;
+      const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+      return (v(x0, y0) * (1 - sx) + v(x0 + 1, y0) * sx) * (1 - sy) + (v(x0, y0 + 1) * (1 - sx) + v(x0 + 1, y0 + 1) * sx) * sy;
+    };
+    for (let y = 0; y < 48; y++) for (let x = 0; x < 48; x++) {
+      let c = G[y * 48 + x] || B;
+      const n = ruido(x, y) + (BAY[(y % 4) * 4 + (x % 4)] / 16 - 0.5) * 0.25;
+      if (n > 0.42) c = cla(c, 0.035); else if (n < -0.42) c = osc(c, 0.972);
+      const h = hsh(x, y, 7);
+      if (!G[y * 48 + x]) { if (h < 0.045) c = osc(c, 0.96); else if (h > 0.982) c = cla(c, 0.1); else if (x % 3 === 0 && hsh(x, y >> 2, 71) < 0.12) c = osc(c, 0.982); }
+      pon(x, y, c);
     }
   });
 }
@@ -160,7 +172,7 @@ const PISOS = {
 };
 export function texPiso(tipo) { return css(texPisoR(tipo)); }
 export function texPisoR(tipo) {
-  if (PISOS[tipo]) return (comoUrlR(`f|${tipo}|74`, 64, 16, ({ pon }) => {
+  if (PISOS[tipo]) return (comoUrlR(`f|${tipo}|122`, 64, 16, ({ pon }) => {
     // Tablas de 4 cuadritos de ancho, de largos distintos y escalonadas: cada tabla de su tono, con su filo claro, la
     // rendija oscura entre tablas, vetas y de vez en cuando un nudito.
     const [a, b, s, g] = PISOS[tipo].map(rgb), tonos = [a, b, mez(a, b, 0.5), osc(a, 0.965)];
@@ -172,12 +184,17 @@ export function texPisoR(tipo) {
         const junta = cortes.includes(x);
         for (let y = 0; y < 4; y++) {
           let c = k;
+          // (Fase 122) La veta corre a lo largo de la tabla (rayitas que se cortan, no motitas sueltas), el filo de abajo
+          // de cada tabla se redondea en sombra y el barniz brilla a ratos en su filo de arriba.
+          const veta = hsh(Math.floor((x + tabla * 7) / 5), y, tabla) < 0.24, veta2 = hsh(Math.floor((x + tabla * 3) / 9), y + 9, tabla) < 0.12;
           if (y === 3) c = s;                                            // la rendija entre filas
           else if (junta) c = osc(s, 1.08);                              // la junta entre tablas
           else if (cortes.includes(x - 1)) c = cla(k, 0.2);              // el filo clarito junto a la junta
-          else if (y === 0) c = cla(k, 0.16);                            // la luz sobre el filo de la tabla
-          else if (hsh(x, y0 + y, 13) < 0.11) c = osc(k, 0.93);          // vetas
-          else if (hsh(x, y0 + y, 17) > 0.965) c = g;
+          else if (y === 0) c = hsh(x >> 3, fila, 51) > 0.8 ? cla(k, 0.26) : cla(k, 0.15);   // la luz (y el barniz) sobre el filo
+          else if (veta) c = osc(k, 0.92);                               // vetas
+          else if (veta2) c = osc(k, 0.88);
+          else if (y === 2) c = osc(k, 0.975);                           // el filo de abajo, redondito
+          else if (hsh(x, y0 + y, 17) > 0.975) c = g;
           if (tipo === "duela" && y === 1 && x % 12 === 6) c = osc(k, 0.8);   // los clavitos de la terraza
           pon(x, y0 + y, c);
         }
@@ -187,21 +204,25 @@ export function texPisoR(tipo) {
       pon(nx, y0 + 1, osc(a, 0.78)); pon(nx + 1, y0 + 1, osc(a, 0.86)); pon(nx - 1, y0 + 1, osc(a, 0.92)); pon(nx, y0 + 2, osc(a, 0.92));
     }
   }));
-  if (tipo === "mosaico") return (comoUrlR("f|mosaico|74", 16, 16, ({ pon }) => {
+  if (tipo === "mosaico") return (comoUrlR("f|mosaico|122", 16, 16, ({ pon }) => {
     const A = rgb("#ffffff"), B = rgb("#dcefff"), G = rgb("#bcd3e6"), LA = rgb("#ffffff"), SA = rgb("#e8eef5"), LB = rgb("#eaf6ff"), SB = rgb("#c9e1f4");
     for (const [x0, y0, blanco] of [[0, 0, 1], [8, 8, 1], [8, 0, 0], [0, 8, 0]]) for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
       const X = x0 + x, Y = y0 + y;
       if (x === 7 || y === 7) { pon(X, Y, G); continue; }
-      pon(X, Y, x === 0 || y === 0 ? (blanco ? LA : LB) : x === 6 || y === 6 ? (blanco ? SA : SB) : blanco ? A : B);
+      // (Fase 122) El vidriado brilla en su esquina de arriba (dos pixeles) y la junta tiene su hondura.
+      pon(X, Y, x === 0 || y === 0 ? (blanco ? LA : LB) : x === 6 || y === 6 ? (blanco ? SA : SB) : (x === 1 && y === 1) || (x === 2 && y === 1) ? rgb("#ffffff") : blanco ? A : B);
+      if (y === 7 && x < 7) pon(X, Y, rgb("#aec6da"));
       if (blanco && ((x === 3 && y >= 2 && y <= 4) || (y === 3 && x >= 2 && x <= 4))) pon(X, Y, x === 3 && y === 3 ? rgb("#ffd6e6") : LB);   // la florecita
     }
   }));
-  if (tipo === "alfombra") return (comoUrlR("f|alfombra|74", 12, 12, ({ pon, caja }) => {
+  if (tipo === "alfombra") return (comoUrlR("f|alfombra|122", 12, 12, ({ pon, caja }) => {
     const A = rgb("#f6c6d8"); caja(0, 0, 12, 12, A);
-    for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) { const h = hsh(x, y, 23); if ((x + y) % 2 === 0) pon(x, y, osc(A, 0.965)); if (h > 0.93) pon(x, y, cla(A, 0.3)); }
-    figuraRelieve(pon, FIG.chico, 1, 2, cla(A, 0.35), cla(A, 0.6), osc(A, 0.9)); pon(8, 8, rgb("#ffffff")); pon(9, 8, cla(A, 0.6));
+    // (Fase 122) Alfombra de pelo corto: su tejido, motitas de pelo más claro y un rombito tono sobre tono (sin corazones).
+    for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) { const h = hsh(x, y, 23); if ((x + y) % 2 === 0) pon(x, y, osc(A, 0.965)); if (h > 0.94) pon(x, y, cla(A, 0.16)); else if (h < 0.05) pon(x, y, osc(A, 0.93)); }
+    for (const [x, y] of [[3, 1], [2, 2], [4, 2], [1, 3], [5, 3], [2, 4], [4, 4], [3, 5]]) pon(x, y, cla(A, 0.12));
+    for (const [x, y] of [[9, 7], [8, 8], [10, 8], [9, 9]]) pon(x, y, osc(A, 0.94));
   }));
-  if (tipo === "barro") return (comoUrlR("f|barro|74", 16, 12, ({ pon }) => {
+  if (tipo === "barro") return (comoUrlR("f|barro|122", 16, 12, ({ pon }) => {
     const A = rgb("#f0b49b"), G = rgb("#fbe0d2");
     for (let f = 0; f < 2; f++) for (let b = -1; b < 2; b++) {
       const x0 = b * 8 + (f % 2) * 4, y0 = f * 6, K = osc(A, 0.94 + hsh(b + 4, f, 29) * 0.1);
@@ -212,7 +233,7 @@ export function texPisoR(tipo) {
     }
   }));
   // Pasto (también lo de afuera): matitas claras y oscuras, que se repiten sin que se note.
-  return (comoUrlR("f|pasto|74", 24, 16, ({ pon, caja }) => {
+  return (comoUrlR("f|pasto|122", 24, 16, ({ pon, caja }) => {
     const A = rgb("#8fd59e"), D = rgb("#6fbf84"), L = rgb("#b5e8bd");
     caja(0, 0, 24, 16, A);
     for (let y = 0; y < 16; y++) for (let x = 0; x < 24; x++) if (hsh(x, y, 37) < 0.1) pon(x, y, osc(A, 0.95));
@@ -242,16 +263,21 @@ export function texLambrin(color, estilo = "tablero") {
       pon(x, y, c);
     }
   });
-  return comoUrlR(`lam|${color}|74`, 24, 29, ({ pon }) => {
+  return comoUrlR(`lam|${color}|122`, 24, 29, ({ pon }) => {
     const P = mez(rgb(color), [255, 252, 246], 0.68), PL = cla(P, 0.55), PD = osc(P, 0.92), PDD = osc(P, 0.82), LIN = osc(P, 0.7);
     for (let y = 0; y < 29; y++) for (let x = 0; x < 24; x++) {
       let c = P;
       if (y === 0) c = PL; else if (y === 1) c = P; else if (y === 2) c = PD; else if (y === 3) c = PDD;          // el pasamanos
       else if (y <= 21) {
         const enT = x >= 3 && x <= 20 && y >= 6 && y <= 19;                                                    // el tablero hundido
-        if (enT) c = x === 3 || y === 6 ? PDD : x === 20 || y === 19 ? PL : x === 4 || y === 7 ? PD : hsh(x, y, 41) < 0.05 ? PD : cla(P, 0.12);
+        // (Fase 122) Tablero de verdad: el marco hundido y, dentro, el centro en relieve con su bisel (luz arriba y a la
+        // izquierda, sombra abajo y a la derecha); y en los largueros, la veta de la madera bajo la pintura.
+        const enC = x >= 6 && x <= 17 && y >= 9 && y <= 16;
+        if (enT && enC) c = x === 6 || y === 9 ? PL : x === 17 || y === 16 ? PD : hsh(x, y, 41) < 0.04 ? osc(P, 0.97) : cla(P, 0.16);
+        else if (enT) c = x === 3 || y === 6 ? PDD : x === 20 || y === 19 ? PL : x === 4 || y === 7 ? PD : x === 5 || y === 8 ? osc(P, 0.96) : cla(P, 0.06);
         else if (x === 23) c = PD;                                                                             // la junta entre tableros
         else if (x === 0) c = cla(P, 0.3);
+        else if (hsh(x, y >> 2, 47) < 0.3 && y > 4) c = osc(P, 0.975);
         else if (y === 4) c = osc(P, 0.95);                                                                    // sombrita bajo el pasamanos
       }
       else if (y === 22) c = PL;                                                                               // el remate del zoclo
@@ -263,6 +289,32 @@ export function texLambrin(color, estilo = "tablero") {
     }
   });
 }
+/**
+ * (Fase 122) LA PENUMBRA DEL CUARTO: lo que hace que un cuarto se sienta íntimo y no un escenario plano. Los rincones
+ * de los lados y del techo, y lo de enfrente del piso, quedan un poquito en sombra (en escalones de pixel con su orilla
+ * tramada, nada borroso), como cuando la luz se junta en medio del cuarto. Se pinta una vez por ancho de cuarto.
+ */
+export function pintarPenumbra(cv, w, alto = 720) {
+  const P = 6, W = Math.ceil(w / P), Hh = Math.ceil(alto / P);
+  if (cv._w === w) return;
+  cv._w = w; cv.width = W; cv.height = Hh;
+  const c = cv.getContext("2d"), img = c.createImageData(W, Hh), d = img.data;
+  for (let j = 0; j < Hh; j++) for (let i = 0; i < W; i++) {
+    const x = (i + 0.5) * P, y = (j + 0.5) * P, lado = Math.min(x, w - x), b = BAY[(j % 4) * 4 + (i % 4)] / 16;
+    let a = 0;
+    // (Los lados son las paredes de los rincones; arriba, sólo el techo; abajo, lo de enfrente del piso.)
+    if (lado < 120) a = Math.max(a, (1 - lado / 120) * 0.26);
+    if (y < 64) a = Math.max(a, (1 - y / 64) * 0.16);
+    if (alto - y < 120) a = Math.max(a, (1 - (alto - y) / 120) * 0.18);
+    if (lado < 120 && y < 120) a = Math.min(0.32, a + (1 - lado / 120) * (1 - y / 120) * 0.1);   // las esquinas, más hondas
+    // En escalones (cuatro tonos), con su orilla apenas tramada.
+    const q = a * 14 + (b - 0.5) * 0.3, k = Math.max(0, Math.min(4, Math.round(q)));
+    const o = (j * W + i) * 4;
+    d[o] = 46; d[o + 1] = 22; d[o + 2] = 44; d[o + 3] = Math.round(k * 0.075 * 255);
+  }
+  c.putImageData(img, 0, 0);
+}
+
 /* ── La lluvia: gotitas de 1 × 3, chuecas según el viento ── */
 export function texLluvia(clima) {
   const n = { lluvia: 7, tormenta: 12, extra: 18 }[clima] || 7, inc = clima === "extra" ? 2 : 1;
@@ -557,9 +609,14 @@ export function pintarCaja(cv, cfg, soloPuertas = false) {
         const t = Math.min(1, Math.max(0, (TB - Y) / (TB - TF))), sc = B + (F - B) * t, xl = cx + (X - cx) / sc;
         let f = 0.88 + 0.12 * t;
         if (yT - Y < 7) f *= 0.9;                                   // sombrita junto a la moldura
-        const tabla = ((xl % 46) + 46) % 46;
-        if (tabla < 2.2) return put(i, j, [214, 194, 196], f);       // la junta entre tablitas
-        return put(i, j, tabla < 8 ? [255, 250, 246] : [249, 240, 236], f + (b - 0.5) * 0.03);
+        // (Fase 122) Un techo de yeso cálido con sus vigas de madera clara (menos rayas que antes: se veía como una reja),
+        // la luz en la cara de cada viga y su sombrita, y el yeso con sus manchitas suaves.
+        const tabla = ((xl % 150) + 150) % 150;
+        if (tabla < 3) return put(i, j, [196, 160, 136], f);                                 // la cara en sombra de la viga
+        if (tabla < 9) return put(i, j, tabla < 5 ? [236, 204, 172] : [222, 186, 152], f);   // la viga (su filo con luz)
+        if (tabla < 12) return put(i, j, [226, 210, 206], f);                                // la sombrita de la viga en el yeso
+        const mancha = hsh(Math.floor(xl / 14), Math.floor(Y / 6), 91);
+        return put(i, j, mancha > 0.8 ? [255, 250, 244] : mancha < 0.18 ? [244, 234, 228] : [250, 243, 237], f + (b - 0.5) * 0.03);
       }
       const m0 = Y - yT;
       // (Fase 74) La moldura con su perfil: su línea, el bocel clarito, la media caña en sombra, otro filo y su orilla.
@@ -638,9 +695,9 @@ export function pintarColgadoLado(cv, w, cosas) {
   c.restore();
 }
 /** La clave con la que se guardó el tapiz / el piso (para la cajita 3D). */
-export const claveTapiz = (color, patron) => `p|${color}|${patron}|74`;
-export const clavePiso = (tipo) => (PISOS[tipo] || ["mosaico", "alfombra", "barro"].includes(tipo) ? `f|${tipo}|74` : "f|pasto|74");
-export const claveLambrin = (color, estilo = "tablero") => (estilo === "tablero" || !estilo ? `lam|${color}|74` : `lam|${color}|${estilo}|117`);
+export const claveTapiz = (color, patron) => `p|${color}|${patron}|122`;
+export const clavePiso = (tipo) => (PISOS[tipo] || ["mosaico", "alfombra", "barro"].includes(tipo) ? `f|${tipo}|122` : "f|pasto|122");
+export const claveLambrin = (color, estilo = "tablero") => (estilo === "tablero" || !estilo ? `lam|${color}|122` : `lam|${color}|${estilo}|117`);
 /** (Fase 117) La cara de afuera de las paredes: ladrillo, tablas (siding), piedra, estuco o liso, del color que elijas. */
 export function texFachadaR(color, tipo) {
   if (tipo !== "tablas" && tipo !== "estuco" && tipo !== "liso") return texParedR(color, tipo === "piedra" ? "piedra" : "ladrillo");

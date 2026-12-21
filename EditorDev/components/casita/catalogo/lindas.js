@@ -19,8 +19,8 @@ export const ITEMS = {
     arte: () => svg(96, 56, `
       <path d="M18 50a14 14 0 0 1 2-28 20 20 0 0 1 38-6 16 16 0 0 1 22 14 10 10 0 0 1-2 20z" fill="#fffaf0" ${OL}/>
       <path d="M22 44h52" stroke="#ffe7a3" stroke-width="4" stroke-linecap="round"/>${brillo(30, 16, 18, 6, 3, 0.6)}
-      <circle cx="38" cy="34" r="2" fill="#4b2e42"/><circle cx="56" cy="34" r="2" fill="#4b2e42"/><path d="M43 39q4 3 8 0" stroke="#4b2e42" stroke-width="1.6" fill="none"/>
-      <ellipse cx="33" cy="38" rx="3" ry="2" fill="#ffb3cf"/><ellipse cx="61" cy="38" rx="3" ry="2" fill="#ffb3cf"/>`),
+      <ellipse cx="47" cy="34" rx="22" ry="9" fill="#fff4d6"/><ellipse cx="44" cy="33" rx="12" ry="5" fill="#fffbea"/>
+      <path d="M26 44h44" stroke="#f1e1c2" stroke-width="2" fill="none"/>`),   // (Fase 122: su luz por dentro, sin carita)
   },
   estrellas_luz: {
     n: "Estrellitas de luz", cat: "deco", capa: "pared", w: 150, h: 60, y: 120, brilla: { x: 75, y: 30, r: 120, c: "#fff1b8", siempre: true },
@@ -36,17 +36,6 @@ export const ITEMS = {
       <path d="M38 6L22 32" stroke="#7fd29b" stroke-width="3"/>
       ${[[30, 40, "#ff86b0"], [46, 46, "#ffd84d"], [24, 66, "#86d6f2"], [50, 72, "#ff86b0"], [36, 86, "#c39bff"], [18, 92, "#ffd84d"], [58, 92, "#86d6f2"]].map(([x, y, c], i) => `<circle class="foco" style="animation-delay:${i * 0.18}s" cx="${x}" cy="${y}" r="3.6" fill="${c}"/>`).join("")}
       ${estrella(38, 8, 8, "#ffd84d", OL2)}`),
-  },
-  fuerte_cobijas: {
-    n: "Fuerte de cobijas", cat: "recamara", w: 190, h: 140, colores: ["#ffd0e2", "#d9ccff", "#cdeeff", "#fff0b8"],
-    lugares: [sentado(-30, -40), sentado(34, -40)],
-    arte: (e, C) => svg(190, 140, `
-      <path d="M8 138L95 10l87 128z" fill="${C}" ${OL}/>
-      <path d="M95 10L60 138M95 10l35 128" stroke="${tono(C, 0.88)}" stroke-width="3"/>
-      <path d="M95 52q-30 40-22 86h44q8-46-22-86z" fill="${tono(C, 0.7)}" ${OL2}/>
-      ${[[40, 112], [150, 112], [96, 32]].map(([x, y]) => corazon(x, y, 0.9, "#fff")).join("")}
-      <path d="M2 18q93 24 186 0" stroke="#8a7a86" stroke-width="1.4" fill="none"/>
-      ${[24, 60, 96, 132, 168].map((x, i) => `<circle class="foco" style="animation-delay:${i * 0.2}s" cx="${x}" cy="${20 + Math.sin(i) * 4}" r="3" fill="#ffe9a8"/>`).join("")}`),
   },
   osito_gigante: {
     n: "Osito gigante", cat: "recamara", w: 110, h: 128, al: "chillido", colores: ["#d9a679", "#f4c6d7", "#e8e1d9"],

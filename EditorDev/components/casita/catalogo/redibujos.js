@@ -92,29 +92,6 @@ function microfono() {
   return L.filas();
 }
 
-/** El fuerte de cobijas: la casita de tela con sus costuras, la entrada y una guirnalda de foquitos arriba. */
-function fuerte() {
-  const L = lienzo(48, 35), A = [23.5, 3];
-  for (let y = 3; y <= 34; y++) {
-    const t = (y - 3) / 31, x0 = Math.round(A[0] - t * 22.6), x1 = Math.round(A[0] + t * 22.6);
-    for (let x = x0; x <= x1; x++) {
-      const orilla = x === x0 || x === x1 || y === 34;
-      L.pon(x, y, orilla ? "(" : x < A[0] ? (x - x0 < 3 ? "{" : "[") : x1 - x < 2 ? ")" : "]");
-    }
-  }
-  L.linea(...A, 14, 34, ")", "[]{"); L.linea(...A, 33, 34, ")", "[]{");          // las costuras
-  for (let y = 15; y <= 33; y++) { const t = (y - 15) / 18, x0 = Math.round(23.5 - 2 - t * 5.5), x1 = Math.round(23.5 + 2 + t * 5.5); for (let x = x0; x <= x1; x++) L.pon(x, y, x === x0 || x === x1 ? "(" : y > 30 ? "a" : "%"); }
-  for (const [cx, cy] of [[9, 29], [38, 29], [23.5, 9]]) for (const [dx, dy] of [[-1, 0], [1, 0], [-1, -1], [1, -1], [0, 0], [0, 1], [-2, -1], [2, -1]]) L.pon(cx + dx + (dx < 0 ? 0 : 0), cy + dy, "C", "[]{)");
-  return L.filas();
-}
-/** La guirnalda va viva (encima, en su capa): así al girar el fuerte no se vuelve un techo. Cable, foquitos apagados y,
- *  turnándose, los prendidos. */
-const FOQUITOS = (() => {
-  const yc = (x) => Math.round(4 + 3 * Math.sin((x / 47) * Math.PI)), y = (x) => yc(x) + 1, xs = [5, 14, 23, 33, 42];
-  const cable = { clase: "cable", p: [...Array(48).keys()].map((x) => [x, yc(x), "&"]).concat(xs.map((x) => [x, y(x), "n"])) };
-  return [cable, ...[1, 2, 3].map((n) => ({ clase: `px3-${n}`, p: xs.filter((_, i) => i % 3 === n - 1).map((x) => [x, y(x), "?"]) }))];
-})();
-
 /** Lo nuevo de cada uno (sólo su dibujo y su forma para girar). */
 /** (Fase 71) LA VENTANA NUEVA: marco blanco de madera con su cruceta, cenefa con olanes en su barra de latón, cortinas
  *  amarradas con moño (se cierran de verdad: otro dibujo, no estiradas), repisa con un cactus y una maceta con flores, y
@@ -227,5 +204,4 @@ export const REDIBUJOS = {
   silla: () => pix({ filas: silla() }),
   telescopio: () => pix({ filas: telescopio(), capas: DESTELLOS, noGira: true }),
   microfono: () => pix({ filas: microfono(), noGira: true }),
-  fuerte_cobijas: () => pix({ filas: fuerte(), capas: FOQUITOS, forma: "caja" }),
 };

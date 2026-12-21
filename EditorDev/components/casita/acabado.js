@@ -214,6 +214,8 @@ export function acabar(px, W, H, info, opts = {}) {
         if (e === 1 && dn <= 2) k *= 0.92;
         else if (e >= 3 && fy < 0.42 && fx > 0.12 && fx < 0.75) k *= 1.05;
         if (fy > 0.8 && e >= 1 && alto > 8) k *= 0.94;
+        // (Fase 122) El tejido: una sarga finita (en diagonal) que se ve al acercarse, sólo adentro de las partes grandes.
+        if (m === M.TELA && e >= 3 && ancho > 12 && alto > 8 && (x + 2 * y) % 6 === 0) k *= 0.96;
         // La costura: puntadas a dos pixeles de la orilla.
         if (ancho > 16 && alto > 12 && e === 2 && (l + u + r + dn) % 3 === 0) k *= m === M.CUERO ? 0.84 : 0.88;
         // Lo que cuelga (una cortina, una cobija) hace pliegues.

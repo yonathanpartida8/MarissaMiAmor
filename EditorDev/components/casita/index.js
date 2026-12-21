@@ -68,7 +68,7 @@ import { LasTraes, VEL_TRAES } from "./traes.js";
 import { VozEnVivo, puedeVoz } from "./voz.js";
 import { Espacio3d } from "./espacio3d.js";
 import { CieloVivo } from "./cielo.js";
-import { texPared, texPiso, texLambrin, texLluvia, texCharcos, pintarFrente, texAuto, texSol, texLuna, texRayos, pintarCaja, claveTapiz, clavePiso, claveLambrin, sombraPx, conoLuzPx, texSubsuelo, texTierra3d, rayoVentana, pintarColgadoLado } from "./texturas.js";
+import { texPared, texPiso, texLambrin, texLluvia, texCharcos, pintarFrente, texAuto, texSol, texLuna, texRayos, pintarCaja, claveTapiz, clavePiso, claveLambrin, sombraPx, conoLuzPx, texSubsuelo, texTierra3d, rayoVentana, pintarColgadoLado, pintarPenumbra } from "./texturas.js";
 import { Luces } from "./luces.js";
 import { Puertas, hondoPuerta } from "./puertas.js";
 import { Navegacion } from "./ruta.js";
@@ -99,6 +99,8 @@ const blando = (d) => !!d.mascota || d.capa === "alfombra" || /cojin|peluche|puf
 const danoPor = (alto) => (alto > 400 ? 3 : alto > 210 ? 2 : alto > 90 ? 1 : 0);
 const enPared = (o, d) => d.capa === "pared" && !o.e?.tirado;
 export const CLIMAS = ["sol", "lluvia", "tormenta", "extra"];
+/** (Fase 122) Las casas de campaña (el fuerte de cobijas y el tipi) ya no están en la casita: si quedó alguna en una casa guardada, se quita. */
+const QUITADOS = new Set(["fuerte_cobijas", "tipi"]);
 const hoy = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 
 /** (Fase 69) Lo quieto del dibujo que va DEBAJO de todo lo vivo se marca (data-q) para volverse transparente y que se vea
@@ -450,6 +452,8 @@ export class Casita {
       // (Fase 60) La luz ambiental de cada cuarto (cálida en la cocina, lila en la recámara, fresca en el baño…).
       // (Fase 79: se guardan para no pintarlas en los cuartos que no se ven.)
       n._amb = el("i.ca-ambiente." + c.k, { "aria-hidden": "true", style: { left: inicioDe(c.k) + "px", width: c.w + "px" } });
+      // (Fase 122) La penumbra de los rincones (adentro): el cuarto se siente íntimo, con la luz juntándose en medio.
+      if (!c.afuera) { const pe = el("canvas.ca-penumbra", { "aria-hidden": "true", style: { left: inicioDe(c.k) + "px", width: c.w + "px" } }); try { pintarPenumbra(pe, c.w); } catch (e) { /* nada */ } this.mundo.append(pe); }
       n._osc = o;
       this.mundo.append(n._amb);
       this.mundo.append(o);
@@ -1195,6 +1199,8 @@ export class Casita {
       n.classList.toggle("apagado", oscuro);
     }
     const vistos = new Set();
+    // (Fase 122) Lo que ya no existe en la casita (la casa de campaña) se quita también de la casa guardada, una vez.
+    for (const o of casa.objetos || []) if (QUITADOS.has(o.t) && !this._quitados?.has(o.id)) { (this._quitados ||= new Set()).add(o.id); try { this.sync.op({ o: "quita", id: o.id }); } catch (e) { /* nada */ } }
     for (const o of casa.objetos || []) {
       const d = CATALOGO[o.t];
       if (!d || !CUARTOS.some((c) => c.k === o.c)) continue;
