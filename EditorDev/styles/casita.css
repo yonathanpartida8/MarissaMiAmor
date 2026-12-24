@@ -2579,7 +2579,7 @@ html.ca-abierta .jt-capa, html.ca-abierta .jt-capa > .jt-secpanel { background: 
   --ui-sombra-2: inset 0 1px 0 rgba(255, 255, 255, .75), 0 22px 48px -18px rgba(58, 20, 44, .5), 0 3px 10px rgba(58, 20, 44, .1);
   --ui-r-s: 12px; --ui-r-m: 18px; --ui-r-l: 28px;
   --ui-rapido: 140ms; --ui-medio: 220ms; --ui-lento: 360ms;
-  --ui-suave: cubic-bezier(.2, .8, .2, 1); --ui-salida: cubic-bezier(.22, 1, .36, 1); --ui-resorte: cubic-bezier(.34, 1.36, .54, 1);
+  --ui-curva: cubic-bezier(.2, .8, .2, 1); --ui-salida: cubic-bezier(.22, 1, .36, 1); --ui-resorte: cubic-bezier(.34, 1.36, .54, 1);
   --ui-vidrio-filtro: blur(18px) saturate(1.4);
   /* (Las variables de antes, con los colores nuevos: así lo que ya las usaba se ve del mismo juego.) */
   --ca-tinta: var(--ui-tinta); --ca-suave: var(--ui-suave); --ca-acento: var(--ui-acento); --ca-rosa: #f5e3ea;
@@ -2635,7 +2635,7 @@ html.ca-abierta .jt-capa, html.ca-abierta .jt-capa > .jt-secpanel { background: 
 
 /* ── Estados (los mismos para todo botón de la casita) ── */
 .ca :is(.ca-r, .ca-menu-b, .ca-chip, .ca-sel-b, .ca-cat-b, .ca-cat-tab, .ca-cuarto-b, .ca-girar3d, .ca-enfocar, .ca-canasta-b, .ca-hoja-x, .ca-boton, .ca-3d-b, .ca-3d-sb, .ca-color, .ca-vaciar-b, .ca-carta-b, .ca-carta-nueva, .ca-letrero-listo) {
-  transition: transform var(--ui-rapido) var(--ui-suave), background-color var(--ui-medio) var(--ui-suave), box-shadow var(--ui-medio) var(--ui-suave), color var(--ui-medio), opacity var(--ui-medio);
+  transition: transform var(--ui-rapido) var(--ui-curva), background-color var(--ui-medio) var(--ui-curva), box-shadow var(--ui-medio) var(--ui-curva), color var(--ui-medio), opacity var(--ui-medio);
   -webkit-tap-highlight-color: transparent;
 }
 .ca :is(.ca-r, .ca-menu-b, .ca-chip, .ca-sel-b, .ca-cat-b, .ca-cat-tab, .ca-cuarto-b, .ca-girar3d, .ca-enfocar, .ca-canasta-b, .ca-hoja-x, .ca-boton, .ca-3d-b, .ca-3d-sb, .ca-vaciar-b, .ca-carta-b, .ca-carta-nueva, .ca-letrero-listo):active:not(:disabled) { transform: scale(.95); }
@@ -2680,7 +2680,7 @@ html.ca-abierta .jt-capa, html.ca-abierta .jt-capa > .jt-secpanel { background: 
 
 /* ── Los menús: crecen desde su botón; mosaico de acciones o lista ── */
 .ca .ca-menu { padding: 10px; gap: 4px; border-radius: 22px; transform-origin: 50% 100%; transform: scale(.94) translateY(-4px); opacity: 0;
-  transition: transform var(--ui-medio) var(--ui-resorte), opacity var(--ui-rapido) var(--ui-suave); }
+  transition: transform var(--ui-medio) var(--ui-resorte), opacity var(--ui-rapido) var(--ui-curva); }
 .ca .ca-menu.ver { transform: none; opacity: 1; }
 .ca .ca-menu.ca-menu-mas { transform-origin: 100% 0; }
 .ca .ca-menu-t { font-family: var(--ui-titulo) !important; font-size: 18px !important; font-weight: 600 !important; text-transform: none; letter-spacing: .01em; color: var(--ui-acento); padding: 2px 6px 4px; }
@@ -2745,8 +2745,8 @@ html.ca-abierta .jt-capa, html.ca-abierta .jt-capa > .jt-secpanel { background: 
 
 /* ── La pantalla de «preparando»: atardecer ciruela, título elegante y una barrita finita con su brillo ── */
 .ca .ca-carga { background: radial-gradient(120% 70% at 50% 110%, #d98a8f 0%, transparent 60%), linear-gradient(180deg, #1c1427 0%, #3b2140 52%, #7a3c58 100%); }
-.ca .ca-carga-ico { width: 46px; height: 46px; color: #f3c9a4; animation: caCargaLate 2.4s var(--ui-suave) infinite; }
-.ca .ca-carga-caja b { font-size: 26px !important; color: #fff4ec; }
+.ca .ca-carga-ico { width: 46px; height: 46px; color: #f3c9a4; animation: caCargaLate 2.4s var(--ui-curva) infinite; }
+.ca .ca-carga .ca-carga-caja b { font-size: 26px !important; line-height: 1.16 !important; color: #fff4ec; text-wrap: balance; }
 .ca .ca-carga-caja small { font-size: 12px !important; letter-spacing: .08em; color: rgba(255, 240, 232, .75); }
 .ca .ca-carga-pista { height: 3px; padding: 0; border-radius: 99px; background: rgba(255, 255, 255, .16); box-shadow: none; overflow: hidden; }
 .ca .ca-carga-barra { border-radius: 99px; background: linear-gradient(90deg, #f3c9a4, #e68fb2); box-shadow: 0 0 10px rgba(243, 201, 164, .6); }
@@ -2771,3 +2771,39 @@ html.ca-abierta .jt-capa, html.ca-abierta .jt-capa > .jt-secpanel { background: 
 /* (Fase 123) Lo que está en los cuartos que no se ven (los de lejos ya están escondidos): sus animaciones se pausan
    para no gastar un cuadro tras otro en estrellitas, nubes y cositas que nadie ve. Al volver, siguen donde iban. */
 .ca .lejos, .ca .lejos * { animation-play-state: paused !important; }
+
+/* (Fase 123) «Ver» (lo de código) va sobre la esquina de abajo de la miniatura, no encima del nombre. */
+.ca .ca-cajon .ca-cat-b .ca-cat-ver { top: 46px; bottom: auto; right: 9px; padding: 3px 8px; border-radius: 999px; background: var(--ui-vidrio-fuerte); color: var(--ui-acento); font: 600 10.5px/1.2 var(--ui-fuente); box-shadow: 0 2px 8px -2px rgba(58, 20, 44, .35); }
+
+/* (Fase 123) El 3D de noche (fondo oscuro): su barra de arriba y sus botones con el vidrio oscuro y letra clara (las
+   reglas viejas de noche ponían la letra clara sobre el vidrio claro nuevo y casi no se veían). */
+.ca .ca-3d.noche {
+  --ui-tinta: #f6eaf0; --ui-suave: #c3afbd; --ui-tenue: #8e7a89; --ui-acento: #e68fb2; --ui-acento-2: #f0b3c8;
+  --ui-acento-suave: rgba(230, 143, 178, .14); --ui-acento-medio: rgba(230, 143, 178, .24);
+  --ui-vidrio: rgba(38, 25, 36, .8); --ui-vidrio-fuerte: rgba(36, 24, 34, .94); --ui-campo: rgba(255, 240, 246, .07);
+  --ui-linea: rgba(255, 228, 240, .12); --ui-linea-fuerte: rgba(255, 228, 240, .2);
+  --ui-sombra-1: inset 0 1px 0 rgba(255, 255, 255, .06), 0 10px 26px -12px rgba(0, 0, 0, .7);
+  --ui-sombra-2: inset 0 1px 0 rgba(255, 255, 255, .07), 0 24px 52px -18px rgba(0, 0, 0, .8);
+  --ca-tinta: var(--ui-tinta); --ca-suave: var(--ui-suave); --ca-acento: var(--ui-acento);
+}
+.ca .ca-3d.noche :is(.ca-3d-t, .ca-3d-t b) { color: var(--ui-tinta); }
+.ca .ca-3d.noche :is(.ca-3d-t small, .ca-3d-t span) { color: var(--ui-suave); }
+.ca .ca-3d.noche .ca-3d-b:not([aria-pressed="true"]) { color: var(--ui-acento); }
+
+/* (Fase 123) En el 3D: la ayuda de arriba se acomoda en dos renglones (ya no se sale de su cápsula) y los siete botones
+   de abajo caben en un teléfono angosto sin aplastarse en óvalos. */
+.ca .ca-3d-t { max-width: calc(100% - 96px); }
+.ca .ca-3d-ayuda { white-space: normal; text-wrap: balance; }
+.ca .ca-3d-abajo { gap: 4px; padding-left: 12px; padding-right: 12px; }
+.ca .ca-3d-abajo .ca-3d-b { flex: none; width: 46px; height: 46px; }
+.ca .ca-3d-abajo .ca-3d-b svg { width: 23px; height: 23px; }
+.ca .ca-3d-abajo .ca-3d-medio { gap: 8px; }
+@media (max-width: 350px) { .ca .ca-3d-abajo .ca-3d-medio { gap: 5px; } .ca .ca-3d-abajo .ca-3d-b { width: 40px; height: 40px; } .ca .ca-3d-abajo .ca-3d-b svg { width: 21px; height: 21px; } }
+
+/* (Fase 123) El nombre del cuarto en el HUD usa todo lo que deja libre la cápsula de la derecha (antes se cortaba en
+   un 34 % fijo: «Recám…»); si aun así no cabe, se achica la letra antes de cortarse. */
+.ca.nec-fila .ca-hud.v72 .ca-hud-izq, .ca .ca-hud.v72 .ca-hud-izq { max-width: none; min-width: 0; flex: 0 1 auto; padding-left: 12px; padding-right: 14px; }
+.ca .ca-hud.v72 .ca-hud-der { flex: none; }
+.ca .ca-hud-cuarto { min-width: 0; }
+.ca .ca-hud .ca-hud-cuarto { font-size: var(--hud-letra, 21px) !important; }
+@media (max-width: 350px) { .ca .ca-hud .ca-hud-mapa { display: none; } }

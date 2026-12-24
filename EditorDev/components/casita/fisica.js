@@ -96,6 +96,51 @@ export function cuadrosDe(tr, { x0 = 0, y0 = 0, redondo = false } = {}) {
  * Regresa los cuadros (cada 1/40 s, en el mundo), dónde se queda, sus golpes y a quién le pegó (y cuándo y con qué).
  */
 const K_HONDO = 1.6, G_PISO = 2300;
+
+/**
+ * (Fase 123) LO QUE CUELGA SE MECE COMO PÉNDULO DE VERDAD (antes eran cuadros fijos: siempre el mismo vaivén, igual de
+ * fuerte cerca que lejos). La ecuación del péndulo amortiguado, θ'' = −ω²·sen θ − 2ζω·θ', integrada en pasitos de 1/240 s
+ * (Euler semi-implícito, estable) y muestreada a 60 cuadros por segundo para la animación:
+ *   · ω sale de la gravedad del juego (la misma de las caídas) y de lo largo de lo que cuelga: lo largo se mece lento,
+ *     lo corto rápido. Un foco en su cable es un péndulo simple (ω² = g/L); un cuadro en su clavo, uno físico (una placa
+ *     que gira cerca de su orilla de arriba: ω² ≈ 1.6·g/alto).
+ *   · ζ es el roce: en el aire casi nada (el foco sigue un rato), contra la pared mucho (el cuadro se calma enseguida).
+ *   · Lo que está parado (encima de un mueble) no es péndulo: se tambalea sobre su base como un resorte de giro duro.
+ * Devuelve [[segundos, grados], …] hasta que se calma.
+ */
+export function oscilacion({ w, z, th0 = 0, v0 = 0, pendulo = true, max = 7 }) {
+  const dt = 1 / 240, R = Math.PI / 180, out = [[0, th0]];
+  let th = th0 * R, v = v0 * R, t = 0, calma = 0;
+  while (t < max) {
+    for (let k = 0; k < 4; k++) { const a = -w * w * (pendulo ? Math.sin(th) : th) - 2 * z * w * v; v += a * dt; th += v * dt; t += dt; }
+    out.push([t, th / R]);
+    if (Math.abs(th / R) < 0.12 && Math.abs(v / R) < 3) { if (++calma > 3) break; } else calma = 0;
+  }
+  out.push([t + 1 / 60, 0]);
+  return out;
+}
+/** Gira un dibujo con esos cuadros alrededor de su punto de apoyo (`pivote`, en fracciones de su caja), SUMADO a como
+ *  ya está (chueco o no). El giro se hace alrededor del pivote con su traslado exacto: x' = p + R(x − p). */
+export function mecer(arte, cuadros, pivote) {
+  if (!arte || !cuadros || cuadros.length < 3 || sinMov()) return null;
+  const W = arte.offsetWidth, H = arte.offsetHeight, [ox, oy] = getComputedStyle(arte).transformOrigin.split(" ").map(parseFloat);
+  const dx = pivote[0] * W - (ox || 0), dy = pivote[1] * H - (oy || 0), T = cuadros[cuadros.length - 1][0];
+  const kf = cuadros.map(([t, g]) => {
+    const a = (g * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
+    return { offset: Math.min(1, t / T), rotate: g.toFixed(2) + "deg", translate: `${(dx - (c * dx - s * dy)).toFixed(2)}px ${(dy - (s * dx + c * dy)).toFixed(2)}px` };
+  });
+  arte._mece?.cancel();
+  arte._mece = arte.animate(kf, { duration: T * 1000, easing: "linear", composite: "add" });
+  return arte._mece;
+}
+/** El vaivén de algo colgado del techo (un foco, una planta, un móvil) por un empujón de `fuerza` grados de amplitud
+ *  (con signo: hacia dónde sale). */
+export function mecerColgado(n, fuerza) {
+  const arte = n?.querySelector?.(":scope > .ca-obj-arte") || n;
+  if (!arte?.offsetHeight) return null;
+  const L = Math.max(24, arte.offsetHeight * 0.62), w = Math.sqrt(G_PISO / L);
+  return mecer(arte, oscilacion({ w, z: 0.07, v0: fuerza * w }), [0.5, 0]);
+}
 export function deslizar({ x, y, vx, vy, radio = 16, mu = 0.45, e = 0.35, caja, obstaculos = [], otros = [], redondo = false }) {
   const dt = 1 / 240, cuadros = [{ t: 0, x, y, rot: 0 }], golpes = [], choques = [], tocados = new Set();
   let X = x, Y = y * K_HONDO, VX = vx, VY = vy * K_HONDO, t = 0, sig = 1 / 40, rot = 0;
@@ -334,19 +379,20 @@ export class Fisica {
       if (r.o.c !== c || r.d.mascota || r.o.id === j.arrastrandoId) continue;
       const dx = Math.abs(r.gx - bx), e = r.o.e || {};
       // (Fase 71) Los focos del techo se mecen colgados de su cable (no se chuequean ni se caen).
-      if (r.d.techo) { if (!sinMov() && dx < 420) { r.n.classList.remove("columpia"); void r.n.offsetWidth; r.n.classList.add("columpia"); } continue; }
+      // (Fase 123) …con su péndulo de verdad: más fuerte mientras más cerca del golpe y alejándose de él.
+      const lado = r.gx >= bx ? 1 : -1;
+      if (r.d.techo) { if (dx < 420) mecerColgado(r.n, lado * 8 * Math.exp(-dx / 260)); continue; }
       // Lo colgado se chuequea; si ya estaba muy chueco, se cae.
       if (r.d.capa === "pared" && !e.tirado && dx < 220) {
-        const ch = +e.chueco || 0, nuevo = Math.round(ch + (Math.random() < 0.5 ? -1 : 1) * azar(3, 8));
-        this._tiembla(r);
-        if (Math.abs(ch) >= 7 && Math.random() < 0.65) this._descolgar(r);
-        else j.estado(r.o, { chueco: lim(nuevo, -14, 14) });
+        const ch = +e.chueco || 0, nuevo = lim(Math.round(ch + (Math.random() < 0.5 ? -1 : 1) * azar(3, 8)), -14, 14);
+        if (Math.abs(ch) >= 7 && Math.random() < 0.65) { this._tiembla(r, lado * 5 * Math.exp(-dx / 220)); this._descolgar(r); }
+        else { this._columpioPared(r, ch, nuevo, lado * 5 * Math.exp(-dx / 220)); j.estado(r.o, { chueco: nuevo }); }
         continue;
       }
       // Lo que está encima de un mueble pegado a la pared se tambalea y a veces se cae.
       const sop = r.d.capa === "piso" && j._esEncima(r) ? j._encima(r.gx, r.o.y, r.o.id)?.r : null;
       if (sop && dx < 240 && sop.o.y < FONDO + 110) {
-        this._tiembla(r);
+        this._tiembla(r, lado * 4 * Math.exp(-dx / 240));
         if (Math.random() < 0.42) setTimeout(() => this._tirarDe(r.o.id, sop), azar(120, 520));
         continue;
       }
@@ -354,9 +400,23 @@ export class Fisica {
       if (r.d.volcable && !e.pose && dx < 160 && r.o.y < FONDO + 90 && Math.random() < 0.6) setTimeout(() => this._tumbar(r.o.id, r.gx >= bx ? 1 : -1), azar(80, 300));
     }
   }
-  _tiembla(r) {
-    if (sinMov()) return;
-    r.n.querySelector(":scope > .ca-obj-arte")?.animate([{ rotate: "0deg" }, { rotate: "-4deg" }, { rotate: "3deg" }, { rotate: "-2deg" }, { rotate: "0deg" }], { duration: 520, easing: "ease-out", composite: "add" });
+  /** (Fase 123) Se tambalea sobre su base (un resorte de giro duro y con mucho roce), `fuerza` grados hacia un lado. */
+  _tiembla(r, fuerza = 4) {
+    const arte = r.n.querySelector(":scope > .ca-obj-arte");
+    if (!arte) return;
+    const w = Math.sqrt((G_PISO * 3) / Math.max(30, arte.offsetHeight || 60));
+    mecer(arte, oscilacion({ w, z: 0.3, v0: fuerza * w, pendulo: false, max: 2 }), [0.5, 1]);
+  }
+  /** (Fase 123) Lo colgado en la pared se mece en su clavo (péndulo físico con el roce de la pared) y se queda en su
+   *  nueva inclinación: el vaivén sale de donde estaba (sin brincar) y se calma en la nueva. */
+  _columpioPared(r, antes, nuevo, fuerza) {
+    const arte = r.n.querySelector(":scope > .ca-obj-arte");
+    if (!arte || sinMov()) return;
+    const w = Math.sqrt((1.6 * G_PISO) / Math.max(24, arte.offsetHeight || 60));
+    arte.style.transition = "none";   // (la transición de su inclinación la hace el péndulo)
+    const a = mecer(arte, oscilacion({ w, z: 0.2, th0: antes - nuevo, v0: fuerza * w }), [0.5, 0.06]);
+    const fin = () => { arte.style.transition = ""; };
+    if (a) a.finished.then(fin, fin); else fin();
   }
   /** Se cae de encima del mueble al piso de enfrente (y si es frágil, se rompe). */
   _tirarDe(id, sop) {

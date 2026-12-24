@@ -7,6 +7,7 @@
 import * as P from "./paneles.js";
 import { tocarMesa } from "./mesa.js";
 import { cuarto } from "./cuartos.js";
+import { mecerColgado } from "./fisica.js";
 
 const azar = (xs) => xs[Math.floor(Math.random() * xs.length)];
 // (Un poquito de «rebote» en el objeto que tocaste.)
@@ -18,7 +19,7 @@ const ocupada = async (j, o) => { const r = j.objs.get(o.id); return !!(r && (r.
 export const ACCIONES = {
   luz(j, o) { j.cuartoLuz(o.c); j.sonar("interruptor"); },
   /** (Fase 71) Un foco del techo: se apaga o se prende solito (con el apagador del cuarto se apagan todos). */
-  foco(j, o, n) { alternar(j, o, "apagado", "interruptor", "interruptor"); rebote(n, "columpia"); },
+  foco(j, o, n) { alternar(j, o, "apagado", "interruptor", "interruptor"); if (!mecerColgado(n, (Math.random() < 0.5 ? -1 : 1) * 5)) rebote(n, "columpia"); },
   tele(j, o) {
     const canal = ((o.e?.canal | 0) + 1) % 4;
     j.estado(o, { canal });
@@ -95,7 +96,7 @@ export const ACCIONES = {
   /** (Fase 120) El letrero con tu texto: se abre su hojita para escribirle (sus letras siempre se dibujan en pixel). */
   letrero(j, o) { P.escribirLetrero(j, o); },
   /** (Fase 120) Lo que cuelga del techo (el móvil, las nubecitas…): se mece y suena una campanita. */
-  mece(j, o, n) { rebote(n, "columpia"); j.sonar("campanita", { volumen: 0.5 }); },
+  mece(j, o, n) { if (!mecerColgado(n, (Math.random() < 0.5 ? -1 : 1) * 9)) rebote(n, "columpia"); j.sonar("campanita", { volumen: 0.5 }); },
   // El reloj cambia la hora del día en la casita: día, tarde, noche o la de verdad (lo ven los dos).
   reloj(j, o, n) { rebote(n); j.sonar("tic"); j.cambiarHora(); },
   recoger(j, o) { return j.recoger(o); },

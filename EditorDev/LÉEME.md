@@ -2328,6 +2328,21 @@ decorar por fuera, y más cosas para colgar, techo y detalles. Esta es la primer
 - **El tejido de la tela:** una sarga finita que se ve al acercarse, sólo adentro de las partes grandes.
 - Todo sigue igual en cómo se juega: mecánicas, interacciones y animaciones son las mismas.
 
+### Fase 123: interfaz, movimiento, cámara y físicas (sobre lo que ya existía)
+
+- **Interfaz (`styles/casita.css`, capa «Fase 123»):** una sola familia de medidas, colores, sombras y curvas de
+  animación (`--ui-*`) para la barra de arriba, los menús, las hojas, el cajón de acomodar, la ficha de cada cosa, los
+  mensajes, el clima, los ajustes, la carga y el 3D. Botones de 44 px o más, estados de presionado, enfoque de teclado
+  visible y respeto a «menos movimiento». En 3D de noche los controles son de vidrio oscuro (antes no se leían).
+- **El nombre del cuarto** se mide y achica su letra sólo lo necesario para caber entero (antes «Recá…»).
+- **Caminar (`paso.js`):** cada tramo es una sola transición con arranque, crucero y frenado de verdad (`linear()`), los
+  tramos se encadenan sin pararse y las esquinas de la ruta se redondean.
+- **Cámara:** resorte con amortiguamiento crítico en 2D y en 3D (sin rebotes ni jalones).
+- **Físicas (`fisica.js`):** lo que se patea o se empuja se desliza con fricción según su material y choca con muebles y
+  paredes sin quedarse adentro; lo que cuelga es un péndulo amortiguado (periodo según su largo); un golpe en la pared
+  ladea los cuadros y tiemblan más los que están cerca.
+- **Rendimiento:** las animaciones de los cuartos que no se ven se pausan.
+
 ## Cómo está hecho
 
 ```

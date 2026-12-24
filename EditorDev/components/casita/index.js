@@ -251,7 +251,7 @@ export class Casita {
     cargarCodigo().then((n) => { if (n > 0 && this.vivo && this.casa) this._pintarCasa(this.casa); }, () => {});
     this._enlazar();
     this._medir();
-    this._ro = new ResizeObserver(() => this._medir());
+    this._ro = new ResizeObserver(() => { this._medir(); this._ajustaNombre(); });
     this._ro.observe(this.vistaN);
     // (Fase 77) Escribiendo en un campo de la casita (buscar en Acomodar, el nombre de un cuarto…), el teclado achica la
     // pantalla: la casita NO cambia de tamaño (antes se encogía y, al cerrarlo, quedaba más grande que antes). Al
@@ -920,6 +920,11 @@ export class Casita {
   enPantalla(gx, y, prof = this._profDe(gx, y)) { const r = this.mundo.getBoundingClientRect(), v = this._vista(gx, y, prof); return { x: r.left + v.x * this.k, y: r.top + v.y * this.k }; }
   /** Del dedo al mundo: X es lo que se ve; x es dónde queda en el piso (sin la perspectiva), según lo hondo de y. */
   _xy(e) { const r = this.mundo.getBoundingClientRect(), X = (e.clientX - r.left) / this.k, y = (e.clientY - r.top) / this.k; return { X, x: desproyectar(X, lim(y, PISO, H)), y }; }
+  /** (Fase 123) El nombre del cuarto cabe completo: se mide y se achica la letra (de 21 a 13) sólo lo necesario. */
+  _ajustaNombre() {
+    const n = this.nombreN; if (!n?.isConnected) return;
+    for (let t = 21; t >= 13; t--) { n.style.setProperty("--hud-letra", t + "px"); if (n.scrollWidth <= n.clientWidth) break; }
+  }
   irCuarto(k, suave = true) {
     // (Fase 63: cada cuarto se ve solito; esto muestra uno, centrado. Tu monito se mueve de cuarto por las puertas.)
     this._camPausa = performance.now() + 3500; cancelAnimationFrame(this._rqCam); this._rqCam = 0;
@@ -1160,7 +1165,7 @@ export class Casita {
     if (c === this.cuartoActual && this._pintado) return;
     this._pintado = true;
     this.cuartoActual = c;
-    this.nombreN.textContent = this.nombreCuarto(c); this._estado();
+    this.nombreN.textContent = this.nombreCuarto(c); this._ajustaNombre(); this._estado();
     this.edCuartoN.textContent = this.nombreCuarto(c);
     for (const b of this.cuartosB.children) { const on = b.dataset.k === c; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on)); }
     this._musicas();
