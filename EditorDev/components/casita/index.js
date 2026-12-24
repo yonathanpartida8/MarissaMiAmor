@@ -1293,7 +1293,7 @@ export class Casita {
   }
   /** (Fase 121) Lo vivo del dibujo (las hojas, la copa, lo que flota…) también en pixel, dentro de su misma parte. */
   _ponerVivoPx(r, o, C, arte, t) {
-    if (r.d.pixel || r.d.mascota) return;
+    if ((r.d.pixel && !r.d.vivoFino) || r.d.mascota) return;
     const svg = () => arte.querySelector(":scope > svg"), ya = vivoPxYa(r.d, o.e, C);
     if (ya) { if (ponerVivoPx(svg(), ya)) r._vpx = 1; return; }
     vivoPx(r.d, o.e, C).then((l) => { if (r._tg === t && r.n.isConnected && ponerVivoPx(svg(), l)) { r._vpx = 1; if (this.vista3d) this.vista3d.sucio = true; } }, () => {});

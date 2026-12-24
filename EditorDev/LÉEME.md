@@ -2343,6 +2343,28 @@ decorar por fuera, y más cosas para colgar, techo y detalles. Esta es la primer
   ladea los cuadros y tiemblan más los que están cerca.
 - **Rendimiento:** las animaciones de los cuartos que no se ven se pausan.
 
+### Fase 124: los muebles, detallados por los cuatro lados (y muchas cositas redibujadas)
+
+- **Los cuatro lados:** los 86 muebles que se giran se revisaron de frente, de espaldas y por los dos costados. Cada uno
+  tiene su espalda y sus costados de verdad: la tele con sus rejillas y su cable, el refri con su serpentín, el ropero
+  con su bastidor de tablas, el arcade con su calcomanía al costado y su tapa de servicio atrás, el sofá capitonado por
+  detrás, la hamaca, la bici, la cama… (`volumen.js`, `catalogo/pieles.js`, `catalogo/lados.js`).
+- **Nada deforme:** la alberca, el trampolín, la fogata y la fuente ahora son redondos de verdad al girarlos
+  (`catalogo/patio124.js`); la sombrilla, la parrilla y el farol, que son iguales por todos lados, usan el mismo dibujo
+  a mano en cada ángulo. El globo y el rehilete no se giran por dentro: siempre se ven de frente.
+- **Redibujados a mano, cuadrito por cuadrito:** floreros, velas, taza, libros, portarretrato, frasco, tetera,
+  despertador, pecera, plantas, regaderas, escoba, cojín, cuadros, calendario, reloj, tapetes, póster, hamaca
+  (`catalogo/cositas124.js`) y lo que se mueve: el árbol con su columpio, chimenea con fuego en pixel, lavadora con su
+  ropa, caballete con sus cuatro etapas de pintura, neón, guirnaldas, perrito, conejito, tortuga, hielera…
+  (`catalogo/vivos124.js`). Mismos colores, mismos tamaños y mismas acciones de antes.
+- **Clase `vx`:** en un dibujo a mano, la parte viva que la lleva (hojas, columpio, flama) recibe el mismo contorno fino y
+  acabado de material que lo quieto.
+- **La alberca:** el monito se mete al agua (antes quedaba sentado encima); el patito flota.
+- **Rendimiento:** cada dibujo a mano sale en un trazo por color en vez de cientos de cuadritos; la casita completa bajó
+  de unas 16 000 piezas en pantalla a unas 10 000. Los cuadros por segundo quedaron igual o apenas mejor.
+- **Probado** en Chromium a 390×844 y 1280×800: todos los cuartos, el 3D girado a los cuatro lados (sala, cocina y
+  recámara) y sentarse, dormir, bañarse y columpiarse en diez muebles, sin errores. No se probó en teléfonos de verdad.
+
 ## Cómo está hecho
 
 ```

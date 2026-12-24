@@ -655,8 +655,8 @@ body.ca-en-completa { overflow: hidden; }
 .ca-obj.estufa.e-on:not([data-trasto="horno"]) .horno { fill: #3d3440; }
 .ca-obj.estufa.e-on[data-trasto="horno"] .horno { fill: #ff9e5a; }
 .ca-obj.estufa[data-trasto="horno"] :is(.hotcake, .fuego) { opacity: 0 !important; }
-.ca-obj.barra_micro .dentro-micro rect { transition: opacity .3s; }
-.ca-obj.barra_micro.e-on .dentro-micro rect { opacity: .85; }
+.ca-obj.barra_micro .dentro-micro :is(rect, path) { transition: opacity .3s; }
+.ca-obj.barra_micro.e-on .dentro-micro :is(rect, path) { opacity: .85; }
 .ca-obj.barra_micro.e-on .plato-micro { animation: caGiraPlato 1s linear infinite; transform-origin: center; }
 .ca-obj.barra_licuadora.e-on .vaso-l { animation: caLicua .1s linear infinite alternate; }
 
@@ -686,7 +686,7 @@ body.ca-en-completa { overflow: hidden; }
 .ca-obj.regadera .agua-cae { opacity: 0; transition: opacity .3s; }
 .ca-obj.regadera.ocupado .agua-cae { opacity: 1; animation: caLluvia .35s linear infinite; }
 .ca-obj.alberca .ola { animation: caOla 6s ease-in-out infinite alternate; }
-.ca-obj-frente.alberca .patito-a { animation: caFlota 2.4s ease-in-out infinite alternate; }
+:is(.ca-obj, .ca-obj-frente).alberca .patito-a { animation: caFlota 2.4s ease-in-out infinite alternate; }
 .ca-obj :is(.tapa, .juguetes) { transition: transform .35s cubic-bezier(.3, 1.4, .5, 1), opacity .3s; transform-origin: left bottom; }
 .ca-obj.abierto .tapa { transform: rotate(-26deg) translateY(-4px); }
 .ca-obj.baul .juguetes { opacity: 0; }

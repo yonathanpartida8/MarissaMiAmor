@@ -102,11 +102,11 @@ export function materialDe(r, g, b, R, rampaC) {
  * El material y la parte de cada cuadrito (cw × ch, RGBA con alfa 0 o 255): { mat, reg }.
  * `C`: el color elegido de la cosa (para reconocer su rampa).
  */
-export function materiales(d, out, cw, ch, C) {
+export function materiales(d, out, cw, ch, C, fijos = null) {
   const N = cw * ch, mat = new Uint8Array(N), reg = new Int32Array(N).fill(-1), R = rasgos(d);
   let rampaC = null;
   if (d.pixel && C) { rampaC = new Set(Object.values(rampa(C)).map((t) => hex(t).join(","))); rampaC.add(hex(C).join(",")); }
-  const memo = new Map();
+  const memo = new Map(fijos || []);   // (Fase 124: `fijos`, los materiales que ya se saben, por color)
   for (let q = 0; q < N; q++) {
     const k = q * 4;
     if (out[k + 3] !== 255) continue;

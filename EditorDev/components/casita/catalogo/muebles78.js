@@ -279,7 +279,7 @@ function libreroAlto() {
   fila(50, 3, 3, 25);
   return L.filas();
 }
-const tapaLibrero = (u, z, W, D, v) => (v <= 3 && u >= 9 && u <= 19 ? (hash(u, z) < 0.5 ? "s" : "r") : z === D - 1 ? "c" : hash(u, z) < 0.08 ? "e" : "f");
+const tapaLibrero = (u, z, W, D, v) => (z === D - 1 ? "c" : hash(u, z) < 0.08 ? "e" : "f");
 
 /* ═════════════ LA TELE (38 × 39, 19 de hondo): la pantalla atrás sobre su mueble de madera con dos puertas. ═════════════ */
 function tele() {

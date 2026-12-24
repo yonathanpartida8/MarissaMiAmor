@@ -19,6 +19,8 @@
  */
 import { PAL, rampa } from "./catalogo/pixel.js";
 import { materiales, acabar, sombraPared } from "./acabado.js";
+import { sueltas, enSuelta, pieles, hojaDe } from "./volumen.js";
+import { PIELES } from "./catalogo/pieles.js";
 
 const PX = 4, ELEV = 0.36, CACHE = new Map(), PEND = new Map(), PODADO = new Map();
 /**
@@ -26,7 +28,7 @@ const PX = 4, ELEV = 0.36, CACHE = new Map(), PEND = new Map(), PODADO = new Map
  * (IndexedDB). La siguiente vez que abres el juego (y las miniaturas de «Acomodar») salen al instante, sin pasar por el
  * dibujo liso ni aparecer de a poquito. Si cambia la forma de dibujar, cambia VER_VISTAS y se hacen de nuevo.
  */
-const VER_VISTAS = "121", BD_VISTAS = "casita-vistas";
+const VER_VISTAS = "124", BD_VISTAS = "casita-vistas";
 let BD = null;
 const abrirBD = () => new Promise((ok) => {
   try {
@@ -63,7 +65,9 @@ export const pasoGiro = 90;
 export const NOMBRE_VISTA = { 0: "De frente", 90: "Lado izquierdo", 180: "De espaldas", 270: "Lado derecho" };
 /** (Fase 72) Lo plano o delgadito (una hamaca, la bici, un cuadro, una cerca…) de lado sería un palito sin sentido:
  *  esas cosas sólo se ven de frente o de espaldas (al revés). Lo que trae su costado dibujado a mano, sí de lado. */
-export const soloFrenteAtras = (d) => !d.vistas && (d.forma === "plano" || (d.forma == null && PLANOS.test(d.k)) || hondura(d) / Math.max(1, d.w) < 0.25);
+const esPlana = (d) => !d.vistas && (d.forma === "plano" || (d.forma == null && PLANOS.test(d.k)) || hondura(d) / Math.max(1, d.w) < 0.25);
+/** (Fase 124) …y tampoco lo que ya trae su costado dibujado completo (la bici, la guitarra, el caballete). */
+export const soloFrenteAtras = (d) => esPlana(d) && !(PIELES[d.k]?.dibujos && !PIELES[d.k].deFrente);
 /** El ángulo guardado de una cosa (0, 90, 180 o 270; lo de antes, girado libre, va a la vista más cercana). */
 export function giroDe(o) { const g = Math.round((+o?.e?.giro || 0) / pasoGiro) * pasoGiro; return ((g % 360) + 360) % 360; }
 /** La hondura de un mueble (en el mundo): lo que de verdad mide para atrás, sin ensancharlo. */
@@ -286,7 +290,7 @@ export function vistaGirada(d, e, C, g) {
   // girado, esa parte se esconde, así que va dentro del volumen (y el monito queda adentro con su hondura).
   let partes = partes0;
   if (d.frente) partes = { ...partes0, quieto: conFrente(partes0.quieto, d.frente(e || {}, C)) };
-  const clave = `${d.k}|${huella(partes.quieto)}|${g}|74`;
+  const clave = `${d.k}|${huella(partes.quieto)}|${g}|124`;
   // (Fase 80) Lo que viene guardado en el teléfono (IndexedDB) sólo trae la imagen de frente, sin lo hondo de cada pixel
   // ni lo alto de cada columna: con eso no se puede sentar a nadie adentro (ni verlo en el cuarto en 3D con su monito).
   // Esa vista se rehace completa (la imagen es la misma, así que no se nota) y se guarda la buena.
@@ -304,7 +308,7 @@ export function vistaGirada(d, e, C, g) {
       if (partes.vivo) {
         const todo = await rasterizar(arte, W, H);
         let nt = 0; for (let q = 0; q < W * H; q++) if (todo[q * 4 + 3] > 110) nt++;
-        if (nt && nq / nt < 0.55) { const r = { plano: true }; CACHE.set(clave, r); return r; }
+        if (nt && nq / nt < 0.55 && !PIELES[d.k]?.dibujos) { const r = { plano: true }; CACHE.set(clave, r); return r; }
       }
       // (Fase 71) Lo dibujado a mano: su costado (forma y color), su perfil de en medio y su espalda.
       const V = d.vistas || null;
@@ -331,13 +335,16 @@ export function vistaGirada(d, e, C, g) {
         const br = V.brazos | 0;
         ladoDe = (u, v, z) => (V.centro && u >= br && u < W - br ? V.centro(v, z, u) : V.lado(v, z, u));
       }
+      // (Fase 124) Lo suelto de encima: cada cosa con su propio volumen (la lámpara del buró, la compu del escritorio…).
+      const FI = PIELES[d.k] || {}, SU = sueltas(d, W, H, D, op), deS = SU?.de || null;
+      const cuerpo = new Uint8Array(H); if (deS) for (let q = 0; q < W * H; q++) if (op[q] && !deS[q]) cuerpo[(q / W) | 0] = 1;
       // Cada renglón: sus tramos (de dónde a dónde hay dibujo), sus orillas y su color de en medio.
       const tramos = [], a0 = new Int16Array(H).fill(-1), b0 = new Int16Array(H).fill(-1), izq = [], der = [], fila = [];
       let anchoMax = 1;
       for (let v = 0; v < H; v++) {
         const l = []; let ini = -1, s0 = 0, s1 = 0, s2 = 0, n = 0;
         for (let u = 0; u <= W; u++) {
-          const hay = u < W && op[v * W + u];
+          const hay = u < W && op[v * W + u] && !(deS && deS[v * W + u] && cuerpo[v]);
           if (hay) { if (ini < 0) ini = u; const c = cel(u, v); s0 += c[0]; s1 += c[1]; s2 += c[2]; n++; }
           else if (ini >= 0) { l.push([ini, u - 1]); ini = -1; }
         }
@@ -397,12 +404,19 @@ export function vistaGirada(d, e, C, g) {
       const brz = asiento ? brazosDe(d, W) : 0;
       if (asiento && d.asiento != null) vSeat = Math.max(1, Math.min(H - 1, Math.round(d.asiento / PX) + 1));
       const vBrazo = brz ? (d.altoBrazos != null ? Math.round(d.altoBrazos / PX) : Math.max(vSeat - 8, (() => { const u = Math.floor(brz / 2); for (let v = 0; v < H; v++) if (op[v * W + u]) return v; return vSeat - 6; })())) : H;
-      const perfil = PERFILES[d.k] || d.perfil;
+      const perfil = FI.perfil || PERFILES[d.k] || d.perfil;
       const cz = D / 2, cu = W / 2;
+      // (Fase 124) Lo suelto de encima (cada cosa con su volumen) y las pieles (el costado y la espalda dibujados).
+      const redondas = torno && !d.tapa;
+      const PI = (() => { try { return plano || (torno && !FI.lado && !FI.atras && !SU) ? {} : pieles(d, { W, H, D, src, op, C, de: deS, sueltas: SU, izq, der, dorso, vPatas, patita, caja, asiento, vSeat, brz, vBrazo, mat: R.mat, V, palV: V ? { ...PAL, ...(C ? rampa(C) : {}), ...(V.pal ? V.pal(C || "#ff9cbf") : {}) } : null }); } catch (er) { try { console.debug("DBG pieles", d.k, er?.message); } catch (e2) { /* nada */ } return {}; } })();
+      if (plano && (FI.atras || FI.lado)) { try { const p2 = pieles(d, { W, H, D, src, op, C, de: null, sueltas: null, izq, der, dorso, vPatas, patita, caja, asiento, vSeat, brz, vBrazo, mat: R.mat }); if (FI.atras) PI.atras = p2.atras; if (FI.lado) PI.lado = p2.lado; } catch (er) { /* la de siempre */ } }
+      const macizo = FI.solido || d.solido || null;
       /** ¿Hay algo en este cuadrito del volumen? (u: de izquierda a derecha, v: de arriba abajo, z: de enfrente a atrás) */
       const dentro = (u, v, z) => {
         if (u < 0 || v < 0 || z < 0 || u >= W || v >= H || z >= D || !op[v * W + u]) return false;
+        if (deS && deS[v * W + u]) return enSuelta(SU.lista[deS[v * W + u] - 1], u, v, z);
         if (V) return !!ladoDe(u, v, z);
+        if (macizo) { const m = macizo(u, v, z, W, H, D); if (m != null) return m; }
         if (perfil) {
           const py = (v + 0.5) * PX;
           let hay = false;
@@ -437,7 +451,7 @@ export function vistaGirada(d, e, C, g) {
       const P = (u, v, z) => { const a = u - cu, b = z - cz, X = a * co - b * si, Z = a * si + b * co; return [X, v - Z * ELEV, Z]; };
       let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
       for (const [u, v] of [[0, 0], [W, 0], [0, H], [W, H]]) for (const z of [0, D]) { const [X, Y] = P(u, v, z); x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y); }
-      const OW = Math.ceil(x1 - x0) + 3, OH = Math.ceil(y1 - y0) + 3, zb = new Float32Array(OW * OH).fill(1e9), out = new Uint8ClampedArray(OW * OH * 4), cara = new Uint8Array(OW * OH), celda = new Int32Array(OW * OH).fill(-1);
+      const OW = Math.ceil(x1 - x0) + 3, OH = Math.ceil(y1 - y0) + 3, zb = new Float32Array(OW * OH).fill(1e9), out = new Uint8ClampedArray(OW * OH * 4), cara = new Uint8Array(OW * OH), celda = new Int32Array(OW * OH).fill(-1), hoja = new Uint8Array(OW * OH), HOJAS = [null, PI.lado, PI.atras, PI.centro || PI.derecha, ...(PI.sueltas || []).flatMap((x) => (x ? [x.lado, x.atras] : [null, null]))];
       // La luz viene de arriba a la izquierda: arriba un escalón más clara; lo que mira para la derecha, más oscuro.
       // (Lo que sigue casi de frente —menos de unos 35°— conserva EXACTAMENTE sus colores de frente; sólo lo que de verdad
       // se voltea hacia la derecha baja un escalón o dos. Así girarlo poquito no le cambia el estilo.)
@@ -463,8 +477,36 @@ export function vistaGirada(d, e, C, g) {
             if (!f && u !== pu) { const du = u > pu ? -1 : 1; if (!dentro(u + du, v, z)) f = du < 0 ? 3 : 4; }
             if (!f) f = !dentro(u, v - 1, z) ? 5 : !dentro(u, v, z - 1) ? 1 : 2;
             const base = cel(u, v);
-            let c, k;
-            if (V) {
+            let c, k, hj = 0, cd = v * W + u;
+            const su = deS && deS[v * W + u] ? SU.lista[deS[v * W + u] - 1] : null;
+            /** Una piel (h) en su cuadrito x, y: si ahí no hay nada dibujado, el color de siempre. */
+            const piel = (h, x, y) => { const S = HOJAS[h]; if (!S || x < 0 || y < 0 || x >= S.W || y >= S.H) return false; const o = (y * S.W + x) * 4; if (!S.c[o + 3]) return false; c = [S.c[o], S.c[o + 1], S.c[o + 2]]; hj = h; cd = y * S.W + x; return true; };
+            /** Lo redondo se ve igual por donde lo mires: el dibujo de frente, puesto en la curva que se ve. */
+            const curva = (uc, kz, zc, fila, v0, frenteZ, de) => {
+              const s = co > 0.5 ? u + 0.5 - uc : co < -0.5 ? uc - u - 0.5 : si > 0 ? -(z + 0.5 - zc) * kz : (z + 0.5 - zc) * kz;
+              const cerca = Math.abs(co) > 0.5 ? (co > 0 ? z : D - 1 - z) - frenteZ : 0;
+              const us = Math.max(fila[0], Math.min(fila[1], Math.floor(uc + s)));
+              let vs = f === 5 ? v : Math.max(v0, Math.floor(v - Math.max(0, cerca) * ELEV));
+              if (!op[vs * W + us] || (de && deS[vs * W + us] !== de)) vs = v;
+              const q = op[vs * W + us] && (!de || deS[vs * W + us] === de) ? vs * W + us : v * W + u;
+              cd = q; c = [src[q * 4], src[q * 4 + 1], src[q * 4 + 2]];
+            };
+            if (su) {
+              const F = su.fila[v];
+              if (su.f === "redondo") { curva((F[0] + F[1] + 1) / 2, su.kz, su.zc, F, su.v0, co > 0 ? su.zA : D - 1 - su.zB, su.id); if (f === 5) c = mezcla(c, 1.12); }
+              else if (f === 5) { const tt = palT && su.tapa ? colT(d.tapa(u, z, W, D, v, g)) : null, deb = v + 1 < H && op[(v + 1) * W + u] ? cel(u, v + 1) : base; c = tt || mezcla(deb, 1.16); }
+              else if (f === 1) c = base;
+              else if (f === 2) piel(5 + (su.id - 1) * 2, su.u1 - u, v - su.v0) || (c = base);
+              else piel(4 + (su.id - 1) * 2, z - su.zA, v - su.v0) || (c = base);
+              k = 1;
+            }
+            else if (V && (f === 2 ? piel(2, W - 1 - u, v) : (f === 3 || f === 4) && piel(V.centro && u >= (V.brazos | 0) && u < W - (V.brazos | 0) ? 3 : 1, z, v))) k = 1;
+            else if (!V && f === 2 && piel(2, W - 1 - u, v)) k = 1;
+            else if (!V && (f === 3 || f === 4) && piel(f === 4 && PI.derecha ? 3 : 1, z, v)) k = 1;
+            else if (!V && f === 5 && PI.lado && Math.abs(si) > 0.5 && FI.ladera && piel(si > 0 || !PI.derecha ? 1 : 3, z, v)) k = 1;
+            else if (!V && f === 5 && PI.atras && co < -0.5 && FI.ladera && piel(2, W - 1 - u, v)) k = 1;
+            else if (redondas) { const uc = (a0[v] + b0[v] + 1) / 2, kz = W / D, r = (b0[v] - a0[v] + 1) / 2; curva(uc, kz, cz, [a0[v], b0[v]], 0, cz - r / kz, 0); if (f === 5) c = mezcla(c, 1.1); k = 1; }
+            else if (V) {
               // (Fase 71) Lo dibujado a mano: el costado y lo de arriba con su color de lado; la espalda con el suyo.
               if (f === 5) { const tl = topeEn(u - 1, z), tr = topeEn(u + 1, z), pl = tl === v || tr === v || (tl > H && tr > H); if (!pl) f = tl > v ? 3 : 4; }
               if (f === 1) { c = base; k = L.f; }
@@ -474,17 +516,19 @@ export function vistaGirada(d, e, C, g) {
             else if (f === 5) {
               // (En una ladera —el techo de una tienda, la orilla de algo redondo— los cubitos hacen escalones: ahí la
               // cara de arriba se sombrea como la ladera, pareja, en vez de rayas claras y oscuras.)
-              const tl = topeEn(u - 1, z), tr = topeEn(u + 1, z), plano = tl === v || tr === v || (tl > H && tr > H);
+              const tl = topeEn(u - 1, z), tr = topeEn(u + 1, z), bajo = torno && palT && topeEn(u, z) < v, plano = bajo || tl === v || tr === v || (tl > H && tr > H);
               // (Fase 74) Si el renglón de hasta arriba del dibujo es su rayita oscura, la tapa lleva el color del material
               // (el de abajo de la rayita); y se aclara adelante y se apaga un poquito hacia atrás.
               if (plano) {
-                const tt = palT ? colT(d.tapa(u, z, W, D, v)) : null;
-                if (tt) c = mezcla(tt, 1.02 - 0.05 * Math.min(1, z / Math.max(1, D - 1)));
+                const tt = palT ? colT(d.tapa(u, z, W, D, v, g)) : null;
+                if (tt) c = mezcla(tt, (bajo ? 0.9 : 1.02) - 0.05 * Math.min(1, z / Math.max(1, D - 1)));
                 // (Fase 78) Un escalón más clara que antes: la tapa se leía del mismo color que el frente y el mueble se veía plano.
                 else { const deb = v + 1 < H && op[(v + 1) * W + u] ? cel(u, v + 1) : null, lb = (x) => x[0] * 0.3 + x[1] * 0.59 + x[2] * 0.11; c = mezcla(deb && lb(base) < lb(deb) * 0.8 ? deb : base, 1.19 - 0.08 * Math.min(1, z / Math.max(1, D - 1))); }
               }
               else { const izqda = tl > v; f = izqda ? 3 : 4; c = (izqda ? izq[v] : der[v]) || base; k = izqda ? L.l : L.r; }
             }
+            // (Fase 124) Lo redondo con su tapa: la orilla se ve igual por donde la mires (el dibujo de frente da la vuelta).
+            else if (torno && palT) { curva((a0[v] + b0[v] + 1) / 2, W / D, cz, [a0[v], b0[v]], 0, 1e9, 0); k = 1; }
             else if (torno) {
               // Lo redondo se sombrea con su curva (en escalones), no por caras: así no salen rayas.
               const uc = (a0[v] + b0[v] + 1) / 2, nx = u + 0.5 - uc, nz = ((z + 0.5 - cz) * W) / D, m = Math.hypot(nx, nz) || 1;
@@ -495,7 +539,7 @@ export function vistaGirada(d, e, C, g) {
             else { const orilla = f === 3 ? izq[v] : der[v]; c = plano ? base : orilla || base; k = f === 3 ? L.l : L.r; }
             if (k != null) c = mezcla(c, k);
             const q = j * OW + i;
-            zb[q] = Z; cara[q] = f; celda[q] = v * W + u; out[q * 4] = c[0]; out[q * 4 + 1] = c[1]; out[q * 4 + 2] = c[2]; out[q * 4 + 3] = 255;
+            zb[q] = Z; cara[q] = f; celda[q] = cd; hoja[q] = hj; out[q * 4] = c[0]; out[q * 4 + 1] = c[1]; out[q * 4 + 2] = c[2]; out[q * 4 + 3] = 255;
             break;
           }
           pu = u; pv = v; pz = z;
@@ -563,7 +607,10 @@ export function vistaGirada(d, e, C, g) {
         const i = (x >> 1) - 1, j = (y >> 1) - 1;
         if (i < 0 || j < 0 || i >= OW || j >= OH) return null;
         const q = j * OW + i, c = celda[q];
-        return c < 0 || !cara[q] ? null : { m: R.mat[c], r: R.reg[c], f: cara[q], z: zb[q] };
+        if (c < 0 || !cara[q]) return null;
+        // (Fase 124) Lo de una piel lleva su propio material y sus propias partes (nada de lo de enfrente se transparenta).
+        const S = HOJAS[hoja[q]];
+        return S ? { m: S.mat[c], r: S.reg[c] + hoja[q] * 5000, f: cara[q], z: zb[q] } : { m: R.mat[c], r: R.reg[c], f: cara[q], z: zb[q] };
       }, { cuelga: R.rasgos?.cuelga }) : null);
       // (Con el contorno la imagen creció un cuadrito por lado: todo se recorre uno.)
       const X0 = x0 - 1, Y0 = y0 - 1;
@@ -573,7 +620,7 @@ export function vistaGirada(d, e, C, g) {
       // La matriz del frente girado (de las coordenadas del dibujo a las de la vista): para la capa viva.
       // (Fase 80) Lo vivo va a la hondura donde de verdad está el frente (la pantalla de la tele está hundida en su
       // marco: con su perfil, no en la cara de enfrente del volumen; si no, girada se veía flotando adelante).
-      const zv = perfil ? Math.min(...perfil.map((q) => q[2])) * D : 0;
+      const zv = FI.zv != null ? FI.zv * D : perfil ? Math.min(...perfil.map((q) => q[2])) * D : 0;
       const ex = PX * (-cu * co + cz * si - X0 + 1 - zv * si), ey = PX * (cu * si * ELEV + cz * co * ELEV - Y0 + 1 - zv * co * ELEV);
       // De lado o de espaldas lo vivo no se pierde: va en el plano de en medio, del ancho que se ve del objeto, y DETRÁS
       // de lo quieto (así una pantalla queda tapada por el mueble y una flamita o unas hojas siguen moviéndose arriba).
@@ -592,6 +639,7 @@ export function vistaGirada(d, e, C, g) {
       const r = { url: oc.toDataURL(), cv: oc, w: OW2 * PX, h: OH2 * PX, ax: (AX - X0 + 1) * PX, ay: (AY - Y0 + 1) * PX, fx, fy, matriz: frente ? [co, -si * ELEV, 0, 1, ex, ey] : medio, frente,
         // (Fase 66) Para meter un monito adentro sin que se atraviese: lo hondo de cada pixel y lo alto de cada columna.
         zb: zb2, x0: X0, y0: Y0, OW: OW2, OH: OH2, W, H, D, cu, cz, tope, g };
+      if (g && FI.dibujos) dibujado(r, d, FI, g, C, co, si);
       CACHE.set(clave, r);
       if (CACHE.size > 900) CACHE.delete(CACHE.keys().next().value);
       return r;
@@ -599,6 +647,36 @@ export function vistaGirada(d, e, C, g) {
   })();
   PEND.set(clave, pr);
   return pr.then((r) => r && { ...r, vivo: partes.vivo });
+}
+
+/** (Fase 124) Lo que no es una caja ni algo redondo (un gnomo, una carretilla, una guitarra) trae su dibujo completo de
+ *  cada lado (pieles.js, `dibujos`): se pone en lugar del volumen, con el mismo contorno, acabado y sombra. El derecho,
+ *  si no lo trae, es el izquierdo al revés. */
+function dibujado(r, d, FI, g, C) {
+  const f = FI.dibujos[g] || (g === 270 && FI.dibujos[90]); if (!f) return;
+  let filas = f(C); if (g === 270 && !FI.dibujos[270]) filas = filas.map((x) => [...x].reverse().join(""));
+  const w = Math.max(...filas.map((x) => x.length)), h = filas.length, S = hojaDe(d, filas.map((x) => x.padEnd(w, ".")), C, FI.pal);
+  const { o2, OW2, OH2, marca } = contornar(S.c, w, h, d.sinContorno);
+  // La sombra del piso: un óvalo pixel del ancho de su base.
+  const sh = 3, W3 = OW2 + 4, H3 = OH2 + sh, o3 = new Uint8ClampedArray(W3 * H3 * 4), m3 = new Uint8Array(W3 * H3);
+  let a = w, b = -1; for (let y = Math.max(0, h - 3); y < h; y++) for (let x = 0; x < w; x++) if (S.c[(y * w + x) * 4 + 3]) { a = Math.min(a, x); b = Math.max(b, x); }
+  const cx = (a + b + 1) / 2 + 3, rx = (b - a + 1) / 2 + 1.6, cy = h - 0.2, ry = Math.max(2, Math.min(3.4, rx * 0.36));
+  for (let y = 0; y < H3; y++) for (let x = 0; x < W3; x++) {
+    const k = (y * W3 + x) * 4, i = x - 2;
+    if (i >= 0 && i < OW2 && y < OH2) { const q = (y * OW2 + i) * 4; if (o2[q + 3]) { o3.set(o2.subarray(q, q + 4), k); m3[y * W3 + x] = marca[y * OW2 + i]; continue; } }
+    const e = ((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2;
+    if (e <= 1) { o3[k] = 66; o3[k + 1] = 31; o3[k + 2] = 56; o3[k + 3] = e > 0.7 ? 60 : 100; }
+  }
+  const oc = afinar(o3, W3, H3, m3, d.sinAcabado ? null : (px, W2, H2, m2) => acabar(px, W2, H2, (x, y) => {
+    if (m2[y * W2 + x]) return null;
+    const i = (x >> 1) - 3, j = (y >> 1) - 1;
+    if (i < 0 || j < 0 || i >= w || j >= h) return null;
+    const q = j * w + i;
+    return S.c[q * 4 + 3] ? { m: S.mat[q], r: S.reg[q], f: 1 } : null;
+  }));
+  // (Su pie queda donde está el frente de su base, igual que las demás vistas.)
+  const fondo = (Math.abs(Math.sin((g * Math.PI) / 180)) > 0.5 ? r.W : r.D) / 2;
+  Object.assign(r, { url: oc.toDataURL(), cv: oc, w: W3 * PX, h: H3 * PX, ax: (w / 2 + 3) * PX, ay: (h + 1 - Math.min(fondo, 8) * ELEV) * PX, dibujado: true });
 }
 
 /**
@@ -621,8 +699,8 @@ const esperarPausa = async () => { let n = 0; while (performance.now() < pausaHa
  * Lo que ya viene dibujado con su tapa (`ya34`), lo plano (una bici, un cuadro) y lo que casi todo se mueve se queda
  * como estaba.
  */
-export const con34 = (d) => d.capa === "piso" && !d.mascota && !d.noGira && !d.ya34 && d.k !== "cosita" && !soloFrenteAtras(d);
-const claveFrente = (d, e, C) => { const partes0 = separar(d.arte(e || {}, C)); let q = partes0.quieto; if (d.frente) q = conFrente(q, d.frente(e || {}, C)); return `${d.k}|${huella(q)}|0|74`; };
+export const con34 = (d) => d.capa === "piso" && !d.mascota && !d.noGira && !d.ya34 && d.k !== "cosita" && !esPlana(d);
+const claveFrente = (d, e, C) => { const partes0 = separar(d.arte(e || {}, C)); let q = partes0.quieto; if (d.frente) q = conFrente(q, d.frente(e || {}, C)); return `${d.k}|${huella(q)}|0|124`; };
 /** Lo quieto del «frente» (lo que tapa al monito) metido en el dibujo quieto. (Fase 78: si el frente es todo vivo
  *  —la cobija de la cama— queda vacío y se serializa como <svg/>: entonces no se mete nada, en vez de romper el dibujo.) */
 function conFrente(quieto, frente) {
@@ -699,11 +777,13 @@ export function vistaPlana(d, e, C) {
 export const VIVO_PX = ["hojas", "copa", "flota", "tilin", "rehilete-aspas", "pez1", "pez2", "rueda"];
 const SEL_VIVO = VIVO_PX.map((c) => "." + c).join(",");
 /** Las partes vivas que se hacen pixel, en orden (sólo las de más afuera: una dentro de otra va con la de afuera). */
-export const vivosPx = (raiz) => [...raiz.querySelectorAll(SEL_VIVO)].filter((n) => !n.parentElement?.closest(SEL_VIVO));
+export const vivosPx = (raiz, sel = SEL_VIVO) => [...raiz.querySelectorAll(sel)].filter((n) => !n.parentElement?.closest(sel));
+// (Fase 124) Lo dibujado a mano marca con «vx» las partes vivas que llevan contorno y acabado (una flor, el pajarito, la copa).
+const selDe = (d) => (d.pixel ? ".vx" : SEL_VIVO);
 const claveVivo = (d, arte) => `vivo|${d.k}|${huella(arte)}`;
 export function vivoPxYa(d, e, C) { try { return CACHE.get(claveVivo(d, d.arte(e || {}, C))) || null; } catch (er) { return null; } }
 export function vivoPx(d, e, C) {
-  if (d.pixel || d.mascota || d.propio || d.codigo) return Promise.resolve([]);
+  if ((d.pixel && !d.vivoFino) || d.mascota || d.propio || d.codigo) return Promise.resolve([]);
   let arte; try { arte = d.arte(e || {}, C); } catch (er) { return Promise.resolve([]); }
   if (!arte.includes("class=")) return Promise.resolve([]);
   const clave = claveVivo(d, arte);
@@ -712,38 +792,40 @@ export function vivoPx(d, e, C) {
   const pr = (COLA = COLA.then(async () => {
     if (CACHE.has(clave)) return CACHE.get(clave);
     await esperarPausa();
-    const lista = [];
+    const lista = [], sel = selDe(d);
+    lista.sel = sel;
     try {
       const doc = new DOMParser().parseFromString(svgConMedida(arte, 10, 10), "image/svg+xml"), raiz = doc.documentElement;
-      const n = raiz.nodeName === "svg" ? vivosPx(raiz).length : 0;
+      const n = raiz.nodeName === "svg" ? vivosPx(raiz, sel).length : 0;
       for (let i = 0; i < n; i++) {
-        const copia = raiz.cloneNode(true), meta = vivosPx(copia)[i];
+        const copia = raiz.cloneNode(true), meta = vivosPx(copia, sel)[i];
         // Sólo esa parte (y lo que la contiene, y las definiciones de degradados).
         const podar = (nodo) => { for (const h of [...nodo.children]) { if (h === meta) continue; if (h.contains(meta)) { podar(h); continue; } if (!["defs", "linearGradient", "radialGradient", "clipPath", "mask", "pattern", "filter"].includes(h.nodeName)) h.remove(); } };
         podar(copia);
         const sola = new XMLSerializer().serializeToString(copia).replace(/ xmlns="http:\/\/www\.w3\.org\/2000\/svg"/, "").replace(/ width="10" height="10"/, "");
         // (Directo en la rejilla fina —2 del mundo por cuadrito, el mismo tamaño de pixel que lo demás ya afinado—: las
         // hojas delgaditas, las guías y los pétalos no se vuelven bolitas.)
-        const R = await rejilla({ ...d, k: d.k + "~" + i, pixel: false }, sola, C, 2), { cw, ch, out } = R;
+        const R = await rejilla({ ...d, k: d.k + "~" + i, pixel: !!d.pixel }, sola, C, d.pixel ? PX : 2), { cw, ch, out } = R;
         let hay = false; for (let q = 0; q < cw * ch; q++) if (out[q * 4 + 3] === 255) { hay = true; break; }
         if (!hay) { lista.push(null); continue; }
         const { o2, OW2, OH2, marca } = contornar(out, cw, ch, d.sinContorno);
-        if (R.mat) acabar(o2, OW2, OH2, (x, y) => {
-          if (marca[y * OW2 + x]) return null;
-          const a = x - 1, b = y - 1;
+        const k = d.pixel ? 2 : 1, material = (px, W2, H2, m2) => acabar(px, W2, H2, (x, y) => {
+          if (m2[y * W2 + x]) return null;
+          const a = Math.floor(x / k) - 1, b = Math.floor(y / k) - 1;
           if (a < 0 || b < 0 || a >= cw || b >= ch) return null;
           const q = b * cw + a;
           return out[q * 4 + 3] === 255 ? { m: R.mat[q], r: R.reg[q], f: 1 } : null;
         }, { cuelga: R.rasgos?.cuelga });
-        const cv = document.createElement("canvas"); cv.width = OW2; cv.height = OH2;
-        cv.getContext("2d").putImageData(new ImageData(o2, OW2, OH2), 0, 0);
+        let cv;
+        if (d.pixel) cv = afinar(o2, OW2, OH2, marca, R.mat ? material : null);
+        else { if (R.mat) material(o2, OW2, OH2, marca); cv = document.createElement("canvas"); cv.width = OW2; cv.height = OH2; cv.getContext("2d").putImageData(new ImageData(o2, OW2, OH2), 0, 0); }
         // Recortada a lo que tiene (así su caja es la misma de la parte y gira o se mece desde el mismo lugar).
         const W2 = cv.width, H2 = cv.height, px = cv.getContext("2d").getImageData(0, 0, W2, H2).data;
         let x0 = W2, y0 = H2, x1 = -1, y1 = -1;
         for (let y = 0; y < H2; y++) for (let x = 0; x < W2; x++) if (px[(y * W2 + x) * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
         const c2 = document.createElement("canvas"); c2.width = x1 - x0 + 1; c2.height = y1 - y0 + 1;
         c2.getContext("2d").drawImage(cv, -x0, -y0);
-        lista.push({ url: c2.toDataURL(), x: x0 * 2 - 2, y: y0 * 2 - 2, w: c2.width * 2, h: c2.height * 2 });
+        lista.push({ url: c2.toDataURL(), x: x0 * 2 - 2 * k, y: y0 * 2 - 2 * k, w: c2.width * 2, h: c2.height * 2 });
       }
     } catch (er) { try { console.debug("DBG vivo px", d.k, er?.message); } catch (e2) { /* nada */ } }
     CACHE.set(clave, lista);
@@ -755,7 +837,7 @@ export function vivoPx(d, e, C) {
 /** Pone las partes vivas en pixel dentro del dibujo (el `<svg>` de la cosa en la página). */
 export function ponerVivoPx(svg, lista) {
   if (!svg || !lista?.length) return false;
-  const partes = vivosPx(svg);
+  const partes = vivosPx(svg, lista.sel);
   let n = 0;
   lista.forEach((p, i) => {
     const g = partes[i];

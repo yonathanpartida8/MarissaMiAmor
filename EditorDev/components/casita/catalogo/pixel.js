@@ -56,17 +56,25 @@ export const X = (fila, n) => Array(n).fill(fila);
 
 /** De filas de letras a rectangulitos (juntando los de la misma fila y color). */
 export function rects(filas, pal, ox = 0, oy = 0) {
-  let s = "";
+  // (Fase 124) Un solo trazo por color, y los renglones iguales de abajo se juntan: el mismo dibujo con veinte veces
+  // menos piezas (así el navegador no carga cientos de cuadritos por mueble).
+  const por = new Map(); let antes = new Map();
   filas.forEach((f, y) => {
+    const ahora = new Map();
     for (let x = 0; x < f.length;) {
       const ch = f[x], c = pal[ch];
       if (!c) { x++; continue; }
       let w = 1;
       while (f[x + w] === ch) w++;
-      s += `<rect x="${(ox + x) * PXL}" y="${(oy + y) * PXL}" width="${w * PXL}" height="${PXL}" fill="${c}"/>`;
-      x += w;
+      const k = `${x},${w},${c}`; let t = antes.get(k);
+      if (t) t.h++;
+      else { t = { x, y, w, h: 1 }; if (!por.has(c)) por.set(c, []); por.get(c).push(t); }
+      ahora.set(k, t); x += w;
     }
+    antes = ahora;
   });
+  let s = "";
+  for (const [c, l] of por) s += `<path fill="${c}" d="${l.map((t) => `M${(ox + t.x) * PXL} ${(oy + t.y) * PXL}h${t.w * PXL}v${t.h * PXL}h${-t.w * PXL}z`).join("")}"/>`;
   return s;
 }
 const capa = (c, pal) => {
@@ -82,7 +90,7 @@ export function pix(def) {
   const { filas, capas = [], pal: palPropia, ...resto } = def;
   const H = filas.length, W = Math.max(...filas.map((f) => f.length));
   return {
-    ...resto, w: W * PXL, h: H * PXL, pixel: true, _filas: filas,
+    ...resto, w: W * PXL, h: H * PXL, pixel: true, vivoFino: capas.some((c) => /\bvx\b/.test(c.clase || "")), _filas: filas,
     arte: (e, C) => {
       // (Fase 78) La paleta propia puede depender del color elegido (tonos del color: la cabecera más oscura, la sábana…).
       const pal = { ...PAL, ...(C ? rampa(C) : {}), ...(typeof palPropia === "function" ? palPropia(C || "#ff9cbf") : palPropia || {}) };
