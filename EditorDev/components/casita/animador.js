@@ -427,44 +427,62 @@ export class Animador {
     return G.giro ? { ...fr, giro: G.giro, dirGiro: dir } : fr;
   }
   /* ── Dibujar ── */
-  _cuadro(m, S, fr, cara, dir) {
+  _cuadro(m, S, fr, cara, dir, gb = false, ultimo = null) {
     // (Fase 115) El pelo se queda atrás de hacia donde avanza (en la pantalla: según hacia dónde ve).
     let pose = fr.pelo ? { ...fr.p, peloX: Math.round(-Math.sin((YAW[dir] * Math.PI) / 180) * fr.pelo) } : fr.p;
     // (Las piernas giradas hacia donde avanza, sólo en la dirección para la que se calculó: en el 3D se ve desde otro lado.)
     if (fr.giro && fr.dirGiro === dir) pose = { ...pose, pelvis: (pose.pelvis || 0) + fr.giro, torsion: (pose.torsion || 0) + Math.round(fr.giro * 0.3) };
-    const k = dir + "|" + cara + "|" + (fr.suelo != null ? fr.suelo.toFixed(1) + "|" : "") + JSON.stringify(pose);
+    const k = (gb ? "3|" : "") + dir + "|" + cara + "|" + (fr.suelo != null ? fr.suelo.toFixed(1) + "|" : "") + JSON.stringify(pose);
     let c = S.cache.get(k);
     if (c) return c;
-    if (this._dibujados >= 1 && S.ultimo) return null;   // (uno nuevo por tic; mientras, el de antes)
+    if (this._dibujados >= 1 && (ultimo || S.ultimo)) return null;   // (uno nuevo por tic; mientras, el de antes)
     this._dibujados++;
-    const im = pintar(S.M, pose, { clave: "px" + S.clave, g: 0, yaw: YAW[dir], ancla: [0, 0, 0], ancla3d: "cadera", cel: CEL, cara, sinUrl: true, efimero: true, manos: true, pies: true });
+    const im = pintar(S.M, pose, { clave: "px" + S.clave, g: 0, yaw: YAW[dir], ancla: [0, 0, 0], ancla3d: "cadera", cel: CEL, cara, sinUrl: true, efimero: true, manos: true, pies: true, gb });
     // (Fase 115) El piso: donde dice el paso (corriendo, en el aire, queda abajo) o, si no, la suela más baja. Antes era
     // el pixel más bajo del dibujo: de lado el pie de adelante y el de atrás quedan a distinta hondura, el «piso»
     // brincaba de uno al otro y el cuerpo subía y bajaba disparejo (parecía que renqueaba).
     const piso = fr.suelo != null ? fr.suelo : Math.max(im.pieI?.[2] ?? -1e9, im.pieD?.[2] ?? -1e9), fila = (piso - im.y) / CP;
     const pies = [im.pieI, im.pieD].map((P2, i) => (P2 ? { x: (P2[0] - im.x) / CP, y: (P2[1] - im.y) / CP, toca: fr.pies ? fr.pies[i] : P2[2] > piso - 0.6 * CEL } : null));
-    c = { cv: im.cv, x: Math.round(im.x / CP), fila, y: im.y, manoD: im.manoD, pies };
+    c = { cv: im.cv, x: Math.round(im.x / CP), fila, y: im.y, manoD: im.manoD, pies, pbr: im.pbr };
     S.cache.set(k, c);
-    if (S.cache.size > 700) S.cache.delete(S.cache.keys().next().value);
+    if (S.cache.size > (gb ? 360 : 700)) S.cache.delete(S.cache.keys().next().value);
     return c;
   }
+  /** (Fase 125) ¿El 3D puede usar su malla ahorita? (no si es muñeco o hace algo que sigue con el dibujo) */
+  puede3d(m) { return !!(m._px?.M && m._px.ahora && m._px.base && this._activo(m)); }
+  /** (Fase 125) El cuadro de ahorita visto desde la cámara del 3D (`psi`, grados), con sus mapas para la luz PBR. */
+  cuadro3d(m, psi) {
+    const S = m._px, A = S.ahora;
+    this._dibujados = 0;
+    const c = this._cuadro(m, S, A.fr, A.cara, dir8(psi), true, S.ultimo3) || S.ultimo3;
+    if (!c) return null;
+    S.ultimo3 = c;
+    return { c, alza: A.fr.alza || 0, cp: CP };
+  }
   _mostrar(m, S, fr, cara, dir) {
-    const c = this._cuadro(m, S, fr, cara, dir) || S.ultimo;
+    // (Fase 125) Con el 3D abierto y su motor PBR, el 3D pide el cuadro que toca (aquí sólo se le avisa si cambió).
+    const v3 = this.j.vista3d;
+    if (S.ahora?.fr !== fr || S.ahora.cara !== cara) { S.ahora = { fr, cara }; if (v3?.abierta && v3.motor) v3.sucio = true; }
+    if (v3?.motor && this.puede3d(m) && this.j.raiz?.classList.contains("vista3d-quieta")) return;
+    // (Fase 125) Alumbrado con sus mapas PBR donde va parado (de Equilibrado para arriba).
+    const luz = this.j.luz2d?.on ? this.j.luz2d : null, kl = luz ? luz.claveMono(m) : "";
+    const c = this._cuadro(m, S, fr, cara, dir, !!luz) || S.ultimo;
     if (!c) return;
     S.ultimo = c;
     const tx = 40 + c.x, ty = PISO - Math.round(c.fila) - (fr.alza || 0);
-    const clave = c.cv === S.pintado?.cv && tx === S.pintado.tx && ty === S.pintado.ty;
+    const clave = c.cv === S.pintado?.cv && tx === S.pintado.tx && ty === S.pintado.ty && kl === S.pintado.kl;
     const lienzos = [...m.cuerpo.querySelectorAll(":scope > .ca-px > canvas")], propios = lienzos.length;
     if (m.reflejo) lienzos.push(...m.reflejo.querySelectorAll(":scope > .ca-px > canvas"));
     if (!clave || lienzos.some((l) => !l._px)) {
-      lienzos.forEach((l, i) => { const x = l.getContext("2d"); x.clearRect(0, 0, LW, LH); if (i < propios) this._sombras(x, c, tx, ty); x.drawImage(c.cv, tx, ty); l._px = 1; });
+      const lit = luz ? luz.mono(m, c, CP) : c.cv;
+      lienzos.forEach((l, i) => { const x = l.getContext("2d"); x.clearRect(0, 0, LW, LH); if (i < propios) this._sombras(x, c, tx, ty); x.drawImage(lit, tx, ty); l._px = 1; });
       // (Fase 115) La sombra del cuerpo se achica y se aclara cuando va en el aire (despega y aterriza). Se le pone sólo
       // a la sombra (en todo el monito, cada cambio recalculaba los estilos de todo su dibujo) y en pasitos de 0.04.
       const alto = fr.alto != null && S.ciclos ? Math.max(0, fr.alto - S.ciclos.lado[0].Gmed) : (fr.alza || 0) / 4;
       const ks = (Math.round((1 - Math.min(1, alto / 1.6) * 0.22) * 25) / 25).toFixed(2);
       const sb = m._pxsN?.isConnected ? m._pxsN : (m._pxsN = m.cuerpo.querySelector(".ca-sombra"));
       if (sb && sb._pxs !== ks) { sb._pxs = ks; sb.style.setProperty("--pxs", ks); }
-      S.pintado = { cv: c.cv, tx, ty };
+      S.pintado = { cv: c.cv, tx, ty, kl };
       // Lo que trae en la mano, en su mano (si el dibujo de antes trae algo en .ca-mano-cosa).
       this._cosa(m, c, ty);
     }
@@ -513,7 +531,7 @@ export class Animador {
       if (m._px !== S || !this.j.vivo) return;
       while (lista.length && deadline.timeRemaining() > 8) {
         const [fr, d] = lista.shift(), g = this._dibujados;
-        this._dibujados = 0; this._cuadro(m, S, fr, "normal", d); this._dibujados = g;
+        this._dibujados = 0; this._cuadro(m, S, fr, "normal", d, !!this.j.luz2d?.on); this._dibujados = g;
       }
       if (lista.length) this.idle = pide(uno);
     };

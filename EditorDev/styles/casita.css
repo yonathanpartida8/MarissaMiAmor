@@ -1581,6 +1581,10 @@ body.ca-escribiendo .jt-nav { display: none; }
    adentro de la silueta: la flama, los peces, la tele). */
 .ca-obj.plana > .ca-obj-arte > svg { position: relative; z-index: 1; }
 .ca-obj-arte > img.ca-plana { position: absolute; left: -4px; top: -4px; pointer-events: none; image-rendering: crisp-edges; image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
+/* (Fase 125) El mismo dibujo, ya alumbrado con sus texturas PBR (luz2d.js), justo encima de su imagen. */
+.ca-obj-arte > .ca-pbr { position: absolute; pointer-events: none; image-rendering: crisp-edges; image-rendering: pixelated; }
+.ca-obj-arte > .ca-pbr.girada { left: 0; top: 0; width: 100%; height: 100%; z-index: 1; }
+.ca:not(.pbr) .ca-obj-arte > .ca-pbr { display: none; }
 /* (Fase 69) La regla de antes («[class] *») atrapaba a todos (el mueble mismo tiene clase), así que lo quieto nunca se
    volvía transparente y tapaba la imagen pixel. Y hacerlo con :has() costaba carísimo (cada cambio en la casa recalculaba
    todos los dibujos). Ahora el juego marca lo quieto UNA vez, al tener lista la imagen (data-q), y aquí sólo se busca eso. */
@@ -2252,6 +2256,10 @@ html.ca-abierta .jt-capa, html.ca-abierta .jt-capa > .jt-secpanel { background: 
 /* (Fase 97) Las capas del 3D: lienzos uno encima de otro y, entre ellos, los monitos de siempre y los objetos vivos. */
 .ca-3d-pila { position: absolute; inset: 0; overflow: hidden; }
 .ca-3d-pila > .ca-3d-lienzo.capa { pointer-events: none; }
+/* (Fase 125) Con el motor de luz PBR se ve su lienzo; el de siempre (el dibujo sin luz) queda abajo, sin verse, y sigue recibiendo los toques. */
+.ca-3d-motor { pointer-events: none; z-index: 0; }
+.ca-3d-pila.con-motor > .ca-3d-lienzo:not(.ca-3d-motor, .encima) { opacity: 0; }
+.ca-3d-pila.con-motor > .ca-3d-lienzo.capa:not(.encima) { display: none; }
 .ca-3d-pila > .ca-3d-lienzo[hidden] { display: none; }
 .ca-3d-pila > .ca-monito.m3d, .ca-3d-pila > .ca-3d-cod { pointer-events: none; }
 .ca-3d-pila > .ca-monito.m3d { transition: none !important; }

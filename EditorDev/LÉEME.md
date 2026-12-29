@@ -2365,6 +2365,30 @@ decorar por fuera, y más cosas para colgar, techo y detalles. Esta es la primer
 - **Probado** en Chromium a 390×844 y 1280×800: todos los cuartos, el 3D girado a los cuatro lados (sala, cocina y
   recámara) y sentarse, dormir, bañarse y columpiarse en diez muebles, sin errores. No se probó en teléfonos de verdad.
 
+### Fase 125: malla con esqueleto, texturas PBR y sombreadores nuevos
+
+- **Monito con malla y esqueleto** (`malla.js`): el cuerpo ya no son cubitos, es una malla de vértices con 12 huesos
+  (cadera, torso, brazos, antebrazos, muslos, canillas y pies) y hasta 3 pesos por vértice, así codos, rodillas y
+  falda se doblan sin huecos. Su ropa es la de siempre (el mismo dibujo, puesto encima con UV) y se rasteriza en la misma
+  cuadrícula pixel. Se usa parado, caminando, sentado, acostado y en la tina, en la casita y en el 3D. Lo que va con
+  herramienta larga (barrer, trapear) y los muñecos siguen con su dibujo de antes.
+- **Texturas PBR** (`pbr.js`): de cada mueble, piso, pared y monito salen sus mapas de normal, rugosidad, metal, emisión y
+  hondura, a partir de su propio dibujo, su volumen y su material (Fase 121). El color (albedo) es su dibujo, sin tocarlo.
+  No se descarga nada: las vistas giradas se vuelven a hacer una vez (IndexedDB, `VER_VISTAS` 125).
+- **El cuarto en 3D, con motor WebGL 2** (`motor3d.js`): luz GGX por pixel, sol o luna que entra por la ventana con la
+  sombra de su cruz, hasta 10 lámparas (6 con sombra), oclusión en los rincones, rayos en el aire, reflejos en pisos
+  pulidos, resplandor de focos y pantallas, y corrección de color por hora (`_hora` en `vista3d.js`: ahí se ajusta todo).
+- **La casita de siempre, también alumbrada** (`luz2d.js`): cada mueble lleva encima un lienzo `.ca-pbr` con su dibujo ya
+  alumbrado según la ventana y las lámparas cercanas. Se calcula una vez (unos 12 ms por cuarto en la compu de pruebas) y
+  sólo se repite si cambia la hora, una lámpara o su lugar. El monito se alumbra donde va caminando.
+- **El color del cuarto** (`graficos.js`): la ventana baña la pared y el piso, los rincones se van a una sombra de color
+  y las lámparas tienen su resplandor, en escalones de pixel.
+- **Por perfil:** Máximo rendimiento va sin nada de esto; Rendimiento, el 3D sin sombras de lámparas y los muebles sin
+  luz; de Equilibrado para arriba, todo. Si el teléfono va lento en el 3D, baja solo hasta dos escalones (`_cuidar`). Sin
+  WebGL 2, o si se pierde, el 3D se pinta como antes.
+- **Corregido:** el gatito en 3D a veces traía detrás una silueta oscura más ancha que él; y los muñecos ya no desaparecen
+  un momento al ponértelos: mientras se tiñe su hoja con tus colores se ve su dibujo quieto (`_mientras` en `munecos.js`).
+
 ## Cómo está hecho
 
 ```

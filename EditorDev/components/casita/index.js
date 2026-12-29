@@ -28,7 +28,7 @@ import { el, aviso } from "../ui.js";
 import * as PF from "../perfil.js";
 import { vibrar } from "../../integraciones/plataforma.js";
 import { sinMovimiento as reducido } from "../transiciones.js";
-import { H, PISO, FONDO, FRENTE, SUELO, CUARTOS, CUARTOS_NUEVOS, ANCHO, inicioDe, cuarto, enCuarto, global, casaInicial, opsCuartoNuevo, proyectar, desproyectar, escala3d, corteDe, COLOR_PUERTA, LIMITE_EDIT, frenteDe, opsMudanza, FRENTE_3D, FONDO_3D, opsTecho, TECHO_ATRAS, paredDe, muroDeObj, letraMuro } from "./cuartos.js";
+import { H, PISO, TECHO_FRENTE, FONDO, FRENTE, SUELO, CUARTOS, CUARTOS_NUEVOS, ANCHO, inicioDe, cuarto, enCuarto, global, casaInicial, opsCuartoNuevo, proyectar, desproyectar, escala3d, corteDe, COLOR_PUERTA, LIMITE_EDIT, frenteDe, opsMudanza, FRENTE_3D, FONDO_3D, opsTecho, TECHO_ATRAS, paredDe, muroDeObj, letraMuro } from "./cuartos.js";
 import { MAPA, FACHADA, MUDANZA, editable as editableMapa } from "./exterior.js";
 import { Patio } from "./patio.js";
 import { Suciedad } from "./suciedad.js";
@@ -73,6 +73,7 @@ import { Espacio3d } from "./espacio3d.js";
 import { CieloVivo } from "./cielo.js";
 import { texPared, texPiso, texLambrin, texLluvia, texCharcos, pintarFrente, texAuto, texSol, texLuna, texRayos, pintarCaja, claveTapiz, clavePiso, claveLambrin, sombraPx, conoLuzPx, texSubsuelo, texTierra3d, rayoVentana, pintarColgadoLado, pintarPenumbra } from "./texturas.js";
 import { Luces } from "./luces.js";
+import { Luz2D } from "./luz2d.js";
 import { Puertas, hondoPuerta } from "./puertas.js";
 import { Navegacion } from "./ruta.js";
 import { Vista3D, DZ as DZ3D, yDeHondo } from "./vista3d.js";
@@ -154,6 +155,7 @@ export class Casita {
     this.vistaN = el("div.ca-vista", {}, [this.lienzo]);
     this._pellizco();   // (Fase 72) acercar y alejar con dos dedos (regresa sola)
     this._armarCuartos();
+    this.luz2d = new Luz2D(this);   // (Fase 125) la luz PBR de cada cosa
     this.luces = new Luces(this); this.luces.armar();   // (Fase 61) la luz de verdad
     // (Fase 63) Las puertas de verdad, la navegación que rodea los muebles y el cuarto que se ve (uno a la vez).
     this.puertasN = new Puertas(this); this.nav = new Navegacion(this); this.vistaCuarto = "sala";
@@ -302,7 +304,7 @@ export class Casita {
     document.documentElement.classList.remove("ca-abierta");   // (Fase 79: lo de atrás vuelve a pintarse)
     this.suciedad?.limpiarTodo();
     this.viento?.apagar();
-    clearInterval(this._tReco); clearInterval(this._tEspacio); this.recolectar?.limpiar(); this.vida?.apagar(); this.gatitos?.apagar(); this.vecinas?.apagar(); this.munecos?.apagar(); this.animador?.apagar(); this.fisica?.apagar(); this.cocina?.limpiar();
+    clearInterval(this._tReco); clearInterval(this._tEspacio); this.luz2d?.destruir(); this.recolectar?.limpiar(); this.vida?.apagar(); this.gatitos?.apagar(); this.vecinas?.apagar(); this.munecos?.apagar(); this.animador?.apagar(); this.fisica?.apagar(); this.cocina?.limpiar();
     this.vivo = false;
     this.vista3d?.destruir();   // (Fase 80)
     this.codigo?.apagarTodo();   // (Fase 90)
@@ -699,7 +701,7 @@ export class Casita {
       else if (avisar && k === "ultra") aviso("Tu teléfono no tiene WebGL 2: la luz va en modo sencillo", 3200);
     }
     this.capa?.prender();
-    R.classList.toggle("gl", !!this.capa);
+    R.classList.toggle("gl", !!this.capa); this.luz2d?.pedir(30);
     if (this.casa) this._clima();
   }
   _sinGL(t) { this.capa?.destruir(); this.capa = null; this.raiz?.classList.remove("gl"); if (t) aviso(t + ": la luz sigue en modo sencillo", 2600); }
@@ -714,15 +716,25 @@ export class Casita {
     oscuro = Math.min(0.8, oscuro + ll * 0.1);
     // (Fase 76) Dónde está el mundo en la pantalla sólo se pregunta si hay luces que dibujar (preguntarlo cuesta), y con
     // la escala que de verdad se ve (con el pellizco incluido): así la luz no se despega al hacer zoom.
-    let ox = 0, oy = 0, kv = k;
-    if (oscuro > 0) {
+    let ox = 0, oy = 0, kv = k; const dentro = !cu.afuera;
+    if (oscuro > 0 || dentro) {
       // (Fase 76) Con lo que ya se sabe (dónde está la vista y la capa, cuánto se deslizó): sin preguntarle a la página
       // en cada cuadro (eso la obligaba a recalcular todo y daba tirones). La primera vez sí se mide.
       const g = this._geo || (this._geo = this._medirGeo());
       if (g) { ox = g.V.left + g.L - (this._sx ?? this.vistaN.scrollLeft) - x0 * k - g.G.left; oy = g.V.top + this.offY - (this._subir || 0) - (this._sy ?? this.vistaN.scrollTop) - g.G.top; }
     }
     if (oscuro > 0) for (const f of this.luces?._fuentes(c) || []) luces.push({ x: ox + (x0 + f.x) * kv, y: oy + f.y * kv, r: f.r * kv, i: Math.min(1, f.i), c: "#" + f.k.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("") });
-    return { luces, noche: noche ? 1 : tarde ? 0.45 : 0, oscuro, lluvia: ll, viento: cl === "extra" ? 1.6 : cl === "tormenta" ? 0.9 : 0.35, flash: Math.min(1, this._flash || 0), afuera: !!cu.afuera, ambiente: noche ? [0.07, 0.05, 0.16] : ll ? [0.1, 0.12, 0.18] : [0.22, 0.1, 0.16] };
+    // (Fase 125) El cuarto por dentro y sus ventanas, para la luz que entra y los rincones (graficos.js).
+    let sala = null; const ventanas = [];
+    if (dentro && nivel(this.gfx) >= 1) {
+      sala = [ox + x0 * kv, oy + TECHO_FRENTE * kv, cu.w * kv, (H - TECHO_FRENTE) * kv];
+      for (const r of this.objs?.values() || []) if (r.o.c === c && r.d.rayo && r.v && ventanas.length < 4) ventanas.push({ x: ox + (r.v.x + (r.o.f ? -20 : 20)) * kv, y: oy + (r.v.y - r.d.h * r.v.s * 0.3) * kv, r: 330 * kv, i: r.o.e?.cerrada ? 0.25 : 1 });
+      // (Sin ventanas, de día: la claridad pareja del cuarto, desde arriba.)
+      if (!ventanas.length && !noche) ventanas.push({ x: ox + (x0 + cu.w / 2) * kv, y: oy + 250 * kv, r: 420 * kv, i: 0.6 });
+    }
+    const solc = ll ? [0.02, 0.025, 0.035] : noche ? [0.02, 0.032, 0.08] : tarde ? [0.15, 0.072, 0.02] : [0.08, 0.064, 0.03];
+    const rincon = noche ? [0.06, 0.02, 0.16, 0.3] : tarde ? [0.3, 0.08, 0.26, 0.2] : [0.4, 0.22, 0.44, 0.12];
+    return { sala, ventanas, solc, rincon, halo: 520 * kv, luces, noche: noche ? 1 : tarde ? 0.45 : 0, oscuro, lluvia: ll, viento: cl === "extra" ? 1.6 : cl === "tormenta" ? 0.9 : 0.35, flash: Math.min(1, this._flash || 0), afuera: !!cu.afuera, ambiente: noche ? [0.075, 0.03, 0.2] : ll ? [0.1, 0.12, 0.18] : [0.22, 0.1, 0.16] };
   }
   /** El fondo pixel de afuera (jardín y terraza): se dibuja sólo cuando cambia la hora, el clima o el perfil. */
   _pintarFondos() {
@@ -772,6 +784,7 @@ export class Casita {
       // (Fase 75) Que todos los muebles ya tengan su imagen (con volumen) antes de enseñar la casa: así no aparecen de a
       // poquito ni cambian de dibujo. La segunda vez salen de la memoria del teléfono, al instante.
       ["Dando volumen a los muebles", async () => { await vistasListas; await Promise.all([...(this.objs?.values() || [])].map((r) => r._listo).filter(Boolean)); }],
+      ["Prendiéndoles su luz", () => this.luz2d?.listo()],
     ];
     for (let i = 0; i < pasos.length; i++) {
       if (!this.vivo) return;
@@ -1320,7 +1333,7 @@ export class Casita {
         r.tapa34 = v34 ? Math.max(0, v.fy - 4) : 0;
         if (v34) r.n.style.setProperty("--tapa34", v.fy - 4 + "px"); else r.n.style.removeProperty("--tapa34");
         if (v) { arte.insertAdjacentHTML("afterbegin", `<img class="ca-plana${v34 ? " ca-34" : ""}" alt="" draggable="false" decoding="sync" src="${v.url}" style="width:${v.w}px;height:${v.h}px${v34 ? `;left:${-v.fx}px;top:${-v.fy}px` : ""}">`); marcarQuieto(arte.querySelector(":scope > svg")); r.n.classList.add("plana"); this._ponerVivoPx(r, o, C, arte, t); }
-        this._reponer3d(r);
+        this._reponer3d(r); this.luz2d?.pinto(r, v);
       };
       const ya = vistaFrenteYa(r.d, o.e, C), vacio = !arte.firstChild;
       if (ya) { frente(ya); r._listo = null; }
@@ -1351,7 +1364,7 @@ export class Casita {
       const m = v.matriz.map((x) => +x.toFixed(4));
       arte.innerHTML = `<img class="ca-girado" alt="" draggable="false" src="${v.url}">` + (v.vivo ? `<div class="ca-vivo${v.frente ? "" : " tras"}" style="width:${r.d.w}px;height:${r.d.h}px;transform:matrix(${m.join(",")})">${v.vivo}</div>` : "");
       if (this.arrastrandoId !== r.o.id) this._colocar(r);
-      this._reponer3d(r);
+      this._reponer3d(r); this.luz2d?.pinto(r, v);
     });
   }
   /** (Fase 64) Lo que se puede girar: lo del piso (las mascotas no, ellas solitas se voltean). */
@@ -2288,7 +2301,7 @@ export class Casita {
     // ahorita: un parpadeo, una sonrisa).
     // (Fase 80: mientras llega a la cama y se sienta en la orilla, todavía con los ojitos abiertos.)
     const cara = m._cara3d || (m.accion === "dormido" ? (ancla3d === "centro" ? "dormido" : "normal") : m.accion === "banando" || m.accion === "columpio" ? "feliz" : "normal");
-    const im = pintar3d(M, pose, { clave: S.clave, g, yaw: yaw ?? L.yaw, ancla, ancla3d, cel, vg: v, cara, sop: L.sop, res: (S.Lv || L).res, sombra: !!L.sop, sinUrl: true, efimero: !!m._entreCuadros });
+    const im = pintar3d(M, pose, { clave: S.clave, g, yaw: yaw ?? L.yaw, ancla, ancla3d, cel, vg: v, cara, sop: L.sop, res: (S.Lv || L).res, sombra: !!L.sop, sinUrl: true, efimero: !!m._entreCuadros, gb: !!this.luz2d?.on });
     // (Fase 80) Parado enfrente del mueble (llegando o yéndose), va encima de lo de enfrente del mueble (la cobija de la
     // cama, la orilla de la tina): si no, la cobija le tapaba medio cuerpo aunque estuviera afuera.
     const frA = r.fr && !r.fr.hidden ? r.fr.querySelector(":scope > .ca-obj-arte") : null;
@@ -2305,7 +2318,7 @@ export class Casita {
     // De la vista del mueble (girada, o el dibujo de siempre) a la cajita del dibujo.
     const left = r.vg ? im.x + r.vg.ax : im.x + d.w / 2, top = r.vg ? im.y - r.vg.H * 4 + r.vg.ay : im.y - (v ? v.H * 4 : d.h) + d.h - (hondura(d) * ELEV_GIRO) / 2;
     if (n.width !== im.cv.width || n.height !== im.cv.height) { n.width = im.cv.width; n.height = im.cv.height; } else n.getContext("2d").clearRect(0, 0, n.width, n.height);
-    n.getContext("2d").drawImage(im.cv, 0, 0); m._img3dCv = im.cv;
+    n.getContext("2d").drawImage(this.luz2d?.on ? this.luz2d.sentado(m, im, r) : im.cv, 0, 0); m._img3dCv = im.cv;
     Object.assign(n.style, { left: left.toFixed(1) + "px", top: top.toFixed(1) + "px", width: im.w.toFixed(1) + "px", height: im.h.toFixed(1) + "px" });
     n.dataset.z = ancla[2].toFixed(1);
     // (Dos en el mismo mueble: el de más adelante va encima.)

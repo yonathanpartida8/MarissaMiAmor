@@ -1,0 +1,207 @@
+/**
+ * (Fase 125) LAS TEXTURAS PBR DE LA CASITA (physically based rendering).
+ *
+ * Cada mueble, cada pared, cada piso y los monitos llevan, además de su color de siempre (el albedo: su dibujo, sin
+ * tocarlo), los mapas que hacen que la luz los trate como lo que son:
+ *
+ *   · NORMAL    hacia dónde mira cada cuadrito: por qué cara se ve, lo redondo de su volumen, el bisel de cada parte
+ *               (los cojines inflados, los cajones con su orilla) y el relieve fino de su material (la veta, el tejido).
+ *   · RUGOSIDAD qué tan mate o pulido es: el vidriado y el metal brillan apretadito, la tela casi nada, la madera
+ *               barnizada a medias (y menos en sus vetas).
+ *   · METAL     lo metálico refleja la luz de su propio color (el latón, dorado).
+ *   · EMISIÓN   lo que da su propia luz (focos, pantallas).
+ *   · HONDURA   a qué distancia está cada cuadrito, para que unas cosas les den sombra a otras.
+ *
+ * Se guardan en dos imágenes RGBA de 8 bits, del mismo tamaño que su dibujo:
+ *   a = [normal x, normal y, hondura alta, hondura baja]     b = [rugosidad, metal, emisión, material (0 = nada)]
+ * La normal va en el espacio de la vista (x a la derecha, y hacia abajo; z sale sola: siempre ve hacia ti).
+ * Las usa motor3d.js. Aquí no se descarga nada: todo sale del dibujo de cada cosa.
+ */
+import { M } from "./acabado.js";
+import { MAT } from "./malla.js";
+
+/** Por material: [rugosidad, metal, emisión, relieve fino, bisel, ancho del bisel]. */
+export const PROPS = {
+  [M.NADA]: [0.7, 0, 0, 0.3, 0.25, 2], [M.PINTADO]: [0.52, 0, 0, 0.3, 0.45, 2], [M.MADERA]: [0.56, 0, 0, 0.8, 0.45, 2],
+  [M.TELA]: [0.93, 0, 0, 0.6, 0.62, 5], [M.CUERO]: [0.42, 0, 0, 0.45, 0.6, 5], [M.METAL]: [0.27, 0.85, 0, 0.12, 0.6, 2],
+  [M.VIDRIO]: [0.08, 0, 0.06, 0.08, 0.35, 2], [M.CERAMICA]: [0.16, 0, 0, 0.12, 0.55, 3], [M.PLANTA]: [0.6, 0, 0, 1, 0.5, 2],
+  [M.PIEDRA]: [0.86, 0, 0, 1, 0.45, 2], [M.PANTALLA]: [0.12, 0, 1, 0.04, 0.1, 1], [M.LUZ]: [0.5, 0, 1, 0.1, 0.3, 2],
+  [M.OSCURO]: [0.8, 0, 0, 0.2, 0.2, 1], [M.LATON]: [0.3, 0.9, 0, 0.12, 0.6, 2], [M.MADERA_PINTADA]: [0.46, 0, 0, 0.5, 0.45, 2],
+  [MAT.piel]: [0.58, 0, 0, 0, 0, 0], [MAT.zapato]: [0.45, 0, 0, 0, 0, 0], [MAT.pelo]: [0.5, 0, 0, 0.7, 0, 0], [MAT.ojo]: [0.1, 0, 0, 0, 0, 0],
+};
+const propsDe = (m) => PROPS[m] || PROPS[1];
+const lim = (v, a, b) => (v < a ? a : v > b ? b : v);
+const n8 = (v) => Math.round(lim(v, -1, 1) * 127) + 128;
+/** La hondura (en medidas del mundo, contada desde el centro de la cosa) en dos bytes. */
+const ZK = 16, Z0 = 32768;
+const ponZ = (a, k, z) => { const v = lim(Math.round(z * ZK) + Z0, 0, 65535); a[k + 2] = v >> 8; a[k + 3] = v & 255; };
+export const HONDURA_K = ZK;
+
+/** Las normales de cada cuadrito según cuánto sube y baja su alto (h), con lo que toque de su cara. */
+function escribir(a, b, k, nx, ny, z, ru, me, em, m) {
+  const l = Math.hypot(nx, ny);
+  if (l > 0.98) { nx *= 0.98 / l; ny *= 0.98 / l; }
+  a[k] = n8(nx); a[k + 1] = n8(ny); ponZ(a, k, z);
+  b[k] = lim(Math.round(ru * 255), 6, 255); b[k + 1] = lim(Math.round(me * 255), 0, 255); b[k + 2] = lim(Math.round(em * 255), 0, 255); b[k + 3] = m;
+}
+
+const HECHOS = new WeakMap();
+/**
+ * Los mapas PBR de una vista de girar.js: { W, H, a, b } (o null si todavía no se puede). `img` es su dibujo ya
+ * terminado (el lienzo o la imagen), al doble de resolución que sus cuadritos.
+ */
+export function mapasDeVista(v, img) {
+  if (!v || !img) return null;
+  const llave = v.pbr || img, ya = HECHOS.get(llave);
+  if (ya) return ya;
+  const px = pixelesDe(img, v.pbr ? v.pbr.W * 2 : 0, v.pbr ? v.pbr.H * 2 : 0);
+  if (!px) return null;
+  const r = v.pbr ? deVolumen(px, v.pbr) : deImagen(px);
+  HECHOS.set(llave, r);
+  return r;
+}
+/** Los mapas de cualquier imagen (una foto, un dibujo suelto): plana, con su orilla biselada. */
+export function mapasDeImagen(img, mat = M.PINTADO, wm = 0, hm = 0) {
+  if (!img) return null;
+  const ya = HECHOS.get(img);
+  if (ya) return ya;
+  const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height, W = wm ? Math.min(256, Math.max(1, Math.round(wm / 2))) : Math.min(256, w), H = hm ? Math.min(256, Math.max(1, Math.round(hm / 2))) : Math.min(256, h);
+  const px = pixelesDe(img, W, H), r = px ? deImagen(px, mat) : deImagen({ W, H, d: new Uint8ClampedArray(W * H * 4).fill(255) }, mat);
+  HECHOS.set(img, r);
+  return r;
+}
+let LZ = null;
+export function pixelesDe(img, W, H) {
+  W = W || img.naturalWidth || img.width; H = H || img.naturalHeight || img.height;
+  if (!W || !H) return null;
+  try {
+    if (!LZ) LZ = document.createElement("canvas");
+    if (LZ.width < W || LZ.height < H) { LZ.width = Math.max(LZ.width, W); LZ.height = Math.max(LZ.height, H); }
+    const x = LZ.getContext("2d", { willReadFrequently: true });
+    x.imageSmoothingEnabled = false; x.clearRect(0, 0, W, H); x.drawImage(img, 0, 0, W, H);
+    return { W, H, d: x.getImageData(0, 0, W, H).data };
+  } catch (e) { return null; }   // (una foto de otro lado no se puede leer: va plana)
+}
+const luz = (d, k) => (d[k] * 0.3 + d[k + 1] * 0.59 + d[k + 2] * 0.11) / 255;
+
+function deVolumen({ W, H, d }, P) {
+  const n = W * H, a = new Uint8Array(n * 4), b = new Uint8Array(n * 4), cel = (x, y) => (y >> 1) * P.W + (x >> 1);
+  // Lo hondo, suavizado entre cuadritos (así lo redondo se siente redondo y no de escalones).
+  const zs = new Float32Array(P.W * P.H);
+  for (let y = 0; y < P.H; y++) for (let x = 0; x < P.W; x++) {
+    const q = y * P.W + x; if (!P.cara[q]) continue;
+    let s = 0, w = 0;
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+      const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= P.W || Y >= P.H) continue;
+      const t = Y * P.W + X; if (P.cara[t] !== P.cara[q] || Math.abs(P.z[t] - P.z[q]) > 200) continue;
+      s += P.z[t]; w++;
+    }
+    zs[q] = s / w / 64;
+  }
+  /** ¿Sigue la misma parte en ese cuadrito fino? (para el bisel) */
+  const igual = (q, x, y) => { if (x < 0 || y < 0 || x >= W || y >= H) return false; const t = cel(x, y); return P.cara[t] === P.cara[q] && P.reg[t] === P.reg[q] && Math.abs(P.z[t] - P.z[q]) < 180; };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const k = (y * W + x) * 4;
+    if (d[k + 3] < 200) continue;
+    const q = cel(x, y), f = P.cara[q];
+    if (!f) continue;   // (el contorno se llena después, con lo de junto)
+    const m = P.mat[q] || 1, [ru, me, em, det, bis, an] = propsDe(m), arriba = f === 5;
+    // Hacia dónde ve su cara, y lo redondo (de cómo cambia lo hondo de un lado a otro).
+    let nx = 0, ny = arriba ? -0.94 : 0;
+    const cx = x >> 1, cy = y >> 1, zq = zs[q];
+    const dz = (X, Y) => { if (X < 0 || Y < 0 || X >= P.W || Y >= P.H) return null; const t = Y * P.W + X; return P.cara[t] === f && Math.abs(P.z[t] - P.z[q]) < 200 ? zs[t] - zq : null; };
+    if (!arriba) {
+      const r = dz(cx + 1, cy), l = dz(cx - 1, cy), u = dz(cx, cy - 1), o = dz(cx, cy + 1);
+      nx += lim(((r ?? -(l ?? 0)) - (l ?? -(r ?? 0))) * 0.5, -1.6, 1.6) * 0.55;
+      ny += lim(((o ?? -(u ?? 0)) - (u ?? -(o ?? 0))) * 0.5, -1.2, 1.2) * 0.4;
+    }
+    // El bisel de cada parte: junto a su orilla, la normal se abre hacia afuera (los cojines, más inflados).
+    if (bis) {
+      let bx = 0, by = 0;
+      for (let e = 1; e <= an; e++) {
+        const p = (1 - (e - 1) / an) / an * 1.7;
+        if (!igual(q, x - e, y)) bx -= p; if (!igual(q, x + e, y)) bx += p;
+        if (!igual(q, x, y - e)) by -= p; if (!igual(q, x, y + e)) by += p;
+      }
+      nx += lim(bx, -1, 1) * bis; ny += lim(by, -1, 1) * bis * (arriba ? 0.35 : 1);
+    }
+    // El relieve fino, de su propio dibujo (lo más claro está más alto).
+    if (det) {
+      const L0 = luz(d, k), en = (X, Y) => { if (!igual(q, X, Y)) return L0; const t = (Y * W + X) * 4; return d[t + 3] < 200 ? L0 : luz(d, t); };
+      nx += lim(en(x - 1, y) - en(x + 1, y), -0.3, 0.3) * det * 1.5; ny += lim(en(x, y - 1) - en(x, y + 1), -0.3, 0.3) * det * 1.5;
+    }
+    const L = luz(d, k), brillo = me > 0.5 ? (0.5 - L) * 0.16 : (0.55 - L) * 0.12;
+    escribir(a, b, k, nx, ny, (P.z[q] / 64) * 4, ru + brillo, me, em, m);
+  }
+  contorno(a, b, d, W, H);
+  return { W, H, a, b };
+}
+
+function deImagen({ W, H, d }, mat = M.PINTADO) {
+  const a = new Uint8Array(W * H * 4), b = new Uint8Array(W * H * 4), [ru, me, em] = propsDe(mat), hay = (x, y) => x >= 0 && y >= 0 && x < W && y < H && d[(y * W + x) * 4 + 3] >= 200;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (!hay(x, y)) continue;
+    const k = (y * W + x) * 4, L0 = luz(d, k), en = (X, Y) => (hay(X, Y) ? luz(d, (Y * W + X) * 4) : L0);
+    let nx = lim(en(x - 1, y) - en(x + 1, y), -0.3, 0.3) * 0.5, ny = lim(en(x, y - 1) - en(x, y + 1), -0.3, 0.3) * 0.5;
+    for (let e = 1; e <= 2; e++) { const p = 0.32 / e; if (!hay(x - e, y)) nx -= p; if (!hay(x + e, y)) nx += p; if (!hay(x, y - e)) ny -= p; if (!hay(x, y + e)) ny += p; }
+    escribir(a, b, k, nx, ny, 0, ru, me, em, mat || 1);
+  }
+  return { W, H, a, b };
+}
+/** El contorno (la rayita oscura de afuera) y los cuadritos afinados: lo mismo que su vecino. */
+function contorno(a, b, d, W, H) {
+  for (let v = 0; v < 3; v++) {
+    const pon = [];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const q = y * W + x;
+      if (b[q * 4 + 3] || d[q * 4 + 3] < 200) continue;
+      for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= W || Y >= H) continue; const t = Y * W + X; if (b[t * 4 + 3]) { pon.push(q, t); break; } }
+    }
+    if (!pon.length) break;
+    for (let i = 0; i < pon.length; i += 2) { const q = pon[i] * 4, t = pon[i + 1] * 4; for (let c = 0; c < 4; c++) { a[q + c] = a[t + c]; b[q + c] = b[t + c]; } }
+  }
+}
+
+/** Los mapas de un cuadro del monito (de su malla: monito3d.js ya trae la normal, el material y lo hondo). */
+export function mapasMonito(px, G, zb, W, H) {
+  const a = new Uint8Array(W * H * 4), b = new Uint8Array(W * H * 4);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const q = y * W + x, k = q * 4, m = G.mat[q];
+    if (px[k + 3] < 200 || !m) continue;
+    const [ru, me, em, det] = propsDe(m);
+    let nx = G.nor[q * 3] / 127, ny = G.nor[q * 3 + 1] / 127;
+    if (m === MAT.piel && ny < -0.12) ny = -0.12;   // (el cuello queda bajo la barbilla: no le pega la luz de arriba)
+    if (det) {
+      const L0 = luz(px, k), en = (X, Y) => { const t = Y * W + X; return X < 0 || Y < 0 || X >= W || Y >= H || G.mat[t] !== m ? L0 : luz(px, t * 4); };
+      nx += lim(en(x - 1, y) - en(x + 1, y), -0.3, 0.3) * det; ny += lim(en(x, y - 1) - en(x, y + 1), -0.3, 0.3) * det;
+    }
+    escribir(a, b, k, nx, ny, zb[q] > 1e8 ? 0 : zb[q], ru, me, em, m);
+  }
+  contorno(a, b, px, W, H);
+  return { W, H, a, b, px };
+}
+
+/* ── Las superficies grandes: pisos y paredes (se repiten) ── */
+/** Cómo es cada piso y cada tapiz: [rugosidad, relieve, cuánto cambia la rugosidad con lo oscuro]. */
+const PISO = { madera: [0.36, 1.5, 0.5], clara: [0.34, 1.4, 0.5], duela: [0.62, 1.6, 0.3], mosaico: [0.13, 1.2, 1.6], alfombra: [0.97, 1.1, 0], barro: [0.72, 1.5, 0.3], pasto: [0.95, 1.6, 0] };
+const TAPIZ = { azulejo: [0.16, 1.1, 1.4], madera: [0.5, 1.4, 0.4], ladrillo: [0.92, 1.8, 0], piedra: [0.88, 1.8, 0], lambrin: [0.42, 1.5, 0.2], fachada: [0.86, 1.6, 0] };
+const SUPER = new Map();
+/** Los mapas de una textura que se repite: el normal de su relieve y su rugosidad. */
+export function mapasSuperficie(clave, cv, tipo, clase = "piso") {
+  let r = SUPER.get(clave);
+  if (r) return r;
+  const px = pixelesDe(cv, cv.width, cv.height);
+  if (!px) return null;
+  const { W, H, d } = px, [ru, rel, var2] = (clase === "piso" ? PISO[tipo] : TAPIZ[tipo]) || (clase === "piso" ? PISO.madera : [0.82, 0.9, 0]);
+  const a = new Uint8Array(W * H * 4), b = new Uint8Array(W * H * 4), L = (x, y) => luz(d, ((((y % H) + H) % H) * W + (((x % W) + W) % W)) * 4);
+  let media = 0; for (let q = 0; q < W * H; q++) media += luz(d, q * 4); media /= W * H;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const k = (y * W + x) * 4, v = L(x, y);
+    const nx = lim(L(x - 1, y) - L(x + 1, y), -0.35, 0.35) * rel, ny = lim(L(x, y - 1) - L(x, y + 1), -0.35, 0.35) * rel;
+    escribir(a, b, k, nx, ny, 0, ru + Math.max(0, media - v) * var2, 0, 0, 1);
+  }
+  r = { W, H, a, b };
+  SUPER.set(clave, r);
+  if (SUPER.size > 40) SUPER.delete(SUPER.keys().next().value);
+  return r;
+}

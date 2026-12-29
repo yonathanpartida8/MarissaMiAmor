@@ -17,6 +17,9 @@
 import { monitoSVG, ropaDe, PIELES, CARITAS, cssCarita, OCULTO_CARA } from "./monito.js";
 import { rasterizar, ELEV_GIRO as E } from "./girar.js";
 import { rampa } from "./cuerpo.js";
+import { posar, rasterizarMalla, MAT } from "./malla.js";
+import { mapasMonito } from "./pbr.js";
+const CERO2 = [0, 0];
 
 const CW = 25, R0 = -6, FILAS = 47, CEL = 3.52;   // (un cuadrito del monito mide 3.52 en el mundo: 100 → 88)
 // (Fase 96) La cabeza va en la rejilla FINA (cuadritos de la mitad: con los ojitos, la boquita y el pelo detallados)
@@ -118,13 +121,14 @@ export function modelo(ropa) {
     const svgF = monitoSVG(ropa || {}), svgP = monitoSVG(ropa || {}, { plano: true }), R = { ...ropaDe(""), ...(ropa || {}) };
     // (Fase 67) La cabeza ya no es de cubitos: son los dibujos pixel de la cabeza (de frente, de tres cuartos y de
     // espaldas, con su carita y su peinado tal cual), y se escoge el que toca según hacia dónde ve el monito.
-    let [hF, hFz, hFf, hL, hLz, hLf, hA, cu, bi, bd, pi, pd, hFc, hLc, hFm, hLm] = await enFila([
+    let [hF, hFz, hFf, hL, hLz, hLf, hA, cu, bi, bd, pi, pd, hFc, hLc, hFm, hLm, cuA] = await enFila([
       () => celdasFinas(svgF, "frente", "normal"), () => celdasFinas(svgF, "frente", "dormido"), () => celdasFinas(svgF, "frente", "feliz"),
       () => celdasFinas(svgF, "lado", "normal"), () => celdasFinas(svgF, "lado", "dormido"), () => celdasFinas(svgF, "lado", "feliz"),
       () => celdasFinas(svgF, "atras", "normal"),
       () => celdas(svgP, "frente", "cuerpo", "normal", true, F), () => celdas(svgP, "frente", "bi", "normal", true, F), () => celdas(svgP, "frente", "bd", "normal", true, F), () => celdas(svgP, "frente", "pi", "normal", true, F), () => celdas(svgP, "frente", "pd", "normal", true, F),
       () => celdasFinas(svgF, "frente", "come"), () => celdasFinas(svgF, "lado", "come"),
       () => celdasFinas(svgF, "frente", "medio"), () => celdasFinas(svgF, "lado", "medio"),
+      () => celdas(svgP, "atras", "cuerpo", "normal", true, F),
     ]);
     const en = (L, c, r) => (c < 0 || r < 0 || c >= CW || r >= FILAS ? null : L[r * CW + c]);
     const enF = (L, c, r) => (c < 0 || r < 0 || c >= CWF || r >= FILASF ? null : L[r * CWF + c]);
@@ -216,8 +220,18 @@ export function modelo(ropa) {
       const k = v.b.join(",");
       if (!RAMP.has(k)) { const piel = Math.abs(v.b[0] - pp[0]) + Math.abs(v.b[1] - pp[1]) + Math.abs(v.b[2] - pp[2]) < 24; RAMP.set(k, rampa(hexDe(v.b), piel ? "piel" : "tela").map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)))); }
       v.r = RAMP.get(k);
+      v.piel = esPiel(v.b) ? 1 : 0;
     }
-    return { vox, cabezas, cuello, cadera, rodilla, hombro, codo, hxI: hx("bi"), hxD: hx("bd"), pie: pb + 0.5, zc: zt, centro: (FILAS - 1) / 2 + 2, medio, ante: Math.max(4.5, Math.floor(bb) - 1.5 - codo), pielRGB: pp, version: 107 };
+    // (Fase 125) La ropa por atrás (su propio dibujo: sin el cierre ni los botones de enfrente), para la malla.
+    const espaldaPx = new Map();
+    for (let r = 0; r < HF; r++) for (let c = 0; c < WF; c++) {
+      const b = cuA[r * WF + c];
+      if (!b) continue;
+      const k = b.join(",");
+      if (!RAMP.has(k)) RAMP.set(k, rampa(hexDe(b), esPiel(b) ? "piel" : "tela").map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))));
+      espaldaPx.set(r * 64 + c, { b, r: RAMP.get(k), h: "t", y: r * S2, s: S2, piel: esPiel(b) ? 1 : 0 });
+    }
+    return { vox, espaldaPx, cabezas, cuello, cadera, rodilla, hombro, codo, hxI: hx("bi"), hxD: hx("bd"), pie: pb + 0.5, zc: zt, centro: (FILAS - 1) / 2 + 2, medio, ante: Math.max(4.5, Math.floor(bb) - 1.5 - codo), pielRGB: pp, version: 107 };
   })();
   MODELOS.set(clave, p);
   if (MODELOS.size > 12) MODELOS.delete(MODELOS.keys().next().value);
@@ -306,12 +320,21 @@ function conSombraDePelo(M, cab) {
   return r;
 }
 export function pintar(M, pose, o) {
-  const clave = [o.clave, Object.keys(pose).sort().map((k) => k + (+pose[k] || 0).toFixed(1)).join(","), o.g, o.yaw, o.ancla.map((v) => v.toFixed(1)).join(","), o.ancla3d, o.cel.toFixed(2), o.cara, o.vg?.g ?? "-", o.vg ? o.vg.OW + "x" + o.vg.OH : "", o.sombra ? 1 : 0].join("|");
+  const clave = [o.clave, o.gb ? "pbr" : "", Object.keys(pose).sort().map((k) => k + (+pose[k] || 0).toFixed(1)).join(","), o.g, o.yaw, o.ancla.map((v) => v.toFixed(1)).join(","), o.ancla3d, o.cel.toFixed(2), o.cara, o.vg?.g ?? "-", o.vg ? o.vg.OW + "x" + o.vg.OH : "", o.sombra ? 1 : 0].join("|");
   if (CUADROS.has(clave)) { const r = CUADROS.get(clave); if (!r.url && !o.sinUrl) r.url = r.cv.toDataURL(); return r; }
   const cel = o.cel, co = Math.cos(rad(o.g)), si = Math.sin(rad(o.g)), cy = Math.cos(rad(o.yaw || 0)), sy = Math.sin(rad(o.yaw || 0));
   const ax = 12, ay = o.ancla3d === "centro" ? M.centro : M.cadera, az = M.zc;
   const hy = M.cadera, hz = M.zc, ky = M.rodilla, sh = M.hombro, tob = M.pie - 1.6;
   const xr = (p, h) => {
+    // (Fase 125) Dos huesos más para la malla: la pelvis (gira con el paso, sin inclinarse con el torso) y el torso (igual
+    // que «t», pero su respiración va aparte, en la malla).
+    const soloTorso = h === "torso";
+    if (soloTorso) h = "t";
+    if (h === "pelvis") {
+      if (pose.pelvis) { const c = Math.cos(rad(pose.pelvis)), s2 = Math.sin(rad(pose.pelvis)), dx = p[0] - 12.5, dz = p[2] - hz; p[0] = 12.5 + dx * c - dz * s2; p[2] = hz + dx * s2 + dz * c; }
+      if (pose.rodar) { const c = Math.cos(rad(pose.rodar)), s = Math.sin(rad(pose.rodar)), dx = p[0] - 12, dy = p[1] - M.centro; p[0] = 12 + dx * c - dy * s; p[1] = M.centro + dx * s + dy * c; }
+      return;
+    }
     // Los huesos (en cuadritos del monito): rodilla, cadera, hombro; luego el cuerpo se inclina sobre la cadera.
     const pierna = h[0] === "m" || h[0] === "c", pD = pierna && h[1] === "d";
     // (Fase 115) El TOBILLO: el pie (lo de la suela para abajo del tobillo) gira aparte de la canilla: así puede quedar
@@ -355,7 +378,7 @@ export function pintar(M, pose, o) {
     }
     // (Fase 114) Respirar: el pecho sale tantito y los hombros (con los brazos, el cuello y la cabeza) suben; la cadera y
     // las piernas se quedan (no sube y baja todo el cuerpo).
-    if (pose.respira && (h === "t" || izq || der)) {
+    if (pose.respira && !soloTorso && (h === "t" || izq || der)) {
       const w = izq || der ? 1 : Math.max(0, Math.min(1, (hy - 1 - p[1]) / Math.max(1, hy - 1 - sh)));
       p[1] -= pose.respira * 0.5 * w;
       if (h === "t") p[2] -= pose.respira * 0.4 * Math.sin(Math.PI * w);
@@ -435,7 +458,10 @@ export function pintar(M, pose, o) {
     }
     return 0;
   };
-  for (const v of M.vox) {
+  // (Fase 125) El cuerpo es una MALLA con huesos (malla.js); los cubitos quedan de respaldo.
+  const malla = o.cubos ? null : posar(M, pose, xr, { cel, ax, ay, az, cy, sy, co, si, E, ancla: o.ancla });
+  if (malla) { X0 = Math.min(X0, malla.X0); X1 = Math.max(X1, malla.X1); Y0 = Math.min(Y0, malla.Y0); Y1 = Math.max(Y1, malla.Y1); }
+  else for (const v of M.vox) {
     const cols = v.c, sv = v.s || 1, MU = sv < 1 ? MUESTRAS2 : MUESTRAS;
     // (Fase 107) La luz del dibujo: la normal suave del cubito, ya girada con la pose, contra la luz de arriba a la
     // derecha de la pantalla (la misma del monito dibujado), y su tono de la rampa.
@@ -483,6 +509,8 @@ export function pintar(M, pose, o) {
   const alza = rs ? Math.max(0, mitadCabeza(M) - M.medio) * cel : 0;
   const Yn0 = Yn1 - alza, Yn = Yn0 + (pose.cabezaY || 0) * cel;
   const celdasCab = [];
+  // (Fase 125) Lo redondo de la cabeza (su normal): del centro hacia las orillas, girada si está acostado.
+  const cy0 = -10.4, redondo = (dc, dr) => { let a = dc / 13.6, b = (dr - cy0) / 13; if (b > 0) b *= 0.1; /* (la carita no se oscurece hacia la barbilla) */ const l = Math.hypot(a, b); if (l > 0.94) { a *= 0.94 / l; b *= 0.94 / l; } return [a * rc - b * rs, a * rs + b * rc]; };
   // (Fase 115) El PELO con inercia: lo de arriba del pelo (las puntas) se queda tantito atrás del movimiento: hacia
   // atrás al avanzar (peloX, en pixeles finos de la pantalla) y arriba o abajo al subir y bajar el cuerpo (peloY).
   // Las puntas se mueven más que lo de junto a la frente; nunca se separa de la cabeza.
@@ -492,14 +520,15 @@ export function pintar(M, pose, o) {
     if (!col) continue;
     const dc = (espejo ? -1 : 1) * ((c + 0.5) / F - 12.5), dr = (r + 0.5) / F - M.cuello;
     let X = Xn + (dc * rc - dr * rs) * cel, Y = Yn + (dc * rs + dr * rc) * cel;
+    const [rnx, rny] = o.gb ? redondo(dc, dr) : CERO2;
     if (Rp && r < Rp) {
       const w = 1 - r / Rp;
       X += Math.round(pX * w * 1.6) * cp;
       const dy = Math.round(pY * Math.min(1, w * 1.8));
-      if (dy < 0) celdasCab.push(X, Y, col);   // (sube: se estira, no deja hueco)
+      if (dy < 0) celdasCab.push(X, Y, col, rnx, rny);   // (sube: se estira, no deja hueco)
       Y += dy * cp;
     }
-    celdasCab.push(X, Y, col);
+    celdasCab.push(X, Y, col, rnx, rny);
     if (X - cel < X0) X0 = X - cel; if (X + cel > X1) X1 = X + cel; if (Y - cel < Y0) Y0 = Y - cel; if (Y + cel > Y1) Y1 = Y + cel;
   }
   // La imagen, en cuadritos finos (la mitad de un cuadrito del monito).
@@ -520,6 +549,20 @@ export function pintar(M, pose, o) {
     if (tapa(X, Y, Z)) { out[k * 4 + 3] = 1; continue; }   // (tapado: no se pinta, pero ya no se ve lo de atrás)
     out[k * 4] = pts[q + 3]; out[k * 4 + 1] = pts[q + 4]; out[k * 4 + 2] = pts[q + 5]; out[k * 4 + 3] = 255;
   }
+  // (Fase 125) El mapa del monito para la luz PBR (sólo si se pide): su normal, su material y su hondura, cuadrito por
+  // cuadrito.
+  const G = o.gb ? { nor: new Int8Array(W * H * 3), mat: new Uint8Array(W * H) } : null;
+  if (malla) rasterizarMalla(malla.g, OX, OY, cp, W, H, zb, (k, Z, nx, ny, nz, vx, yr, atras) => {
+    const X = OX + ((k % W) + 0.5) * cp, Y = OY + (Math.floor(k / W) + 0.5) * cp;
+    if (tapa(X, Y, Z)) { out[k * 4 + 3] = 1; return; }
+    const v = atras || vx, I = (nx * LUZ2[0] + ny * LUZ2[1] + nz * LUZ2[2] + 0.6) / 1.6, pl = pliegue({ h: vx.h, y: yr, s: 0 });
+    const c = v.r ? v.r[Math.max(0, (I < 0.4 ? 0 : I < 0.61 ? 1 : I < 0.85 ? 2 : I < 0.95 ? 3 : 4) - pl)] : v.b;
+    out[k * 4] = c[0]; out[k * 4 + 1] = c[1]; out[k * 4 + 2] = c[2]; out[k * 4 + 3] = 255;
+    if (G) {
+      G.nor[k * 3] = nx * 127; G.nor[k * 3 + 1] = ny * 127; G.nor[k * 3 + 2] = nz * 127;
+      G.mat[k] = v.piel ? MAT.piel : (vx.h === "ci" || vx.h === "cd") && yr > M.pie - 2.6 ? MAT.zapato : MAT.tela;
+    }
+  }, { codoI: codI, codoD: codD, rodI, rodD });
   for (let k = 0; k < W * H; k++) if (out[k * 4 + 3] === 1) out[k * 4 + 3] = 0;
   // Huequitos de un cuadrito (por lo doblado): se rellenan con el de junto.
   for (let j = 1; j < H - 1; j++) for (let i = 1; i < W - 1; i++) {
@@ -598,16 +641,19 @@ export function pintar(M, pose, o) {
     }
     for (let k = 0; k < W * H; k++) if (!out[k * 4 + 3] && fuerza[k] > 0.05) { out[k * 4] = 52; out[k * 4 + 1] = 26; out[k * 4 + 2] = 58; out[k * 4 + 3] = Math.round(96 * Math.min(1, fuerza[k] * 1.3)); }
   }
+  const pc = M.pielRGB, pielCab = (c) => !!pc && Math.abs(c[0] - pc[0]) + Math.abs(c[1] - pc[1]) + Math.abs(c[2] - pc[2]) < 110;
   // La cabeza encima del cuerpo (con su propio contorno), y el mueble la tapa donde tiene algo más cerca.
-  for (let q = 0; q < celdasCab.length; q += 3) {
+  for (let q = 0; q < celdasCab.length; q += 5) {
     const X = celdasCab[q], Y = celdasCab[q + 1], col = celdasCab[q + 2], i = Math.floor((X - OX) / cp), j = Math.floor((Y - OY) / cp), k = j * W + i;
     if (i < 0 || j < 0 || i >= W || j >= H || tapa(X, Y, Zn)) continue;
     out[k * 4] = col[0]; out[k * 4 + 1] = col[1]; out[k * 4 + 2] = col[2]; out[k * 4 + 3] = 255; zb[k] = Zn - 2 * cel;
+    if (G) { G.nor[k * 3] = celdasCab[q + 3] * 127; G.nor[k * 3 + 1] = celdasCab[q + 4] * 127; G.mat[k] = pielCab(col) ? MAT.piel : MAT.pelo; }
   }
   const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
   cv.getContext("2d").putImageData(new ImageData(out, W, H), 0, 0);
   // (Fase 80) También el lienzo (el cuarto en 3D lo pinta directo, sin esperar a que se lea la imagen).
   const r = { url: o.sinUrl ? "" : cv.toDataURL(), cv, x: OX, y: OY, w: W * cp, h: H * cp };
+  if (G) r.pbr = mapasMonito(out, G, zb, W, H);
   // (Fase 113) Dónde quedaron las manitas (en el mundo, como x/y): para que lo que trae en la mano vaya en su mano.
   // (Fase 115) Dónde quedaron las suelas (para pisar el piso de verdad): lo más bajo de cada pie en el mundo (sin
   // contar lo hondo: así el piso es el mismo de frente que de lado) y su lugar en la pantalla.

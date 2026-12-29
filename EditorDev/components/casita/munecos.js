@@ -101,7 +101,7 @@ function mapaColores(ropa) {
   }
   return m;
 }
-const IMG = new Map(), ATLAS = new Map();
+const IMG = new Map(), ATLAS = new Map(), LISTAS = new Map();
 function imagen(e) {
   if (!IMG.has(e)) IMG.set(e, new Promise((ok, no) => { const i = new Image(); i.decoding = "async"; i.onload = () => ok(i); i.onerror = () => { IMG.delete(e); no(new Error("atlas")); }; i.src = URL_ATLAS[e]; }));
   return IMG.get(e);
@@ -124,7 +124,11 @@ export function atlasDe(ropa) {
     }
     x.putImageData(d, 0, 0);
     const blob = await new Promise((ok) => { try { cv.toBlob(ok, "image/png"); } catch (err) { ok(null); } });
-    return blob ? URL.createObjectURL(blob) : cv.toDataURL("image/png");
+    const url = blob ? URL.createObjectURL(blob) : cv.toDataURL("image/png"), lista = new Image();
+    // (Fase 125) Ya descifrada antes de usarla: si no, el monito desaparece un momento al cambiar de dibujo.
+    lista.src = url; try { await lista.decode(); } catch (e) { /* se usa igual */ }
+    LISTAS.set(url, lista); if (LISTAS.size > 4) LISTAS.delete(LISTAS.keys().next().value);
+    return url;
   })();
   p.catch(() => ATLAS.delete(clave));
   ATLAS.set(clave, p);
@@ -186,7 +190,14 @@ export class Munecos {
     if (!m._mun.url) atlasDe(m.ropa).then((url) => { if (m._mun?.clave !== clave) return; m._mun.url = url; this._fondo(m); this._cuadro(m, 0, true); }, () => {});
     else this._fondo(m);
     this._cuadro(m, 0, true);
+    if (!m._mun.url) for (const s of this._nodos(m)) this._mientras(s, m);
     return true;
+  }
+  /** (Fase 125) Mientras se tiñe su hoja con tus colores (con el teléfono ocupado puede tardar), se ve su dibujo quieto, ya con
+   *  tus colores. Antes no se veía nada. */
+  _mientras(s, m) {
+    if (s.style.backgroundImage || s.firstElementChild) return;
+    s.innerHTML = munecoSVG(m.ropa).replace('class="ca-muneco-svg" viewBox="0 12 64 86"', 'viewBox="0 0 64 100" style="display:block;width:100%;height:100%"');
   }
   /** Los nodos del sprite de ese monito: el de siempre, su reflejo y el del cuarto en 3D. */
   _nodos(m) {
@@ -198,9 +209,8 @@ export class Munecos {
     const u = m._mun?.url;
     if (!u) return;
     const v = `url("${u}")`;
-    for (const s of this._nodos(m)) if (s.style.backgroundImage !== v) s.style.backgroundImage = v;
     const D = this.j.vista3d?.doms?.get(m);
-    for (const s of D?.n?.querySelectorAll(".ca-muneco-spr") || []) if (s.style.backgroundImage !== v) s.style.backgroundImage = v;
+    for (const s of [...this._nodos(m), ...(D?.n?.querySelectorAll(".ca-muneco-spr") || [])]) { if (s.style.backgroundImage !== v) s.style.backgroundImage = v; if (s.firstElementChild) s.textContent = ""; }
   }
   /** Hacia dónde ve: si va caminando, hacia donde va (ocho direcciones); si no, de frente, de lado o de espaldas. */
   _dir(m) {
@@ -263,13 +273,13 @@ export class Munecos {
     if (D?.n?.isConnected && D.psi != null) {
       const dd = base.includes("_") || fija ? (fija || "S") : dir8(D.psi), c3 = CLIPS[clipDe(CLIPS, base, dd)] || clip;
       const i3 = c3[1][Math.min(S.fi, c3[1].length - 1)][0];
-      for (const s of D.n.querySelectorAll(".ca-muneco-spr")) this._pos(s, i3, CUADRO, S.url);
+      for (const s of D.n.querySelectorAll(".ca-muneco-spr")) { this._pos(s, i3, CUADRO, S.url); if (!S.url) this._mientras(s, m); }
     }
   }
   _pintar(m, i, CUADRO) { for (const s of this._nodos(m)) this._pos(s, i, CUADRO); }
   _pos(s, i, CUADRO, url = null) {
     const x = (i % CUADRO.cols) * CUADRO.w * PIXEL, y = Math.floor(i / CUADRO.cols) * CUADRO.h * PIXEL, v = `-${x.toFixed(2)}px -${y.toFixed(2)}px`;
     if (s._pos !== v) { s.style.backgroundPosition = v; s._pos = v; }
-    if (url && !s.style.backgroundImage) s.style.backgroundImage = `url("${url}")`;
+    if (url && !s.style.backgroundImage) { s.style.backgroundImage = `url("${url}")`; s.textContent = ""; }
   }
 }

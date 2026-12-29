@@ -28,7 +28,7 @@ const PX = 4, ELEV = 0.36, CACHE = new Map(), PEND = new Map(), PODADO = new Map
  * (IndexedDB). La siguiente vez que abres el juego (y las miniaturas de «Acomodar») salen al instante, sin pasar por el
  * dibujo liso ni aparecer de a poquito. Si cambia la forma de dibujar, cambia VER_VISTAS y se hacen de nuevo.
  */
-const VER_VISTAS = "124", BD_VISTAS = "casita-vistas";
+const VER_VISTAS = "125", BD_VISTAS = "casita-vistas";
 let BD = null;
 const abrirBD = () => new Promise((ok) => {
   try {
@@ -53,11 +53,24 @@ let tGuardar = 0;
 /** Guarda (en ratitos, juntando varias) una vista de frente: sólo lo que hace falta para pintarla. */
 function recordar(clave, v) {
   if (!v || !BD) return;
-  POR_GUARDAR.set(clave, v.plano ? { plano: true } : { url: v.url, w: v.w, h: v.h, fx: v.fx, fy: v.fy, ax: v.ax, ay: v.ay, frente: true });
+  POR_GUARDAR.set(clave, v.plano ? { plano: true } : { url: v.url, w: v.w, h: v.h, fx: v.fx, fy: v.fy, ax: v.ax, ay: v.ay, frente: true, pbr: v.pbr });
   clearTimeout(tGuardar);
   tGuardar = setTimeout(() => {
     try { const tx = BD.transaction("v", "readwrite"), st = tx.objectStore("v"); for (const [k, x] of POR_GUARDAR) st.put(x, VER_VISTAS + "§" + k); POR_GUARDAR.clear(); } catch (e) { /* nada */ }
   }, 1200);
+}
+/**
+ * (Fase 125) Lo que la luz PBR necesita saber de una vista, cuadrito por cuadrito (con la orilla del contorno): su
+ * material, su parte, por qué cara se ve (5 = arriba) y lo hondo. De aquí salen sus texturas PBR (pbr.js).
+ */
+function datosPBR(W, H, cw, ch, ox, oy, de) {
+  const n = W * H, mat = new Uint8Array(n), cara = new Uint8Array(n), reg = new Uint16Array(n), z = new Int16Array(n);
+  for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) {
+    const t = de(j * cw + i); if (!t) continue;
+    const q = (j + oy) * W + i + ox;
+    mat[q] = t.m || 1; cara[q] = t.f || 1; reg[q] = (t.r | 0) & 65535; z[q] = Math.max(-32000, Math.min(32000, Math.round((t.z || 0) * 64)));
+  }
+  return { W, H, mat, cara, reg, z };
 }
 export const ELEV_GIRO = ELEV;
 export const pasoGiro = 90;
@@ -639,6 +652,7 @@ export function vistaGirada(d, e, C, g) {
       const r = { url: oc.toDataURL(), cv: oc, w: OW2 * PX, h: OH2 * PX, ax: (AX - X0 + 1) * PX, ay: (AY - Y0 + 1) * PX, fx, fy, matriz: frente ? [co, -si * ELEV, 0, 1, ex, ey] : medio, frente,
         // (Fase 66) Para meter un monito adentro sin que se atraviese: lo hondo de cada pixel y lo alto de cada columna.
         zb: zb2, x0: X0, y0: Y0, OW: OW2, OH: OH2, W, H, D, cu, cz, tope, g };
+      r.pbr = datosPBR(OW2, OH2, OW, OH, 1, 1, (q) => { const c = celda[q]; if (!cara[q] || c < 0) return null; const S = HOJAS[hoja[q]]; return { m: S ? S.mat?.[c] : R.mat?.[c], r: (S ? S.reg?.[c] : R.reg?.[c]) + hoja[q] * 5000, f: cara[q], z: zb[q] }; });
       if (g && FI.dibujos) dibujado(r, d, FI, g, C, co, si);
       CACHE.set(clave, r);
       if (CACHE.size > 900) CACHE.delete(CACHE.keys().next().value);
@@ -676,7 +690,8 @@ function dibujado(r, d, FI, g, C) {
   }));
   // (Su pie queda donde está el frente de su base, igual que las demás vistas.)
   const fondo = (Math.abs(Math.sin((g * Math.PI) / 180)) > 0.5 ? r.W : r.D) / 2;
-  Object.assign(r, { url: oc.toDataURL(), cv: oc, w: W3 * PX, h: H3 * PX, ax: (w / 2 + 3) * PX, ay: (h + 1 - Math.min(fondo, 8) * ELEV) * PX, dibujado: true });
+  Object.assign(r, { url: oc.toDataURL(), cv: oc, w: W3 * PX, h: H3 * PX, ax: (w / 2 + 3) * PX, ay: (h + 1 - Math.min(fondo, 8) * ELEV) * PX, dibujado: true,
+    pbr: datosPBR(W3, H3, w, h, 3, 1, (q) => (S.c[q * 4 + 3] ? { m: S.mat?.[q], r: S.reg?.[q], f: 1 } : null)) });
 }
 
 /**
@@ -757,7 +772,7 @@ export function vistaPlana(d, e, C) {
         }, { cuelga: R.rasgos?.cuelga });
         if (pared) sombraPared(px, W2, H2);
       } : null);
-      const r = { url: cv.toDataURL(), w: OW2 * PX, h: OH2 * PX };
+      const r = { url: cv.toDataURL(), w: OW2 * PX, h: OH2 * PX, pbr: datosPBR(OW2, OH2, cw, ch, 1, 1, (q) => (out[q * 4 + 3] === 255 ? { m: R.mat?.[q], r: R.reg?.[q], f: 1 } : null)) };
       CACHE.set(clave, r); recordar(clave, r);
       if (CACHE.size > 700) CACHE.delete(CACHE.keys().next().value);
       return r;

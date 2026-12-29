@@ -39,6 +39,9 @@ import { colorDe } from "./catalogo/index.js";
 import { texParedR, texPisoR, texLambrin, texPuerta, texTierra3d, texPasto3d, TIERRA3D_PX, texFachadaR } from "./texturas.js";
 import { Espacio3d } from "./espacio3d.js";
 import { hondoPuerta } from "./puertas.js";
+import { crearMotor3d } from "./motor3d.js";
+import { mapasDeVista, mapasDeImagen, mapasSuperficie } from "./pbr.js";
+import { M as MATE } from "./acabado.js";
 import { ICO } from "./iconos.js";
 import { nivel } from "./graficos.js";
 
@@ -182,7 +185,7 @@ export class Vista3D {
     fin();
     if (!rapido) j.sonar?.("whoosh", { volumen: 0.35 });
   }
-  destruir() { this.cerrando = true; this.abierta = false; cancelAnimationFrame(this.raf); this._ro?.disconnect(); this.n?.remove(); this.cola?.clear(); this.vistas?.clear(); this._quitarDoms(); }
+  destruir() { this.cerrando = true; this.abierta = false; cancelAnimationFrame(this.raf); this._ro?.disconnect(); this.n?.remove(); this.cola?.clear(); this.vistas?.clear(); this._quitarDoms(); this._apagarMotor(); }
   /** (Fase 97) Fuera los monitos y los objetos vivos del 3D. */
   // (Fase 123: si nunca se abrió el 3D, todavía no hay lista; antes salir de la casita sin haberlo abierto daba un error.)
   _quitarDoms() { for (const D of this.doms?.values() || []) D.n.remove(); this.doms?.clear(); this._codsDom?.clear(); try { this.j.codigo?.quitarTodo3d?.(); } catch (e) { /* nada */ } }
@@ -207,7 +210,7 @@ export class Vista3D {
     try {
       a.width = this.cv.width; a.height = this.cv.height;
       const ac = a.getContext("2d");
-      for (const c of this.capasCv) if (!c.hidden) ac.drawImage(c, 0, 0);
+      if (this.motor) { this._dibujar(performance.now()); ac.drawImage(this.motor.cv, 0, 0); } else for (const c of this.capasCv) if (!c.hidden) ac.drawImage(c, 0, 0);
       a.style.setProperty("--dir", String(dir));
       a.classList.remove("va"); void a.offsetWidth; a.classList.add("va");
     } catch (e) { /* nada */ }
@@ -750,7 +753,8 @@ export class Vista3D {
     if (!this.abierta) return;
     this.raf = requestAnimationFrame(this._ciclo);
     if (document.hidden) return;
-    const ahora = performance.now(), dt = this._tAnt ? Math.min(50, ahora - this._tAnt) : 16;
+    const ahora = performance.now(), real = this._tAnt ? ahora - this._tAnt : 16, dt = Math.min(50, real);
+    this._cuidar(real);
     this._tAnt = ahora;
     const j = this.j;
     if (!j.vivo || !j.vistaCuarto || cuarto(j.vistaCuarto).afuera) { this.cerrar(true); return; }
@@ -764,7 +768,7 @@ export class Vista3D {
     // (Fase 114) Mientras alguien se sienta o se para (su pista), también a ~30 cuadros por segundo.
     const cada = this._caminan || j.yo?._3dAnima || j.suyo?._3dAnima ? 33 : 120;
     if (mueve || this.sucio || ahora - (this._ultimo || 0) > cada) {
-      this.sucio = false; this._ultimo = ahora;
+      this.sucio = false; this._ultimo = ahora; this._pintoAnt = true;
       try { this._dibujar(ahora); } catch (e) { try { console.debug("DBG 3d", e?.message); } catch (e2) { /* nada */ } }
       const est = (this._faltan > 0 ? 1 : 0) + (this.libre ? 2 : 0) + (this.edita ? 4 : 0) + (this.selId ? 8 : 0) + (this.agarre ? 16 : 0) + (this.fuera ? 32 : 0);
       if (est !== this._estAyuda) { this._estAyuda = est; this._ayuda(); }
@@ -862,10 +866,137 @@ export class Vista3D {
     try { p.setTransform(new DOMMatrix([s, 0, 0, s, dx, dy])); } catch (e) { /* nada */ }
     return p;
   }
+  /* ═══ (Fase 125) LA LUZ PBR: el motor WebGL 2 (motor3d.js) y lo que necesita saber de cada cosa ═══ */
+  /** El motor, si aquí se puede y el perfil de gráficos lo pide (si no, null y se pinta como antes). */
+  _conMotor() {
+    const n = nivel(this.j.gfx);
+    if (n < 1 || !this.pila || this._sinMotor) return null;
+    if (!this.motor) {
+      this.motor = crearMotor3d();
+      if (!this.motor) { this._sinMotor = true; return null; }
+      this.motor.alPerder = () => { this._apagarMotor(); this._sinMotor = true; this.sucio = true; };
+      this.motor.medir(this.cv.width, this.cv.height);
+      this.pila.append(this.motor.cv); this.pila.classList.add("con-motor");
+    }
+    this.motor.calidad = n >= 3 ? 2 : n >= 2 ? 1 : 0;
+    this.motor.calidad = Math.max(0, this.motor.calidad - (this._motorLento || 0));
+    return this.motor;
+  }
+  /** (Fase 125) Si el teléfono no alcanza (muchos cuadros seguidos de más de 50 ms mientras algo se mueve), el motor baja un
+   *  escalón: primero menos pasos de sombra, luego sin sombras de las lámparas. El color y la luz se quedan. */
+  _cuidar(real) {
+    if (!this.motor || real > 600) { this._lentos = 0; return; }
+    if (this._pintoAnt && real > 50) this._lentos = (this._lentos || 0) + 1; else if (this._pintoAnt) this._lentos = Math.max(0, (this._lentos || 0) - 1);
+    this._pintoAnt = false;
+    if (this._lentos > 22 && (this._motorLento || 0) < 2) { this._motorLento = (this._motorLento || 0) + 1; this._lentos = 0; this.sucio = true; }
+  }
+  _apagarMotor() { this.pila?.classList.remove("con-motor"); this.motor?.destruir(); this.motor = null; for (const o of this._encimas || []) o?.remove(); this._encimas = []; }
+  /** Apunta una cosa ya pintada para la luz: sus mapas y dónde quedó (con la posición que tiene el lienzo ahorita). */
+  _luzDe(ctx, m, x, y, w, h, D, o) { if (this._est && m) this._est.push({ m, t: ctx.getTransform(), x, y, w, h, D, ...o }); }
+  /** Los mapas de una vista (si trae su volumen) o de una imagen suelta. */
+  _mapas(v, img, d, w, h) {
+    if (!this._est || !img) return null;
+    return v?.pbr ? mapasDeVista(v, img) : mapasDeImagen(img, d?.codigo || d?.propio ? MATE.PINTADO : MATE.PINTADO, w, h);
+  }
+  /** Un objeto de código cambia de foto a cada rato: sus mapas salen de la primera de ese lado. */
+  _mapasCod(r, g, img, w, h) {
+    if (!this._est || !img) return null;
+    const k = r.o.id + "|" + g + "|" + Math.round(w) + "x" + Math.round(h), T = (this._mcod ||= new Map());
+    if (!T.has(k)) { T.set(k, mapasDeImagen(img, MATE.PINTADO, w, h)); if (T.size > 60) T.delete(T.keys().next().value); }
+    return T.get(k);
+  }
+  /** ¿Está prendida? (un foco, una tele: lo que alumbra) */
+  _prendida(r) { return !!(r.d.brilla && r.glow?.classList.contains("on")); }
+  /** Las ventanas del cuarto, como las ve la cámara: en qué lado quedan, su centro, su medio ancho y su alto. */
+  _ventanas(c, P, porK, ext) {
+    const lista = [];
+    for (const r of this.j.objs.values()) {
+      if (r.o.c !== c || (r.d.k !== "ventana" && r.o.t !== "ventana" && !r.d.codigo?.ventana) || r.o.e?.tirado || r.o.e?.fu || r.n?.hidden) continue;
+      const M = porK[muroDeObj(r.o)];
+      if (!M) continue;
+      const q = this._enPared(r, M), ux = (M.B[0] - M.A[0]) / M.L, uz = (M.B[1] - M.A[1]) / M.L, p = P(M.A[0] + ux * q.u, M.A[1] + uz * q.u, 0);
+      const pared = M.nz < -0.5 ? 0 : M.nz > 0.5 ? 3 : Math.abs(p[0] - ext.X0) < 8 ? 1 : 2, d = r.d;
+      lista.push({ pared, c: pared === 0 || pared === 3 ? p[0] : p[2], m: d.w * 0.42, h0: q.hb + d.h * 0.12, h1: q.hb + d.h * 0.92, abierta: r.o.e?.cerrada ? 0.1 : 1 });
+    }
+    return lista.sort((a, b) => b.abierta - a.abierta);
+  }
+  /** La luz de esta hora: el cielo, el sol (o la luna), el rebote del piso y la gradación de color. */
+  _hora(noche, tarde, apagado, ll) {
+    const mez = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t), por = (a, k) => a.map((x) => x * k);
+    let H;
+    if (noche) H = { tonoDom: " hue-rotate(-14deg) saturate(1.12)", cielo: [0.25, 0.24, 0.41], suelo: [0.17, 0.14, 0.26], rebote: [0.03, 0.02, 0.035], sol: [0.24, 0.32, 0.58], claro: [0.09, 0.12, 0.24], baja: 0.8, ladea: 0.24, rayos: 0.22, oclusion: 1.7, sube: [0.12, 0.04, 0.3], gana: [1.03, 0.99, 0.99], saturacion: 1.13, contraste: 0.1, resplandor: 1.15, exposicion: 1.14 };
+    else if (tarde) H = { tonoDom: " hue-rotate(-6deg) saturate(1.06)", cielo: [0.72, 0.58, 0.6], suelo: [0.56, 0.43, 0.48], rebote: [0.2, 0.11, 0.07], sol: [1.9, 1.02, 0.48], claro: [0.5, 0.32, 0.21], baja: 0.56, ladea: 0.36, rayos: 0.34, oclusion: 1.6, sube: [0.26, 0.05, 0.22], gana: [1.06, 0.985, 0.92], saturacion: 1.1, contraste: 0.1, resplandor: 1, exposicion: 1.06 };
+    else H = { cielo: [0.86, 0.85, 0.89], suelo: [0.76, 0.7, 0.73], rebote: [0.15, 0.11, 0.085], sol: [1.2, 0.98, 0.66], claro: [0.42, 0.4, 0.38], baja: 0.76, ladea: 0.26, rayos: 0.16, oclusion: 1.5, sube: [0.1, 0.02, 0.12], gana: [1.02, 1.0, 0.975], saturacion: 1.1, contraste: 0.14, resplandor: 0.75, exposicion: 1.0 };
+    if (ll) { H.sol = por(H.sol, 1 - Math.min(0.92, ll * 1.3)); H.cielo = mez(H.cielo, por([0.62, 0.68, 0.8], noche ? 0.24 : 1), ll * 0.6); H.claro = por(H.claro, 1 - ll * 0.4); }
+    if (apagado && !noche) { H.cielo = por(H.cielo, 0.66); H.suelo = por(H.suelo, 0.6); }
+    if (apagado && noche) { H.cielo = por(H.cielo, 0.7); H.suelo = por(H.suelo, 0.7); }
+    return H;
+  }
+  /** Qué tanto alumbra en un punto (para lo que va como página encima del motor: un objeto de código vivo). */
+  _luzEn(p, H, luces) {
+    const h = -p[1] - p[2] * E + 60, v = [0, 1, 2].map((i) => H.cielo[i] * 0.55 + H.suelo[i] * 0.45);
+    for (const L of luces) { const l = Math.hypot(L.X - p[0], L.h - h, L.D - p[2]); if (l < L.r) { const f = Math.pow(1 - (l / L.r) ** 2, 2) / (1 + (l / (L.r * 0.42)) ** 2) * L.i * 0.8; for (let i = 0; i < 3; i++) v[i] += L.c[i] * f; } }
+    return Math.pow(lim((v[0] * 0.3 + v[1] * 0.59 + v[2] * 0.11) * H.exposicion, 0.05, 1), 1 / 2.2);
+  }
+  /** Con todo pintado, el motor le pone la luz. */
+  _alumbrar(G, X) {
+    const { c, P, k, ox, oy, co, si, cx, cz, w, porK, SUELO, noche, tarde, apagado, ll, fuera, tfu } = X, j = this.j;
+    const esq = [[0, 0], [w, 0], [0, DZ], [w, DZ]].map(([x, z]) => P(x, z, 0)), ext = { X0: Math.min(...esq.map((q) => q[0])), X1: Math.max(...esq.map((q) => q[0])), D0: Math.min(...esq.map((q) => q[2])), D1: Math.max(...esq.map((q) => q[2])) };
+    const lejos = Object.values(porK).find((M) => M.nz < -0.5) || porK.atras, cerca = Object.values(porK).find((M) => M.nz > 0.5), E2 = lejos.est;
+    const luces = this._luces(c, P).map((L) => {
+      const cuartoE = L.r > 800, cl = L.c.map((v) => Math.pow(v / 255, 2.2)), mx = Math.max(...cl, 0.01), col = cl.map((v) => (cuartoE ? 0.82 + 0.18 * (v / mx) : 0.16 + 0.84 * (v / mx)));
+      const base = noche ? (cuartoE ? 0.92 : 2.7) : tarde ? (cuartoE ? 0.3 : 1.1) : apagado ? 0.55 : cuartoE ? 0.1 : 0.34;
+      return { X: L.p[0], h: -L.p[1] - L.p[2] * E, D: cuartoE ? ext.D0 * 0.95 : L.p[2] - 8, r: cuartoE ? 1150 : L.r * 1.45, i: base * L.i, c: cuartoE ? [col[0], col[1] * 0.95, col[2] * 0.84] : col };
+    }).sort((a, b) => b.i * b.r - a.i * a.r);
+    const H = this._hora(noche, tarde, apagado, ll);
+    // Lo que va encima de un objeto vivo (una página): lo pintado en capas se junta en una sola imagen.
+    let albedo = this.cv;
+    const n = this._nCapa;
+    if (n) {
+      const J = (this._junto ||= document.createElement("canvas"));
+      if (J.width !== this.cv.width || J.height !== this.cv.height) { J.width = this.cv.width; J.height = this.cv.height; }
+      const x = J.getContext("2d"); x.clearRect(0, 0, J.width, J.height);
+      for (let i = 0; i <= n; i++) x.drawImage(this.capasCv[i], 0, 0);
+      albedo = J;
+    }
+    G.medir(this.cv.width, this.cv.height);
+    const ok = G.cuadro({
+      albedo, k, ox, oy, cosas: this._est, luces, ventanas: this._ventanas(c, P, porK, ext), hora: H,
+      cuarto: {
+        ...ext, HW, T, LAMB, co, si, cx, cz, sPiso: SP, piso: mapasSuperficie("f" + SUELO.tipo, SUELO.cv, SUELO.tipo, "piso"),
+        tapiz: mapasSuperficie("p" + E2.pared + E2.patron, lejos.tp.cv, E2.patron, "muro"), lambrin: lejos.tl ? mapasSuperficie("l" + E2.pared + E2.lambrin, lejos.tl.cv, "lambrin", "muro") : null, sLambrin: lejos.tl ? LAMB / lejos.tl.th : 0,
+        moldura: E2.moldura === "no" ? 0 : E2.moldura === "ancha" ? 1.6 : 1, cerca: cerca ? cerca.h : 0, fachada: mapasSuperficie("x" + fuera.pared + fuera.patron, tfu.cv, "fachada", "muro"), fachadaDy: cerca ? cerca.h % (tfu.th * 4) : 0,
+        huecos: (cerca?.puertas || []).map((p) => { const a = P(cerca.A[0] + ((cerca.B[0] - cerca.A[0]) / cerca.L) * p.u, cerca.A[1] + ((cerca.B[1] - cerca.A[1]) / cerca.L) * p.u, 0)[0]; return [a - DW / 2, a + DW / 2]; }),
+      },
+    });
+    if (!ok) { this._apagarMotor(); this._sinMotor = true; this.sucio = true; return; }
+    // Lo pintado enfrente de cada objeto vivo, ya con su luz, encima de él (sólo en su pedacito).
+    const enc = (this._encimas ||= []);
+    for (let i = 1; i <= n; i++) {
+      const D = this._domsN[i];
+      let o = enc[i];
+      if (!o) { o = enc[i] = el("canvas.ca-3d-lienzo.capa.encima", { "aria-hidden": "true" }); this.pila.append(o); }
+      if (o.width !== this.cv.width || o.height !== this.cv.height) { o.width = this.cv.width; o.height = this.cv.height; }
+      o.hidden = false; o.style.zIndex = String(2 * i);
+      const x = o.getContext("2d");
+      x.globalCompositeOperation = "source-over"; x.clearRect(0, 0, o.width, o.height);
+      if (!D) continue;
+      x.save(); x.beginPath(); x.rect(D.x, D.y, D.w, D.h); x.clip();
+      for (let q = i; q <= n; q++) x.drawImage(this.capasCv[q], 0, 0);
+      x.globalCompositeOperation = "source-in"; x.drawImage(G.cv, 0, 0);
+      x.restore();
+      const br = this._luzEn(D.p, H, luces).toFixed(2);
+      const tono = D.el?.classList.contains("ca-monito") ? H.tonoDom || "" : "", fl = (br > 0.97 ? "" : `brightness(${br})`) + tono;
+      if (D.el && D.el._br !== fl) { D.el._br = fl; D.el.style.filter = fl.trim(); }
+    }
+    for (let i = n + 1; i < enc.length; i++) if (enc[i]) enc[i].hidden = true;
+  }
   _dibujar(ahora) {
     const j = this.j, cv = this.cv, c = j.vistaCuarto, cu = cuarto(c), cfg = j.cfgCuarto(c) || {}, w = cu.w, x0 = inicioDe(c);
     // (Fase 97) Se empieza en la capa de abajo; cada monito u objeto vivo abre la siguiente.
     let ctx = this.ctx = this.ctx0;
+    const G = this._conMotor();
+    this._est = G ? [] : null; this._domsN = [];
     this._nCapa = 0; this._usados = new Set(); this._capasOk = nivel(j.gfx) >= 1 && !!this.pila;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, cv.width, cv.height);
@@ -932,7 +1063,7 @@ export class Vista3D {
     const tipoP = cfg.piso || cu.piso, tp = texPisoR(tipoP);
     plano(0);
     ctx.fillStyle = this._pat("f" + tipoP, tp.cv, SP); ctx.fillRect(0, 0, w, DZ);
-    { const g = ctx.createRadialGradient(cx, cz * 0.9, 20, cx, cz, Math.max(w, DZ) * 0.75); g.addColorStop(0, "rgba(255,250,240,.16)"); g.addColorStop(1, "rgba(80,30,60,.10)"); ctx.fillStyle = g; ctx.fillRect(0, 0, w, DZ); }
+    if (!G) { const g = ctx.createRadialGradient(cx, cz * 0.9, 20, cx, cz, Math.max(w, DZ) * 0.75); g.addColorStop(0, "rgba(255,250,240,.16)"); g.addColorStop(1, "rgba(80,30,60,.10)"); ctx.fillStyle = g; ctx.fillRect(0, 0, w, DZ); }
 
     // ── Las paredes: las de atrás altas con su tapiz; las de tu lado bajitas (el corte de la casita) ──
     const pared = cfg.pared || cu.pared, patron = cfg.patron || cu.patron;
@@ -1002,16 +1133,20 @@ export class Vista3D {
       } else { ctx.fillStyle = "rgba(110,50,90,.14)"; ctx.fillRect(0, 0, L, 3); }
       // Su luz: la que mira a la izquierda, más clarita; arriba un poquito más clara; y las esquinas en su sombrita.
       const lz = luzDe(M.n[0], M.n[1]);
+      if (!G) {   // (con el motor PBR, la luz y las sombras de las esquinas salen solas)
       ctx.fillStyle = lz < 0 ? `rgba(255,252,246,${(-lz * 0.1).toFixed(3)})` : `rgba(70,30,60,${(lz * 0.12).toFixed(3)})`; ctx.fillRect(0, 0, L, HW);
       { const g = ctx.createLinearGradient(0, 0, 0, HW); g.addColorStop(0, "rgba(255,255,255,.12)"); g.addColorStop(0.5, "rgba(255,255,255,0)"); g.addColorStop(1, "rgba(70,30,60,.06)"); ctx.fillStyle = g; ctx.fillRect(0, 0, L, HW); }
       for (const [u, s] of [[0, 1], [L, -1]]) { const g = ctx.createLinearGradient(u, 0, u + s * 34, 0); g.addColorStop(0, "rgba(70,30,60,.2)"); g.addColorStop(1, "rgba(70,30,60,0)"); ctx.fillStyle = g; ctx.fillRect(Math.min(u, u + s * 34), 0, 34, HW); }
+      }
       // Las puertas.
+      const Dm = M.nz < -0.5 ? P(M.A[0], M.A[1], 0)[2] : 0;
       for (const p of M.puertas) {
         const x = p.u - DW / 2, y = HW - DH, hx = x + (DW * 2) / 21, hy = y + (DH * 3) / 42, hw = (DW * 17) / 21, hh = (DH * 39) / 42;
         if (p.ab) { ctx.fillStyle = COL.hueco; ctx.fillRect(hx, hy, hw, hh); ctx.drawImage(tpu.hojaCv, hx, hy, hw * 0.3, hh); }
         else ctx.drawImage(tpu.hojaCv, hx, hy, hw, hh);
         ctx.drawImage(tpu.marcoCv, x, y, DW, DH);
         this._hit("puerta", p.id, x, y, DW, DH);
+        if (G) { if (!p.ab) this._luzDe(ctx, mapasDeImagen(tpu.hojaCv, MATE.MADERA_PINTADA), hx, hy, hw, hh, Dm + 1, { grueso: 6 }); this._luzDe(ctx, mapasDeImagen(tpu.marcoCv, MATE.MADERA_PINTADA), x, y, DW, DH, Dm - 5, { grueso: 8 }); }
       }
       // Lo colgado en esa pared (Fase 118: en todas, no sólo en la de atrás). Su cara queda guardada para llevar con el
       // dedo lo colgado sobre ella.
@@ -1019,13 +1154,13 @@ export class Vista3D {
       this._enMuro(ctx, c, ahora, M);
       // Y la sombrita del piso junto a la pared.
       plano(0);
-      { const ux = (M.B[0] - M.A[0]) / M.L, uz = (M.B[1] - M.A[1]) / M.L, n = M.n, g = ctx.createLinearGradient(M.A[0], M.A[1], M.A[0] + n[0] * 44, M.A[1] + n[1] * 44); g.addColorStop(0, "rgba(70,30,60,.2)"); g.addColorStop(1, "rgba(70,30,60,0)"); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(M.A[0], M.A[1]); ctx.lineTo(M.B[0], M.B[1]); ctx.lineTo(M.B[0] + n[0] * 44, M.B[1] + n[1] * 44); ctx.lineTo(M.A[0] + n[0] * 44, M.A[1] + n[1] * 44); ctx.closePath(); ctx.fill(); void ux; void uz; }
+      if (!G) { const ux = (M.B[0] - M.A[0]) / M.L, uz = (M.B[1] - M.A[1]) / M.L, n = M.n, g = ctx.createLinearGradient(M.A[0], M.A[1], M.A[0] + n[0] * 44, M.A[1] + n[1] * 44); g.addColorStop(0, "rgba(70,30,60,.2)"); g.addColorStop(1, "rgba(70,30,60,0)"); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(M.A[0], M.A[1]); ctx.lineTo(M.B[0], M.B[1]); ctx.lineTo(M.B[0] + n[0] * 44, M.B[1] + n[1] * 44); ctx.lineTo(M.A[0] + n[0] * 44, M.A[1] + n[1] * 44); ctx.closePath(); ctx.fill(); void ux; void uz; }
     }
     for (const M of MUROS) if (M.lejos) tapaMuro(M, HW);
 
     // ── (Fase 83) De día, el sol entra por las ventanas y cae en el piso (si la cortina está abierta). (Fase 118) Por las
     // ventanas de cualquier pared (la que queda al fondo): el rayo sale de la pared hacia adentro, ladeado igual. ──
-    if (!noche) {
+    if (!noche && !G) {
       for (const r of j.objs.values()) {
         if (r.o.c !== c || (r.d.k !== "ventana" && r.o.t !== "ventana" && !r.d.codigo?.ventana) || r.o.e?.cerrada || r.o.e?.tirado || r.o.e?.fu || r.n?.hidden) continue;
         const M = porK[muroDeObj(r.o)];
@@ -1116,7 +1251,8 @@ export class Vista3D {
     const ll = { lluvia: 0.5, tormenta: 0.8, extra: 1 }[j.climaActual?.()] || 0;
     let oscuro = noche ? (apagado ? 0.72 : 0.5) : tarde ? 0.2 : apagado ? 0.36 : 0;
     oscuro = Math.min(0.8, oscuro + ll * 0.1);
-    if (oscuro > 0.01) this._noche(ctx, oscuro, noche ? "18,12,46" : tarde ? "120,58,46" : "40,26,60", this._luces(c, P), k, ox, oy);
+    if (G) this._alumbrar(G, { c, P, k, ox, oy, co, si, cx, cz, w, porK, SUELO: { tipo: tipoP, cv: tp.cv }, noche, tarde, apagado, ll, fuera, tfu });
+    else if (oscuro > 0.01) this._noche(ctx, oscuro, noche ? "18,12,46" : tarde ? "120,58,46" : "40,26,60", this._luces(c, P), k, ox, oy);
     this._limpiarCapas();
   }
 
@@ -1133,7 +1269,8 @@ export class Vista3D {
       const C = colorDe(d, e), v = vistaFrenteYa(d, e, C);
       // (Fase 90) Lo tuyo (imagen o código) ya es su foto entera: sin orilla y sin dibujar encima otra vez.
       let img = v ? (v.cv || imagen(v.url, () => (this.sucio = true))) : null, iw = v?.w, ih = v?.h, pad = d.propio ? 0 : 4;
-      if (!img) { img = imagen(svgUrl(d.arte(e, C), d.w, d.h), () => (this.sucio = true)); iw = d.w; ih = d.h; pad = 0; if (!img) continue; }
+      if (!img && d.mascota) { const u = this._foto(r); if (u) { img = imagen(u, () => (this.sucio = true)) || r._foto3 || null; if (img) { r._foto3 = img; w = d.w; h = d.h; ax = d.w / 2; ay = d.h - bajo; } } }
+    if (!img) { img = imagen(svgUrl(d.arte(e, C), d.w, d.h), () => (this.sucio = true)); iw = d.w; ih = d.h; pad = 0; if (!img) continue; }
       const q = this._enPared(r, M), vb = (fuera || HW) - q.hb, u = fuera ? M.L - q.u : q.u, entero = !fuera || vb - d.h >= -1;
       ctx.save();
       ctx.translate(u, vb - d.h);
@@ -1142,6 +1279,10 @@ export class Vista3D {
       if (o.f) ctx.scale(-1, 1);
       ctx.drawImage(img, -iw / 2, d.h - ih + pad, iw, ih);
       if (entero) this._hit("obj", r, -iw / 2, d.h - ih + pad, iw, ih, img);
+      if (this._est) {
+        const vent = d.k === "ventana" || o.t === "ventana" || d.codigo?.ventana, m = d.propio ? this._mapasCod(r, "m", img, iw, ih) : this._mapas(v, img, d, iw, ih), pz = this._profMuro(M, !!fuera);
+        this._luzDe(ctx, m, -iw / 2, d.h - ih + pad, iw, ih, pz, { grueso: 12, on: this._prendida(r), brilla: vent && !fuera && !e.cerrada ? 0.62 : 0, fuera: !!fuera });
+      }
       // (Y sus partes vivas encima —las hojas de la maceta, el neón, el cielo de la ventana—, como en la cajita.)
       if (pad) this._vivoPlano(ctx, r, -d.w / 2, 0);
       ctx.restore();
@@ -1159,6 +1300,8 @@ export class Vista3D {
     }
     if (fuera) ctx.restore();
   }
+  /** (Fase 125) Lo hondo (visto desde la cámara) de lo colgado en una pared. */
+  _profMuro(M, fuera) { const C = this._cam, A = M.A[0] - C.cx, B = M.A[1] - C.cz, D = A * C.si + B * C.co; return Math.abs(M.nz) < 0.5 ? D : D + (M.nz < 0 ? -4 : fuera ? -T - 4 : 4); }
   /** (Fase 118) Dónde va en su pared: u (a lo largo, desde la punta A de la pared) y hb (lo alto de su orilla de abajo).
    *  Llevándolo con el dedo, donde va. */
   _enPared(r, M) {
@@ -1180,6 +1323,7 @@ export class Vista3D {
     ctx.translate(o.x, zt);
     ctx.scale(o.f ? -1 : 1, -sc);
     ctx.drawImage(img, -iw / 2, -pad, iw, ih);
+    this._luzDe(ctx, this._mapas(v, img, d, iw, ih), -iw / 2, -pad, iw, ih, 0, { piso: true });
   }
 
   /** La lista de lo que hay adentro (muebles, cositas, lo que cuelga del techo y los monitos), cada uno con lo hondo
@@ -1223,7 +1367,9 @@ export class Vista3D {
           this._vivo(ctx, r, v, false);
           ctx.drawImage(img, -v.ax, -v.ay, v.w, v.h);
           this._hit("obj", r, -v.ax, -v.ay, v.w, v.h, img);
+          this._luzDe(ctx, this._mapas(v, img, d, v.w, v.h), -v.ax, -v.ay, v.w, v.h, p[2], { grueso: hondura(d) * 0.9, on: this._prendida(r) });
           this._vivo(ctx, r, v, true);
+          this._zSent = p[2];
           for (const m of monos.sort((x, y) => (y._3dUlt?.[1]?.[2] ?? 0) - (x._3dUlt?.[1]?.[2] ?? 0))) this._sentado(ctx, m, v, gv, null);
           if (monos.length && gv === 0 && v.frente && v.matriz) { const M = v.matriz; this._encima(ctx, r, [M[0], M[1], M[2], M[3], M[4] - v.ax, M[5] - v.ay]); }
         } });
@@ -1243,6 +1389,8 @@ export class Vista3D {
       const x = pos.gx - x0, z = hondo(pos.y), p = P(x, z, 0);
       if (pos.mov) this._caminan = true;
       // (Fase 97) El monito de siempre (su dibujo con sus animaciones), entre sus capas.
+      // (Fase 125) Con el motor PBR: su malla con huesos, en el mismo cuadro en que va su animación, con su luz.
+      if (this._est && this.j.animador?.puede3d?.(m)) { lista.push({ z: p[2], pintar: (ctx, base) => this._malla(ctx, base, m, pos, p, TQ) }); continue; }
       if (this._capasOk) { const al = m.alto || 1; lista.push({ z: p[2], dom: { tipo: "mono", m, pos, p }, antes: (ctx, base) => { base(); this._hit("mono", m, p[0] - 20 * al, p[1] - 140 * al, 40 * al, 140 * al); } }); continue; }
       const M = this._modelo(m);
       if (!M) continue;
@@ -1266,7 +1414,9 @@ export class Vista3D {
     }
     else if (r.vg && !colgado) { v = r.vg; ax = v.ax; ay = v.ay; girada = true; }
     else {
-      v = vistaFrenteYa(d, e, C);
+      // (Fase 125) Las mascotas, con su foto de ahorita y nada más: debajo se asomaba su imagen con contorno, más ancha, y
+      // el gatito traía una silueta oscura atrás.
+      v = d.mascota ? null : vistaFrenteYa(d, e, C);
       if (v && v.ax != null && v.fx != null) { ax = v.ax; ay = v.ay; bx = v.fx; by = v.fy; }
       else if (v) { ax = v.w / 2; ay = v.h - 4 - bajo; bx = 4; by = 4; }
     }
@@ -1280,6 +1430,7 @@ export class Vista3D {
     // (Fase 99) Sentado en un objeto de código (el sofá): se ve desde donde está la cámara (de lado, de espaldas) y su
     // lugar gira con el mueble. Visto de lado o por detrás, el mueble va ENFRENTE (el respaldo y el descansabrazos lo
     // tapan); de frente, el monito va encima del asiento.
+    this._zSent = p[2];
     const codSent = gCam != null && monos.length ? monos.filter((m) => m._3d) : [];
     const atras = codSent.length && gCam !== 0;
     // (Fase 115) Visto del mismo lado en que se midió (de frente), con su volumen: el cojín y los brazos le tapan lo que
@@ -1288,6 +1439,8 @@ export class Vista3D {
     if (atras) for (const m of codSent) this._sentado(ctx, m, volDe(m), gCam, { x: -d.w / 2, y: -ay + (h - d.h) });
     ctx.drawImage(img, -ax, -ay, w, h);
     this._hit("obj", r, -ax, -ay, w, h, img);
+    if (this._est) this._luzDe(ctx, d.propio ? this._mapasCod(r, gCam, img, w, h) : this._mapas(v, img, d, w, h), -ax, -ay, w, h, p[2] - (v?.pbr && v.zb ? 0 : Math.min(18, bajo / E * 0.6)), { grueso: hondura(d) * 0.8, on: this._prendida(r) });
+    this._zSent = p[2];
     // Sus partes vivas encima (la flamita, la pantalla, las hojas…): con la vista girada, en su plano; con la de frente,
     // en el dibujo de siempre.
     if (girada) { ctx.save(); ctx.translate(ax - v.ax, ay - v.ay); this._vivo(ctx, r, { ...v, ax: v.ax, ay: v.ay }, true); ctx.restore(); }
@@ -1393,9 +1546,10 @@ export class Vista3D {
     const S = m._3d, U = m._3dUlt;
     if (!S || !U) return;
     const d = S.r.d, cara = m._cara3d || (m.accion === "dormido" ? "dormido" : m.accion === "banando" || m.accion === "columpio" ? "feliz" : "normal");
-    const im = pintar(S.M, U[0], { clave: S.clave, g: gv, yaw: U[3] ?? S.L.yaw, ancla: U[1], ancla3d: U[2], cel: S.cel, vg: v?.zb ? v : null, cara, sinUrl: true, sop: S.L?.sop, res: (S.Lv || S.L)?.res, sombra: !!S.L?.sop, efimero: !!m._3dAnima });
-    if (arte) { const x = arte.x + d.w / 2 + im.x, y = arte.y + im.y - (v?.H ? v.H * 4 : d.h) + d.h - (hondura(d) * E) / 2; ctx.drawImage(im.cv, x, y, im.w, im.h); this._hit("mono", m, x, y, im.w, im.h, im.cv); }
-    else if (v?.H) { ctx.drawImage(im.cv, im.x, im.y - v.H * 4, im.w, im.h); this._hit("mono", m, im.x, im.y - v.H * 4, im.w, im.h, im.cv); }
+    const im = pintar(S.M, U[0], { clave: S.clave, g: gv, yaw: U[3] ?? S.L.yaw, ancla: U[1], ancla3d: U[2], cel: S.cel, vg: v?.zb ? v : null, cara, sinUrl: true, sop: S.L?.sop, res: (S.Lv || S.L)?.res, sombra: !!S.L?.sop, efimero: !!m._3dAnima, gb: !!this._est });
+    const luz = (x, y) => this._luzDe(ctx, im.pbr, x, y, im.w, im.h, this._zSent || 0, { grueso: 20 });
+    if (arte) { const x = arte.x + d.w / 2 + im.x, y = arte.y + im.y - (v?.H ? v.H * 4 : d.h) + d.h - (hondura(d) * E) / 2; ctx.drawImage(im.cv, x, y, im.w, im.h); luz(x, y); this._hit("mono", m, x, y, im.w, im.h, im.cv); }
+    else if (v?.H) { ctx.drawImage(im.cv, im.x, im.y - v.H * 4, im.w, im.h); luz(im.x, im.y - v.H * 4); this._hit("mono", m, im.x, im.y - v.H * 4, im.w, im.h, im.cv); }
   }
   /** Dónde va ahorita un monito (a medio paso, sin tocar lo suyo) y si va caminando. */
   /* ═══ (Fase 97) Las capas: los monitos de siempre y los objetos vivos, a su hondura ═══ */
@@ -1412,6 +1566,7 @@ export class Vista3D {
     const n = ++this._nCapa;
     const elD = it.dom.tipo === "mono" ? this._monoDom(it.dom.m, it.dom.pos, it.dom.p, TQ) : it.dom.el;
     if (elD) { if (elD.parentNode !== this.pila) this.pila.append(elD); elD.style.zIndex = String(2 * n - 1); elD.style.display = ""; this._usados.add(elD); }
+    if (this._est && elD) { const C = this._cam, p = it.dom.p, d = it.dom.r?.d, w2 = (d ? d.w : 120) * C.k, h2 = (d ? d.h : 170) * C.k; this._domsN[n] = { el: elD, p, x: C.ox + p[0] * C.k - w2 * 0.6, y: C.oy + p[1] * C.k - h2 * 1.1, w: w2 * 1.2, h: h2 * 1.35 }; }
     const ctx = this._capa(n).getContext("2d");
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, this.cv.width, this.cv.height);
     ctx.imageSmoothingEnabled = this.ctx0.imageSmoothingEnabled;
@@ -1479,6 +1634,38 @@ export class Vista3D {
     if (ya && ya !== "…") return ya;
     if (!ya) { this.modelos.set(k, "…"); modeloBulto(m.ropa).then((M) => { this.modelos.set(k, M); this.sucio = true; }, () => this.modelos.delete(k)); }
     return null;
+  }
+  /** Hacia dónde ve un monito de pie, visto desde la cámara (grados). */
+  _psi(m, pos, TQ) {
+    let yaw;
+    if (pos.mov && Math.hypot(pos.dx, pos.dz) > 1) yaw = (Math.atan2(pos.dx, -pos.dz) * 180) / Math.PI;
+    else if (m.n?.classList.contains("atras")) yaw = 180;
+    else if (m.n?.classList.contains("lado")) yaw = (m.mira || 1) * 90;
+    else yaw = 0;
+    return norm(yaw + TQ);
+  }
+  /** (Fase 125) El monito de pie: el cuadro de su animación (animador.js), de su malla con huesos, visto desde aquí. */
+  _malla(ctx, base, m, pos, p, TQ) {
+    const al = m.alto || 1, q = this.j.animador.cuadro3d(m, this._psi(m, pos, TQ));
+    if (!q) return;
+    const { c, alza } = q, u = q.cp * al, x = p[0] + c.x * u, y = p[1] - (Math.round(c.fila) + alza) * u, W = c.cv.width * u, Hh = c.cv.height * u;
+    base();
+    // Su sombrita (la de la luz la pone el motor): se achica cuando va en el aire.
+    ctx.save(); ctx.translate(p[0], p[1]); ctx.scale(1, E); ctx.beginPath(); ctx.arc(0, 0, 15 * al * (1 - Math.min(0.4, alza * 0.02)), 0, Math.PI * 2); ctx.fillStyle = "rgba(70,28,60,.2)"; ctx.fill(); ctx.restore();
+    ctx.fillStyle = "rgba(52, 30, 64, .3)";
+    for (const f of c.pies || []) if (f?.toca && !alza) { const fx = x + Math.round(f.x) * u, fy = y + Math.round(f.y) * u; ctx.fillRect(fx - 3 * u, fy - u, 7 * u, 2 * u); ctx.fillRect(fx - 2 * u, fy + u, 5 * u, u); }
+    ctx.drawImage(c.cv, x, y, W, Hh);
+    this._luzDe(ctx, c.pbr, x, y, W, Hh, p[2], { grueso: 18, zk: al });
+    // Lo que trae en la mano, en su mano.
+    const fuente = m.lleva && c.manoD ? m.cuerpo?.querySelector(".ca-mano-cosa svg") : null;
+    if (fuente) {
+      const k = "mano|" + m.lleva + "|" + fuente.childElementCount + "|" + fuente.innerHTML.length;
+      let url = VIVOS.get(k);
+      if (url == null) { const cp2 = fuente.cloneNode(true); cp2.removeAttribute("x"); cp2.removeAttribute("y"); if (!cp2.getAttribute("viewBox")) cp2.setAttribute("viewBox", `0 0 ${fuente.getAttribute("width") || 24} ${fuente.getAttribute("height") || 24}`); url = svgUrl(cp2.outerHTML, 48, 48); VIVOS.set(k, url); }
+      const im = imagen(url, () => (this.sucio = true)), hx = p[0] + c.manoD[0] * al, hy = y + ((c.manoD[1] - c.y) / q.cp) * u, l = 24 * al;
+      if (im) { ctx.drawImage(im, hx - l / 2, hy - l * 0.58, l, l); this._luzDe(ctx, mapasDeImagen(im, MATE.PINTADO, 24, 24), hx - l / 2, hy - l * 0.58, l, l, p[2] - 8, { grueso: 6 }); }
+    }
+    this._hit("mono", m, p[0] - 20 * al, p[1] - 140 * al, 40 * al, 140 * al);
   }
   /** Un monito de pie: mira hacia donde camina (moviendo piernas y brazos) o hacia donde estaba viendo. */
   _monito(ctx, base, m, M, pos, p, TQ, ahora) {
