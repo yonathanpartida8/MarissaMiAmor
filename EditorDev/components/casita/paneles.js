@@ -12,6 +12,7 @@ import { CUARTOS, PAREDES, PATRONES, PISOS, LAMBRINES, MOLDURAS, FACHADAS, COLOR
 import { SONIDOS } from "./sonidos.js";
 import { segundosDe } from "./cocina.js";
 import { PERFILES } from "./graficos.js";
+import { VOCES } from "./dialogo.js";
 import { limpiarTexto } from "./catalogo/colgar120.js";
 
 /** Una hojita que sube desde abajo (se cierra con la ✕, jalando su pestañita o con Atrás). */
@@ -60,6 +61,8 @@ export function vestidor(j) {
       ]),
       // (Fase 65) La estatura de los dos monitos (se guarda para los dos).
       sec("Estatura", ...[["Tú", j.yoUsuario], ...(j.solo ? [] : [[j.pareja, j.parejaUsuario]])].map(([n, u]) => el("div.ca-estatura", {}, [el("small", { text: n }), chips(ESTATURAS, String(j.estaturaDe(u)), (k) => j.ponerEstatura(u, +k))]))),
+      // (Fase 128) La voz con que hablan (al escogerla, dice algo para que la oigas).
+      sec("Voz al hablar", ...[["Tú", j.yoUsuario], ...(j.solo ? [] : [[j.pareja, j.parejaUsuario]])].map(([n, u]) => el("div.ca-estatura", {}, [el("small", { text: n }), chips(VOCES, j.vozDe(u), (k) => j.ponerVoz(u, k))]))),
     ]);
   };
   armar();
@@ -114,7 +117,8 @@ export function ajustes(j) {
   ])));
   const verLista = el("button.ca-chip", { type: "button", text: "Escuchar cada sonido", onClick: () => { lista.hidden = !lista.hidden; verLista.textContent = lista.hidden ? "Escuchar cada sonido" : "Ocultar la lista"; } });
   hoja(j, "Ajustes de la casita", el("div.ca-deco", {}, [
-    sec("Sonidos", fila("Sonidos del juego", p.on !== false, (v) => { s.ponerPref({ on: v }); if (v) j.sonar("ding"); }), el("label.ca-ajuste", {}, [el("span", { text: "Volumen" }), vol]), fila("Música de los aparatos", p.musica !== false, (v) => { s.ponerPref({ musica: v }); j.alCambiarMusica(); })),
+    sec("Sonidos", fila("Sonidos del juego", p.on !== false, (v) => { s.ponerPref({ on: v }); if (v) j.sonar("ding"); }), el("label.ca-ajuste", {}, [el("span", { text: "Volumen" }), vol]), fila("Música de los aparatos", p.musica !== false, (v) => { s.ponerPref({ musica: v }); j.alCambiarMusica(); }),
+      fila("Vocecitas al hablar", p.voces !== false, (v) => { s.ponerPref({ voces: v }); if (v) j.dialogo?.prueba(j.yo); }), fila("Que platiquen solitos", p.platican !== false, (v) => { s.ponerPref({ platican: v }); j.sonar("pop"); })),
     sec("Tus propios sonidos", el("p.ca-nota", { text: tuyos.length ? `Ya suenan ${tuyos.length} tuyos.` : "Todos suenan como de fábrica." }),
       el("p.ca-nota", { text: "Para cambiar uno, deja tu archivo (.mp3, .m4a, .ogg o .wav) en su carpeta, dentro de assets/sonidos-casita/ (cada sonido tiene la suya con su nombre), y súbelo." }), verLista, lista),
     sec("Gráficos", el("p.ca-nota", { text: "Elige cuánto se esfuerza tu teléfono. Si se calienta o va lento, baja un nivel." }),

@@ -206,7 +206,7 @@ function contorno(a, b, d, W, H) {
 }
 
 /** Los mapas de un cuadro del monito (de su malla: monito3d.js ya trae la normal, el material y lo hondo). */
-export function mapasMonito(px, G, zb, W, H, telas = null) {
+export function mapasMonito(px, G, zb, W, H, telas = null, tejido = 1) {
   const rl = materiales.relieve, tn = materiales.tono, t = rl ? new Uint8Array(W * H).fill(128) : null;
   const a = new Uint8Array(W * H * 4), b = new Uint8Array(W * H * 4);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
@@ -223,8 +223,8 @@ export function mapasMonito(px, G, zb, W, H, telas = null) {
     let pule = 0;
     if (rl && (m === MAT.tela || m === MAT.zapato)) {
       const i = lugarReal(m === MAT.zapato ? REAL.cuero : REAL[telas?.[G.tela[q] === 1 ? "arriba" : "abajo"]] ?? REAL.lino, G.uv[q * 2], G.uv[q * 2 + 1]);
-      nx += ((rl[i] - 128) / 127) * 0.5; ny += ((rl[i + 1] - 128) / 127) * 0.5; pule = ((rl[i + 2] - 128) / 127) * 0.3;
-      t[q] = lim(Math.round(128 + ((tn[i] * 0.3 + tn[i + 1] * 0.59 + tn[i + 2] * 0.11) - 128) * 0.7), 84, 176);
+      nx += ((rl[i] - 128) / 127) * 0.5 * tejido; ny += ((rl[i + 1] - 128) / 127) * 0.5 * tejido; pule = ((rl[i + 2] - 128) / 127) * 0.3;
+      t[q] = lim(Math.round(128 + ((tn[i] * 0.3 + tn[i + 1] * 0.59 + tn[i + 2] * 0.11) - 128) * 0.7 * tejido), 84, 176);
     }
     escribir(a, b, k, nx, ny, zb[q] > 1e8 ? 0 : zb[q], ru + pule, me, em, m);
   }

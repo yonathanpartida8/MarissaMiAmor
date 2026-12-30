@@ -206,7 +206,7 @@ const espejo = (clip) => {
 CLIPS.miraD = CLIPS.mira; CLIPS.miraI = espejo(CLIPS.mira); CLIPS.pesoI = espejo(CLIPS.peso); CLIPS.peloI = espejo(CLIPS.pelo); CLIPS.tocaI = espejo(CLIPS.toca);
 Object.assign(CLIPS, clips127({ C, brazos }));   // (Fase 127)
 CLIPS.chocaD = CLIPS.choca; CLIPS.chocaI = espejo(CLIPS.choca);
-const GESTO = { saluda: "saluda", baila: "baila", brinca: "brinca", trampolin: "trampolin", patea: "patea", tropieza: "tropieza", estornuda: "estornuda", ritmo: "ritmo", celular: "celular", rasca: "rasca", emociona: "emociona", frio: "frio", valsa: "valsA", valsb: "valsB", vueltaa: "vueltaA", vueltab: "vueltaB", besito: "besito", beso: "besito", volado: "volado", corazon: "corazon", aplaude: "aplaude", rie: "rie", cosquillas: "cosquillas", guino: "guino", sorpresa: "sorpresa", piensa: "piensa", estira: "estira", triste: "triste", enojado: "enojado", abrazo: "abrazo", choca: "choca", manita: "manita", selfie: "selfie", come: "come", empuja: "empuja", acaricia: "acaricia", toca: "toca", asoma: "asoma" };
+const GESTO = { saluda: "saluda", baila: "baila", brinca: "brinca", trampolin: "trampolin", patea: "patea", tropieza: "tropieza", estornuda: "estornuda", pica: "pica", tose: "tose", ritmo: "ritmo", celular: "celular", rasca: "rasca", emociona: "emociona", frio: "frio", valsa: "valsA", valsb: "valsB", vueltaa: "vueltaA", vueltab: "vueltaB", besito: "besito", beso: "besito", volado: "volado", corazon: "corazon", aplaude: "aplaude", rie: "rie", cosquillas: "cosquillas", guino: "guino", sorpresa: "sorpresa", piensa: "piensa", estira: "estira", triste: "triste", enojado: "enojado", abrazo: "abrazo", choca: "choca", manita: "manita", selfie: "selfie", come: "come", empuja: "empuja", acaricia: "acaricia", toca: "toca", asoma: "asoma" };
 /** Cuántas vueltas dura una variante del reposo. */
 const VUELTAS = { balanceo: 1.8, ritmo: 2.6, frio: 2.4, calor: 2, celular: 1.6, rasca: 1.7 };
 /** Lo que sigue con el dibujo de antes (sentarse con su CSS y lo que ya va de bulto en un mueble). (Fase 127: lo de
@@ -283,7 +283,7 @@ export class Animador {
     if (/\b(mira-comida|muerde|mastica|saborea|con-bocado|come73)\b/.test(cl)) return ["come", "come"];
     if (/\bcorre\b/.test(cl)) return ["corre", ""];
     if (/\bcamina\b/.test(cl)) return ["camina", ""];
-    if ([...(m.globos?.children || [])].some((b) => !b.classList.contains("se-va"))) return ["platica", ""];
+    if (m._dialogo) return ["platica", ""];   // (Fase 128: sólo mientras habla)
     return ["quieto", ""];
   }
   /** Su amorcito, si está a la vista en el mismo cuarto. */
@@ -438,7 +438,7 @@ export class Animador {
     const kEv = S.fase + S.fi + S.base + S.marca; if (S.evK !== kEv) { S.evK = kEv; if (fr.ev && !quieto) try { this.j.reacciones?.delClip(m, fr.ev); } catch (e) { /* sin su efecto */ } }
     fr = conCapa(S, fr);
     if (!quieto) fr = this._enMedio(S, fr, dt);
-    this._mostrar(m, S, fr, this._carita(S, cara, ahora, quieto), S.dir);
+    this._mostrar(m, S, fr, m._habla && (!fr.cara || fr.cara === "habla") ? (S.caraAnt = m._habla) : this._carita(S, cara, ahora, quieto), S.dir);
   }
   /**
    * (Fase 116) La carita de ahorita, con vida: parpadea de verdad (a la mitad, cerrado, a la mitad: 45 + 75 + 45 ms, a
@@ -479,7 +479,7 @@ export class Animador {
     const j = this.j, L = [], c = enCuarto(m.gx).c;
     if ([...(j.musicas?.keys?.() || [])].some((id) => j.objs.get(id)?.o.c === c)) L.push("ritmo", "ritmo", "ritmo", "ritmo");
     if (haceFrio(j, m)) L.push("frio", "frio", "frio"); else if (haceCalor(j, m)) L.push("calor", "calor");
-    if (j.esNoche?.() || m.n.classList.contains("n-sueno")) L.push("bosteza", "bosteza"); else if (Math.random() < 0.3) L.push("estornuda");
+    if (j.esNoche?.() || m.n.classList.contains("n-sueno")) L.push("bosteza", "bosteza");   // (Fase 128: estornudar ya no es al azar, es por el polvo: polvo.js)
     if (m !== j.yo || Math.random() < 0.6) L.push("celular");
     return L;
   }

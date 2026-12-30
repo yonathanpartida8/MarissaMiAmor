@@ -37,6 +37,7 @@ export const SONIDOS = [
   ["buzon", "La tapita de metal del buzón"], ["baul", "La tapa de madera del baúl"], ["ropero", "Las puertas del ropero"], ["tapa", "La tapa del bote de basura"], ["tirar", "Tirar algo al bote"],
   ["hielera", "Los hielitos de la hielera"], ["neon", "El zumbido del letrero de neón"], ["laptop", "Prender la compu"], ["auch", "¡Auch! (el cactus)"], ["fruta", "Agarrar fruta"],
   ["libro", "Hojear un libro"], ["hojas", "Las hojitas de las plantas"], ["regar", "Regar con la regadera"], ["frasco", "El frasco de galletas (tapa de vidrio)"], ["charco", "Brincar en un charquito"], ["vidrio", "Algo de vidrio que se rompe"], ["pum", "Chocar contra la pared"], ["tok", "Patear algo chiquito"], ["paso2", "El otro pasito (se turnan)"], ["bebida", "Tomar algo"], ["bostezo", "Bostezar con sueño"], ["panza", "La pancita que suena (hambre)"], ["suspiro", "Suspirar de aburrido"], ["traes", "¡Te atrapé! (las traes)"], ["necesidad", "Cuando algo ya se llenó"],
+  ["voz", "La vocecita de los monitos al hablar (una sílaba: se afina con la voz de cada quien)"], ["toser", "Toser por el polvo"], ["cobija", "Jalar la cobija y acomodarse en la cama"], ["almohada", "Esponjar la almohada"], ["ronquido", "Dormir profundo (un ronquidito suave)"],
   ["musica-baile", "Canción del tocadiscos (se repite)"], ["musica-cuna", "Canción de la cajita musical (se repite)"], ["musica-fiesta", "Canción de la bocina (se repite)"],
 ];
 
@@ -131,6 +132,12 @@ const SON = {
   vidrio: [["ruido", 6200, 3800, 0.09, 0.3], ["triangle", 3135, 2900, 0.06, 0.1, 0.02], ["triangle", 4186, 3900, 0.05, 0.09, 0.07], ["ruido", 7000, 5200, 0.14, 0.16, 0.05], ["triangle", 2637, 2500, 0.07, 0.07, 0.13], ["sine", 3520, 3400, 0.05, 0.06, 0.2]],
   pum: [["sine", 140, 55, 0.22, 0.42], ["ruido", 700, 160, 0.16, 0.3], ["sine", 90, 60, 0.3, 0.2, 0.05]],
   tok: [["triangle", 900, 620, 0.05, 0.2], ["ruido", 2200, 1200, 0.04, 0.1]],
+  // (Fase 128) Hablar, toser y la cama.
+  voz: [["triangle", 236, 214, 0.1, 0.16], ["sine", 472, 430, 0.08, 0.07]],
+  toser: [["ruido", 700, 420, 0.09, 0.2], ["triangle", 210, 130, 0.08, 0.1], ["ruido", 760, 400, 0.11, 0.17, 0.19], ["triangle", 200, 120, 0.09, 0.09, 0.19]],
+  cobija: [["ruido", 900, 2100, 0.22, 0.17], ["ruido", 1800, 700, 0.34, 0.15, 0.18]],
+  almohada: [["ruido", 420, 200, 0.12, 0.24], ["ruido", 520, 230, 0.12, 0.2, 0.2]],
+  ronquido: [["ruido", 190, 260, 0.9, 0.07], ["ruido", 900, 420, 0.7, 0.03, 1.15]],
   achis: [["ruido", 900, 2600, 0.22, 0.07], ["ruido", 5200, 1400, 0.16, 0.26, 0.24], ["sine", 760, 380, 0.14, 0.1, 0.24]],
   auch: [["triangle", 920, 520, 0.16, 0.12], ["sine", 700, 420, 0.2, 0.1, 0.06]],
   fruta: [["ruido", 2600, 1900, 0.05, 0.12], ["sine", 520, 700, 0.06, 0.1, 0.02], ["ruido", 1800, 1400, 0.04, 0.06, 0.08]],
@@ -263,6 +270,42 @@ export function crearSonidos(app) {
       try { for (const x of SON[n]) nota(x, ac().currentTime + 0.005, k, vol() * volumen); } catch (e) { /* nada */ }
     });
   }
+  /* ── (Fase 128) LA VOZ: una sílaba hablada ──
+     Como una garganta de verdad en chiquito: una fuente (el zumbido de las cuerdas, o puro aire si susurra) que pasa por
+     las resonancias de la boca (los formantes de cada vocal: por eso la «a» suena a «a» y la «i» a «i»), con el soplido
+     o el golpecito de su consonante antes. `hz` a `hz2`: cómo sube o baja; `timbre`: qué tan grande es quien habla. */
+  const FORMANTES = { a: [820, 1260, 2550], e: [470, 1880, 2500], i: [310, 2250, 2950], o: [480, 880, 2450], u: [340, 760, 2300], m: [250, 900, 2100] };
+  function silaba({ v = "a", con = "", hz = 220, hz2 = hz, ms = 95, volumen = 1, timbre = 1, aire = 0.05, pan = 0, en = 0 } = {}) {
+    if (callado() || pref.voces === false) return;
+    listo(() => {
+      const mio = deCarpeta("voz");
+      if (mio) { setTimeout(tocarArchivo, en, mio, { tono: Math.max(0.5, Math.min(2.4, hz / 220)), volumen: volumen * 0.8 }); return; }
+      try {
+        const c = ac(), t = c.currentTime + 0.004 + en / 1000, d = Math.max(0.045, ms / 1000), F = FORMANTES[v] || FORMANTES.a, nivel = vol() * volumen;
+        const sal = c.createGain(), suave = c.createBiquadFilter(); suave.type = "lowpass"; suave.frequency.value = 4200 * Math.min(1.2, timbre);
+        let fin = sal; if (pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = Math.max(-0.7, Math.min(0.7, pan)); sal.connect(p); fin = p; }
+        fin.connect(salida()); suave.connect(sal);
+        const t1 = t + (/[sfjzgxh]/.test(con) ? 0.03 : /[ptkcqbd]/.test(con) ? 0.012 : 0);
+        sal.gain.setValueAtTime(0.0001, t); sal.gain.exponentialRampToValueAtTime(Math.max(0.0002, nivel), t1 + 0.014);
+        sal.gain.setValueAtTime(Math.max(0.0002, nivel), t1 + d * 0.45); sal.gain.exponentialRampToValueAtTime(0.0001, t1 + d + 0.03);
+        // Las cuerdas (y su octava, para que tenga cuerpo).
+        const fuente = c.createGain(); fuente.gain.value = 1;
+        if (aire < 0.95) for (const [forma, k, g] of [["sawtooth", 1, 0.62], ["triangle", 1, 0.5]]) {
+          const o = c.createOscillator(), g0 = c.createGain(); o.type = forma; g0.gain.value = g * (1 - aire);
+          o.frequency.setValueAtTime(hz * k, t); o.frequency.exponentialRampToValueAtTime(Math.max(40, hz2 * k), t1 + d); o.connect(g0).connect(fuente); o.start(t1); o.stop(t1 + d + 0.05);
+        }
+        if (aire > 0) { const s = c.createBufferSource(), g0 = c.createGain(); s.buffer = bufRuido(); g0.gain.value = aire * 1.5; s.connect(g0).connect(fuente); s.start(t1, Math.random()); s.stop(t1 + d + 0.05); }
+        // La boca.
+        F.forEach((f, i) => { const b = c.createBiquadFilter(), g = c.createGain(); b.type = "bandpass"; b.frequency.value = f * timbre; b.Q.value = [5, 8, 9][i]; g.gain.value = [0.95, 0.6, 0.22][i]; fuente.connect(b).connect(g).connect(suave); });
+        { const g = c.createGain(), l = c.createBiquadFilter(); l.type = "lowpass"; l.frequency.value = 420 * timbre; g.gain.value = 0.22; fuente.connect(l).connect(g).connect(suave); }
+        // La consonante: el soplido (s, f, j, ch) o el golpecito (p, t, k).
+        if (/[sfjzxh]/.test(con)) nota(["ruido", con.includes("j") || con === "h" ? 1500 : 5200, con.includes("j") ? 1200 : 4300, 0.045, 0.05], t, 1, nivel, fin);
+        else if (/[ptkcq]/.test(con)) nota(["ruido", 2600, 1500, 0.018, 0.08], t, 1, nivel, fin);
+        else if (/[bdg]/.test(con)) nota(["sine", hz * 0.8, hz, 0.03, 0.1], t, 1, nivel, fin);
+        setTimeout(() => { try { fin.disconnect(); sal.disconnect(); } catch (e) { /* nada */ } }, en + ms + 260);
+      } catch (e) { /* nada */ }
+    });
+  }
   /** Una canción en bucle (tu archivo o la hecha aquí); devuelve cómo pararla. */
   function musica(nombre) {
     nombre = NOMBRES_VIEJOS[nombre] || nombre;
@@ -327,7 +370,7 @@ export function crearSonidos(app) {
   }
   return {
     lluvia, precargar,
-    sonar, musica,
+    sonar, musica, silaba,
     get pref() { return pref; },
     ponerPref(c) { pref = { ...pref, ...c }; try { localStorage.setItem(PREF, JSON.stringify(pref)); } catch (e) { /* nada */ } },
     /** (Para Ajustes) qué sonidos tienen archivo tuyo. */

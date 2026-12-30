@@ -583,7 +583,7 @@ export class Fisica {
     if (!sinMov()) j.mundo.animate([{ translate: "0 0" }, { translate: "4px 0" }, { translate: "-4px 1px" }, { translate: "2px 0" }, { translate: "0 0" }], { duration: 300, easing: "ease-out", composite: "add" });
     if (m !== j.yo) return;
     j._globo(m, elige(vidrio ? ["¡Ay! No vi el vidrio", "Qué limpia está la ventana…", "¡Auch, mi nariz!"] : ["¡Auch!", "¡Ay, la pared!", "Uy, qué golpazo"]), 1800);
-    j._mandarYo({ ev: { k: "choca" } });
+    j._mandarYo({ ev: { k: "choca", t: "pared" } });   // (Fase 128: con su seña, para que no se confunda con «chócalas»)
     const bx = m.gx;
     for (const r of [...j.objs.values()]) {
       if (r.o.c !== c || r.d.mascota || r.o.id === j.arrastrandoId) continue;

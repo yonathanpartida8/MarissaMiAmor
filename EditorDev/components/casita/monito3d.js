@@ -337,7 +337,8 @@ export function huesosEn(M, pose) {
     if (soloTorso) h = "t";
     if (h === "pelvis") {
       if (pose.pelvis) { const c = Math.cos(rad(pose.pelvis)), s2 = Math.sin(rad(pose.pelvis)), dx = p[0] - 12.5, dz = p[2] - hz; p[0] = 12.5 + dx * c - dz * s2; p[2] = hz + dx * s2 + dz * c; }
-      if (pose.rodar) { const c = Math.cos(rad(pose.rodar)), s = Math.sin(rad(pose.rodar)), dx = p[0] - 12, dy = p[1] - M.centro; p[0] = 12 + dx * c - dy * s; p[1] = M.centro + dx * s + dy * c; }
+      if (pose.voltea) { const c = Math.cos(rad(pose.voltea)), s2 = Math.sin(rad(pose.voltea)), dx = p[0] - 12, dz = p[2] - hz; p[0] = 12 + dx * c - dz * s2; p[2] = hz + dx * s2 + dz * c; }   // (Fase 128: acostado, se gira sobre su espalda)
+    if (pose.rodar) { const c = Math.cos(rad(pose.rodar)), s = Math.sin(rad(pose.rodar)), dx = p[0] - 12, dy = p[1] - M.centro; p[0] = 12 + dx * c - dy * s; p[1] = M.centro + dx * s + dy * c; }
       return;
     }
     // Los huesos (en cuadritos del monito): rodilla, cadera, hombro; luego el cuerpo se inclina sobre la cadera.
@@ -396,11 +397,12 @@ export function huesosEn(M, pose) {
     // (Fase 103) Ladearse (recargarse en un descansabrazos): el cuerpo, los brazos y la cabeza, sobre la cadera.
     if (pose.ladeo && (h === "t" || izq || der)) { const c = Math.cos(rad(pose.ladeo)), s2 = Math.sin(rad(pose.ladeo)), dx = p[0] - 12.5, dy = p[1] - hy; p[0] = 12.5 + dx * c - dy * s2; p[1] = hy + dx * s2 + dy * c; }
     // Acostarse de ladito: rueda sobre su centro (la cabeza hacia la izquierda con -90).
+    if (pose.voltea) { const c = Math.cos(rad(pose.voltea)), s2 = Math.sin(rad(pose.voltea)), dx = p[0] - 12, dz = p[2] - hz; p[0] = 12 + dx * c - dz * s2; p[2] = hz + dx * s2 + dz * c; }   // (Fase 128: acostado, se gira sobre su espalda)
     if (pose.rodar) { const c = Math.cos(rad(pose.rodar)), s = Math.sin(rad(pose.rodar)), dx = p[0] - 12, dy = p[1] - M.centro; p[0] = 12 + dx * c - dy * s; p[1] = M.centro + dx * s + dy * c; }
   };
 }
 export function pintar(M, pose, o) {
-  const clave = [o.clave, o.gb ? "pbr" : "", Object.keys(pose).sort().map((k) => k + (+pose[k] || 0).toFixed(1)).join(","), pose.util || "", o.g, o.yaw, o.ancla.map((v) => v.toFixed(1)).join(","), o.ancla3d, o.cel.toFixed(2), o.cara, o.vg?.g ?? "-", o.vg ? o.vg.OW + "x" + o.vg.OH : "", o.sombra ? 1 : 0].join("|");
+  const clave = [o.clave, o.gb ? "pbr" : "", Object.keys(pose).sort().map((k) => k + (+pose[k] || 0).toFixed(1)).join(","), pose.util || "", o.g, o.yaw, o.ancla.map((v) => v.toFixed(1)).join(","), o.ancla3d, o.cel.toFixed(2), o.cara, o.vg?.g ?? "-", o.vg ? o.vg.OW + "x" + o.vg.OH : "", o.tapas ? o.tapas.map((t) => t.v).join("_") : "", o.sombra ? 1 : 0].join("|");
   if (CUADROS.has(clave)) { const r = CUADROS.get(clave); if (!r.url && !o.sinUrl) r.url = r.cv.toDataURL(); return r; }
   const cel = o.cel, co = Math.cos(rad(o.g)), si = Math.sin(rad(o.g)), cy = Math.cos(rad(o.yaw || 0)), sy = Math.sin(rad(o.yaw || 0));
   const ax = 12, ay = o.ancla3d === "centro" ? M.centro : M.cadera, az = M.zc;
@@ -513,15 +515,18 @@ export function pintar(M, pose, o) {
   // (Fase 67) La cabeza: el dibujo pixel que toca según hacia dónde ve (8 direcciones, las de la izquierda en espejo),
   // con su carita (normal, ojitos cerrados o feliz), pegada al cuello y girada si está acostado.
   // (Fase 113) La cabeza puede voltear un poquito aparte del cuerpo (mirar a un lado): `cabezaGiro` grados.
-  const phi = ((((o.g || 0) + (o.yaw || 0) + (pose.cabezaGiro || 0)) % 360) + 360) % 360;
+  // (Fase 128) Acostado y visto desde otro lado, la coronilla apunta a otra parte: a la derecha si se ve por detrás; hacia
+  // el fondo (se ve su carita de perfil, desde los pies) o hacia ti (se ve su pelo, desde la cabecera).
+  const acoR = Math.round((pose.rodar || 0) / 90) * 90, acoX = Math.round(Math.sin(rad(acoR))), gt = (o.g || 0) + (o.yaw || 0), coX = Math.round(acoX * Math.cos(rad(gt))), coZ = acoX && !coX ? Math.sign(acoX * Math.sin(rad(gt))) : 0;
+  const phi = ((((o.g || 0) + (o.yaw || 0) + (pose.cabezaGiro || 0) + (pose.voltea || 0) + (coZ < 0 ? (gt % 360 > 180 ? -48 : 48) : 0)) % 360) + 360) % 360;
   const [vista, espejo] = phi <= 22.5 || phi > 337.5 ? ["frente", false] : phi <= 112.5 ? ["tres", false] : phi <= 157.5 ? ["espalda34", false] : phi <= 202.5 ? ["espalda", false] : phi <= 247.5 ? ["espalda34", true] : ["tres", true];
   const caras = M.cabezas[vista], cab = conSombraDePelo(M, caras[o.cara] || caras.normal);
   const n0 = [12.5, M.cuello, M.zc + 0.5]; xr(n0, "t");
   // (Fase 113) `cabezaX` (en cuadritos): la cabeza se queda tantito atrás o se adelanta (lo que sigue al cuerpo).
-  const [Xn0, Yn1, Zn] = alMundo(n0), Xn = Xn0 + (pose.cabezaX || 0) * cel, rr = (Math.round((pose.rodar || 0) / 90) * 90 * Math.PI) / 180, rc = Math.round(Math.cos(rr)), rs = Math.round(Math.sin(rr));
+  const [Xn0, Yn1, Zn0] = alMundo(n0), Zn = Zn0 + coZ * 10.4 * cel, Xn = Xn0 + (pose.cabezaX || 0) * cel, rs = coX, rc = coX || coZ ? 0 + !!coZ : Math.round(Math.cos(rad(acoR)));
   // (Fase 98) Acostado de ladito, la cabeza (más ancha que el cuerpo) descansa SOBRE la almohada: su orilla de abajo va
   // con la del cuerpo. Antes quedaba centrada y la mitad se hundía en la almohada (sólo se veía el pelo).
-  const alza = rs ? Math.max(0, mitadCabeza(M) - M.medio) * cel : 0;
+  const alza = rs ? Math.max(0, mitadCabeza(M) - M.medio) * cel : coZ ? Math.max(0, mitadCabeza(M) - M.medio) * cel - 10.4 * cel * (1 - E * coZ) : 0;
   const Yn0 = Yn1 - alza, Yn = Yn0 + (pose.cabezaY || 0) * cel;
   const celdasCab = [];
   // (Fase 125) Lo redondo de la cabeza (su normal): del centro hacia las orillas, girada si está acostado.
@@ -560,7 +565,9 @@ export function pintar(M, pose, o) {
   const OX = Math.floor(X0 / cel) * cel - cel, OY = Math.floor(Y0 / cel) * cel - cel, W = Math.ceil((X1 - OX) / cp) + 2, H = Math.ceil((Y1 - OY) / cp) + 2;
   const zb = new Float32Array(W * H).fill(1e9), out = new Uint8ClampedArray(W * H * 4), vg = o.vg;
   // ¿Lo tapa el mueble aquí? (lo hondo del mueble en ese punto, en el mundo)
-  const tapa = (X, Y, Z) => {
+  // (Fase 128) Y lo que se mueve encima (la cobija de la cama), con su propia hondura.
+  const tapas = o.tapas, tapa = (X, Y, Z) => {
+    if (tapas) for (const t of tapas) { if (Y > t.yMax) return true; const i = Math.floor((X - t.x) / t.p), j = Math.floor((Y - t.y) / t.p); if (i >= 0 && j >= 0 && i < t.W && j < t.H && t.zb[j * t.W + i] < Z - (t.margen ?? 1)) return true; }
     if (!vg?.zb) return false;
     const i = Math.floor(X / 4 - vg.x0) + 1, j = Math.floor(Y / 4 - vg.y0) + 1;
     if (i < 0 || j < 0 || i >= vg.OW || j >= vg.OH) return false;
@@ -735,6 +742,7 @@ export function pintar(M, pose, o) {
 export const POSTURAS = {
   normal: "Sentarme normal", abiertas: "Abrir las piernas", cruzadas: "Cruzar la pierna", estiradas: "Estirar las piernas",
   brazo: "Recargarme en el brazo", atras: "Echarme para atrás", adelante: "Inclinarme", lado: "Sentarme de lado", acostado: "Acostarme aquí",
+  ladito: "Ponerme de ladito", boca: "Boca arriba", ovillo: "Hacerme bolita", cabecera: "Sentarme en la cama", abraza: "Abrazarnos",   // (Fase 128: en la cama)
 };
 const grados = (r) => (r * 180) / Math.PI;
 /** Lo que hay debajo de cada punto del mueble (x desde el centro de su dibujo, z desde la mitad de lo hondo, + hacia
@@ -791,6 +799,14 @@ function desdeHombro(M, tronco, adelante, abajo) {
   return [-(p[2] - M.zc), p[1] - M.hombro];
 }
 
+/**
+ * (Fase 128) Por dónde pasa el cuerpo en una pose: cada punto de su malla en el mundo del mueble (x a lo largo, y hacia
+ * abajo, z hacia atrás), con lo que es (0-1 torso, 2-5 brazos, 6-11 piernas). Con eso la cobija se abulta de verdad.
+ */
+export function cuerpoEn(M, pose, { ancla, ancla3d, yaw = 0, cel }, cb) {
+  const cy = Math.cos(rad(yaw)), sy = Math.sin(rad(yaw)), { g } = posar(M, pose, huesosEn(M, pose), { cel, ax: 12, ay: ancla3d === "centro" ? M.centro : M.cadera, az: M.zc, cy, sy, co: 1, si: 0, E: 0, ancla });
+  for (let i = 0; i < g.n; i++) cb(g.S[i * 9], g.S[i * 9 + 1], g.S[i * 9 + 2], g.b[i * 3]);
+}
 export function lugarEn(M, d, l, jx, vg, cel, postura = "normal", libre = false) {
   const PX = 4, Wc = vg ? vg.W : Math.ceil(d.w / PX), D = vg ? vg.D : 20, cz = vg ? vg.cz : (D - 1) / 2;
   const topeEn = (u, z) => { if (!vg) return -1; u = Math.max(0, Math.min(Wc - 1, Math.round(u))); z = Math.max(0, Math.min(D - 1, Math.round(z))); return vg.tope[u * D + z]; };

@@ -171,16 +171,17 @@ export class Reacciones {
     const j = this.j; if (!j.vivo || !j._visible?.(m)) return;
     const cu = cuarto(enCuarto(m.gx).c), v = m === j.yo ? 1 : 0.6, S = m._px, lado = m.mira || 1, mejor = nivel(j.gfx) >= 2;
     const suena = (k, vol) => j.sonar(k, { volumen: vol * v });
-    if (ev === "barre") { j.particulas(cu.afuera ? "hoja" : "polvo", { gx: m.gx + 24 * lado, y: m.y - 4 }, 0, 0, 2); suena("hojas", 0.4); }
+    if (ev === "barre") { j.particulas(cu.afuera ? "hoja" : "polvo", { gx: m.gx + 24 * lado, y: m.y - 4 }, 0, 0, 2); suena("hojas", 0.4); if (!cu.afuera) j.polvo?.levanta(m); }
     else if (ev === "trapea") { j.particulas("burbuja", { gx: m.gx + 26 * lado, y: m.y - 4 }, 0, 0, 2); suena("burbujas", 0.25); }
     else if (ev === "aspira") { if (mejor) j.particulas("polvo", { gx: m.gx + 44 * lado, y: m.y }, 0, 0, 1); suena("viento", 0.3); }
-    else if (ev === "sacude") { j.particulas("polvo", { gx: m.gx + 30 * lado, y: m.y - 84 }, 0, 0, 2); }
+    else if (ev === "sacude") { j.particulas("polvo", { gx: m.gx + 30 * lado, y: m.y - 84 }, 0, 0, 2); j.polvo?.levanta(m); }
     else if (ev === "riega") { if (mejor) j.particulas("agua", { gx: m.gx + 38 * lado, y: m.y - 2 }, 0, 0, 1); }
     else if (ev === "revuelve") { if (Math.random() < 0.5) j.particulas("vapor", { gx: m.gx + 44 * lado, y: m.y - 84 }, 0, 0, 1); }
     else if (ev === "ritmo") { if (Math.random() < 0.3) j.particulas("nota", { gx: m.gx, y: m.y - 140 }, 0, 0, 1); }
+    else if (ev === "bostezo") this.contagia(m);
     else if (ev === "achis") {
-      suena("achis", 0.8); j.particulas("agua", { gx: m.gx + 16 * lado, y: m.y - 104 }, 0, 0, 1);
-      const o = this._otro(m); if (o && this._juntos(m, o, 420)) setTimeout(() => { if (!j.vivo) return; j.animador?.mirar(o, m.gx, 1800); j._globo(o, "¡Salud!", 1600); }, 620);
+      suena("achis", 0.8); j.particulas("agua", { gx: m.gx + 16 * lado, y: m.y - 104 }, 0, 0, 1); j.polvo?.achis(m);   // (Fase 128)
+    } else if (ev === "tose") { suena("toser", 0.7); j.particulas("polvo", { gx: m.gx + 20 * lado, y: m.y - 92 }, 0, 0, 1); if (!m._dialogo) j._globo(m, "Cof, cof…", 900, { tal: true, como: "susurro" });
     } else if (ev === "pum") {
       // El rebote lo echa para atrás de verdad (del lado contrario a la pared).
       const d = m._rumbo || "N", dx = /E/.test(d) ? -30 : /W/.test(d) ? 30 : 0, dy = /N/.test(d) ? 26 : /S/.test(d) ? -20 : 0, c = enCuarto(m.gx).c;
@@ -204,6 +205,12 @@ export class Reacciones {
   }
   /** Alguien dijo algo: el otro lo voltea a ver. */
   habla(m) { const o = this._otro(m); if (o && this._juntos(m, o, 460)) this.j.animador?.mirar(o, m.gx, 2200); }
+  /** (Fase 128) Los bostezos se contagian: si el otro lo está viendo de cerquita, al ratito bosteza también. */
+  contagia(m) {
+    const j = this.j, o = this._otro(m), t = performance.now(); if (!o || t - (this._tBostezo || -1e9) < 45000 || Math.random() < 0.3 || !this._juntos(m, o, 330)) return;
+    this._tBostezo = t;
+    setTimeout(() => { if (!j.vivo || !this._libre(o) || o._dialogo) return; o.n.classList.add("bostezo"); j.sonar("bostezo", { volumen: 0.2, tono: 1.12 }); setTimeout(() => o.n.classList.remove("bostezo"), 2100); }, 1500 + Math.random() * 900);
+  }
   /** Se abrazaron, se besaron, se tomaron de la mano…: al soltarse se quedan viéndose, y el gatito se acerca. */
   juntos(k, a, b) {
     const A = this.j.animador; if (k === "empujar") return;

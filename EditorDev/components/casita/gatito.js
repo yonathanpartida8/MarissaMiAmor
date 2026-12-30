@@ -102,6 +102,7 @@ const VEL = { walk: 34, run: 112 };
 const BLANDO = /alfombra|tapete|cojin|cama|puff|almohada|canasta|cobija|camita|futon|tumbona/;
 
 const CUADROS3 = new Map(), HOJAS3 = new Map();   // (los cuadros recortados y las hojas ya cargadas, para el 3D)
+const calma0 = () => sinMovimiento();
 export class Gatitos {
   constructor(j) { this.j = j; this.g = new Map(); this.raf = 0; this.t0 = 0; this.paso = 0; }
   prender() {
@@ -153,8 +154,9 @@ export class Gatitos {
     if (g.color !== C) { g.color = C; atlasDe(C).then((url) => { if (g.color === C) g.url3 = url; if (g.color === C) for (const n of [g.spr, g.refl]) n.style.backgroundImage = `url("${url}")`; }); }
     // Si lo cambiaron de lugar (al acomodar, o lo llevaste y lo soltaste), ahí empieza.
     const home = `${o.c}:${o.x}:${o.y}`;
-    if (g.home !== home || g.gx == null) { const primera = g.gx == null; g.home = home; g.gx = global(o.c, o.x); g.y = o.y; g.ruta = []; g.luego = null; if (primera) this._poner(g, "sit", g.dir, t, azar(2, 5)); else if (!g.uno) this._poner(g, "idle", g.dir, t, azar(1.2, 2.5)); }
+    if (g.home !== home || g.gx == null) { const primera = g.gx == null; g.home = home; g.cama = null; g.alto = 0; g.gx = global(o.c, o.x); g.y = o.y; g.ruta = []; g.luego = null; if (primera) this._poner(g, "sit", g.dir, t, azar(2, 5)); else if (!g.uno) this._poner(g, "idle", g.dir, t, azar(1.2, 2.5)); }
     const levantado = r.n.classList.contains("levantado"), quieto = j.editando || levantado || j.vistaCuarto !== o.c;
+    if (g.cama && (levantado || j.editando || !this._suCama(r, g))) { g.cama = null; if (levantado) g.alto = 0; }
     if (levantado) { if (!g.clip.startsWith("hurt")) this._poner(g, "hurt", g.dir, t); g.fi = 1; g.ft = 0; }
     else if (quieto) { if (g.acc === "walk" || g.acc === "run") { g.ruta = []; this._poner(g, "sit", dirPara("sit", g.dir), t, 4); } }
     else this._vivir(r, g, t, dt);
@@ -164,7 +166,10 @@ export class Gatitos {
       r._gatoPos = [g.gx, g.y];
       j._ponerObj(r, g.gx, g.y);
       r.gx = g.gx;
-      const z = Math.round(g.y) + 1;
+      // (Fase 128) Arriba de la cama (o brincando para subir o bajar): a la altura de la cobija.
+      const meta = g.cama && !(g.acc === "pounce" && g.fi < 2) ? j.cama.altoEn(j.objs.get(g.cama), g.camaX) : 0; g.alto = (g.alto || 0) + Math.max(-dt * 330, Math.min(dt * 330, meta - (g.alto || 0)));
+      if (g.alto > 0.5) r.n.style.top = (parseFloat(r.n.style.top) - g.alto * (r.v?.s || 1)).toFixed(1) + "px";
+      const z = Math.round(g.y) + (g.cama || g.alto > 0.5 ? 4 : 1);
       if (r.n.style.zIndex !== String(z)) r.n.style.zIndex = z;
     }
     this._pintar(r, g);
@@ -285,12 +290,13 @@ export class Gatitos {
       g.hasta = t + 1600; g.despierta = true;
       return;
     }
+    if (g.cama && !g.despierta) { if (Math.random() < 0.6 && this._camaCon(c)) { this._poner(g, "sit", "S", t, 1.6); g.dormira = true; } else if (!calma0()) this._pasear(r, g, t); else this._poner(g, "sit", "S", t, 8); return; }
     if (g.despierta) { g.despierta = false; this._poner(g, "groom", g.dir, t, azar(2.5, 4)); return; }
     const op = [], calma = sinMovimiento();
     // (Con «menos movimiento» se queda en su lugar: se sienta, se lava, mira y duerme, sin pasear ni brincar.)
     const pon = (w, f, anda = true) => { if (w > 0 && !(calma && anda)) op.push([w, f]); };
     const plato = this._cerca(c, (q) => q.d.k === "platito_gatito");
-    pon(g.sueno > 0.8 ? 60 : noche ? 22 : 2, () => this._dormir(r, g, t));
+    pon(g.sueno > 0.8 ? 60 : this._camaCon(c) ? 34 : noche ? 22 : 2, () => this._dormir(r, g, t));
     pon(24, () => this._pasear(r, g, t));
     pon(15, () => this._poner(g, "sit", mono ? dirDe(mono.gx - g.gx, mono.y - g.y) : elige(["S", "SE", "SW", "S"]), t, azar(5, 12)), false);
     pon(g.acc === "sit" ? 14 : 3, () => this._poner(g, "groom", g.dir, t, azar(2.5, 4.5)), false);
@@ -314,7 +320,37 @@ export class Gatitos {
     try { return this.j.nav.libre(c, gx, y); } catch (e) { return [gx, y]; }
   }
   _cerca(c, f) { let mejor = null; for (const q of this.j.objs.values()) if (q.o.c === c && f(q)) { mejor = q; break; } return mejor; }
+  /** (Fase 128) La cama donde alguien está acostado (de frente o volteada): ahí se sube a dormir con ustedes. */
+  _camaCon(c) { const j = this.j; return this._cerca(c, (q) => j.cama?.es(q) && j._giro(q.d, q.o) % 180 === 0 && [j.yo, j.suyo].some((m) => m && !m.n.hidden && m.accion === "dormido" && m._3d?.r.o.id === q.o.id && !m._3dOcupado)); }
+  _suCama(r, g) { const j = this.j, q = j.objs.get(g.cama); return q && q.o.c === r.o.c && j.cama?.es(q) && !q.n.classList.contains("levantado") && q.o.x === g.camaO && j._giro(q.d, q.o) % 180 === 0 ? q : null; }
+  /** (Fase 128) Se asoma, brinca a la cama y se hace bolita a sus pies. Cuando se despierta, se baja (o se vuelve a dormir). */
+  _subirCama(r, g, t, q) {
+    const j = this.j, l = (q.o.f ? -1 : 1) * (j._giro(q.d, q.o) === 180 ? -1 : 1), gx = q.gx + l * 82, [x, y] = this._lugar(r.o.c, gx, q.o.y + 18);
+    this._ir(r, g, t, x, y, false, () => {
+      const b = j.objs.get(q.o.id), ya = performance.now(); if (!b || b !== q || Math.hypot(g.gx - gx, g.y - q.o.y - 18) > 70) { this._poner(g, "sit", "S", ya, 1.4); g.dormira = true; return; }
+      this._poner(g, "sniff", l < 0 ? "NE" : "NW", ya);
+      g.luego = () => {
+        if (j.objs.get(q.o.id) !== q) return; g.cama = q.o.id; g.camaO = q.o.x; g.camaX = l * 82; g.gx = gx; g.y = q.o.y; this._poner(g, "pounce", l < 0 ? "NE" : "NW", performance.now());
+        g.luego = () => { this._poner(g, "sit", l < 0 ? "SE" : "SW", performance.now(), azar(1.2, 2.2)); g.dormira = true; if (j.vistaCuarto === r.o.c) j.sonar?.("cobija", { volumen: 0.25 }); };
+      };
+    });
+  }
+  /** Lo alto y lo hondo, para el cuarto en 3D: { alto, r: su cama }. */
+  sube3d(r) { const g = this.g.get(r.o.id); return g && (g.cama || g.alto > 0.5) ? { alto: g.alto || 0, r: this.j.objs.get(g.cama) || null } : null; }
+  /** (Fase 128) Alguien estornudó junto a él: da un brinquito; y si hay polvo, a veces también le toca a él. */
+  achis(c, gx, y, polvo) {
+    const t = performance.now(), j = this.j;
+    for (const [id, g] of this.g) {
+      const r = j.objs.get(id); if (!r || r.o.c !== c || g.gx == null || g.uno || g.ruta.length) continue; const d = Math.hypot(gx - g.gx, (y - g.y) * 1.5); if (d > 320) continue;
+      const mira = () => dirDe(gx - g.gx, y - g.y), dormia = g.acc === "sleep"; g.dormira = false; this._poner(g, "hurt", mira(), t);
+      g.luego = () => {
+        this._poner(g, "sit", mira(), performance.now(), azar(3, 5)); if (dormia && g.cama) { g.dormira = true; return; }
+        if (Math.random() < 0.25 + polvo * 0.5) setTimeout(() => { if (!j.vivo || g.uno || g.ruta.length || g.acc !== "sit") return; this._poner(g, "hurt", g.dir, performance.now()); g.luego = () => this._poner(g, "groom", g.dir, performance.now(), azar(2, 3)); if (j.vistaCuarto === c) { j.sonar?.("achis", { volumen: 0.3, tono: 1.9 }); j.particulas?.("polvo", { gx: g.gx, y: g.y }, 0, -10, 1); } }, 1100);
+      };
+    }
+  }
   _ir(r, g, t, tx, ty, correr = false, luego = null) {
+    if (g.cama) { const q = this.j.objs.get(g.cama); g.cama = null; [g.gx, g.y] = this._lugar(r.o.c, g.gx, (q?.o.y ?? g.y) + 18); }   // (Fase 128: se baja)
     let ruta;
     try { ruta = this.j.nav.ruta(r.o.c, g.gx, g.y, tx, ty); } catch (e) { ruta = [[tx, ty]]; }
     if (!ruta?.length) { if (luego) luego(); return; }
@@ -442,7 +478,7 @@ export class Gatitos {
   }
   _dormir(r, g, t) {
     // A lo blandito más cercano (alfombra, cojín, cama, canasta…); si no hay, ahí mismo. Se sienta, se acurruca y duerme.
-    const c = r.o.c;
+    const c = r.o.c, conGente = !sinMovimiento() && Math.random() < 0.85 ? this._camaCon(c) : null; if (conGente) { this._subirCama(r, g, t, conGente); return; }
     let mejor = null, md = 1e9;
     for (const q of this.j.objs.values()) {
       if (q.o.c !== c || q === r || !(BLANDO.test(q.d.k) || q.d.capa === "alfombra")) continue;

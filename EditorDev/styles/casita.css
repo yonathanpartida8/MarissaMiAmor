@@ -2865,3 +2865,61 @@ html.ca-abierta .jt-capa, html.ca-abierta .jt-capa > .jt-secpanel { background: 
 .ca-obj.cargado { transform: translateY(var(--sube, -8px)) rotate(var(--incl, 0deg)); transform-origin: 50% 100%; transition: transform .16s; }
 .ca-detalle { position: absolute; image-rendering: pixelated; pointer-events: none; }
 .ca.editando .ca-detalle { display: none; }
+
+/* ═══ Fase 128: los diálogos (se escriben con su voz) ═══ */
+.ca-globito { --gb: #4a3346; --gf: rgba(255, 253, 254, .97); --gs: #ead9e4; background: var(--gf); min-width: 26px; }
+.ca-globito > .lee { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ca-globito > .falta { opacity: 0; }
+.ca-globito > .teamo { color: #c2306a; }
+/* En pixel: contorno de escalerita (las esquinas cortadas), su luz arriba, su sombrita abajo y la colita en cuadritos. */
+.ca.pixel .ca-globito { border-radius: 0; margin: 2px; box-shadow: 0 -2px var(--gb), 0 2px var(--gb), -2px 0 var(--gb), 2px 0 var(--gb), inset 0 -2px var(--gs), inset 0 2px #fff, 4px 4px 0 rgba(74, 51, 70, .16); }
+.ca.pixel .ca-globito:last-child { margin-bottom: 8px; }
+.ca.pixel .ca-globito:last-child::after { left: 50%; bottom: -4px; width: 2px; height: 2px; margin-left: -1px; border-radius: 0; transform: none; background: var(--gf);
+  box-shadow: -4px 0 var(--gf), -2px 0 var(--gf), 2px 0 var(--gf), 4px 0 var(--gf), -6px 0 var(--gb), 6px 0 var(--gb), -2px 2px var(--gf), 0 2px var(--gf), 2px 2px var(--gf), -4px 2px var(--gb), 4px 2px var(--gb), 0 4px var(--gf), -2px 4px var(--gb), 2px 4px var(--gb), 0 6px var(--gb), -4px -2px var(--gf), -2px -2px var(--gf), 0 -2px var(--gf), 2px -2px var(--gf), 4px -2px var(--gf); }
+.ca-globito.g-amor { --gb: #9c3260; --gf: rgba(255, 244, 248, .98); --gs: #f7cddd; color: #6d2546; }
+.ca-globito.g-triste { --gb: #45537c; --gf: rgba(243, 246, 255, .97); --gs: #cfd8f2; color: #38446b; }
+.ca-globito.g-grito { --gb: #7c2f2a; --gf: rgba(255, 249, 236, .98); --gs: #f6dcae; color: #5d2723; font-weight: 900; }
+.ca-globito.bajito { --gb: #7b6a92; --gf: rgba(248, 245, 255, .93); --gs: #ddd3ee; color: #57496d; font-size: 11.5px; }
+.ca-globito.g-amor.bajito { --gb: #a0587c; --gf: rgba(255, 245, 250, .94); color: #7a3d5c; }
+.ca-globito.g-piensa { --gb: #6b5a72; }
+.ca-globito.g-piensa:last-child::after { display: none; }
+.ca.pixel .ca-globito.g-piensa:last-child { margin-bottom: 17px; }
+.ca-globito > .nubes { position: absolute; left: 50%; bottom: -9px; width: 4px; height: 4px; margin-left: -8px; background: #fff; box-shadow: 0 0 0 2px var(--gb), -7px 8px 0 -1px #fff, -7px 8px 0 1px var(--gb); }
+.ca.fx1 .ca-globito.g-grito { animation: caGlobito .24s cubic-bezier(.3, 1.6, .5, 1), caGrito .28s steps(6) .08s; }
+.ca.fx1 .ca-globito.bajito { animation-duration: .6s; animation-timing-function: ease-out; }
+.ca.fx1 .ca-globito.hablando > .dicho.teamo { animation: caTeAmo .5s ease-out; }
+@keyframes caGrito { 0% { translate: 0 0; } 20% { translate: -3px 1px; } 40% { translate: 3px -1px; } 60% { translate: -2px 0; } 80% { translate: 2px 1px; } 100% { translate: 0 0; } }
+@keyframes caTeAmo { 0% { color: #ff5c93; } 100% { color: #c2306a; } }
+/* En el cuarto en 3D: arriba de su cabeza. */
+.ca-3d-globos { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 2; }
+.ca-3d-globos > .ca-globos { bottom: auto; transform: translate(-50%, -100%); }
+.ca-3d-globos .ca-globito { font-size: 13.5px; }
+/* Estornudar y toser sin la malla (los muñecos y «Máximo rendimiento»): se echa para atrás y ¡achís! */
+.ca-monito:not(.px).g-estornuda .ca-mono-caja { animation: caAchis 1.5s ease-in-out; transform-origin: 50% 100%; }
+.ca-monito:not(.px).g-tose .ca-mono-caja { animation: caTose .47s ease-in-out 2; transform-origin: 50% 100%; }
+.ca-monito:not(.px).g-pica .ca-mono-caja { animation: caPica .3s steps(2) 4; transform-origin: 50% 100%; }
+@keyframes caAchis { 0%, 100% { transform: none; } 38%, 46% { transform: rotate(calc(-7deg * var(--mi, 1))) scaleY(1.03); } 54% { transform: rotate(calc(11deg * var(--mi, 1))) scaleY(.95); } 70% { transform: rotate(calc(5deg * var(--mi, 1))) scaleY(.98); } }
+@keyframes caTose { 0%, 100% { transform: none; } 35% { transform: rotate(5deg) scaleY(.97); } }
+@keyframes caPica { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(1px); } }
+/* El polvo flotando en un cuarto sucio. */
+.ca-motas { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 3; opacity: 0; transition: opacity 1.6s; }
+.ca-motas.ver { opacity: calc(.25 + var(--polvo, 0) * .5); }
+.ca-motas i { position: absolute; width: 3px; height: 3px; background: #e9dfee; box-shadow: 3px 0 0 -1px #cdbfd6; animation: caMota 11s linear infinite; }
+.ca-motas i:nth-child(3n) { width: 2px; height: 2px; background: #fff8ea; }
+@keyframes caMota { 0% { transform: translate(0, 0); opacity: 0; } 12% { opacity: .9; } 50% { transform: translate(26px, -22px); } 88% { opacity: .8; } 100% { transform: translate(-8px, -54px); opacity: 0; } }
+
+/* ── Fase 128: la cama ── */
+/* La cobija de verdad (cama.js): su lienzo, debajo de los monitos y encima del dibujo de la cama. */
+.ca-cobija { position: absolute; z-index: 2; pointer-events: none; image-rendering: crisp-edges; image-rendering: pixelated; user-select: none; }
+.ca-obj-frente.con-tela .cobija { display: none; }
+.ca-obj.cama .ca-mono-3d, .ca-obj-frente.cama .ca-mono-3d { animation: none; }
+/* Las «z» de quien duerme, que suben meciéndose (el letrerito de «z z z» queda sólo para el monito plano). */
+.ca-monito.en3d .zzz { display: none !important; }
+.ca-zeta { position: absolute; left: 50%; bottom: 0; font: 700 17px/1 var(--px, "Pixelify Sans", monospace); font-style: normal; color: #fff; text-shadow: 1px 0 #7a5a9c, -1px 0 #7a5a9c, 0 1px #7a5a9c, 0 -1px #7a5a9c; opacity: 0; pointer-events: none; animation: caZeta 2.6s linear forwards; }
+@keyframes caZeta { 0% { opacity: 0; transform: translate(0, 6px) scale(.7); } 15% { opacity: .95; } 35% { transform: translate(7px, -8px) scale(.85); } 65% { opacity: .85; transform: translate(3px, -24px) scale(1.1); } 100% { opacity: 0; transform: translate(12px, -42px) scale(1.35); } }
+@media (prefers-reduced-motion: reduce) { .ca-zeta { animation: none; opacity: .8; } }
+/* La plumita que sale de la almohada. */
+.ca-part.pluma { width: 9px; height: 5px; background: #fff; border-radius: 0; box-shadow: 2px 2px 0 -1px #d9d2ea, -2px 1px 0 -1px #efeaf8; animation: caPluma 1.7s linear forwards; }
+@keyframes caPluma { 0% { opacity: 0; transform: translate(0, 0) rotate(0); } 12% { opacity: 1; transform: translate(4px, -22px) rotate(30deg); } 35% { transform: translate(18px, -26px) rotate(-14deg); } 60% { transform: translate(6px, -12px) rotate(22deg); } 85% { opacity: 1; transform: translate(20px, 4px) rotate(-10deg); } 100% { opacity: 0; transform: translate(16px, 10px) rotate(0); } }
+.ca-monito.por-acostarse.dormido .ca-mono-caja, .ca.fx1 .ca-monito.por-acostarse.dormido.en-hamaca .ca-mono-caja { transform: none; animation: none; }
+.ca-monito.por-acostarse.dormido .ojo-n { display: inline; } .ca-monito.por-acostarse.dormido .ojo-z { display: none; }

@@ -33,7 +33,7 @@ const PAL_CAMA = (C) => ({ "<": tono(C, 0.86), ">": tono(C, 0.64) });
 /** ¿Pespunte de la cobija (los rombos)? Lo mismo de frente, desde arriba y en la cobija que tapa a los monitos. */
 const pespunte = (a, b) => (a + b) % 6 === 0 || (a - b + 600) % 6 === 0;
 const centroRombo = (a, b) => (a + b) % 6 === 3 && (a - b + 600) % 6 === 3;
-function cama() {
+function cama(conCobija = true) {
   const L = lienzo(63, 34);
   // La cabecera: su silueta redondita, acolchada capitoné (botones hundidos y su bullón entre ellos) y un corazón.
   L.caja(0, 3, 9, 28, "<"); L.caja(1, 2, 8, 2, "<"); L.caja(2, 1, 7, 1, "<");
@@ -63,6 +63,7 @@ function cama() {
   corazonChico(L.pon, 17, 26, "c"); L.pon(18, 26, "b"); L.pon(17, 25, "f"); L.pon(19, 25, "f");
   // Las almohadas (de frente, su orillita de olán).
   L.caja(11, 13, 24, 14, "#"); for (let x = 11; x <= 24; x++) L.pon(x, 14, x % 2 ? "k" : "C"); L.pon(11, 13, "k"); L.pon(24, 13, "j");
+  if (!conCobija) return L.filas();
   // La cobija que cae por el frente: su doblez, los pespuntes en rombo con florecitas, y su orilla de encaje.
   L.caja(27, 15, 59, 27, "[");
   for (let y = 16; y <= 25; y++) for (let x = 28; x <= 58; x++) {
@@ -77,8 +78,11 @@ function cama() {
   L.patas([11, 56], 29, 33, "c", "b", "a");
   return L.filas();
 }
+/** (Fase 128) El costado de la cama con o sin cobija (renglones 15 a 27): lo que se ve al destaparla o al jalarla. */
+const COSTADO = new Map();
+export const costadoCama = (con) => { if (!COSTADO.has(con)) COSTADO.set(con, cama(con).slice(15, 28).map((f) => [...f])); return COSTADO.get(con); };
 /** La cobija vista desde arriba (u de izquierda a derecha, z de enfrente a atrás). */
-function cobijaArriba(u, z, D) {
+export function cobijaArriba(u, z, D) {
   if (u === 27) return "#";                                                                // la sábana doblada encima
   if (u === 28) return "C";
   if (u === 29) return ">";

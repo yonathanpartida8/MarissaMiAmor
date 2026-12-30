@@ -158,7 +158,7 @@ function clipDe(CL, base, d, n = 0) {
   if (OTRA[base] && n < 4) return clipDe(CL, OTRA[base], d, n + 1);
   return t.length ? `${base}_${t[0]}` : "quieto_S";
 }
-const GESTO = { saluda: "saluda", baila: "baila", brinca: "brinca", trampolin: "brinca", besito: "besito", beso: "besito", volado: "volado", corazon: "corazon", aplaude: "aplaude", rie: "rie", cosquillas: "rie", guino: "guino", sorpresa: "sorpresa", piensa: "piensa", estira: "estira", triste: "triste", enojado: "enojado", abrazo: "abrazo", choca: "choca", manita: "manita", selfie: "selfie", come: "come", empuja: "choca", emociona: "brinca", ritmo: "baila", celular: "piensa", patea: "brinca", acaricia: "saluda" };
+const GESTO = { saluda: "saluda", baila: "baila", brinca: "brinca", trampolin: "brinca", besito: "besito", beso: "besito", volado: "volado", corazon: "corazon", aplaude: "aplaude", rie: "rie", cosquillas: "rie", guino: "guino", sorpresa: "sorpresa", piensa: "piensa", estira: "estira", triste: "triste", enojado: "enojado", abrazo: "abrazo", choca: "choca", manita: "manita", selfie: "selfie", come: "come", empuja: "choca", emociona: "brinca", ritmo: "baila", celular: "piensa", patea: "brinca", acaricia: "saluda", pica: "piensa", estornuda: "sorpresa", tose: "piensa" };
 /** El otro lado de cada dirección (lo que se ve en un espejo) y los atlas ya cargados. */
 const OPUESTA = { S: "N", SE: "NW", E: "W", NE: "SW", N: "S", NW: "SE", W: "E", SW: "NE" }, IMAGENES = new Map();
 const COME = /\b(comiendo|mastica|muerde|saborea|mira-comida|con-bocado|come73)\b/;
@@ -240,7 +240,7 @@ export class Munecos {
     if (LIMPIA.test(cl)) return ["limpia", null];
     if (/\bcorre\b/.test(cl)) return ["corre", null];
     if (/\bcamina\b/.test(cl)) return ["camina", null];
-    if ([...m.globos?.children || []].some((b) => !b.classList.contains("se-va"))) return ["platica", null];
+    if (m._dialogo) return ["platica", null];
     return ["quieto", null];
   }
   _cuadro(m, dt, forzar = false) {

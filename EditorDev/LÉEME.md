@@ -2498,6 +2498,52 @@ cuadros por segundo contra 14 a 20 de la Fase 126 (prácticamente igual).
 - En el jardín las cosas que vuelan no chocan con los árboles ni con lo que pusiste (sí caen en un lugar libre).
 - Los objetos de código tienen su propia respuesta sólo si la traen en su código.
 
+### Fase 128: el polvo da cosquillas, cada quien con su voz y a la cama de verdad
+
+**El polvo se siente** (`polvo.js`)
+
+- Mientras más polvo haya en el cuarto, más estornudan: les pica la nariz, «A… a… a…» y ¡achís!, a veces dos seguidos. Las
+  pelusas de junto salen volando, el otro dice «¡Salud!» y le dan las gracias. Con el cuarto limpio no estornudan.
+- También estornudan sentados y acostados. Si el otro duerme, apenas murmura.
+- Barrer o sacudir con mucho polvo levanta una nubecita y a veces da tos. En un cuarto sucio se ve el polvo flotando.
+
+**Los diálogos** (`dialogo.js`, `platicas.js`, `sonidos.js`)
+
+- **Cada quien tiene su voz**: el globito se escribe letra por letra y suena sílaba por sílaba, con la vocal que toca y la boca
+  moviéndose. Preguntar sube al final, un grito va aprisa, en la cama se susurra. La voz se escoge en el Vestidor (la suya,
+  grave, suave, agudita o sin voz) y se apaga en Ajustes con «Vocecitas al hablar».
+- **El globito dice cómo lo dicen**: amor, grito, tristeza, pregunta, susurro o pensamiento. Sale arriba de su cabeza también
+  sentados, acostados y en 3D, y no se enciman cuando están juntitos.
+- **Platican solitos** de lo que pasa: la hora, la lluvia, la chimenea, el gatito, el polvo o antes de dormir. Se ve igual en los
+  dos teléfonos. También con «Platicar» en el menú de tu amorcito; se callan si abres el chat y se apaga en Ajustes con «Que
+  platiquen solitos». Para agregar una: la lista `PLATICAS`.
+
+**A la cama** (`cama.js`)
+
+- **Se acuestan paso a paso**: destapan su lado, se sientan, esponjan la almohada (a veces sale una plumita), suben los pies, se
+  tapan y se van quedando dormidos. Al llegar el otro, le hacen campito.
+- **La cobija es una tela calculada sobre sus cuerpos**: se abulta donde están, cae alrededor y respira con ellos. Se ve por los
+  cuatro lados, con la cama volteada o girada.
+- **Posturas** en el menú: de ladito, boca arriba, hecho bolita, sentado en la cabecera y abrazados.
+- **Al levantarse** se estiran, bostezan, se tallan un ojo y la cobija se tiende. Quien se queda se acomoda a sus anchas.
+- En la hamaca y el camastro también se menean hasta quedar a gusto.
+
+**Y más**: el gatito brinca a la cama y se duerme a sus pies, se asusta con los estornudos y a veces estornuda él; los bostezos se
+contagian; dormidos salen sus «z» y un ronquidito.
+
+**Corregido**: al acostarse aparecían de golpe ya tirados un instante, y al pararse se enderezaban de lado; el choque de manos se
+veía como golpe contra la pared en el otro teléfono; en el 3D el gatito no se movía a lo ancho del cuarto.
+
+**Probado** en Chromium, en compu y con medidas de celular: los siete cuartos (los de adentro también en 3D), la cama por los
+cuatro lados, Muñeca, Muñeco y Florecita, menos movimiento, «Máximo rendimiento» y sin WebGL 2, sin errores. Dormidos, con el
+procesador 4 veces más lento, la cama ocupa unos 27 ms por segundo contra 23 a 45 de la Fase 127 (prácticamente igual).
+
+**Pendiente**
+
+- Falta probarlo en teléfonos reales y con dos teléfonos a la vez.
+- La cobija de tela es sólo de la cama del catálogo; en camas de código o subidas por ustedes se acuestan como antes.
+- El gatito se sube si la cama está a lo ancho del cuarto; si está girada de lado, duerme en el piso. Cada teléfono mueve a su gatito.
+
 ## Cómo está hecho
 
 ```

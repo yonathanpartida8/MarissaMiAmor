@@ -104,11 +104,21 @@ La lista de qué hay en cada carpeta (`indice.json`) se rehace sola en GitHub al
 | `regar/` | Regar con la regadera | de fábrica |
 | `frasco/` | El frasco de galletas (tapa de vidrio) | de fábrica |
 | `charco/` | Brincar en un charquito | de fábrica |
+| `vidrio/` | Algo de vidrio que se rompe | de fábrica |
+| `pum/` | Chocar contra la pared | de fábrica |
+| `tok/` | Patear algo chiquito | de fábrica |
 | `paso2/` | El otro pasito (se turnan) | de fábrica |
 | `bebida/` | Tomar algo | de fábrica |
 | `bostezo/` | Bostezar con sueño | de fábrica |
+| `panza/` | La pancita que suena (hambre) | de fábrica |
+| `suspiro/` | Suspirar de aburrido | de fábrica |
 | `traes/` | ¡Te atrapé! (las traes) | de fábrica |
 | `necesidad/` | Cuando algo ya se llenó | de fábrica |
+| `voz/` | La vocecita de los monitos al hablar (una sílaba: se afina con la voz de cada quien) | de fábrica |
+| `toser/` | Toser por el polvo | de fábrica |
+| `cobija/` | Jalar la cobija y acomodarse en la cama | de fábrica |
+| `almohada/` | Esponjar la almohada | de fábrica |
+| `ronquido/` | Dormir profundo (un ronquidito suave) | de fábrica |
 | `musica-baile/` | Canción del tocadiscos (se repite) | de fábrica |
 | `musica-cuna/` | Canción de la cajita musical (se repite) | de fábrica |
 | `musica-fiesta/` | Canción de la bocina (se repite) | de fábrica |

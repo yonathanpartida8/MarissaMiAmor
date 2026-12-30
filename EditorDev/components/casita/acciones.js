@@ -364,5 +364,5 @@ export const GESTOS = [
   ["emociona", "Emocionarse", "brinco", 1500], ["ritmo", "Llevar el ritmo", "pop", 3800], ["celular", "Ver el celular", "tic", 5200],   // (Fase 127)
 ];
 /** (Fase 126) Los que no salen en el menú: los hace solo, según lo que pasa (acariciar al gatito, asomarse, tocar algo). */
-export const GESTOS_SOLOS = [["acaricia", "", "beso", 2900], ["asoma", "", "pop", 1700], ["toca", "", "pop", 420], ["patea", "", "tok", 680], ["estornuda", "", "pop", 1900]];
+export const GESTOS_SOLOS = [["acaricia", "", "beso", 2900], ["asoma", "", "pop", 1700], ["toca", "", "pop", 420], ["patea", "", "tok", 680], ["estornuda", "", "", 1900], ["pica", "", "", 1500], ["tose", "", "", 1500]];
 export const JUNTOS = [["abrazo", "Abrazar"], ["beso", "Besito"], ["manita", "De la mano"], ["choca", "Chócalas"], ["bailemos", "Bailar juntos"], ["cosquillas", "Cosquillas"], ["selfie", "Selfie"]];

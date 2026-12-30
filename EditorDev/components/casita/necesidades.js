@@ -135,6 +135,7 @@ export class Necesidades {
     n.classList.remove(cls); void n.offsetWidth; n.classList.add(cls);
     clearTimeout(this._tq); this._tq = setTimeout(() => n.classList.remove(cls), 1700);
     if (son && j._visible?.(m)) j.sonar(son, { volumen: 0.5 });
+    if (cls === "bostezo") j.reacciones?.contagia(m);   // (Fase 128)
   }
   bebio(cosa = "agua") { this.sumar("sed", BEBIDA[cosa] || 30); }
   /** Cada segundo: bajan, o suben si estás haciendo la acción (un minuto del 0 al 100). */

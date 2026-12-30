@@ -145,6 +145,7 @@ export class Vista3D {
     this.abierta = true; this.cerrando = false;
     this.th = 0; this.vel = 0; this.zoom = 1; this.tw = null; this.sucio = true; this.c = j.vistaCuarto; this.libre = false; this._marca = null;
     j.escena.append(this.n);
+    this.globos();
     this._ro.observe(this.n);
     this._medir();
     // (Fase 83) Para jugar: la cámara de cerca, en tu monito (o en medio del cuarto si no está aquí).
@@ -178,7 +179,7 @@ export class Vista3D {
       this.n?.classList.remove("ver");
       setTimeout(() => {
         if (!this.cerrando) return;
-        this.abierta = false; this.cerrando = false; this.tw = null;
+        this.abierta = false; this.cerrando = false; this.tw = null; this._regresaGlobos();
         cancelAnimationFrame(this.raf); this.raf = 0;
         this._ro?.disconnect(); this.n?.remove(); this.cola.clear(); this._quitarDoms();
         j.raiz?.classList.remove("vista3d", "vista3d-quieta");
@@ -189,7 +190,24 @@ export class Vista3D {
     fin();
     if (!rapido) j.sonar?.("whoosh", { volumen: 0.35 });
   }
-  destruir() { this.cerrando = true; this.abierta = false; cancelAnimationFrame(this.raf); this._ro?.disconnect(); this.n?.remove(); this.cola?.clear(); this.vistas?.clear(); this._quitarDoms(); this._apagarMotor(); }
+  /* ── (Fase 128) LO QUE DICEN, TAMBIÉN AQUÍ: los globitos de cada monito (los mismos de la casita) se pasan a una capa
+     encima del cuarto y van arriba de su cabeza, de pie, sentado o acostado, desde cualquier lado. ── */
+  globos() { if (!this.abierta || !this.capaG) return; for (const m of [this.j.yo, this.j.suyo]) if (m?.globos && m.globos.parentNode !== this.capaG) { m.globos.style.visibility = "hidden"; this.capaG.append(m.globos); } this.sucio = true; }
+  _regresaGlobos() { for (const m of [this.j.yo, this.j.suyo]) if (m?.globos && m.globos.parentNode === this.capaG) { m.globos.removeAttribute("style"); m.n.append(m.globos); } }
+  _ponGlobos() {
+    for (const m of [this.j.yo, this.j.suyo]) {
+      const g = m?.globos; if (!g?.childElementCount || g.parentNode !== this.capaG) continue;
+      let h = null; for (let i = this._hits.length - 1; i >= 0; i--) if (this._hits[i].tipo === "mono" && this._hits[i].ref === m) { h = this._hits[i]; break; }
+      if (!h) { g.style.visibility = "hidden"; continue; }
+      const M = h.m.inverse(), a = M.transformPoint({ x: h.lx, y: h.ly }), b = M.transformPoint({ x: h.lx + h.lw, y: h.ly }), W = this.n.clientWidth, w2 = Math.min(118, W / 2 - 4);
+      g.style.visibility = ""; g.style.left = lim((a.x + b.x) / 2 / this.dpr, w2, W - w2).toFixed(1) + "px"; g.style.top = Math.max(96, Math.min(a.y, b.y) / this.dpr - 4).toFixed(1) + "px";
+    }
+    // (Fase 128) Si hablan los dos y están pegaditos, los globitos de quien está más atrás suben para no taparse.
+    const { yo, suyo } = this.j, l = [yo, suyo].filter((m) => m?.globos?.childElementCount && m.globos.parentNode === this.capaG && m.globos.style.visibility !== "hidden"); if (l.length < 2) return;
+    const caja = (m) => { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const n of m.globos.children) { const q = n.getBoundingClientRect(); if (!q.width) continue; x0 = Math.min(x0, q.left); x1 = Math.max(x1, q.right); y0 = Math.min(y0, q.top); y1 = Math.max(y1, q.bottom); } return [x0, x1, y0, y1]; };
+    const [at, ad] = yo.y <= suyo.y ? [yo, suyo] : [suyo, yo], A = caja(at), B = caja(ad); if (A[0] < B[1] + 3 && A[1] > B[0] - 3 && A[2] < B[3] + 4 && A[3] > B[2] - 4) at.globos.style.top = (parseFloat(at.globos.style.top) - (A[3] - B[2] + 7)).toFixed(1) + "px";
+  }
+  destruir() { this._regresaGlobos(); this.cerrando = true; this.abierta = false; cancelAnimationFrame(this.raf); this._ro?.disconnect(); this.n?.remove(); this.cola?.clear(); this.vistas?.clear(); this._quitarDoms(); this._apagarMotor(); }
   /** (Fase 97) Fuera los monitos y los objetos vivos del 3D. */
   // (Fase 123: si nunca se abrió el 3D, todavía no hay lista; antes salir de la casita sin haberlo abierto daba un error.)
   _quitarDoms() { for (const D of this.doms?.values() || []) D.n.remove(); this.doms?.clear(); this._codsDom?.clear(); try { this.j.codigo?.quitarTodo3d?.(); } catch (e) { /* nada */ } }
@@ -233,7 +251,7 @@ export class Vista3D {
     this.tituloN = el("b", { text: "" });
     this.cargaN = el("small.ca-3d-ayuda", { role: "status", "aria-live": "polite", text: "Toca para caminar · las flechas cambian de pared" });
     this.n = el("div.ca-3d", { role: "dialog", "aria-label": "El cuarto en 3D", tabindex: "-1" }, [
-      this.espacio.cv, this.pila, this.antes,
+      this.espacio.cv, this.pila, this.antes, this.capaG = el("div.ca-3d-globos"),
       el("div.ca-3d-arriba", {}, [
         el("div.ca-3d-t", {}, [this.tituloN, this.cargaN]),
         el("button.ca-3d-listo", { type: "button", onClick: () => this.cerrar() }, [el("span", { text: "Listo" })]),
@@ -1253,7 +1271,7 @@ export class Vista3D {
     oscuro = Math.min(0.8, oscuro + ll * 0.1);
     if (G) this._alumbrar(G, { c, P, k, ox, oy, co, si, cx, cz, w, porK, SUELO: { tipo: tipoP, cv: tp.cv }, noche, tarde, apagado, ll, fuera, tfu });
     else if (oscuro > 0.01) this._noche(ctx, oscuro, noche ? "18,12,46" : tarde ? "120,58,46" : "40,26,60", this._luces(c, P), k, ox, oy);
-    this._limpiarCapas();
+    this._limpiarCapas(); this._ponGlobos();
   }
 
   /** Lo colgado en una pared (cuadros, repisas, ventanas…), del tamaño de verdad. Ya está puesta su cara.
@@ -1342,7 +1360,8 @@ export class Vista3D {
     for (const m of [j.yo, j.suyo]) if (m?._3d?.r && m._3dUlt && !m.n?.hidden) { const id = m._3d.r.o.id; if (!sentados.has(id)) sentados.set(id, []); sentados.get(id).push(m); }
     for (const r of j.objs.values()) {
       // (Fase 96) Lo que llevas con el dedo se pinta donde va (un poquito levantado).
-      const q = this._posDe(r), d = r.d; let o = q.lleva ? { ...r.o, x: q.x, y: q.y } : r.o; const e = o.e || {};
+      // (Fase 128: el gatito se pinta donde de verdad anda; antes, a lo ancho se quedaba en su lugar y sólo se movía hacia el fondo.)
+      const q = this._posDe(r), d = r.d; let o = q.lleva || r._gatoPos ? { ...r.o, x: q.x, y: q.y } : r.o; const e = o.e || {};
       if (o.c !== c || r.n?.hidden || d.capa === "alfombra") continue;
       if (d.capa === "pared" && !e.tirado) {
         if (!d.techo) continue;
@@ -1362,6 +1381,9 @@ export class Vista3D {
         zOrden = P(S.x, hondo(S.y) + hondura(s.d) / 2)[2] - 0.5 - (a.y - o.y) * 0.001;
         if (S.lleva) o = { ...o, x: o.x + S.x - s.o.x, y: o.y + dy };
       } else zc = hondo(r._gatoPos ? r._gatoPos[1] : o.y) + hondura(d) / 2;
+      // (Fase 128) El gatito, arriba de la cama con ustedes.
+      const enC = d.mascota && !q.lleva ? j.gatitos?.sube3d(r) : null;
+      if (enC) { const s = enC.r; h = Math.max(0, enC.alto - (s ? 20 * E : 0)); if (s) { const cz = hondo(s.o.y) + hondura(s.d) / 2; zc = hondo(s.o.y) + 20; zOrden = P(o.x, cz)[2] - hondura(s.d) / 2 - 0.5; } }
       if (q.vuela) h = q.h || 0; else if (q.lleva) h += 10;
       const p = P(o.x, zc, h), z = zOrden ?? p[2], monos = sentados.get(o.id) || [];
       if (!a && this._conVolumen(r)) {
@@ -1383,8 +1405,10 @@ export class Vista3D {
           this._vivo(ctx, r, v, true);
           this.j.detalles?.dibuja3d(ctx, r, -v.ax, -v.ay, v.w, v.h);
           this._zSent = p[2];
-          for (const m of monos.sort((x, y) => (y._3dUlt?.[1]?.[2] ?? 0) - (x._3dUlt?.[1]?.[2] ?? 0))) this._sentado(ctx, m, v, gv, null);
-          if (monos.length && gv === 0 && v.frente && v.matriz) { const M = v.matriz; this._encima(ctx, r, [M[0], M[1], M[2], M[3], M[4] - v.ax, M[5] - v.ay]); }
+          // (Fase 128) La cama con alguien: su cobija de verdad (debajo de ellos, que ya saben qué les tapa).
+          const tela = this._tela(ctx, r, v, gv, null);
+          for (const m of monos.sort((x, y) => (y._3dUlt?.[1]?.[2] ?? 0) - (x._3dUlt?.[1]?.[2] ?? 0))) this._sentado(ctx, m, v, gv, null, tela);
+          if (!tela && monos.length && gv === 0 && v.frente && v.matriz) { const M = v.matriz; this._encima(ctx, r, [M[0], M[1], M[2], M[3], M[4] - v.ax, M[5] - v.ay]); }
         } });
       } else {
         // (Fase 97) Un objeto de código: vivo (su HTML corriendo) entre sus capas, visto desde el lado de la cámara.
@@ -1502,13 +1526,14 @@ export class Vista3D {
     // Si alguien está sentado aquí (una silla chiquita, la hamaca, o mientras se prepara la vista de este ángulo), con
     // la vista de siempre de ese mueble, igualito que en la cajita.
     if (codSent.length) { if (!atras) for (const m of codSent) this._sentado(ctx, m, volDe(m), gCam, { x: -d.w / 2, y: -ay + (h - d.h) }); return; }
+    const S0 = monos.find((m) => m._3d)?._3d, plana = !(girada && S0?.v?.H), tela = this._tela(ctx, r, S0?.v || r._cob?.vol, S0?.g ?? 0, plana ? { x: bx - ax, y: by - ay } : null);
     for (const m of monos) {
       const S = m._3d;
       if (!S) continue;
-      if (girada && S.v?.H) this._sentado(ctx, m, S.v, S.g, null);
-      else this._sentado(ctx, m, S.v, S.g, { x: bx - ax, y: by - ay });
+      if (girada && S.v?.H) this._sentado(ctx, m, S.v, S.g, null, tela);
+      else this._sentado(ctx, m, S.v, S.g, { x: bx - ax, y: by - ay }, tela);
     }
-    if (!girada && monos.some((m) => m._3d)) this._encima(ctx, r, [1, 0, 0, 1, bx - ax, by - ay]);
+    if (!tela && !girada && monos.some((m) => m._3d)) this._encima(ctx, r, [1, 0, 0, 1, bx - ax, by - ay]);
   }
   /** (Fase 102) Lo que en la cajita va ENCIMA de quien está adentro (la cobija de la cama, la espuma de la tina), visto
    *  de frente, también aquí (antes en el 3D el monito dormía encima de la cobija). `m`: del dibujo a donde se pinta. */
@@ -1623,11 +1648,16 @@ export class Vista3D {
   }
   /** Un monito sentado o acostado adentro de su mueble (con lo hondo del mueble, para que lo de enfrente lo tape).
    *  `arte`: dónde empieza el dibujo de siempre del mueble (cuando se ve de frente y no con su vista de volumen). */
-  _sentado(ctx, m, v, gv, arte) {
+  _tela(ctx, r, v, gv, arte) {
+    if (!r._cob || !this.j.cama.es(r) || !v?.H) return null;
+    const d = r.d, donde = (im) => (arte ? [arte.x + d.w / 2 + im.x, arte.y + im.y - v.H * 4 + d.h - (hondura(d) * E) / 2] : [im.x, im.y - v.H * 4]);
+    return this.j.cama.pinta3d(ctx, r, gv, donde, this._est ? (im, x, y) => this._luzDe(ctx, im.pbr, x, y, im.w, im.h, this._zSent || 0, { grueso: 20 }) : null, v);
+  }
+  _sentado(ctx, m, v, gv, arte, tela = null) {
     const S = m._3d, U = m._3dUlt;
     if (!S || !U) return;
-    const d = S.r.d, cara = m._cara3d || (m.accion === "dormido" ? "dormido" : m.accion === "banando" || m.accion === "columpio" ? "feliz" : "normal");
-    const im = pintar(S.M, U[0], { clave: S.clave, g: gv, yaw: U[3] ?? S.L.yaw, ancla: U[1], ancla3d: U[2], cel: S.cel, vg: v?.zb ? v : null, cara, sinUrl: true, sop: S.L?.sop, res: (S.Lv || S.L)?.res, sombra: !!S.L?.sop, efimero: !!m._3dAnima, gb: !!this._est });
+    const d = S.r.d, cara = m._cara3d || m._habla || (m.accion === "dormido" ? "dormido" : m.accion === "banando" || m.accion === "columpio" ? "feliz" : "normal");
+    const im = pintar(S.M, U[0], { clave: S.clave, g: gv, yaw: U[3] ?? S.L.yaw, ancla: U[1], ancla3d: U[2], cel: S.cel, vg: v?.zb ? v : null, cara, sinUrl: true, sop: S.L?.sop, res: (S.Lv || S.L)?.res, sombra: !!S.L?.sop, efimero: !!m._3dAnima || (!!tela && !!m._3dOcupado), gb: !!this._est, tapas: tela ? [U[2] === "centro" || S.L.sentado ? tela.tapas : tela.frente] : null });
     const luz = (x, y) => this._luzDe(ctx, im.pbr, x, y, im.w, im.h, this._zSent || 0, { grueso: 20 });
     if (arte) { const x = arte.x + d.w / 2 + im.x, y = arte.y + im.y - (v?.H ? v.H * 4 : d.h) + d.h - (hondura(d) * E) / 2; ctx.drawImage(im.cv, x, y, im.w, im.h); luz(x, y); this._hit("mono", m, x, y, im.w, im.h, im.cv); }
     else if (v?.H) { ctx.drawImage(im.cv, im.x, im.y - v.H * 4, im.w, im.h); luz(im.x, im.y - v.H * 4); this._hit("mono", m, im.x, im.y - v.H * 4, im.w, im.h, im.cv); }

@@ -78,6 +78,10 @@ import { Luces } from "./luces.js";
 import { Luz2D } from "./luz2d.js";
 import { Reacciones } from "./reacciones.js";
 import { Detalles } from "./detalles.js";
+import { Dialogo } from "./dialogo.js";
+import { Platicas } from "./platicas.js";
+import { Polvo } from "./polvo.js";
+import { Cama } from "./cama.js";
 import { Espejos } from "./espejos.js";
 import { conArrastre, arrastre } from "./inercia.js";
 import { Horno } from "./horno.js";
@@ -181,6 +185,9 @@ export class Casita {
     this.vida = new Vida(this); this.vida.prender();
     // (Fase 107) El gatito de pixel vive solito (pasea, se sienta, duerme…).
     this.gatitos = new Gatitos(this); this.gatitos.prender();
+    this.dialogo = new Dialogo(this);   // (Fase 128) hablan con su voz y el globito se va escribiendo
+    this.platicas = new Platicas(this); this.platicas.prender(); this.polvo = new Polvo(this); this.polvo.prender();
+    this.cama = new Cama(this);   // (Fase 128) la cobija de verdad y cómo se acomodan
     this.detalles = new Detalles(this); this.detalles.prender();   // (Fase 127) cada cosita con su detalle propio
     this.reacciones = new Reacciones(this); this.reacciones.prender();   // (Fase 126) las cosas, los monitos y el gatito se dan cuenta de lo que pasa
     this.espejos = new Espejos(this); this.espejos.prender();
@@ -321,7 +328,7 @@ export class Casita {
     document.documentElement.classList.remove("ca-abierta");   // (Fase 79: lo de atrás vuelve a pintarse)
     this.suciedad?.limpiarTodo();
     this.viento?.apagar();
-    clearInterval(this._tReco); clearInterval(this._tEspacio); this.detalles?.apagar(); this.luz2d?.destruir(); this.horno?.destruir(); this.recolectar?.limpiar(); this.vida?.apagar(); this.gatitos?.apagar(); this.reacciones?.apagar(); this.espejos?.apagar(); this.vecinas?.apagar(); this.munecos?.apagar(); this.animador?.apagar(); this.fisica?.apagar(); this.cocina?.limpiar();
+    clearInterval(this._tReco); clearInterval(this._tEspacio); this.detalles?.apagar(); this.platicas?.apagar(); this.polvo?.apagar(); this.luz2d?.destruir(); this.horno?.destruir(); this.recolectar?.limpiar(); this.vida?.apagar(); this.gatitos?.apagar(); this.reacciones?.apagar(); this.espejos?.apagar(); this.vecinas?.apagar(); this.munecos?.apagar(); this.animador?.apagar(); this.fisica?.apagar(); this.cocina?.limpiar();
     this.vivo = false;
     this.vista3d?.destruir();   // (Fase 80)
     this.codigo?.apagarTodo();   // (Fase 90)
@@ -1420,6 +1427,7 @@ export class Casita {
     const n = this.suciedad.limpiar(c, m.gx, m.y, h === "aspirar" ? 130 : 100);
     if (n) { this.particulas("brillo", { gx: m.gx, y: m.y - 30 }, 0, 0, 5); this.necesidades?.sumar("diversion", 2); this.sonar("ding", { volumen: 0.5 }); }
     this._globo(m, n ? (n > 3 ? "¡Quedó rechinando de limpio!" : "Listo, ya está limpiecito") : cu.afuera ? "Aquí no hay hojitas" : "Aquí no hay polvito", 2200);
+    this.polvo.termino(m, c, n);
   }
   /** Sacudirle el polvo a un mueble con el plumero. */
   async _sacudirObj(r) {
@@ -1431,8 +1439,8 @@ export class Casita {
     await this.esperar(T_LIMPIA.sacudir);
     m.n.classList.remove("limpiando", "l-sacudir"); setTimeout(() => r.n.classList.remove("reluce"), 1800);
     this.particulas("brillo", { gx: r.gx, y: r.o.y - r.d.h * 0.7 }, 0, 0, 5);
-    this.suciedad.limpiar(r.o.c, r.gx, r.o.y + 10, 90);
-    this._globo(m, "¡Sin polvito!", 1800); this.necesidades?.sumar("diversion", 1);
+    const idas = this.suciedad.limpiar(r.o.c, r.gx, r.o.y + 10, 90);
+    this._globo(m, "¡Sin polvito!", 1800); this.polvo.termino(m, r.o.c, idas); this.necesidades?.sumar("diversion", 1);
   }
   /** Regar una planta (las flores crecen). */
   async _regarObj(r) {
@@ -1869,7 +1877,7 @@ export class Casita {
         const sigue = m._trasLevantar; m._trasLevantar = null;
         if (!this.vivo || !sigue) return;
         // El de siempre aparece justo donde terminó de pararse (sin resbalarse desde el asiento).
-        if (m._3d === S && m._lugarDe) { m._3dLevantado = true; m.gx = m._lugarDe.lx; m.y = m._lugarDe.ly; m.n.style.transitionDuration = "0s"; this._ponerMono(m, m.gx, m.y); void m.n.offsetWidth; }
+        if (m._3d === S && m._lugarDe) { m._3dLevantado = true; this._deGolpe(m); m.gx = m._lugarDe.lx; m.y = m._lugarDe.ly; m.n.style.transitionDuration = "0s"; this._ponerMono(m, m.gx, m.y); void m.n.offsetWidth; }
         sigue();
       });
       return;
@@ -2047,7 +2055,7 @@ export class Casita {
     if (!pose) { m._postura = "normal"; m._posturaElegida = false; clearTimeout(m._tAcomodo); }
     // (Fase 98) Un mueble de código (el sofá) se entera de que te sentaste o te paraste.
     if (antes !== mueble) for (const mb of [antes, mueble]) { const r = mb ? this.objs.get(mb.split(":")[0]) : null; if (r?.d?.codigo?.asientos) this.codigo?.avisar(r.o.id); }
-    m.n.classList.remove(...POSES);
+    m.n.classList.remove(...POSES); if (!pose) m.n.classList.remove("por-acostarse");
     if (pose) m.n.classList.add(pose);
     if (z != null) m.n.style.zIndex = z;
     // (En la hamaca se acomoda en la curva de la tela, más chiquito y meciéndose.)
@@ -2066,6 +2074,8 @@ export class Casita {
     const sx = r.o.f ? -1 : 1, G = lugarGirado(l, this._giro(r.d, r.o), sx), gx = r.gx + G.dx;
     const esc = cuarto(r.o.c).afuera ? 1 : escala3d(r.o.c, r.o.y), ySit = r.o.y + G.dy + ((m.alto || 1) - 1) * 47 * esc;
     const sienta = l.pose === "sentado", orden = ++m.orden;
+    // (Fase 128) Mientras camina se va preparando su cuerpo de bulto y el mueble: así al llegar se acomoda sin esperas.
+    if (!ya && POSE_3D.has(l.pose)) Promise.all([modeloBulto(m.ropa), vistaGirada(this._dMedible(r), r.o.e, colorDe(r.d, r.o.e), this._giro(r.d, r.o))]).catch(() => {});
     const [lx, ly] = this.nav.libre(r.o.c, gx + (sienta ? G.llega[0] : 0), lim(r.o.y + (sienta ? G.llega[1] : 22), FONDO, frenteDe(r.o.c)));
     return new Promise((ok) => {
       this._caminar(m, lx, ly, () => {
@@ -2086,6 +2096,8 @@ export class Casita {
         m.y = ySit; this._ponerMono(m, gx, ySit, r.o.y);
         const zo = parseInt(r.n.style.zIndex, 10) || 0, z = (sienta || l.pose === "cocinando") && G.cara === "atras" ? zo - 1 : sienta && G.cara !== "frente" ? zo + 1 : l.z != null ? zo + l.z : Math.round(ySit);
         m._apoyado = !(sienta && !ya && !reducido() && nivel(this.gfx) >= 1);
+        // (Fase 128) Y si todavía falta tantito, espera de pie (antes aparecía de golpe ya acostado, y luego se levantaba a acostarse).
+        m.n.classList.toggle("por-acostarse", !ya && !reducido() && l.pose === "dormido" && nivel(this.gfx) >= 1);
         this._pose(m, l.pose, `${r.o.id}:${jx}`, z);
         // (Fase 66) Sentado, acostado, en la tina o en el columpio: el monito de bulto, adentro del mueble.
         if (POSE_3D.has(l.pose)) this._sentar3d(m, r, jx, ya);
@@ -2103,21 +2115,31 @@ export class Casita {
       const g = this._giro(r.d, r.o);
       const [M, vg] = await Promise.all([modeloBulto(m.ropa), vistaGirada(this._dMedible(r), r.o.e, colorDe(r.d, r.o.e), g)]);
       if (m._t3 !== tk || m.mueble !== clave || !this.objs.has(r.o.id) || !this.vivo) return;
-      const v = vg && !vg.plano ? vg : null, cel = CEL3D * (m.alto || 1), L = lugar3d(M, r.d, l, jx, v, cel);
+      const v = vg && !vg.plano ? vg : null, cel = CEL3D * (m.alto || 1), enCama = this.cama.es(r) && !!v; let L = lugar3d(M, r.d, l, jx, v, cel);
       // (Fase 103) Su postura (piernas cruzadas, recargado en el brazo…): se sienta normal y luego se acomoda así.
       // (Fase 103) Si el otro estaba acostado a lo largo (o de lado) en este mueble, se acomoda para hacerle lugar.
       const otro = m === this.yo ? this.suyo : this.yo;
       if (otro?._3d?.r?.o.id === r.o.id && ["acostado", "lado"].includes(otro._postura) && (r.d.lugares?.length || 0) >= 2) this.postura(otro, "normal", otro._posturaElegida);
       if (m._posturaRemota) { m._postura = m._posturaRemota; m._posturaElegida = m._postura !== "normal"; m._posturaRemota = null; }
-      const Lv = m._postura && m._postura !== "normal" ? lugar3d(M, r.d, l, jx, v, cel, m._postura, this._libreJunto(m, r, jx)) : L;
+      const Lv = !enCama && m._postura && m._postura !== "normal" ? lugar3d(M, r.d, l, jx, v, cel, m._postura, this._libreJunto(m, r, jx)) : L;
       m._3d = { r, jx, M, v, g, cel, L, Lv, clave: JSON.stringify(m.ropa) + (m.alto || 1) };
-      m.n.classList.add("en3d");
+      if (enCama) { const S = m._3d, antes = ya ? S.r && m._carril : null; L = S.L = S.Lv = this.cama.lugar(S, L, antes || this.cama.carrilDe(m, r, ya), m._postura || "ladito"); m._carril = L.carril; }
+      m.n.classList.add("en3d"); m.n.classList.remove("por-acostarse");
       // (Fase 80) Sentarse o acostarse de verdad: se da la vuelta donde llegó, da pasitos para atrás hasta la orilla,
       // se agacha y baja hasta el asiento (y en la cama, se acuesta de ladito), y se acomoda.
       const sigue = () => m._t3 === tk && m.mueble === clave, anima = !ya && !reducido() && nivel(this.gfx) >= 1;
       const sec = anima ? this._secuencia3d(m, m._3d) : null;
       const conPose = (P) => (L.geo && m.accion === "sentado" ? { ...P, hunde: 0.6 } : P);
       m._3dOcupado = true;
+      if (enCama) {
+        // (Fase 128) A la cama se mete de verdad: destapa, se sienta, se acuesta, se tapa y se acurruca (cama.js).
+        if (sec) { if (!(await this.cama.entrar(m, sec, sigue))) return; L = m._3d.L; }
+        else { const o = this.cama.junto(m, r); this.cama.abrir(r, L.carril === "solo" ? 2 : L.carril === "atras" ? 1 : 0, L.orilla, 0); if (o && o._3d.L.carril === "solo") this.cama.recorrer(o, L.carril === "atras" ? "delante" : "atras", true); m._despierto = 0; }
+        if (!sigue()) return;
+        this._cuadro3d(m, L.pose, L.ancla, L.ancla3d, L.yaw); m._3dOcupado = false; m._3dBase = [L.pose, L.ancla, L.ancla3d, L.yaw];
+        if (!reducido() && nivel(this.gfx) >= 1) this._sueno3d(m, tk); else this._parpadeo3d(m, tk);
+        return;
+      }
       if (sec?.cerca) {
         // (Fase 114) Camina hasta la orilla, se voltea y se sienta con su pista (sentarse.js): preparación, impulso o
         // bajada, el sentón, acomodarse y la postura final; luego, si escogió otra postura, se pasa a ella.
@@ -2134,13 +2156,13 @@ export class Casita {
         if (cuadros.length) cuadros[cuadros.length - 1] = [...cuadros[cuadros.length - 1].slice(0, 4), 0];
         if (!(await this._reproducir3d(m, cuadros, sigue))) return;
       }
-      m._3dOcupado = false; m._3dBase = [conPose(Lv.pose), Lv.ancla, Lv.ancla3d, Lv.yaw];
+      m._3dOcupado = false; m._3dBase = [conPose(Lv.pose), Lv.ancla, Lv.ancla3d, Lv.yaw]; if (m.accion === "dormido") m._despierto = ya ? 0 : performance.now() + 4600;
       if (m._apoyado === false) { m._apoyado = true; this._avisarAsiento(r); }
       if (m.accion === "sentado" && L.geo && !reducido() && nivel(this.gfx) >= 1) this._vida3d(m, tk);
       else if (m.accion === "dormido" && !reducido() && nivel(this.gfx) >= 1) this._sueno3d(m, tk);
       else this._parpadeo3d(m, tk);
       this._acomodo3d(m, tk);
-    } catch (e) { if (m._t3 === tk) { m.n.classList.remove("en3d"); m._3d = null; m._img3d?.remove(); } }
+    } catch (e) { if (m._t3 === tk) { m.n.classList.remove("en3d", "por-acostarse"); m._3d = null; m._img3d?.remove(); } }
   }
   /** (Fase 115) Un asiento de código (el sofá esmeralda) también se mide: su foto como dibujo quieto (la foto lleva una
    *  clase y se tomaba por «viva», así que su volumen salía plano: el monito no se podía apoyar y quedaba flotando
@@ -2192,6 +2214,11 @@ export class Casita {
   }
   /** (Fase 103) Cambiar de postura ya sentado (desde su menú, o solito de vez en cuando). */
   async postura(m, k, elegida = false) {
+    if (m._3d && this.cama.es(m._3d.r) && m.accion === "dormido") {   // (Fase 128) en la cama
+      if (elegida) m._posturaElegida = true; const o = this.cama.junto(m, m._3d.r);
+      if (k === "abraza" && o && o._postura !== "abraza") this.cama.postura(o, "abraza"); else if (k !== "abraza" && o?._postura === "abraza") this.cama.postura(o, "ladito");
+      const p = this.cama.postura(m, k); if (m === this.yo && elegida) this._mandarYo({ postura: m._postura }); return p;
+    }
     m._postura = k; if (elegida) m._posturaElegida = k !== "normal";
     if (m === this.yo && elegida) this._mandarYo({ postura: k });
     const S = m._3d;
@@ -2213,6 +2240,7 @@ export class Casita {
   }
   /** (Fase 103) Las posturas que se pueden en el lugar donde está sentado (para su menú). */
   posturasDe(m) {
+    if (m.accion === "dormido") return this.cama.posturasDe(m);
     const S = m._3d;
     if (!S || m.accion !== "sentado") return [];
     const L = S.Lv || S.L;
@@ -2315,7 +2343,7 @@ export class Casita {
       // Al empezar un parpadeo, a veces mejor le sonríe a su amorcito (si está cerquita).
       if (o.cara && !parpAntes) { const otro = m === this.yo ? this.suyo : this.yo; if (otro && !otro.n.hidden && Math.hypot(otro.gx - m.gx, (otro.y - m.y) * 1.6) < 170 && Math.random() < 0.3) sonrie = ahora + 1600; }
       parpAntes = !!o.cara;
-      const cara = ahora < sonrie ? "feliz" : o.cara;
+      const cara = m._habla || (ahora < sonrie ? "feliz" : o.cara);
       const p = {
         ...P, respira: o.respira, cabezaGiro: b("cabezaGiro") + o.cabezaGiro, cabezaX: b("cabezaX") + o.cabezaX, cabezaY: b("cabezaY") + o.cabezaY,
         brazoI: b("brazoI", "brazo") + o.brazoI, codoI: b("codoI", "codo") + o.codoI, brazoD: b("brazoD", "brazo") + o.brazoD, codoD: b("codoD", "codo") + o.codoD,
@@ -2337,8 +2365,8 @@ export class Casita {
     // La carita: dormido con los ojitos cerrados; en la tina y el columpio, feliz; si no, la de siempre (o la que toque
     // ahorita: un parpadeo, una sonrisa).
     // (Fase 80: mientras llega a la cama y se sienta en la orilla, todavía con los ojitos abiertos.)
-    const cara = m._cara3d || (m.accion === "dormido" ? (ancla3d === "centro" ? "dormido" : "normal") : m.accion === "banando" || m.accion === "columpio" ? "feliz" : "normal");
-    const im = pintar3d(M, pose, { clave: S.clave, g, yaw: yaw ?? L.yaw, ancla, ancla3d, cel, vg: v, cara, sop: L.sop, res: (S.Lv || L).res, sombra: !!L.sop, sinUrl: true, efimero: !!m._entreCuadros, gb: !!this.luz2d?.on });
+    const cara = m._cara3d || m._habla || (m.accion === "dormido" ? (ancla3d === "centro" ? "dormido" : "normal") : m.accion === "banando" || m.accion === "columpio" ? "feliz" : "normal");
+    const enCama = !!v && L.carril && this.cama.es(r), im = pintar3d(M, pose, { clave: S.clave, g, yaw: yaw ?? L.yaw, ancla, ancla3d, cel, vg: v, cara, tapas: enCama ? this.cama.tapasDe(m, r, g) : null, sop: L.sop, res: (S.Lv || L).res, sombra: !!L.sop, sinUrl: true, efimero: !!m._entreCuadros, gb: !!this.luz2d?.on });
     // (Fase 80) Parado enfrente del mueble (llegando o yéndose), va encima de lo de enfrente del mueble (la cobija de la
     // cama, la orilla de la tina): si no, la cobija le tapaba medio cuerpo aunque estuviera afuera.
     const frA = r.fr && !r.fr.hidden ? r.fr.querySelector(":scope > .ca-obj-arte") : null;
@@ -2367,8 +2395,8 @@ export class Casita {
    *  (encoge o estira las piernas, mueve el brazo, se gira tantito) y a veces sonríe soñando. */
   _sueno3d(m, tk) {
     clearTimeout(m._tVida); clearTimeout(m._tParp);
-    const t0 = performance.now(), dur = 4300 + Math.random() * 900, D = { muslo: 0, rodilla: 0, brazo: 0, codo: 0, rodar: 0, cabezaY: 0 };
-    let clave = "", de = { ...D }, a = { ...D }, tA = 0, prox = t0 + 9000 + Math.random() * 9000, sonrie = 0;
+    const t0 = performance.now(), dur = 4300 + Math.random() * 900, D = { muslo: 0, rodilla: 0, brazo: 0, codo: 0, rodar: 0, cabezaY: 0, voltea: 0 };
+    let clave = "", zeta = 0, ronca = Math.random() < 0.4 ? t0 + 30000 : Infinity, parp = t0 + 2600, giro = 0, giroA = 0, giroT = 0, de = { ...D }, a = { ...D }, tA = 0, prox = t0 + 9000 + Math.random() * 9000, sonrie = 0;
     const paso = () => {
       if (!this.vivo || m._t3 !== tk || !m._3d || m.accion !== "dormido") return;
       m._tVida = setTimeout(paso, document.hidden ? 900 : 110);
@@ -2376,16 +2404,32 @@ export class Casita {
       const ahora = performance.now(), u = ((ahora - t0) % dur) / dur, resp = u < 0.4 ? Math.sin((u / 0.4) * Math.PI * 0.5) : Math.pow(Math.cos(((u - 0.4) / 0.6) * Math.PI * 0.5), 1.4);
       if (ahora > prox) {
         prox = ahora + 14000 + Math.random() * 20000; de = { ...a }; tA = ahora;
-        a = Math.random() < 0.35 ? { ...D } : { muslo: (Math.random() - 0.4) * 18, rodilla: (Math.random() - 0.3) * 22, brazo: (Math.random() - 0.5) * 16, codo: Math.random() * 18, rodar: (Math.random() - 0.5) * 7, cabezaY: Math.random() < 0.5 ? 0 : 0.5 };
+        a = Math.random() < 0.35 ? { ...D } : { muslo: (Math.random() - 0.4) * 18, rodilla: (Math.random() - 0.3) * 22, brazo: (Math.random() - 0.5) * 16, codo: Math.random() * 18, rodar: (Math.random() - 0.5) * 7, cabezaY: Math.random() < 0.5 ? 0 : 0.5, voltea: m._3d.L.carril ? (Math.random() - 0.4) * 16 : 0 };
+        if (m._3d.L.carril && enCuarto(m.gx).c === this.vistaCuarto) this.sonar("cobija", { volumen: 0.1 });
         if (Math.random() < 0.4) sonrie = ahora + 2600;
       }
       const k = Math.min(1, (ahora - tA) / 1300), e = k * k * (3 - 2 * k), [P, A, a3, yw] = m._3dBase, p = { ...P, respira: Math.round(resp * 4) / 4 };
       for (const x in D) { const v = Math.round((de[x] + (a[x] - de[x]) * e) * 2) / 2; if (v) p[x] = (P[x] ?? 0) + v; }
-      const cara = ahora < sonrie ? "feliz" : null, kk = JSON.stringify(p) + cara; if (kk === clave) return;
-      clave = kk; m._cara3d = cara ? "sonando" : null;
+      // (Fase 128) Primero sigue despierto un ratito (parpadea, se le van cerrando los ojos); sentado en la cama, no se duerme.
+      const sentado = !!m._3d.L.sentado, falta = sentado ? 1e9 : (m._despierto || 0) - ahora, platica = m._habla || m._dialogo;
+      if (platica && falta < 4000 && !sentado) m._despierto = ahora + 4000;
+      if (ahora > parp + 150) parp = ahora + 2200 + Math.random() * 3600;
+      let cara = falta > 0 || platica ? (ahora > parp ? "dormido" : falta > 3000 || platica ? "normal" : "medio") : ahora < sonrie ? "sonando" : null;
+      if (falta > 0) { if (ahora > giroT) { giroT = ahora + 2600 + Math.random() * 4200; giroA = [0, 0, 8, -8, 14][Math.floor(Math.random() * 5)]; } giro += (giroA - giro) * 0.25; p.cabezaGiro = (P.cabezaGiro || 0) + Math.round(giro); }
+      else if (!m._3dOcupado) {
+        if (ahora > zeta) { zeta = ahora + 2300; this._zeta(m); }
+        if (ahora > ronca) { ronca = ahora + 7000 + Math.random() * 9000; if (enCuarto(m.gx).c === this.vistaCuarto) this.sonar("ronquido", { volumen: 0.32 }); }
+      }
+      const kk = JSON.stringify(p) + cara; if (kk === clave) return;
+      clave = kk; m._cara3d = cara;
       try { this._cuadro3d(m, p, A, a3, yw); } finally { m._cara3d = null; }
     };
     paso();
+  }
+  /** (Fase 128) Una «z» que sube despacito desde su cabeza (también en el cuarto en 3D: va con sus globitos). */
+  _zeta(m) {
+    if (enCuarto(m.gx).c !== this.vistaCuarto || document.hidden) return;
+    this.dialogo._lugar(m); const z = el("i.ca-zeta", { "aria-hidden": "true" }, "z"); m.globos.append(z); setTimeout(() => z.remove(), 2700);
   }
   _parpadeo3d(m, tk) {
     clearTimeout(m._tParp);
@@ -2397,9 +2441,13 @@ export class Casita {
       setTimeout(() => { if (m._t3 !== tk || !m._3d) return; m._cara3d = null; this._cuadro3d(m, ...m._3dUlt); this._parpadeo3d(m, tk); }, sonrie ? 1600 : 140);
     }, 2400 + Math.random() * 3200);
   }
+  /** (Fase 128) El monito de siempre aparece ya derechito donde terminó de pararse (antes se le veía enderezarse de lado). */
+  _deGolpe(m) { const n = m.caja; if (!n) return; n.style.transition = "none"; n.style.animation = "none"; setTimeout(() => { n.style.transition = n.style.animation = ""; }, 90); }
   /** Quitar el monito de bulto (al pararse: un cuadrito agachándose y vuelve el de siempre). */
   _quitar3d(m, animar = true) {
-    const S = m._3d, n = m._img3d;
+    const S = m._3d, n = m._img3d; m._despierto = 0; m._carril = null;
+    // (Fase 128) La cobija se vuelve a tender; y si el otro sigue acostado, se acomoda a sus anchas (aunque quien se fue no se haya parado con calma).
+    if (S?.L.carril && S.r._cob && this.cama.es(S.r)) { const id0 = S.r.o.id; setTimeout(() => { const r0 = this.objs.get(id0); if (!this.vivo || !r0?._cob) return; if (this.cama.dentro(r0).length) this.cama.tender(r0); else if (!(Math.abs(r0._cob.a[0] + 18) < 1 && Math.abs(r0._cob.a[1] + 18) < 1)) this.cama.abrir(r0, 2, -18, 700); }, 60); }
     m._3d = null; m._t3 = (m._t3 || 0) + 1; clearTimeout(m._tParp); clearTimeout(m._tVida); m._cara3d = null; m._3dOcupado = false; m._3dBase = null; m._apoyado = undefined;
     // (Fase 77) Si en ese ratito ya se volvió a sentar (la misma imagen se reusa), no se quita: antes desaparecía
     // sentado hasta su siguiente parpadeo.
@@ -2470,7 +2518,9 @@ export class Casita {
       acuesta.push([{ muslo: 62, rodilla: 58, brazo: 22, tronco: 10, rodar: R * 0.2 }, hacia(0.3, 0.45), "centro", 0, 80]);
       acuesta.push([{ muslo: 36, rodilla: 44, brazo: 22, tronco: 8, rodar: R * 0.5 }, hacia(0.6, 0.8), "centro", 0, 80]);
       acuesta.push([{ muslo: 28, rodilla: 40, brazo: 24, tronco: 2, rodar: R * 0.82 }, hacia(0.88, 1), "centro", 0, 80]);
-      acuesta.push([L.pose, [L.ancla[0], L.ancla[1] + 0.6 * cel, L.ancla[2]], "centro", 0, 70]);
+      acuesta.push([L.pose, [L.ancla[0], L.ancla[1] + 0.6 * cel, L.ancla[2]], "centro", 0, 170]);
+      // (Fase 128) Se menea tantito hasta quedar a gusto (en la hamaca, el camastro y lo tuyo; la cama tiene lo suyo: cama.js).
+      for (const [a, x] of [[6, 0.5], [-5, -0.4], [2, 0.2]]) acuesta.push([{ ...L.pose, rodar: R + a, rodilla: L.pose.rodilla + Math.abs(a) * 2 }, [L.ancla[0] + x * cel, L.ancla[1], L.ancla[2]], "centro", 0, 190]);
     }
     const llegar = [...camina, ...vuelta, ...baja, ...(dormir ? [[P.sentado, E, "cadera", 0, 90], ...acuesta] : acomoda)];
     // Pararse: al revés (se incorpora, se levanta), voltea hacia donde había llegado y camina hasta ahí.
@@ -2480,7 +2530,7 @@ export class Casita {
     const pararse = [...(dormir ? [...acuesta.slice(0, 3).reverse(), [P.sentado, E, "cadera", 0, 80]] : []), ...impulso, ...baja.slice(0, 3).reverse(), [P.parado, S1, "cadera", yaw, 70], ...girar(yaw, deS1, S1), ...pasos(S1, p0, nPasos, deS1), [P.parado, p0, "cadera", deS1, 40]];
     // (Fase 114) Las partes de caminar (para usarlas con la pista de sentarse y la de pararse).
     const aSilla = [...camina, ...vuelta], deSilla = [...girar(yaw, deS1, S1), ...pasos(S1, p0, nPasos, deS1), [P.parado, p0, "cadera", deS1, 40]];
-    return { llegar, pararse, cerca, S1, aSilla, deSilla };
+    return { llegar, pararse, cerca, S1, aSilla, deSilla, camina, baja, Eo: E };
   }
   /** (Fase 80) Pararse del mueble con su animación (antes de irse caminando). */
   async _levantar3d(m) {
@@ -2491,6 +2541,7 @@ export class Casita {
     const previo = S.Lv && S.Lv !== S.L && m.accion === "sentado" ? [...this._entre3d(S, de, S.L), [S.L.pose, S.L.ancla, S.L.ancla3d, S.L.yaw, 70]] : [];
     clearTimeout(m._tParp); clearTimeout(m._tAcomodo); clearTimeout(m._tVida); m._cara3d = null; m._3dOcupado = true;
     const sec = this._secuencia3d(m, S);
+    if (S.L.carril && this.cama.es(S.r) && !reducido() && nivel(this.gfx) >= 1) { await this.cama.salir(m, sec, sigue); return; }   // (Fase 128)
     if (sec.cerca && m.accion === "sentado" && !reducido() && nivel(this.gfx) >= 1) {
       // (Fase 114) Pararse con su pista (no es sentarse al revés): se recorre a la orilla, se impulsa y baja, amortigua
       // y se endereza; luego voltea y camina.
@@ -2548,7 +2599,7 @@ export class Casita {
       this._levantar3d(m).finally(() => {
         m._levantando = false;
         if (!this.vivo || m._3d !== S) return;
-        m._3dLevantado = true; m.n.style.transitionDuration = "0s";
+        m._3dLevantado = true; this._deGolpe(m); m.n.style.transitionDuration = "0s";
         this._pose(m, ""); clearTimeout(m.tc); m.orden++;
         m.gx = Lg.lx; m.y = Lg.ly; this._ponerMono(m, Lg.lx, Lg.ly); m.n.style.zIndex = zMono(Lg.ly); void m.n.offsetWidth;
         m._lugarDe = null;
@@ -2708,16 +2759,14 @@ export class Casita {
   }
   decir(t, mandar = true) {
     this._globo(this.yo, t);
-    if (mandar) { this._mandarYo({ dice: String(t).slice(0, 60) }); this.sonar("pop"); }
+    if (mandar) this._mandarYo({ dice: String(t).slice(0, 60) });
   }
   /** Un globito arriba del monito (como en Roblox: hasta 3 seguidos; al llegar otro, se va el más viejo). */
-  _globo(m, t, ms = 4200) {
-    const b = el("div.ca-globito", { text: String(t) });
-    m.globos.append(b);
-    this.reacciones?.habla(m);
-    while (m.globos.children.length > 3) m.globos.firstElementChild.remove();
-    setTimeout(() => { b.classList.add("se-va"); setTimeout(() => b.remove(), 320); }, ms);
-  }
+  /** (Fase 128) Lo dice con su voz, y su globito se va escribiendo (dialogo.js). */
+  _globo(m, t, ms = 4200, op) { return this.dialogo.decir(m, t, ms, op); }
+  /** (Fase 128) La voz de cada quien (se guarda en la casa, como la estatura: la oyen igual los dos). */
+  vozDe(u) { return String(this.casa?.cuartos?.monos?.[this._claveAlto(u).replace("al:", "vz:")] || "auto"); }
+  ponerVoz(u, k) { this.sync.op({ o: "cuarto", k: "monos", v: { [this._claveAlto(u).replace("al:", "vz:")]: k } }); this.casa = this.sync.casa(); this.dialogo.prueba(u === this.yoUsuario ? this.yo : this.suyo); }
   vestidor() { P.vestidor(this); }
   vestir(r) { this._vestirMono(this.yo, r); if (this._visible(this.yo)) this.particulas("chispa", { gx: this.yo.gx, y: this.yo.y - 80 }, 0, 0, 3); clearTimeout(this._tRopa); this._tRopa = setTimeout(() => this._mandarYo({ ropa: { ...this.yo.ropa } }), 500); }
   /** Un gesto (saludar, bailar, brincar, besito, aplaudir, reír). */
@@ -2731,6 +2780,7 @@ export class Casita {
   gesto(m, k, mandar = true) {
     const g = GESTOS.find((x) => x[0] === k) || GESTOS_SOLOS.find((x) => x[0] === k);
     if (!g) return;
+    if (k === "estornuda" && m.accion) { this.polvo.sentado(m); return; }   // (Fase 128: sentado o acostado, sin pararse)
     if (m.accion && !["saluda", "besito", "rie", "volado", "corazon", "guino", "sorpresa", "piensa", "triste", "enojado"].includes(k)) { if (m === this.yo) this.pararse(); else this._pose(m, ""); }
     this._limpiarGestos(m);
     void m.n.offsetWidth;
@@ -2738,6 +2788,7 @@ export class Casita {
     m.tgesto = setTimeout(() => m.n.classList.remove("g-" + k), g[3]);
     if (m === this.yo || this._visible(m)) this.sonar(g[2], { volumen: m === this.yo ? 1 : 0.6 });
     const sobre = { gx: m.gx, y: m.y - 130 };
+    if ((k === "estornuda" || k === "tose") && !m.n.classList.contains("px")) for (const t of k === "tose" ? [150, 620] : [760]) setTimeout(() => this.vivo && m.n.classList.contains("g-" + k) && this.reacciones?.delClip(m, k === "tose" ? "tose" : "achis"), t);
     if (k === "besito") this.particulas("corazon", sobre, 10 * m.mira, 30, 5);
     if (k === "volado") setTimeout(() => this.vivo && this.particulas("corazon", sobre, 50 * m.mira, 20, 6), 500);
     if (k === "corazon") this.particulas("corazon", sobre, 0, -10, 7);
@@ -3205,8 +3256,8 @@ export class Casita {
     const h = this.herramienta();
     if (["barrer", "trapear", "aspirar"].includes(h)) ops.unshift(["escoba", { barrer: "Barrer aquí", trapear: "Trapear aquí", aspirar: "Aspirar aquí" }[h], () => this._limpiar()]);
     // (Fase 103) Sentado: cambiar de postura (las que se pueden en ese mueble).
-    if (m.mueble && m.accion === "sentado") {
-      const ICO_P = { normal: "sentarse", abiertas: "estira", cruzadas: "plegar", estiradas: "estira", brazo: "manita", atras: "sol", adelante: "piensa", lado: "girar", acostado: "noche" };
+    if (m.mueble && (m.accion === "sentado" || m.accion === "dormido")) {
+      const ICO_P = { ladito: "noche", boca: "sol", ovillo: "plegar", cabecera: "sentarse", abraza: "abrazo", normal: "sentarse", abiertas: "estira", cruzadas: "plegar", estiradas: "estira", brazo: "manita", atras: "sol", adelante: "piensa", lado: "girar", acostado: "noche" };
       ops.unshift(...this.posturasDe(m).map((k) => [ICO_P[k] || "sentarse", POSTURAS[k], () => this.postura(m, k, true)]));
     }
     if (m.mueble) ops.unshift(["brinca", "Pararme", () => this.pararse()]);
@@ -3214,6 +3265,7 @@ export class Casita {
   }
   _menuSuyo() {
     const ops = JUNTOS.map(([k, t]) => [k, t, () => this.juntos(k)]);
+    ops.unshift(["decir", "Platicar", () => this.platicas.pedir()]);   // (Fase 128)
     ops.unshift(this.traes.activo ? ["traes", "Terminar las traes", () => this.traes.terminar(true)] : ["traes", "Jugar a las traes", () => this.traes.empezar()]);
     if (this.yo.lleva) ops.unshift(["regalo", `Regalarle ${COSAS_MANO[this.yo.lleva].n.toLowerCase()}`, () => this.juntos("regalo")]);
     if (this.suyo.accion === "columpio") ops.unshift(["empujar", "Empujar el columpio", () => this.juntos("empujar")]);
@@ -4176,7 +4228,7 @@ export class Casita {
     }
     // Lo que acaba de hacer (sólo si es nuevo).
     if (p.ev?.at && p.ev.at !== m.evAt) { m.evAt = p.ev.at; if (!primera) this._evento(p.ev); }
-    if (p.dt && p.dt !== m.dt) { if (!primera && p.dice) { this._globo(m, p.dice); if (this._visible(m)) this.sonar("pop", { volumen: 0.6 }); } m.dt = p.dt; }
+    if (p.dt && p.dt !== m.dt) { if (!primera && p.dice) this._globo(m, p.dice); m.dt = p.dt; }
   }
   _evento(ev) {
     const m = this.suyo, yo = this.yo, espera = Math.max(0, Math.max(m.llega || 0, m.llegaFin || 0) - performance.now()) + 40;
@@ -4184,7 +4236,8 @@ export class Casita {
     else if (ev.k === "rompe") { if (enCuarto(m.gx).c === this.vistaCuarto) this.sonar("vidrio", { volumen: 0.7 }); }
     else if (ev.k === "vuela") this.fisica?.vueloDe(ev.t);
     else if (ev.k === "detalle") setTimeout(() => this.vivo && this.detalles?.toca(this.objs.get(ev.t), false), espera);
-    else if (ev.k === "choca") setTimeout(() => this.vivo && this.fisica?.chocar(m), espera);
+    else if (ev.k === "choca" && ev.t === "pared") setTimeout(() => this.vivo && this.fisica?.chocar(m), espera);
+    else if (ev.k === "platica") { const [n, i] = String(ev.t).split(".").map(Number); if (Number.isFinite(n)) setTimeout(() => this.vivo && this.platicas.empezar(n, m, Number.isFinite(i) ? i : -1), espera); }
     else if (ev.k === "sirve" && RECETAS[ev.t]) { aviso(`${this.pareja} sirvió ${RECETAS[ev.t].n.toLowerCase()} en la mesa`, 2800); this.sonar("mesa", { volumen: 0.7 }); }
     else if (ev.k === "cocina" && RECETAS[ev.t]) { if (this._visible(m)) this._globo(m, `Cocinando ${RECETAS[ev.t].n.toLowerCase()}…`, 2600); }
     else if (ev.k === "notas") this._notasDeElla(ev.t, espera);
