@@ -77,6 +77,7 @@ import { texPared, texPiso, texLambrin, texLluvia, texCharcos, pintarFrente, tex
 import { Luces } from "./luces.js";
 import { Luz2D } from "./luz2d.js";
 import { Reacciones } from "./reacciones.js";
+import { Detalles } from "./detalles.js";
 import { Espejos } from "./espejos.js";
 import { conArrastre, arrastre } from "./inercia.js";
 import { Horno } from "./horno.js";
@@ -180,6 +181,7 @@ export class Casita {
     this.vida = new Vida(this); this.vida.prender();
     // (Fase 107) El gatito de pixel vive solito (pasea, se sienta, duerme…).
     this.gatitos = new Gatitos(this); this.gatitos.prender();
+    this.detalles = new Detalles(this); this.detalles.prender();   // (Fase 127) cada cosita con su detalle propio
     this.reacciones = new Reacciones(this); this.reacciones.prender();   // (Fase 126) las cosas, los monitos y el gatito se dan cuenta de lo que pasa
     this.espejos = new Espejos(this); this.espejos.prender();
     // (Fase 108) Lupita, la vecina jardinera (si la pusieron en algún cuarto).
@@ -319,7 +321,7 @@ export class Casita {
     document.documentElement.classList.remove("ca-abierta");   // (Fase 79: lo de atrás vuelve a pintarse)
     this.suciedad?.limpiarTodo();
     this.viento?.apagar();
-    clearInterval(this._tReco); clearInterval(this._tEspacio); this.luz2d?.destruir(); this.horno?.destruir(); this.recolectar?.limpiar(); this.vida?.apagar(); this.gatitos?.apagar(); this.reacciones?.apagar(); this.espejos?.apagar(); this.vecinas?.apagar(); this.munecos?.apagar(); this.animador?.apagar(); this.fisica?.apagar(); this.cocina?.limpiar();
+    clearInterval(this._tReco); clearInterval(this._tEspacio); this.detalles?.apagar(); this.luz2d?.destruir(); this.horno?.destruir(); this.recolectar?.limpiar(); this.vida?.apagar(); this.gatitos?.apagar(); this.reacciones?.apagar(); this.espejos?.apagar(); this.vecinas?.apagar(); this.munecos?.apagar(); this.animador?.apagar(); this.fisica?.apagar(); this.cocina?.limpiar();
     this.vivo = false;
     this.vista3d?.destruir();   // (Fase 80)
     this.codigo?.apagarTodo();   // (Fase 90)
@@ -3177,6 +3179,7 @@ export class Casita {
     this.reacciones?.toco(r);   // (Fase 126) la cosa responde y todos se dan cuenta
     if (d.al && ACCIONES[d.al]) { ACCIONES[d.al](this, o, r.n); return; }
     if (d.lugares) { this.usarLugar(o); return; }
+    if (this.detalles?.toca(r, true, T)) return;   // (Fase 127) nieva, rocía, se voltea, suelta mariposas…
     this.sonar("pop", { volumen: 0.6 });
   }
   /** (Fase 83) Caminar a un punto del piso (desde el 3D): a lo libre más cercano, con la flechita y avisándole a tu amorcito. */
@@ -4180,6 +4183,7 @@ export class Casita {
     if (ev.k === "comemesa") laPareja(this, ev, espera);
     else if (ev.k === "rompe") { if (enCuarto(m.gx).c === this.vistaCuarto) this.sonar("vidrio", { volumen: 0.7 }); }
     else if (ev.k === "vuela") this.fisica?.vueloDe(ev.t);
+    else if (ev.k === "detalle") setTimeout(() => this.vivo && this.detalles?.toca(this.objs.get(ev.t), false), espera);
     else if (ev.k === "choca") setTimeout(() => this.vivo && this.fisica?.chocar(m), espera);
     else if (ev.k === "sirve" && RECETAS[ev.t]) { aviso(`${this.pareja} sirvió ${RECETAS[ev.t].n.toLowerCase()} en la mesa`, 2800); this.sonar("mesa", { volumen: 0.7 }); }
     else if (ev.k === "cocina" && RECETAS[ev.t]) { if (this._visible(m)) this._globo(m, `Cocinando ${RECETAS[ev.t].n.toLowerCase()}…`, 2600); }

@@ -2863,3 +2863,5 @@ html.ca-abierta .jt-capa, html.ca-abierta .jt-capa > .jt-secpanel { background: 
 .ca-obj.rueda-bola > .ca-obj-arte > :is(.ca-plana, .ca-pbr, svg) { visibility: hidden; }
 .ca-bola { position: absolute; image-rendering: pixelated; pointer-events: none; }
 .ca-obj.cargado { transform: translateY(var(--sube, -8px)) rotate(var(--incl, 0deg)); transform-origin: 50% 100%; transition: transform .16s; }
+.ca-detalle { position: absolute; image-rendering: pixelated; pointer-events: none; }
+.ca.editando .ca-detalle { display: none; }

@@ -20,6 +20,7 @@ import { mapasDeVista } from "./pbr.js";
 import { sinMovimiento as reducido } from "../transiciones.js";
 import { enCuarto, cuarto } from "./cuartos.js";
 import { nivel } from "./graficos.js";
+import { detalleDe } from "./detalles.js";
 
 /** Cómo responde cada clase: [cuadros (de 0 a 1): ancho, alto, giro (grados), sube (px)], ms, de dónde se mueve. */
 const RESPUESTA = {
@@ -68,16 +69,16 @@ export class Reacciones {
 
   /* ── Las cosas ── */
   /** La cosa responde (se hunde, se mece, da un golpecito) y, si es pulida, le corre un destello. `f`: qué tan fuerte. */
-  responde(r, f = 1) {
+  responde(r, f = 1, suya = null) {
     if (!r?.n?.isConnected || !this._mueve || r.d.mascota) return;
-    const q = this._de(r), R = RESPUESTA[q.clase], lado = Math.random() < 0.5 ? -1 : 1, ya = r.d.capa === "techo" || r.d.techo;
+    const q = this._de(r), R = suya || RESPUESTA[q.clase], lado = Math.random() < 0.5 ? -1 : 1, ya = r.d.capa === "techo" || r.d.techo;
     if (!ya) {
       this.imp.set(r.o.id, { R, f, lado, t0: performance.now() });
       const arte = r.n.querySelector(":scope > .ca-obj-arte");
       // (Si lo que hace esa cosa ya la mueve —la guitarra, el pan que brinca—, eso manda.)
       const suyo = (r.n.getAnimations?.() || []).some((a) => a.playState === "running" && a.animationName && !/caAparece/.test(a.animationName));
       if (arte?.animate && !suyo && !r.o.e?.dano) {
-        const fr = R.c.map(([o, sx, sy, g, y]) => ({ offset: o, scale: `${1 + (sx - 1) * f} ${1 + (sy - 1) * f}`, rotate: g * f * lado + "deg", translate: `0 ${y * f}px`, transformOrigin: R.pie, easing: "ease-in-out" }));
+        const fr = R.c.map(([o, sx, sy, g, y, x = 0]) => ({ offset: o, scale: `${1 + (sx - 1) * f} ${1 + (sy - 1) * f}`, rotate: g * f * lado + "deg", translate: `${x * f * lado}px ${y * f}px`, transformOrigin: R.pie, easing: "ease-in-out" }));
         for (const n of [arte, r.fr?.querySelector(":scope > .ca-obj-arte")]) n?.animate(fr, { duration: R.ms });
       }
     }
@@ -91,7 +92,7 @@ export class Reacciones {
     if (u >= 1) { this.imp.delete(id); return null; }
     const c = I.R.c; let i = 0; while (i < c.length - 2 && c[i + 1][0] <= u) i++;
     const a = c[i], b = c[i + 1], k = (u - a[0]) / (b[0] - a[0]), e = k * k * (3 - 2 * k), v = (n) => a[n] + (b[n] - a[n]) * e;
-    return [1 + (v(1) - 1) * I.f, 1 + (v(2) - 1) * I.f, (v(3) * I.f * I.lado * Math.PI) / 180, I.R.pie === "50% 0%"];
+    return [1 + (v(1) - 1) * I.f, 1 + (v(2) - 1) * I.f, (v(3) * I.f * I.lado * Math.PI) / 180, { "50% 0%": 1, "50% 50%": 0.5 }[I.R.pie] || 0, v(4) * I.f, c[0].length > 5 ? v(5) * I.f * I.lado : 0];
   }
   get moviendo() { return this.imp.size > 0; }
   /** Donde va su dibujo dentro de la cosa (para poner algo encima, del mismo tamaño). */
@@ -141,9 +142,9 @@ export class Reacciones {
   /** Tocaste algo: la cosa responde, tu monito lo ve (y estira la mano si le queda cerca), y a los demás les llama la atención. */
   toco(r) {
     const j = this.j, yo = j.yo, A = j.animador; if (!yo || !r?.d || r.d.mascota) return;
-    this.responde(r);
+    if (!detalleDe(r.d.k) || r.d.al || r.d.lugares) this.responde(r);   // (si tiene su propio detalle, se mueve a su modo: detalles.js)
     if (enCuarto(yo.gx).c !== r.o.c || (r.o.e?.dano | 0) >= 2) return;
-    const cara = CARA_DE.find(([k]) => k.test(r.d.k))?.[1], dx = r.gx - yo.gx, cerca = Math.abs(dx) < r.d.w / 2 + 62 && Math.abs((r.d.capa === "pared" ? 470 : r.o.y) - yo.y) < 80;
+    const cara = detalleDe(r.d.k)?.cara || CARA_DE.find(([k]) => k.test(r.d.k))?.[1], dx = r.gx - yo.gx, cerca = Math.abs(dx) < r.d.w / 2 + 62 && Math.abs((r.d.capa === "pared" ? 470 : r.o.y) - yo.y) < 80;
     A?.mirar(yo, r.gx, 1700);
     if (cara) A?.siente(yo, cara, 1500);
     // La mano: un ratito después, sólo si sigue ahí parado sin hacer nada (si lo que tocaste lo pone a hacer algo, eso manda).

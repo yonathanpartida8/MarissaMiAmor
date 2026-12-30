@@ -364,6 +364,8 @@ export class Gatitos {
       else this._poner(g, "sit", dir, t, azar(2.5, 4));
     }
   }
+  /** (Fase 127) Le sonaron su platito: si no está dormido, viene a comer. */
+  come(plato) { for (const [id, g] of this.g) { const r = this.j.objs.get(id); if (!r || r.o.c !== plato.o.c || g.gx == null || g.acc === "sleep" || g.uno || sinMovimiento()) continue; this._comer(r, g, performance.now(), plato); return; } }
   /** (Fase 127) ¡Una pelota rodando! Sale corriendo tras ella y, al alcanzarla, le pega con la patita y vuelve a salir tras
    *  ella (hasta tres veces); si quedó arriba de algo, se sienta a verla. Sólo la mueve la casita de quien la aventó
    *  (`mia`): en la otra se ve lo mismo sin moverla dos veces. */
