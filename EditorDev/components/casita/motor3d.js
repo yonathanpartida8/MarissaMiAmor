@@ -20,7 +20,8 @@
  *   · REBOTE: cada cuadrito junta la luz de color que le mandan los de alrededor (el piso de madera le pasa su calorcito al
  *     sillón, la cama rosa a la pared). A media medida y luego suavizado.
  *   · PENUMBRA: el sol y las lámparas ya no son un punto: la sombra sale nítida junto a la cosa y se va abriendo.
- *   · ESPEJOS Y VIDRIOS: reflejan de veras lo que tienen enfrente (se sigue el rayo por el cuarto).
+ *   · VIDRIOS, LOZA Y METAL: reflejan de veras lo que tienen enfrente (se sigue el rayo por el cuarto). A los espejos les
+ *     pinta su reflejo espejos.js.
  *   · MATERIALES ESCANEADOS en el piso, las paredes y los muebles (materiales.js); su tono va en el alfa de la normal.
  *   · POLVO que flota adentro del rayo de sol: se repinta sólo la última pasada (`aire`), sin volver a calcular la luz.
  *   · RESPLANDOR en dos tamaños (el brillito y el halo ancho).

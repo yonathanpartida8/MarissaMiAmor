@@ -2389,6 +2389,69 @@ decorar por fuera, y más cosas para colgar, techo y detalles. Esta es la primer
 - **Corregido:** el gatito en 3D a veces traía detrás una silueta oscura más ancha que él; y los muñecos ya no desaparecen
   un momento al ponértelos: mientras se tiñe su hoja con tus colores se ve su dibujo quieto (`_mientras` en `munecos.js`).
 
+### Fase 126: la casita como un pequeño mundo vivo
+
+**Luz de cine**
+
+- **La hora de verdad** (`sol.js`): el sol cambia de fuerza, de color, de altura y de lado durante todo el día (amanecer
+  rosa, mediodía claro, hora dorada, noche con luna), y las nubes, la lluvia y la tormenta lo tapan. Ahí se ajusta todo.
+- **El horno de luz de la vista normal** (`horno.js`): a cada pedacito de pared, piso y techo se le calcula la luz que le
+  llega: el parche de la ventana con la sombra de su cruz, cada lámpara con sombras suaves, el rebote de color, los
+  rincones en su sombrita y el reflejo del piso pulido. Se calcula una vez y se guarda; mientras juegas no se repite.
+- **Rayos y polvo** (`graficos.js`): el haz de la ventana y el polvito que sólo se ve donde le pega la luz.
+- **Luces vivas** (`vivas.js`): las velas y la chimenea tiemblan, la tele cambia, los focos se prenden poco a poco.
+- **El 3D** (`motor3d.js`): rebote de luz, penumbra (la sombra se abre con la distancia), polvo en el rayo, reflejos en
+  vidrio, loza y metal, y resplandor en dos tamaños.
+- **Espejos** (`espejos.js`): reflejan a quien se para enfrente, de espaldas y volteado, en las dos vistas y también con
+  Muñeca, Muñeco y Florecita. De noche, las ventanas también reflejan clarito.
+
+**Materiales escaneados** (`materiales.js`, `pbr.js`): dieciséis materiales fotografiados (madera, roble, lino,
+terciopelo, rizo, cuero, mezclilla, yeso, piedra, metal, pasto, corteza, tejido, mármol, espiga y papel) en muebles, pisos,
+paredes, ropa y zapatos. Sólo aclaran u oscurecen: en promedio **no cambian el color** de nada. Pesan 128 KB en total. Son
+CC0 (libres) de [Poly Haven](https://polyhaven.com) (`walnut_veneer_02`, `oak_veneer_01`, `rough_linen`, `velour_velvet`,
+`curly_teddy_natural`, `leather_white`, `denim_fabric`, `white_plaster_02`, `sandstone_cracks`, `leafy_grass`,
+`jolcham_oak_bark_01`, `knitted_fleece`, `poly_wool_herringbone`, `beige_wall_001`) y de
+[ambientCG](https://ambientcg.com) (`Metal009`, `Marble012`). Se arman con `herramientas/materiales.py`.
+
+**Los monitos** (sus colores, su ropa y sus caras son los de siempre)
+
+- **Anatomía** (`malla.js`): hombros, cintura, muslos, rodillas, pantorrillas, tobillos, muñecas y manos con su forma.
+- **Inercia** (`inercia.js`): la falda, la ropa y el pelo largo se quedan atrás, se pasan y se asientan.
+- **Cuadros de en medio** (`animador.js`): ya no salta de una pose a otra; en teléfonos lentos usa menos cuadros.
+- **Movimientos nuevos**: el abrazo completo (sorpresa, brazos abiertos, paso, abrazo meciéndose y soltarse viéndose),
+  acomodarse el pelo o la ropa, mecerse con las manos atrás, agacharse a acariciar, asomarse y tocar. Dormido respira, se
+  acomoda y sonríe soñando; al despertar se levanta y se estira.
+- **Miradas y emociones**: se voltean a ver, se contagian la risa, se sonrojan, se sorprenden con los truenos.
+
+**Las cosas contestan** (`reacciones.js`): al tocarlas, lo blando se hunde, la planta se mece, lo duro da un golpecito y a lo
+pulido le corre un destello (en las dos vistas). La tele se abre desde una rayita de luz y se cierra igual; el foco suelta su
+pulso; las plantas se mecen cuando pasas junto.
+
+**El gatito**: atiende a los dos, da vueltas entre los pies, se acerca cuando se abrazan, se asusta con los truenos y, si lo
+tocas, tu monito camina, se agacha y lo acaricia. En el 3D ya también anda vivo.
+
+**Rendimiento**
+
+- En el 3D, girando o caminando se calculan menos pasos de sombra y de rebote; al quedarse quieto, todos. Entre cuadros sólo
+  se repinta el polvo. Si el teléfono va lento baja hasta dos escalones y apaga el polvo. El horno trabaja en franjas.
+- Medido caminando en celular simulado con el procesador 4 veces más lento, sin tarjeta gráfica: casi igual que la Fase 125
+  (recámara: 15 a 20 cuadros por segundo contra 15 a 22; sala: 13 a 20 contra 17 a 22, más lenta sólo la primera vuelta).
+- Máximo rendimiento, sin WebGL 2 o si se pierde: la casita se pinta como antes. Rendimiento usa el horno a media medida.
+
+**Corregido**: en 3D la tele mostraba siempre la chimenea, hasta apagada (`_vivoAhora` en `vista3d.js`); la ventana brillaba
+con todo y marco y dejaba una orillita blanca (`mapasDeVentana` en `pbr.js`); los espejos no reflejaban porque su vidrio
+contaba como foco; las flores y las cortinas parpadeaban en 3D al cambiar de foto; el gatito en 3D estaba congelado.
+
+**Pendiente**
+
+- Falta probarlo en teléfonos reales (Android y iPhone): todo se probó en Chromium, en compu y con medidas de celular.
+- Muñeca, Muñeco y Florecita son dibujos hechos a mano: tienen la luz, los espejos y las reacciones, pero no la malla con
+  huesos ni la inercia de pelo y falda. Barrer y trapear siguen con su dibujo de antes.
+- La inercia es del pelo largo, la ropa y la falda; los lentes, moños y gorros van fijos a la cabeza.
+- En el espejo salen ustedes dos, no los muebles ni el gatito. Los objetos de código se alumbran, pero su material se adivina
+  por su dibujo.
+- El jardín y la terraza no tienen horno de luz ni 3D: llevan la luz por mueble, con la hora y el clima.
+
 ## Cómo está hecho
 
 ```
