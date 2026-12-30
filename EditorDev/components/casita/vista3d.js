@@ -40,7 +40,7 @@ import { texParedR, texPisoR, texLambrin, texPuerta, texTierra3d, texPasto3d, TI
 import { Espacio3d } from "./espacio3d.js";
 import { hondoPuerta } from "./puertas.js";
 import { crearMotor3d } from "./motor3d.js";
-import { mapasDeVista, mapasDeImagen, mapasSuperficie } from "./pbr.js";
+import { mapasDeVista, mapasDeImagen, mapasDeVentana, mapasSuperficie } from "./pbr.js";
 import { M as MATE } from "./acabado.js";
 import { ICO } from "./iconos.js";
 import { nivel } from "./graficos.js";
@@ -904,10 +904,10 @@ export class Vista3D {
     return v?.pbr ? mapasDeVista(v, img) : mapasDeImagen(img, d?.codigo || d?.propio ? MATE.PINTADO : MATE.PINTADO, w, h);
   }
   /** Un objeto de código cambia de foto a cada rato: sus mapas salen de la primera de ese lado. */
-  _mapasCod(r, g, img, w, h) {
+  _mapasCod(r, g, img, w, h, ventana = false) {
     if (!this._est || !img) return null;
     const k = r.o.id + "|" + g + "|" + Math.round(w) + "x" + Math.round(h), T = (this._mcod ||= new Map());
-    if (!T.has(k)) { T.set(k, mapasDeImagen(img, MATE.PINTADO, w, h)); if (T.size > 60) T.delete(T.keys().next().value); }
+    if (!T.has(k)) { T.set(k, ventana ? mapasDeVentana(img, null, w, h) : mapasDeImagen(img, MATE.PINTADO, w, h)); if (T.size > 60) T.delete(T.keys().next().value); }
     return T.get(k);
   }
   /** ¿Está prendida? (un foco, una tele: lo que alumbra) */
@@ -1283,7 +1283,7 @@ export class Vista3D {
       }
       if (entero) this._hit("obj", r, -iw / 2, d.h - ih + pad, iw, ih, img);
       if (this._est) {
-        const vent = d.k === "ventana" || o.t === "ventana" || d.codigo?.ventana, m = d.propio ? this._mapasCod(r, "m", img, iw, ih) : this._mapas(v, img, d, iw, ih), pz = this._profMuro(M, !!fuera);
+        const vent = d.k === "ventana" || o.t === "ventana" || d.codigo?.ventana, m = d.propio ? this._mapasCod(r, "m", img, iw, ih, vent) : vent && !v?.pbr && this._est ? mapasDeVentana(img, C, iw, ih) : this._mapas(v, img, d, iw, ih), pz = this._profMuro(M, !!fuera);
         this._luzDe(ctx, m, -iw / 2, d.h - ih + pad, iw, ih, pz, { grueso: 12, on: this._prendida(r), brilla: vent && !fuera && !e.cerrada ? 0.62 : 0, fuera: !!fuera, espejo: /espejo|tocador/.test(d.k) });
       }
       // (Y sus partes vivas encima —las hojas de la maceta, el neón, el cielo de la ventana—, como en la cajita.)
@@ -1561,15 +1561,40 @@ export class Vista3D {
     if (VIVOS.size > 300) VIVOS.delete(VIVOS.keys().next().value);
     return url;
   }
+  /** (Fase 126) Las partes vivas como están ahorita en la cajita: el canal que está puesto (o la tele apagada), el foco
+   *  verde o rosa… Antes en el 3D se veían todos los canales encimados y siempre ganaba la chimenea. */
+  _vivoAhora(r, vivo) {
+    const sv = r.n?.querySelector(":scope > .ca-obj-arte > svg"); if (!sv || !/class="/.test(vivo)) return vivo;
+    const k = "ahora|" + r.o.id + "|" + JSON.stringify(r.o.e || {}) + "|" + (this.j.mundo?.className || "") + "|" + r.n.className + "|" + sv.childElementCount + "|" + (r._vpx || 0) + "|" + vivo.length;
+    let ya = VIVOS.get(k); if (ya != null) return ya;
+    ya = vivo;
+    try {
+      const T = document.createElement("template"); T.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg">${vivo}</svg>`;
+      const S = T.content.firstElementChild, de = new Map(); let cambio = false;
+      for (const n of sv.querySelectorAll("[class]")) { const c = n.getAttribute("class"); if (!de.has(c)) de.set(c, n); }
+      for (const n of S.querySelectorAll("[class]")) {
+        const o = de.get(n.getAttribute("class")); if (!o || !S.contains(n)) continue;
+        const cs = getComputedStyle(o);
+        if (cs.display === "none") { n.remove(); cambio = true; continue; }
+        if (o.getAnimations?.().length) continue;   // (lo que se está moviendo, como está dibujado)
+        if (+cs.opacity < 0.999 && cs.opacity !== (n.getAttribute("opacity") || "1")) { n.style.opacity = cs.opacity; cambio = true; }
+        if (n.hasAttribute("fill") && !n.children.length && cs.fill) { n.style.fill = cs.fill; cambio = true; }
+      }
+      if (cambio) ya = S.firstElementChild ? [...S.childNodes].map((n) => new XMLSerializer().serializeToString(n)).join("") : "";
+    } catch (e) { ya = vivo; }
+    VIVOS.set(k, ya); if (VIVOS.size > 300) VIVOS.delete(VIVOS.keys().next().value);
+    return ya;
+  }
   /** Las partes vivas de un mueble girado (la pantalla, la flamita…): quietas aquí, en su lugar. */
   _vivo(ctx, r, v, enfrente) {
     if (!v.vivo || !v.matriz || !!v.frente !== enfrente) return;
     // (Fase 99) Lo de adentro de un gabinete (el hueco oscuro y su repisa) sólo se ve abierto, como en la cajita: antes
     // en el 3D el fregadero y las barras salían con las puertas «abiertas» (todo oscuro).
-    const vivo = r.o.e?.abierto ? v.vivo : sinAdentro(v.vivo);
-    const img = imagen(svgUrl(vivo, r.d.w, r.d.h), () => (this.sucio = true)) || v._vivoAnt;
+    const vivo = this._vivoAhora(r, r.o.e?.abierto ? v.vivo : sinAdentro(v.vivo));
+    if (!vivo) return;
+    const img = imagen(svgUrl(vivo, r.d.w, r.d.h), () => (this.sucio = true)) || (r._vivoAnt?.[0] === v ? r._vivoAnt[1] : null);
     if (!img) return;
-    v._vivoAnt = img;
+    r._vivoAnt = [v, img];
     ctx.save(); ctx.translate(-v.ax, -v.ay); ctx.transform(...v.matriz); ctx.drawImage(img, 0, 0, r.d.w, r.d.h); ctx.restore();
   }
   /** Un monito sentado o acostado adentro de su mueble (con lo hondo del mueble, para que lo de enfrente lo tape).

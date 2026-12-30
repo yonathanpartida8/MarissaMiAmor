@@ -19,7 +19,7 @@
  * la veta del roble, el tejido del lino, el grano del cuero. Cada parte (cada cajón, cada cojín) agarra su propio pedazo.
  * `t` (128 = igual) es cuánto aclara u oscurece cada cuadrito ese material: en promedio, nada (no cambia el color).
  */
-import { M } from "./acabado.js";
+import { M, hsl } from "./acabado.js";
 import { MAT } from "./malla.js";
 import { materiales, lugarReal, REAL } from "./materiales.js";
 
@@ -55,7 +55,7 @@ function escribir(a, b, k, nx, ny, z, ru, me, em, m) {
   b[k] = lim(Math.round(ru * 255), 6, 255); b[k + 1] = lim(Math.round(me * 255), 0, 255); b[k + 2] = lim(Math.round(em * 255), 0, 255); b[k + 3] = m;
 }
 
-const HECHOS = new WeakMap();
+const HECHOS = new WeakMap(), HECHOS_VENTANA = new WeakMap();
 /**
  * Los mapas PBR de una vista de girar.js: { W, H, a, b } (o null si todavía no se puede). `img` es su dibujo ya
  * terminado (el lienzo o la imagen), al doble de resolución que sus cuadritos.
@@ -72,14 +72,25 @@ export function mapasDeVista(v, img) {
   return r;
 }
 /** Los mapas de cualquier imagen (una foto, un dibujo suelto): plana, con su orilla biselada. */
-export function mapasDeImagen(img, mat = M.PINTADO, wm = 0, hm = 0) {
+export function mapasDeImagen(img, mat = M.PINTADO, wm = 0, hm = 0, HECHO = HECHOS) {
   if (!img) return null;
-  const ya = HECHOS.get(img);
+  const ya = HECHO.get(img);
   if (ya) return ya;
   const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height, W = wm ? Math.min(256, Math.max(1, Math.round(wm / 2))) : Math.min(256, w), H = hm ? Math.min(256, Math.max(1, Math.round(hm / 2))) : Math.min(256, h);
   const px = pixelesDe(img, W, H), r = px ? deImagen(px, mat) : deImagen({ W, H, d: new Uint8ClampedArray(W * H * 4).fill(255) }, mat);
-  HECHOS.set(img, r);
+  HECHO.set(img, r);
   return r;
+}
+/** (Fase 126) Una ventana: su marco es madera, sus cortinas (color C) son tela y lo demás es el vidrio, por donde entra la luz. */
+export function mapasDeVentana(img, C, wm, hm) {
+  const n = parseInt(String(C || "").slice(1), 16), [hc, sc] = Number.isFinite(n) ? hsl((n >> 16) & 255, (n >> 8) & 255, n & 255) : [-99, 0];
+  return mapasDeImagen(img, (r, g, b, orilla, W, H) => {
+    // (El cielo del atardecer también es naranja: el marco se conoce por estar en la orilla; el travesaño, por su café.)
+    if (orilla(Math.max(1, Math.round(W * 0.055)), Math.max(1, Math.round(H * 0.08)))) return M.MADERA;
+    const [h, s, l] = hsl(r, g, b), dh = Math.abs(((h - hc + 540) % 360) - 180);
+    if ((sc > 0.1 ? s > 0.2 && dh < 14 : s > 0.22 && (h > 322 || h < 6)) && orilla(Math.round(W * 0.2), 0)) return M.TELA;   // (sin saber su color: rojas o rosas)
+    return h >= 18 && h <= 44 && s >= 0.2 && l > 0.13 && l < 0.58 ? M.MADERA : M.VIDRIO;
+  }, wm, hm, HECHOS_VENTANA);
 }
 let LZ = null;
 export function pixelesDe(img, W, H) {
@@ -159,13 +170,24 @@ function deVolumen({ W, H, d }, P) {
 }
 
 function deImagen({ W, H, d }, mat = M.PINTADO) {
-  const a = new Uint8Array(W * H * 4), b = new Uint8Array(W * H * 4), [ru, me, em] = propsDe(mat), hay = (x, y) => x >= 0 && y >= 0 && x < W && y < H && d[(y * W + x) * 4 + 3] >= 200;
+  const varios = typeof mat === "function";   // (cada cuadrito, su material: mapasDeVentana)
+  let [ru, me, em] = propsDe(varios ? M.PINTADO : mat), mt = varios ? M.PINTADO : mat || 1;
+  const a = new Uint8Array(W * H * 4), b = new Uint8Array(W * H * 4), hay = (x, y) => x >= 0 && y >= 0 && x < W && y < H && d[(y * W + x) * 4 + 3] >= 200;
+  const MT = varios ? new Uint8Array(W * H) : null;
+  if (varios) {
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (hay(x, y)) { const k = (y * W + x) * 4; MT[y * W + x] = mat(d[k], d[k + 1], d[k + 2], (nx, ny) => !hay(x - nx, y) || !hay(x + nx, y) || !hay(x, y - ny) || !hay(x, y + ny), W, H); }
+    // (Lo que quedó suelto toma el material de sus vecinos de arriba y abajo: la cortina y los travesaños salen parejos.)
+    for (let v = 0; v < 3; v++) { const A = MT.slice(); for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) { const q = y * W + x; if (A[q] !== M.VIDRIO) continue;
+      const ve = (o) => A[q - o], c = [ve(W), ve(-W), ve(2 * W), ve(-2 * W)], l = [ve(1), ve(-1), ve(2), ve(-2)];
+      for (const m of [M.TELA, M.MADERA]) if (c.filter((n) => n === m).length >= 2 || (l.filter((n) => n === m).length >= (m === M.TELA ? 2 : 3))) { MT[q] = m; break; } } }
+  }
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     if (!hay(x, y)) continue;
     const k = (y * W + x) * 4, L0 = luz(d, k), en = (X, Y) => (hay(X, Y) ? luz(d, (Y * W + X) * 4) : L0);
     let nx = lim(en(x - 1, y) - en(x + 1, y), -0.3, 0.3) * 0.5, ny = lim(en(x, y - 1) - en(x, y + 1), -0.3, 0.3) * 0.5;
     for (let e = 1; e <= 2; e++) { const p = 0.32 / e; if (!hay(x - e, y)) nx -= p; if (!hay(x + e, y)) nx += p; if (!hay(x, y - e)) ny -= p; if (!hay(x, y + e)) ny += p; }
-    escribir(a, b, k, nx, ny, 0, ru, me, em, mat || 1);
+    if (varios) { mt = MT[y * W + x]; [ru, me, em] = propsDe(mt); }
+    escribir(a, b, k, nx, ny, 0, ru, me, em, mt);
   }
   return { W, H, a, b };
 }

@@ -50,7 +50,7 @@ const MAT_LETRA = (() => {
 })();
 const TELA_LETRA = new Set("uvwxCDEFGHIJKLMNyzAB".split("").map((l) => PAL[l] && hex(PAL[l]).join(",")).filter(Boolean));
 
-function hsl(r, g, b) {
+export function hsl(r, g, b) {
   r /= 255; g /= 255; b /= 255;
   const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, dd = mx - mn;
   if (!dd) return [0, 0, l];

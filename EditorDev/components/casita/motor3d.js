@@ -122,7 +122,9 @@ void main() {
   float D, em = b.z; vec3 N;
   if (cosa.z > 0.5) { D = -((rej.y + gl_FragCoord.y) * rej.z) / E; N = normalize(vec3(n.x * giro.x + n.y * giro.y, -1.4, n.x * giro.y - n.y * giro.x)); }
   else { D = cosa.x + ((floor(a.z * 255.0 + 0.5) * 256.0 + floor(a.w * 255.0 + 0.5)) - 32768.0) / ${HONDURA_K}.0 * cosa.y; N = vec3(n, -sqrt(max(0.03, 1.0 - dot(n, n)))); }
-  em = max(em * cosa.w, cosa2.z);
+  // (Fase 126) En una ventana brilla su vidrio (el cielo); la cortina, tantito a contraluz; el marco, no.
+  float mv = floor(b.a * 255.0 + 0.5);
+  em = max(em * cosa.w, cosa2.z * (mv == 2.0 || mv == 14.0 || mv == 13.0 || mv == 5.0 || mv == 9.0 ? 0.0 : mv == 3.0 ? 0.3 : mv == 8.0 ? 0.12 : 1.0));
   float to = mod(cosa2.w, 2.0) > 0.5 ? texelFetch(mc, t, 0).r * 255.0 / 128.0 : 1.0;
   if (cosa2.w > 1.5 && b.a > 0.0216 && b.a < 0.0254) { b = vec4(0.03, 0.0, 0.0, 0.118); em = 0.0; N = normalize(vec3(N.xy * 0.05, -1.0)); }   // (el vidrio de un espejo)
   g0 = vec4(N * 0.5 + 0.5, aTono(to)); g1 = vec4(b.xy, em, b.a); g2 = vec4(deD(D), cosa.z > 0.5 ? 0.0 : 1.0, cosa2.y / 200.0);
