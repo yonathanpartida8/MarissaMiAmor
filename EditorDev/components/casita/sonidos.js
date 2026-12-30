@@ -1,16 +1,15 @@
 /**
- * LOS SONIDOS DE LA CASITA: suavecitos y de juguete. Cada uno tiene su nombre y su carpeta en
- * `assets/sonidos-casita/<nombre>/`: si dejas ahí tu archivo (.mp3, .m4a, .ogg o .wav, con el nombre
- * que quieras; si dejas varios, se turnan), suena el tuyo; si no, suena el hecho aquí mismo.
- * (La lista de lo que hay en cada carpeta la escribe `node herramientas/sonidos-casita.mjs` en
- * `assets/sonidos-casita/indice.json`; la acción de GitHub lo hace sola en cada subida.)
+ * LOS SONIDOS DE LA CASITA (Fase 130: grabaciones reales). Cada uno tiene su nombre y su carpeta en
+ * `assets/sonidos-casita/<nombre>/`: si dejas ahí tu archivo (.mp3, .m4a, .ogg o .wav, con el nombre que quieras; si dejas
+ * varios, se turnan), suena el tuyo; si no, el de fábrica: `EditorDev/assets/sonidos/<nombre>.mp3`.
+ * (La lista de lo que hay en tus carpetas la escribe `node herramientas/sonidos-casita.mjs`; la acción de GitHub lo hace sola.)
+ *
+ * Los de fábrica son grabaciones de verdad, de dominio público (quién las hizo: assets/sonidos/CREDITOS.md), preparadas con
+ * `herramientas/sonidos-reales/`. Cada archivo trae varias tomas del mismo sonido y `indice.json` dice dónde está cada una:
+ * se barajean para que dos pasos seguidos nunca suenen igual. Los avisos y las canciones los toca una orquestita de verdad.
  *
  * Tienen su propio interruptor y volumen (Ajustes de la casita): no dependen de los del editor.
  * Mientras la casita está abierta, la canción del editor se calla y el motor de audio no se duerme.
- *
- * Cada sonido hecho aquí es una lista de notas: [forma, de, a, duración, volumen, retraso]; la forma
- * «ruido» es un soplido filtrado (de / a = el filtro). Para agregar uno: una fila en SONIDOS (su nombre
- * y cuándo suena) y otra en SON (cómo suena).
  */
 import { rutaAUrl } from "../../assets/biblioteca.js";
 import { listar } from "../../componentes/catalogo.js";
@@ -39,141 +38,26 @@ export const SONIDOS = [
   ["libro", "Hojear un libro"], ["hojas", "Las hojitas de las plantas"], ["regar", "Regar con la regadera"], ["frasco", "El frasco de galletas (tapa de vidrio)"], ["charco", "Brincar en un charquito"], ["vidrio", "Algo de vidrio que se rompe"], ["pum", "Chocar contra la pared"], ["tok", "Patear algo chiquito"], ["paso2", "El otro pasito (se turnan)"], ["bebida", "Tomar algo"], ["bostezo", "Bostezar con sueño"], ["panza", "La pancita que suena (hambre)"], ["suspiro", "Suspirar de aburrido"], ["traes", "¡Te atrapé! (las traes)"], ["necesidad", "Cuando algo ya se llenó"],
   ["voz", "La vocecita de los monitos al hablar (una sílaba: se afina con la voz de cada quien)"], ["toser", "Toser por el polvo"], ["cobija", "Jalar la cobija y acomodarse en la cama"], ["almohada", "Esponjar la almohada"], ["ronquido", "Dormir profundo (un ronquidito suave)"],
   ["pasto", "Los pasitos sobre el pasto"], ["aleteo", "Pajaritos que salen volando"], ["campanitas", "Las campanitas del viento"], ["brisa", "El viento entre las hojas del jardín (se repite)"], ["arroyo", "El río y la fuente de cerca (se repite)"],
+  // (Fase 130) Más precisos: cada golpe según de qué es, cada herramienta con su sonido y lo de la calle por separado.
+  ["paso-duro", "Los pasitos sobre mosaico, barro o piedra"], ["paso-alfombra", "Los pasitos sobre la alfombra"], ["golpe-suave", "Algo suavecito que cae (cojines, peluches)"], ["golpe-madera", "Algo de madera que choca o cae"], ["golpe-metal", "Algo de metal que choca"], ["golpe-vidrio", "Vidrio o cerámica que choca sin romperse"], ["pelota", "El bote de la pelota"],
+  ["aspirar", "La aspiradora"], ["barrer", "Barrer con la escoba o el rastrillo"], ["trapear", "Trapear el piso"], ["sacudir", "Sacudir con el plumero"], ["soplar", "Apagar las velitas"], ["teclado", "Escribir en la compu"], ["ronroneo", "El gatito contento"],
+  ["perro-lejos", "Un perrito que ladra a lo lejos"], ["campana-lejos", "La campana de la iglesia, a lo lejos"], ["avion", "Un avión que pasa muy alto"], ["tren-lejos", "Un tren a lo lejos, de noche"], ["buho", "Un búho en la noche"], ["auto-mojado", "Un carro que pasa con la calle mojada"],
+  ["ciudad", "La ciudad de día, a lo lejos (se repite)"], ["ciudad-noche", "La ciudad de noche (se repite)"], ["barrio", "El jardín de día con sus pajaritos (se repite)"], ["noche", "Los grillitos de la noche (se repite)"], ["lluvia-ventana", "La lluvia oída desde adentro (se repite)"], ["ventarron", "El viento fuerte de la tormenta (se repite)"], ["fuente", "El agüita de la fuente (se repite)"], ["fogata", "La leña que truena en la chimenea (se repite)"],
   ["musica-baile", "Canción del tocadiscos (se repite)"], ["musica-cuna", "Canción de la cajita musical (se repite)"], ["musica-fiesta", "Canción de la bocina (se repite)"],
 ];
 
-const SON = {
-  pop: [["sine", 520, 1180, 0.09, 0.32], ["triangle", 1400, 1700, 0.05, 0.1, 0.03]],
-  boing: [["sine", 220, 620, 0.12, 0.3], ["sine", 620, 330, 0.16, 0.22, 0.1]],
-  levantar: [["triangle", 420, 980, 0.13, 0.22], ["sine", 1300, 1600, 0.06, 0.08, 0.06]],
-  soltar: [["sine", 420, 180, 0.12, 0.32], ["ruido", 900, 400, 0.08, 0.12]],
-  poof: [["ruido", 2600, 300, 0.32, 0.32], ["sine", 620, 120, 0.26, 0.2]],
-  paso: [["ruido", 1300, 900, 0.035, 0.07]],
-  paso2: [["ruido", 1100, 800, 0.035, 0.065]],
-  correr: [["ruido", 1500, 1000, 0.03, 0.07]],
-  sentar: [["ruido", 700, 260, 0.16, 0.2], ["sine", 300, 210, 0.12, 0.14]],
-  dormir: [["sine", 784, 784, 0.45, 0.1], ["sine", 659, 659, 0.45, 0.1, 0.24], ["sine", 523, 523, 0.7, 0.1, 0.48]],
-  burbujas: [["sine", 900, 1500, 0.05, 0.12], ["sine", 1200, 1900, 0.05, 0.1, 0.09], ["sine", 1000, 1700, 0.05, 0.1, 0.2], ["sine", 1400, 2100, 0.05, 0.08, 0.31]],
-  comer: [["ruido", 1800, 1200, 0.05, 0.22], ["ruido", 1600, 1000, 0.05, 0.2, 0.14], ["ruido", 1900, 1300, 0.05, 0.2, 0.28], ["sine", 700, 900, 0.06, 0.08, 0.42]],
-  cuchara: [["triangle", 2400, 2300, 0.04, 0.08], ["ruido", 1700, 1100, 0.05, 0.16, 0.12], ["ruido", 1500, 1000, 0.05, 0.14, 0.26]],
-  mesa: [["sine", 320, 280, 0.08, 0.28], ["triangle", 1800, 1700, 0.06, 0.06, 0.02]],
-  juntos: [["sine", 523, 523, 0.22, 0.13], ["sine", 659, 659, 0.22, 0.13, 0.12], ["sine", 784, 784, 0.22, 0.13, 0.24], ["sine", 1046, 1046, 0.5, 0.14, 0.36], ["sine", 1318, 1318, 0.6, 0.08, 0.48], ["sine", 2093, 2093, 0.4, 0.04, 0.5]],
-  sarten: [["ruido", 5200, 3800, 1.4, 0.07], ["ruido", 4200, 3000, 1.4, 0.05, 0.3]],
-  "horno-listo": [["sine", 1318, 1318, 0.5, 0.16], ["sine", 1760, 1760, 0.6, 0.12, 0.14]],
-  whoosh: [["ruido", 500, 2200, 0.32, 0.16]],
-  tele: [["square", 880, 880, 0.06, 0.05], ["square", 1320, 1320, 0.08, 0.05, 0.07]],
-  clic: [["square", 1800, 1600, 0.02, 0.08], ["sine", 900, 700, 0.04, 0.1, 0.01]],
-  cortina: [["ruido", 3400, 1400, 0.34, 0.13]],
-  abrazo: [["sine", 523, 523, 0.3, 0.13], ["sine", 659, 659, 0.3, 0.13, 0.07], ["sine", 784, 784, 0.32, 0.13, 0.14], ["sine", 1046, 1046, 0.5, 0.12, 0.21], ["sine", 2093, 2093, 0.3, 0.04, 0.24]],
-  beso: [["sine", 1500, 600, 0.11, 0.2], ["sine", 900, 1900, 0.09, 0.14, 0.1]],
-  chocalas: [["ruido", 3000, 2600, 0.04, 0.32], ["sine", 1046, 1568, 0.18, 0.12, 0.04]],
-  miau: [["triangle", 620, 1040, 0.16, 0.2], ["triangle", 1040, 560, 0.28, 0.18, 0.14]],
-  guau: [["sawtooth", 320, 190, 0.11, 0.08], ["sawtooth", 300, 180, 0.12, 0.08, 0.17]],
-  cuac: [["square", 950, 620, 0.12, 0.08], ["square", 900, 600, 0.12, 0.07, 0.14]],
-  chillido: [["sine", 1300, 1900, 0.12, 0.16], ["sine", 1900, 1400, 0.1, 0.12, 0.1]],
-  lluvia: [["ruido", 1500, 1300, 1.4, 0.07], ["ruido", 3000, 2800, 1.4, 0.04, 0.1]],
-  trueno: [["ruido", 2600, 500, 0.22, 0.28], ["ruido", 300, 60, 3, 0.34, 0.04], ["ruido", 140, 45, 2.4, 0.28, 0.45], ["sine", 52, 34, 2.2, 0.16, 0.08]],
-  auto: [["sawtooth", 62, 86, 1.1, 0.025], ["sawtooth", 86, 58, 1.1, 0.025, 1.1], ["ruido", 300, 1300, 1.1, 0.07], ["ruido", 1300, 280, 1.1, 0.07, 1.1]],
-  claxon: [["square", 415, 415, 0.16, 0.025], ["square", 523, 523, 0.16, 0.02], ["square", 415, 415, 0.22, 0.025, 0.24], ["square", 523, 523, 0.22, 0.02, 0.24]],
-  grillo: [["sine", 4300, 4300, 0.035, 0.025], ["sine", 4300, 4300, 0.035, 0.025, 0.07], ["sine", 4300, 4300, 0.035, 0.025, 0.14]],
-  pajaritos: [["sine", 2800, 3700, 0.08, 0.045], ["sine", 3100, 2400, 0.1, 0.04, 0.13], ["sine", 3300, 4000, 0.06, 0.035, 0.3]],
-  "puerta-cuarto": [["triangle", 240, 180, 0.16, 0.07], ["ruido", 900, 500, 0.12, 0.04, 0.04]],
-  trampolin: [["sine", 180, 520, 0.22, 0.2], ["triangle", 360, 900, 0.18, 0.06, 0.02]],
-  columpio: [["ruido", 400, 1800, 0.45, 0.14], ["triangle", 300, 420, 0.3, 0.04, 0.1]],
-  pio: [["sine", 2200, 3300, 0.07, 0.12], ["sine", 2600, 3600, 0.06, 0.1, 0.11], ["sine", 2400, 3000, 0.05, 0.08, 0.2]],
-  bici: [["sine", 2637, 2637, 0.32, 0.12], ["sine", 2637, 2637, 0.32, 0.1, 0.16]],
-  pincel: [["ruido", 1800, 900, 0.18, 0.12], ["ruido", 1400, 700, 0.16, 0.1, 0.2]],
-  micro: [["sine", 880, 880, 0.18, 0.12], ["sine", 880, 880, 0.18, 0.12, 0.26], ["sine", 1320, 1320, 0.3, 0.12, 0.52]],
-  licuadora: [["sawtooth", 140, 220, 0.9, 0.05], ["ruido", 900, 1400, 0.9, 0.06]],
-  campanita: [["sine", 1568, 1568, 0.6, 0.13], ["sine", 2093, 2093, 0.6, 0.1, 0.1], ["sine", 3136, 3136, 0.4, 0.04, 0.1]],
-  agua: [["ruido", 1600, 1300, 1.3, 0.1], ["sine", 1200, 1700, 0.05, 0.06, 0.3], ["sine", 1100, 1600, 0.05, 0.06, 0.8]],
-  regadera: [["ruido", 3800, 3200, 1.8, 0.09], ["ruido", 2200, 1900, 1.8, 0.05]],
-  descarga: [["ruido", 900, 260, 1.3, 0.2], ["sine", 400, 900, 0.2, 0.06, 0.9]],
-  brinco: [["sine", 300, 950, 0.14, 0.24]],
-  aplauso: [["ruido", 2600, 2400, 0.03, 0.26], ["ruido", 2600, 2400, 0.03, 0.24, 0.16], ["ruido", 2600, 2400, 0.03, 0.26, 0.32], ["ruido", 2600, 2400, 0.03, 0.22, 0.48]],
-  risa: [["sine", 760, 820, 0.08, 0.14], ["sine", 900, 960, 0.08, 0.14, 0.12], ["sine", 760, 820, 0.08, 0.13, 0.24], ["sine", 1000, 1060, 0.1, 0.12, 0.36]],
-  saludo: [["sine", 660, 880, 0.12, 0.16], ["sine", 990, 1180, 0.14, 0.14, 0.12]],
-  ding: [["sine", 1046, 1046, 0.25, 0.18], ["sine", 1568, 1568, 0.35, 0.14, 0.08]],
-  nop: [["triangle", 320, 220, 0.18, 0.14]],
-  fuego: [["ruido", 600, 400, 0.7, 0.1], ["ruido", 2400, 2000, 0.04, 0.08, 0.2], ["ruido", 2400, 2000, 0.04, 0.08, 0.45]],
-  puerta: [["sine", 190, 170, 0.06, 0.32], ["sine", 190, 170, 0.06, 0.32, 0.16]],
-  regalo: [["sine", 784, 784, 0.14, 0.14], ["sine", 988, 988, 0.14, 0.14, 0.08], ["sine", 1175, 1175, 0.14, 0.14, 0.16], ["sine", 1568, 1568, 0.4, 0.14, 0.24]],
-  regalito: [["ruido", 2400, 900, 0.18, 0.16], ["sine", 784, 1568, 0.2, 0.14, 0.12], ["sine", 1046, 1046, 0.3, 0.12, 0.3], ["sine", 1318, 1318, 0.3, 0.12, 0.38], ["sine", 1568, 1568, 0.5, 0.12, 0.46]],
-  crecer: [["sine", 400, 1200, 0.32, 0.14], ["sine", 2093, 2093, 0.3, 0.06, 0.28], ["sine", 2637, 2637, 0.3, 0.05, 0.36]],
-  pez: [["sine", 1200, 1700, 0.06, 0.12], ["sine", 1500, 2000, 0.05, 0.08, 0.1]],
-  tostador: [["triangle", 300, 900, 0.1, 0.24], ["square", 1800, 1600, 0.02, 0.06, 0.1]],
-  cafe: [["ruido", 2000, 1700, 0.7, 0.08], ["sine", 500, 700, 0.06, 0.06, 0.2], ["sine", 520, 760, 0.06, 0.06, 0.5]],
-  abrir: [["triangle", 360, 520, 0.12, 0.14], ["ruido", 1800, 1200, 0.1, 0.06]],
-  hoja: [["sine", 700, 1100, 0.12, 0.16], ["sine", 1100, 1400, 0.1, 0.1, 0.08]],
-  cerrar: [["sine", 900, 600, 0.12, 0.14]],
-  tic: [["square", 2400, 2400, 0.015, 0.06], ["square", 1800, 1800, 0.015, 0.05, 0.25]],
-  carta: [["ruido", 3000, 1800, 0.2, 0.1], ["sine", 1046, 1318, 0.2, 0.12, 0.16], ["sine", 1568, 1568, 0.3, 0.1, 0.3]],
-  "carta-llega": [["sine", 1568, 1568, 0.4, 0.12], ["sine", 1318, 1318, 0.4, 0.12, 0.14], ["sine", 1760, 1760, 0.6, 0.12, 0.28]],
-  mensaje: [["sine", 880, 1320, 0.1, 0.16], ["sine", 1320, 1760, 0.08, 0.1, 0.08]],
-  "mensaje-llega": [["sine", 1320, 1320, 0.14, 0.14], ["sine", 1760, 1760, 0.22, 0.12, 0.1]],
-  lavadora: [["ruido", 500, 700, 1.6, 0.12], ["sine", 90, 110, 1.6, 0.06]],
-  consola: [["square", 660, 660, 0.06, 0.05], ["square", 880, 880, 0.06, 0.05, 0.08], ["square", 1320, 1320, 0.1, 0.05, 0.16], ["square", 1760, 1760, 0.12, 0.04, 0.26]],
-  guitarra: [["triangle", 196, 196, 0.9, 0.12], ["triangle", 247, 247, 0.9, 0.1, 0.03], ["triangle", 294, 294, 0.9, 0.1, 0.06], ["triangle", 392, 392, 0.9, 0.08, 0.09]],
-  piano: [["triangle", 262, 262, 0.9, 0.16], ["sine", 524, 524, 0.6, 0.06]],
-  telescopio: [["sine", 2093, 2093, 0.4, 0.06], ["sine", 2637, 2637, 0.4, 0.05, 0.12], ["sine", 3136, 3136, 0.5, 0.04, 0.24]],
-  alberca: [["ruido", 1400, 400, 0.5, 0.3], ["sine", 300, 900, 0.1, 0.06, 0.1], ["sine", 1200, 1800, 0.05, 0.06, 0.4]],
-  // (Fase 56) Sonidos que sí suenan a lo que son.
-  "trueno-lejos": [["ruido", 180, 55, 3.2, 0.22], ["ruido", 110, 45, 2.6, 0.18, 0.5], ["sine", 48, 36, 2.4, 0.12, 0.2]],
-  viento: [["ruido", 380, 900, 1.6, 0.07], ["ruido", 900, 320, 2.2, 0.06, 1.1], ["ruido", 600, 1200, 1.2, 0.04, 0.4]],
-  interruptor: [["square", 3400, 2600, 0.012, 0.09], ["triangle", 1500, 900, 0.03, 0.08, 0.006]],
-  refri: [["ruido", 500, 220, 0.14, 0.22], ["triangle", 2600, 2100, 0.03, 0.05, 0.03], ["sine", 118, 118, 0.9, 0.035, 0.12], ["sine", 236, 236, 0.9, 0.015, 0.12]],
-  buzon: [["triangle", 1180, 1130, 0.35, 0.09], ["triangle", 2470, 2420, 0.28, 0.06, 0.004], ["square", 620, 560, 0.04, 0.05], ["triangle", 1180, 1130, 0.2, 0.05, 0.22]],
-  baul: [["sawtooth", 150, 96, 0.38, 0.04], ["ruido", 520, 260, 0.34, 0.08], ["sine", 170, 110, 0.12, 0.24, 0.36], ["ruido", 900, 400, 0.08, 0.1, 0.36]],
-  ropero: [["sawtooth", 230, 170, 0.28, 0.035], ["ruido", 700, 400, 0.26, 0.05], ["sine", 190, 130, 0.1, 0.18, 0.28]],
-  tapa: [["triangle", 880, 820, 0.1, 0.12], ["ruido", 2800, 1900, 0.09, 0.1], ["triangle", 640, 610, 0.14, 0.08, 0.14]],
-  tirar: [["ruido", 1300, 500, 0.16, 0.18], ["sine", 240, 120, 0.12, 0.2, 0.06], ["ruido", 2400, 1600, 0.05, 0.06, 0.12]],
-  hielera: [["ruido", 3200, 2600, 0.22, 0.07], ["triangle", 3300, 3200, 0.05, 0.06, 0.04], ["triangle", 2900, 2800, 0.05, 0.05, 0.11], ["triangle", 3600, 3500, 0.04, 0.05, 0.17], ["sine", 300, 200, 0.1, 0.1, 0.24]],
-  neon: [["sawtooth", 120, 120, 0.45, 0.025], ["square", 240, 240, 0.45, 0.012], ["triangle", 2400, 2400, 0.03, 0.05], ["sawtooth", 120, 120, 0.12, 0.03, 0.55]],
-  laptop: [["sine", 523, 523, 0.6, 0.07], ["sine", 784, 784, 0.6, 0.06, 0.03], ["sine", 1046, 1046, 0.7, 0.05, 0.06], ["sine", 1568, 1568, 0.6, 0.025, 0.09]],
-  vidrio: [["ruido", 6200, 3800, 0.09, 0.3], ["triangle", 3135, 2900, 0.06, 0.1, 0.02], ["triangle", 4186, 3900, 0.05, 0.09, 0.07], ["ruido", 7000, 5200, 0.14, 0.16, 0.05], ["triangle", 2637, 2500, 0.07, 0.07, 0.13], ["sine", 3520, 3400, 0.05, 0.06, 0.2]],
-  pum: [["sine", 140, 55, 0.22, 0.42], ["ruido", 700, 160, 0.16, 0.3], ["sine", 90, 60, 0.3, 0.2, 0.05]],
-  tok: [["triangle", 900, 620, 0.05, 0.2], ["ruido", 2200, 1200, 0.04, 0.1]],
-  // (Fase 128) Hablar, toser y la cama.
-  voz: [["triangle", 236, 214, 0.1, 0.16], ["sine", 472, 430, 0.08, 0.07]],
-  toser: [["ruido", 700, 420, 0.09, 0.2], ["triangle", 210, 130, 0.08, 0.1], ["ruido", 760, 400, 0.11, 0.17, 0.19], ["triangle", 200, 120, 0.09, 0.09, 0.19]],
-  cobija: [["ruido", 900, 2100, 0.22, 0.17], ["ruido", 1800, 700, 0.34, 0.15, 0.18]],
-  almohada: [["ruido", 420, 200, 0.12, 0.24], ["ruido", 520, 230, 0.12, 0.2, 0.2]],
-  ronquido: [["ruido", 190, 260, 0.9, 0.07], ["ruido", 900, 420, 0.7, 0.03, 1.15]],
-  achis: [["ruido", 900, 2600, 0.22, 0.07], ["ruido", 5200, 1400, 0.16, 0.26, 0.24], ["sine", 760, 380, 0.14, 0.1, 0.24]],
-  auch: [["triangle", 920, 520, 0.16, 0.12], ["sine", 700, 420, 0.2, 0.1, 0.06]],
-  fruta: [["ruido", 2600, 1900, 0.05, 0.12], ["sine", 520, 700, 0.06, 0.1, 0.02], ["ruido", 1800, 1400, 0.04, 0.06, 0.08]],
-  libro: [["ruido", 4200, 2200, 0.09, 0.09], ["ruido", 3600, 1900, 0.09, 0.07, 0.11], ["ruido", 3000, 1700, 0.11, 0.06, 0.22]],
-  pasto: [["ruido", 4600, 2900, 0.07, 0.05], ["ruido", 1500, 900, 0.04, 0.035, 0.01], ["ruido", 6200, 4400, 0.06, 0.022, 0.05]],
-  aleteo: [0, 0.055, 0.11, 0.17, 0.235, 0.31, 0.4].flatMap((r, n) => [["ruido", 2300 + n * 90, 1200, 0.045, 0.16 - n * 0.018, r]]).concat([["sine", 3300, 4300, 0.05, 0.05, 0.03], ["sine", 3500, 4500, 0.05, 0.04, 0.12]]),
-  campanitas: [["sine", 1760, 1757, 1.5, 0.1], ["sine", 4712, 4700, 0.7, 0.03, 0.002], ["sine", 2637, 2633, 1.2, 0.05, 0.09], ["triangle", 9100, 9000, 0.05, 0.012]],
-  hojas: [["ruido", 5200, 3600, 0.3, 0.05], ["ruido", 4400, 3100, 0.26, 0.045, 0.12], ["ruido", 6000, 4200, 0.18, 0.03, 0.26]],
-  regar: [["ruido", 2400, 2000, 0.9, 0.07], ["sine", 1400, 1800, 0.04, 0.04, 0.2], ["sine", 1300, 1700, 0.04, 0.04, 0.5], ["sine", 1500, 1900, 0.04, 0.03, 0.72]],
-  charco: [["ruido", 2600, 700, 0.28, 0.26], ["sine", 320, 110, 0.16, 0.16, 0.02], ["ruido", 3400, 1500, 0.14, 0.12, 0.13], ["sine", 1400, 2200, 0.05, 0.05, 0.2]],
-  bebida: [["sine", 500, 700, 0.06, 0.1], ["sine", 520, 720, 0.06, 0.1, 0.16], ["sine", 540, 760, 0.06, 0.1, 0.32], ["sine", 900, 1300, 0.12, 0.08, 0.5]],
-  bostezo: [["triangle", 380, 520, 0.5, 0.07], ["triangle", 520, 300, 0.7, 0.07, 0.5]],
-  panza: [["sine", 92, 58, 0.34, 0.1], ["sine", 74, 46, 0.42, 0.09, 0.28]],
-  suspiro: [["sine", 320, 170, 0.8, 0.045]],
-  traes: [["square", 784, 784, 0.08, 0.05], ["square", 1046, 1046, 0.08, 0.05, 0.08], ["square", 1568, 1568, 0.16, 0.05, 0.16], ["ruido", 3000, 1600, 0.08, 0.1]],
-  necesidad: [["sine", 1046, 1046, 0.14, 0.12], ["sine", 1318, 1318, 0.14, 0.12, 0.09], ["sine", 1568, 1568, 0.3, 0.12, 0.18]],
-  frasco: [["triangle", 2600, 2560, 0.18, 0.08], ["triangle", 3900, 3860, 0.14, 0.04, 0.004], ["ruido", 3000, 2000, 0.05, 0.05, 0.1]],
-  hamaca: [["triangle", 180, 230, 0.4, 0.06], ["ruido", 900, 700, 0.3, 0.05, 0.1]],
-};
-
-// Las canciones (tocadiscos, cajita musical, bocina): [nota MIDI o 0 = silencio, duración en pasos].
-const MELODIAS = {
-  "musica-baile": { paso: 0.16, tipo: "triangle", vol: 0.07, notas: [[72, 1], [76, 1], [79, 1], [76, 1], [77, 2], [74, 2], [72, 1], [76, 1], [79, 2], [84, 2], [81, 1], [79, 1], [77, 1], [76, 1], [74, 2], [72, 2]], bajo: [48, 48, 53, 55] },
-  "musica-cuna": { paso: 0.34, tipo: "sine", vol: 0.075, notas: [[76, 2], [79, 1], [84, 3], [83, 2], [79, 1], [76, 3], [74, 2], [76, 1], [79, 3], [72, 4]], bajo: null },
-  "musica-fiesta": { paso: 0.13, tipo: "square", vol: 0.035, notas: [[69, 1], [0, 1], [72, 1], [76, 1], [74, 2], [72, 1], [69, 1], [67, 1], [0, 1], [69, 1], [72, 2], [76, 2], [74, 1], [72, 1], [69, 2]], bajo: [45, 45, 50, 52] },
-};
 const NOMBRES_VIEJOS = { baile: "musica-baile", cuna: "musica-cuna" };
-const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const AUD = /\.(mp3|m4a|ogg|wav|aac)$/i;
 const PREF = "editordev:casita-sonido";
+/** Dónde viven las grabaciones de fábrica y su lista: { nombre: { a: archivo, v: [[dónde empieza, cuánto dura]…], g, t, r } }. */
+const FABRICA = "EditorDev/assets/sonidos/";
+/** Los que se usan a cada rato: se traen en «Compilando las cositas»; los demás, en los ratos libres. */
+const PRIMERO = ["voz-el", "voz-ella", "paso", "paso-duro", "paso-alfombra", "pasto", "pop", "clic", "ding", "nop", "abrir", "cerrar", "levantar", "soltar", "whoosh", "interruptor", "sentar", "cobija", "puerta-cuarto", "golpe-suave", "golpe-madera", "poof", "hojas", "tok", "mesa", "beso", "miau"];
 
 export function leerPref() { try { return { on: true, vol: 0.85, musica: true, ...JSON.parse(localStorage.getItem(PREF) || "{}") }; } catch (e) { return { on: true, vol: 0.85, musica: true }; } }
 
 /** Los archivos de cada carpeta: el índice (una sola petición) y, con un servidor de casa, lo recién dejado. */
-let indice = null;
+let indice = null, fabrica = null;
 function cargarIndice() {
   return (indice ||= (async () => {
     const r = {};
@@ -190,14 +74,20 @@ function cargarIndice() {
     return r;
   })());
 }
+const cargarFabrica = () => (fabrica ||= fetch(rutaAUrl(FABRICA + "indice.json"), { cache: "no-cache" }).then((r) => (r.ok ? r.json() : {})).catch(() => { fabrica = null; return {}; }));
+const lim = (x, a, b) => Math.max(a, Math.min(b, x)), azar = (a, b) => a + Math.random() * (b - a);
+
+/* ── LOS LUGARES ── Cómo rebota el sonido en cada uno: [segundos de eco, qué tan brillante (0 a 1), cuánto se oye]. */
+const LUGARES = { sala: [0.42, 0.34, 0.16], cocina: [0.5, 0.62, 0.2], recamara: [0.3, 0.22, 0.12], bano: [0.95, 0.86, 0.36], estudio: [0.36, 0.3, 0.14], terraza: [0.5, 0.3, 0.05], jardin: [0.7, 0.25, 0.04] };
 
 export function crearSonidos(app) {
-  let ruido = null, pref = leerPref(), archivos = {};
-  const buffers = new Map(), cuando = {}, ultimo = {};
-  const indice = cargarIndice().then((r) => { archivos = r; });
+  let pref = leerPref(), archivos = {}, F = {}, B = null, lugarK = "";
+  const buffers = new Map(), cuando = {}, bolsa = {}, sonando = new Set(), mias = cargarIndice().then((r) => { archivos = r; }), suyas = cargarFabrica().then((r) => { F = r; if (!Object.keys(r).length) otra(4000); });
+  // (Si la señal falló justo al abrir, se vuelve a pedir la lista: nunca se queda muda toda la visita.)
+  function otra(ms) { fabrica = null; setTimeout(() => cargarFabrica().then((r) => { if (Object.keys(r).length) F = r; else if (ms < 60000) otra(ms * 2); }), ms); }
+  const indice = Promise.all([mias, suyas]);
   const ac = () => app.audio?.ac;
-  const salida = () => app.audio?.general || ac().destination;
-  const vol = () => Math.max(0, Math.min(1, +pref.vol || 0));
+  const vol = () => lim(+pref.vol || 0, 0, 1);
   const callado = () => !pref.on || !!app.sonidos?.callado;
   /** Que el motor esté despierto (se duerme para ahorrar pila) y luego sí, sonar. */
   function listo(cb) {
@@ -207,193 +97,188 @@ export function crearSonidos(app) {
     if (c.state === "running") { cb(); return; }
     c.resume().then(() => { if (c.state === "running") cb(); }).catch(() => {});
   }
-  function bufRuido() {
-    if (ruido && ruido.sampleRate === ac().sampleRate) return ruido;
-    const b = ac().createBuffer(1, ac().sampleRate * 1.5, ac().sampleRate), d = b.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    return (ruido = b);
+
+  /* ═════════════ La mesa de mezclas ═════════════
+     Cuatro canales (efectos, ambiente, música y voz) → volumen → un compresor suave que los junta → un limitador que no deja
+     que nada sature, aunque suene todo a la vez. El eco del cuarto va aparte y sólo le toca a lo que pasa adentro. */
+  function mesa() {
+    const c = ac(); if (B && B.c === c) return B;
+    const g = (v) => { const x = c.createGain(); x.gain.value = v; return x; }, comp = (o) => { const x = c.createDynamicsCompressor(); for (const [k, v] of Object.entries(o)) x[k].value = v; return x; };
+    const maestro = g(vol()), junta = comp({ threshold: -20, knee: 16, ratio: 2.2, attack: 0.012, release: 0.22 }), tope = comp({ threshold: -3, knee: 0, ratio: 20, attack: 0.002, release: 0.09 });
+    // (Los picos cortitos que al limitador se le escapan se redondean: nunca truena la bocina.)
+    const orilla = c.createWaveShaper(), N = 2049, cu = new Float32Array(N); for (let i = 0; i < N; i++) { const x = (i / (N - 1)) * 2 - 1, a = Math.abs(x); cu[i] = Math.sign(x) * (a < 0.7 ? a : 0.7 + 0.22 * Math.tanh((a - 0.7) / 0.22)); } orilla.curve = cu;
+    maestro.connect(junta); junta.connect(tope); tope.connect(orilla); orilla.connect(app.audio?.general || c.destination);
+    B = { c, maestro, efectos: g(1), ambiente: g(1.45), musica: g(1), voz: g(1), manda: g(1), eco: c.createConvolver(), vuelve: g(0) };
+    for (const k of ["efectos", "ambiente", "musica", "voz"]) B[k].connect(maestro);
+    const seca = c.createBiquadFilter(); seca.type = "highpass"; seca.frequency.value = 340; seca.Q.value = 0.6; B.manda.connect(seca); seca.connect(B.eco);   // (El eco sin graves: con ellos, un pasito dejaba una cola como de cohete.)
+     B.eco.connect(B.vuelve); B.vuelve.connect(maestro); lugarK = ""; return B;
   }
-  function nota([forma, de, a, dur, g, retraso = 0], t0, k, v, destino = salida()) {
-    const c = ac(), t = t0 + retraso, gan = c.createGain();
-    gan.gain.setValueAtTime(0.0001, t);
-    gan.gain.exponentialRampToValueAtTime(Math.max(0.0002, g * v), t + Math.min(0.02, dur / 3));
-    gan.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    gan.connect(destino);
-    if (forma === "ruido") {
-      const s = c.createBufferSource(), f = c.createBiquadFilter();
-      s.buffer = bufRuido(); f.type = "bandpass"; f.Q.value = 1.4;
-      f.frequency.setValueAtTime(de * k, t); f.frequency.exponentialRampToValueAtTime(Math.max(40, a * k), t + dur);
-      s.connect(f); f.connect(gan); s.start(t, Math.random()); s.stop(t + dur + 0.02);
-    } else {
-      const o = c.createOscillator();
-      o.type = forma; o.frequency.setValueAtTime(de * k, t); o.frequency.exponentialRampToValueAtTime(Math.max(30, a * k), t + dur);
-      o.connect(gan); o.start(t); o.stop(t + dur + 0.02);
-    }
+  /** En qué cuarto estás: cambia el eco (el baño rebota brillante, la recámara con cobijas casi no, afuera se va). */
+  function lugar(k) {
+    if (!ac() || ac().state !== "running" || k === lugarK) return; const b = mesa(), c = b.c, [seg, luz, cuanto] = LUGARES[k] || LUGARES.sala; lugarK = k;
+    try {
+      const n = Math.ceil(seg * 1.5 * c.sampleRate), ir = c.createBuffer(2, n, c.sampleRate);
+      for (let q = 0; q < 2; q++) {
+        const d = ir.getChannelData(q); let y = 0;
+        // Los primeros rebotes (las paredes) y luego la cola, que se va apagando y oscureciendo.
+        for (let i = 0; i < 9; i++) { const t = Math.floor(c.sampleRate * (0.004 + (i * 0.0053 + ((i * 7 + q * 3) % 5) * 0.0011) * (0.7 + seg))); if (t < n) d[t] += (i & 1 ? -1 : 1) * 0.5 * 0.8 ** i; }
+        for (let i = Math.floor(c.sampleRate * 0.012); i < n; i++) { const t = i / c.sampleRate, k2 = lim(luz * (1 - t / (seg * 2)), 0.04, 0.95); y += k2 * (Math.random() * 2 - 1 - y); d[i] += y * Math.exp((-6.9 * t) / seg) * 0.5; }
+      }
+      b.eco.buffer = ir; b.vuelve.gain.setTargetAtTime(cuanto * 2.2, c.currentTime, 0.1);
+    } catch (e) { /* sin eco */ }
   }
-  /** Tu archivo decodificado (se guarda para la próxima). */
+
+  /* ═════════════ Las grabaciones ═════════════ */
+  /** Un archivo ya decodificado (se guarda; si se juntan demasiados, se sueltan los que hace más que no suenan). */
   function buffer(url) {
     let b = buffers.get(url);
-    if (!b) {
-      b = fetch(rutaAUrl(url)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error("no")))).then((d) => new Promise((ok, mal) => { const p = ac().decodeAudioData(d, ok, mal); if (p?.then) p.then(ok, mal); })).catch(() => null);
-      buffers.set(url, b);
-    }
-    return b;
+    if (b) { buffers.delete(url); buffers.set(url, b); return b.p; }
+    b = { n: 0, p: fetch(rutaAUrl(url)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error("no")))).then((d) => new Promise((ok, mal) => { const p = ac().decodeAudioData(d, ok, mal); if (p?.then) p.then(ok, mal); })).then((x) => { b.n = x.length * x.numberOfChannels * 4; b.x = x; limpia(); return x; }).catch(() => { buffers.delete(url); return null; }) };
+    buffers.set(url, b); return b.p;
   }
-  /** Uno de tus archivos (si hay varios, se turnan sin repetir el último). */
-  function deCarpeta(n) {
-    const l = archivos[n];
-    if (!l?.length) return null;
-    let i = Math.floor(Math.random() * l.length);
-    if (l.length > 1 && i === ultimo[n]) i = (i + 1) % l.length;
-    ultimo[n] = i;
-    return l[i];
+  const TOPE = (navigator.deviceMemory || 4) <= 3 ? 34e6 : 70e6;
+  function limpia() { let t = 0; for (const b of buffers.values()) t += b.n; for (const [k, b] of buffers) { if (t <= TOPE) break; if (!b.n || b.fijo) continue; t -= b.n; buffers.delete(k); } }
+  /** Cada decodificador deja un pelito distinto de silencio al principio: se mide para que cada golpecito entre justo a tiempo. */
+  function corrido(x, f) {
+    if (x._d != null) return x._d; const d = x.getChannelData(0), n = Math.min(d.length, Math.ceil(x.sampleRate * 0.4)); let i = 0; while (i < n && Math.abs(d[i]) < 0.012) i++;
+    return (x._d = f.o != null && i < n ? lim(i / x.sampleRate - f.o, -0.06, 0.09) : 0);
   }
-  function tocarArchivo(url, { tono = 1, volumen = 1, lazo = false } = {}) {
-    return buffer(url).then((b) => {
-      if (!b || !ac()) return null;
-      const c = ac(), s = c.createBufferSource(), g = c.createGain();
-      s.buffer = b; s.loop = lazo; s.playbackRate.value = tono;
-      g.gain.value = vol() * volumen;
-      s.connect(g).connect(salida());
-      s.start();
-      return { s, g };
-    });
+  /** Las variantes se barajean: no se repite ninguna hasta que ya salieron todas. */
+  function sigue(n, cuantas) {
+    if (cuantas < 2) return 0; let b = bolsa[n]; if (!b?.l.length) { const u = b?.u ?? -1, l = Array.from({ length: cuantas }, (_, i) => i).sort(() => Math.random() - 0.5); if (l[l.length - 1] === u) l.reverse(); b = bolsa[n] = { l, u }; }
+    return (b.u = b.l.pop());
   }
-  /** Suena uno (con un pelín de tono distinto cada vez, para que no canse). `nota` (MIDI) afina el piano. */
-  function sonar(n, { tono = 1, volumen = 1, nota: midi = null } = {}) {
+  /** De dónde sale: los tuyos primero (tu carpeta), si no el de fábrica. */
+  function fuente(n) {
+    const l = archivos[n]; if (l?.length) return { url: l[sigue("m:" + n, l.length)], f: { v: null, g: 1, t: 0.02, r: 0.5 } };
+    const f = F[n]; return f ? { url: FABRICA + f.a, f } : null;
+  }
+  /** Suena uno. `tono` lo hace más agudo o grave; `nota` (MIDI) afina el piano; `pan` (−1 a 1) y `lejos` (0 a 1) lo ponen en su lugar. */
+  function sonar(n, { tono = 1, volumen = 1, nota: midi = null, pan = 0, pan2 = null, lejos = 0, canal = "efectos", eco = 1 } = {}) {
     n = NOMBRES_VIEJOS[n] || n;
-    if (callado() || (!SON[n] && !archivos[n])) return;
-    const ahora = performance.now();
-    if (ahora - (cuando[n] || 0) < (midi != null ? 20 : 45)) return;
-    cuando[n] = ahora;
-    listo(() => {
-      const mio = deCarpeta(n);
-      const afinar = midi != null ? Math.pow(2, (midi - 60) / 12) : 1;
-      if (mio) { tocarArchivo(mio, { tono: afinar * (midi != null ? 1 : tono * (0.98 + Math.random() * 0.04)), volumen }); return; }
-      const k = (midi != null ? afinar : tono * (0.97 + Math.random() * 0.06));
-      try { for (const x of SON[n]) nota(x, ac().currentTime + 0.005, k, vol() * volumen); } catch (e) { /* nada */ }
-    });
+    if (!n || callado() || volumen <= 0.004) return;
+    const pedido = performance.now(); if (pedido - (cuando[n] || 0) < (midi != null ? 20 : 45)) return; cuando[n] = pedido;
+    listo(() => indice.then(() => {
+      const q = fuente(n); if (!q) return;
+      buffer(q.url).then((x) => {
+        // (Si el teléfono tardó en traerlo la primera vez, ya no viene al caso: un paso que suena tarde se oye mal.)
+        if (!x || !ac() || performance.now() - pedido > 900) return;
+        const { f } = q, b = mesa(), c = b.c, t = c.currentTime + 0.004, s = c.createBufferSource(), g = c.createGain(), vs = f.v, i = !vs ? 0 : midi != null && f.notas ? f.notas.reduce((a, m, q2) => (Math.abs(m - midi) < Math.abs(f.notas[a] - midi) ? q2 : a), 0) : sigue(n, vs.length);
+        const k = (midi != null ? 2 ** ((midi - (f.notas ? f.notas[i] : 60)) / 12) : tono * (1 + azar(-1, 1) * (f.t ?? 0.04))), nivel = volumen * (f.g ?? 1) * (midi != null ? 1 : 10 ** (azar(-1.2, 0.6) / 20));
+        s.buffer = x; s.playbackRate.value = lim(k, 0.25, 4); g.gain.value = nivel; let u = s.connect(g);
+        // (Lejos o tras la pared se van los agudos… y también los graves: si no, un carro que pasa queda en puro retumbo y parece explosión.)
+        if (lejos > 0.02) { const z = lim(lejos, 0, 1), l = c.createBiquadFilter(), h = c.createBiquadFilter(); l.type = "lowpass"; l.frequency.value = 16000 * 0.085 ** z; l.Q.value = 0.3; h.type = "highpass"; h.frequency.value = 40 + (n.startsWith("trueno") ? 40 : 330) * z; h.Q.value = 0.5; u = u.connect(l).connect(h); }
+        let p = null; if ((pan || pan2 != null) && c.createStereoPanner) { p = c.createStereoPanner(); p.pan.value = lim(pan, -0.9, 0.9); u = u.connect(p); }
+        u.connect(b[canal] || b.efectos); const r = (f.r ?? 0.5) * eco; if (r > 0.01 && canal === "efectos") { const m = c.createGain(); m.gain.value = r * (1 + lejos); u.connect(m).connect(b.manda); }
+        const d0 = vs ? Math.max(0, vs[i][0] + corrido(x, f)) : 0, dur = vs ? vs[i][1] + 0.02 : x.duration;
+        if (pan2 != null && p) p.pan.linearRampToValueAtTime(lim(pan2, -0.9, 0.9), t + dur / k);
+        // Nunca más de 26 a la vez: el más viejo se va suavecito.
+        if (sonando.size > 26) { const v = sonando.values().next().value; sonando.delete(v); try { v.g.gain.setTargetAtTime(0, t, 0.02); v.s.stop(t + 0.12); } catch (e) { /* ya */ } }
+        const yo = { s, g }; sonando.add(yo); s.onended = () => { sonando.delete(yo); try { u.disconnect(); g.disconnect(); } catch (e) { /* nada */ } }; s.start(t, d0, dur);
+      });
+    }));
   }
-  /* ── (Fase 128) LA VOZ: una sílaba hablada ──
-     Como una garganta de verdad en chiquito: una fuente (el zumbido de las cuerdas, o puro aire si susurra) que pasa por
-     las resonancias de la boca (los formantes de cada vocal: por eso la «a» suena a «a» y la «i» a «i»), con el soplido
-     o el golpecito de su consonante antes. `hz` a `hz2`: cómo sube o baja; `timbre`: qué tan grande es quien habla. */
-  const FORMANTES = { a: [820, 1260, 2550], e: [470, 1880, 2500], i: [310, 2250, 2950], o: [480, 880, 2450], u: [340, 760, 2300], m: [250, 900, 2100] };
+
+  /* ═════════════ Lo que se repite sin que se note ═════════════
+     Los de fábrica ya vienen «redondos» (el final trae encima el principio) y con un pedacito de más en cada orilla, para que
+     ningún teléfono les meta silencio al dar la vuelta. `nivel(v, brillo)` lo sube, lo baja o lo tapa (como tras una ventana). */
+  function bucle(n, { volumen = 0, canal = "ambiente", brillo = 1, pan = 0, entra = 1.2, desde = null, espacio = false } = {}) {
+    let vivo = true, sal = null, fil = null, bajo = null, pn = null, s = null, v = volumen, br = brillo, pide = false, gan = 1; const hz = (b) => 320 * 62 ** lim(b, 0, 1), piso = (b) => (canal === "ambiente" ? 70 + 230 * (1 - lim(b, 0, 1)) : 20);
+    function arranca() {
+      if (pide || !vivo) return; pide = true;
+      listo(() => indice.then(() => { const q = fuente(n); if (!q || !vivo) return; return buffer(q.url).then((x) => {
+        if (!x || !vivo || !ac()) { pide = false; return; } const m = mesa(), c = m.c, t = c.currentTime; gan = q.f.g ?? 1;
+        sal = c.createGain(); fil = c.createBiquadFilter(); s = c.createBufferSource(); fil.type = "lowpass"; fil.Q.value = 0.2; fil.frequency.value = Math.min(hz(br), c.sampleRate * 0.45); sal.gain.setValueAtTime(0, t); sal.gain.setTargetAtTime(v * gan, t, entra / 3);
+        s.buffer = x; s.loop = true; const b = q.f.b || [0, x.duration]; s.loopStart = b[0]; s.loopEnd = Math.min(b[1], x.duration); bajo = c.createBiquadFilter(); bajo.type = "highpass"; bajo.Q.value = 0.5; bajo.frequency.value = piso(br); let u = s.connect(fil).connect(bajo).connect(sal); if ((espacio || pan) && c.createStereoPanner) { pn = c.createStereoPanner(); pn.pan.value = pan; u = u.connect(pn); }
+        u.connect(m[canal] || m.ambiente); s.start(t, desde ?? azar(b[0], b[1] * 0.9));
+      }); }));
+    }
+    if (v > 0.003) arranca();
+    return {
+      nivel(a, b = br, seg = 0.6) { v = a; br = b; if (!sal) { if (v > 0.003) arranca(); return; } try { const t = ac().currentTime; sal.gain.setTargetAtTime(v * gan, t, seg); fil.frequency.setTargetAtTime(Math.min(hz(br), ac().sampleRate * 0.45), t, seg); bajo.frequency.setTargetAtTime(piso(br), t, seg); } catch (e) { /* nada */ } },
+      pan(p) { try { pn?.pan.setTargetAtTime(lim(p, -0.9, 0.9), ac().currentTime, 0.2); } catch (e) { /* nada */ } },
+      parar(seg = 0.5) { vivo = false; if (!sal) return; const t = ac().currentTime, u = pn || sal; try { sal.gain.cancelScheduledValues(t); sal.gain.setTargetAtTime(0, t, seg / 3); s.stop(t + seg * 1.6); } catch (e) { /* nada */ } setTimeout(() => { try { u.disconnect(); } catch (e) { /* nada */ } }, seg * 1600 + 200); sal = null; },
+    };
+  }
+  /** Una canción en bucle (tu archivo o la de fábrica, tocada con instrumentos de verdad); devuelve cómo pararla. */
+  function musica(nombre) {
+    nombre = NOMBRES_VIEJOS[nombre] || nombre; if (callado() || pref.musica === false) return () => {};
+    const b = bucle(nombre, { volumen: 0.9, canal: "musica", desde: F[nombre]?.b?.[0] ?? 0, entra: 0.2 }); return () => b.parar(0.6);
+  }
+
+  /* ── LA VOZ: una sílaba hablada (Fase 128; en la 130, con garganta de verdad) ──
+     Son vocales grabadas de personas (assets/sonidos/voz-el y voz-ella: herramientas/sonidos-reales/voces.py). Lo que las hace
+     sonar a plática es la boca, que se MUEVE: cada consonante empieza con la boca en su lugar (cerrada en la «m» y la «b», más
+     abierta en la «t» y la «k») y en unos milésimos llega a la vocal. */
+  // (Fase 130) La garganta es de verdad: cinco vocales dichas por personas, en dos voces (la de él y la de ella) y también en secreto.
+  let ruido = null;
+  function soplo(c) { if (ruido?.sampleRate === c.sampleRate) return ruido; ruido = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = ruido.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return ruido; }
+  /** Una sílaba: la vocal grabada con su entonación (de `hz` a `hz2`), la boca que se abre desde su consonante, y el soplido o golpecito de esa consonante. */
   function silaba({ v = "a", con = "", hz = 220, hz2 = hz, ms = 95, volumen = 1, timbre = 1, aire = 0.05, pan = 0, en = 0 } = {}) {
     if (callado() || pref.voces === false) return;
-    listo(() => {
-      const mio = deCarpeta("voz");
-      if (mio) { setTimeout(tocarArchivo, en, mio, { tono: Math.max(0.5, Math.min(2.4, hz / 220)), volumen: volumen * 0.8 }); return; }
-      try {
-        const c = ac(), t = c.currentTime + 0.004 + en / 1000, d = Math.max(0.045, ms / 1000), F = FORMANTES[v] || FORMANTES.a, nivel = vol() * volumen;
-        const sal = c.createGain(), suave = c.createBiquadFilter(); suave.type = "lowpass"; suave.frequency.value = 4200 * Math.min(1.2, timbre);
-        let fin = sal; if (pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = Math.max(-0.7, Math.min(0.7, pan)); sal.connect(p); fin = p; }
-        fin.connect(salida()); suave.connect(sal);
-        const t1 = t + (/[sfjzgxh]/.test(con) ? 0.03 : /[ptkcqbd]/.test(con) ? 0.012 : 0);
-        sal.gain.setValueAtTime(0.0001, t); sal.gain.exponentialRampToValueAtTime(Math.max(0.0002, nivel), t1 + 0.014);
-        sal.gain.setValueAtTime(Math.max(0.0002, nivel), t1 + d * 0.45); sal.gain.exponentialRampToValueAtTime(0.0001, t1 + d + 0.03);
-        // Las cuerdas (y su octava, para que tenga cuerpo).
-        const fuente = c.createGain(); fuente.gain.value = 1;
-        if (aire < 0.95) for (const [forma, k, g] of [["sawtooth", 1, 0.62], ["triangle", 1, 0.5]]) {
-          const o = c.createOscillator(), g0 = c.createGain(); o.type = forma; g0.gain.value = g * (1 - aire);
-          o.frequency.setValueAtTime(hz * k, t); o.frequency.exponentialRampToValueAtTime(Math.max(40, hz2 * k), t1 + d); o.connect(g0).connect(fuente); o.start(t1); o.stop(t1 + d + 0.05);
-        }
-        if (aire > 0) { const s = c.createBufferSource(), g0 = c.createGain(); s.buffer = bufRuido(); g0.gain.value = aire * 1.5; s.connect(g0).connect(fuente); s.start(t1, Math.random()); s.stop(t1 + d + 0.05); }
-        // La boca.
-        F.forEach((f, i) => { const b = c.createBiquadFilter(), g = c.createGain(); b.type = "bandpass"; b.frequency.value = f * timbre; b.Q.value = [5, 8, 9][i]; g.gain.value = [0.95, 0.6, 0.22][i]; fuente.connect(b).connect(g).connect(suave); });
-        { const g = c.createGain(), l = c.createBiquadFilter(); l.type = "lowpass"; l.frequency.value = 420 * timbre; g.gain.value = 0.22; fuente.connect(l).connect(g).connect(suave); }
-        // La consonante: el soplido (s, f, j, ch) o el golpecito (p, t, k).
-        if (/[sfjzxh]/.test(con)) nota(["ruido", con.includes("j") || con === "h" ? 1500 : 5200, con.includes("j") ? 1200 : 4300, 0.045, 0.05], t, 1, nivel, fin);
-        else if (/[ptkcq]/.test(con)) nota(["ruido", 2600, 1500, 0.018, 0.08], t, 1, nivel, fin);
-        else if (/[bdg]/.test(con)) nota(["sine", hz * 0.8, hz, 0.03, 0.1], t, 1, nivel, fin);
-        setTimeout(() => { try { fin.disconnect(); sal.disconnect(); } catch (e) { /* nada */ } }, en + ms + 260);
-      } catch (e) { /* nada */ }
-    });
-  }
-  /** Una canción en bucle (tu archivo o la hecha aquí); devuelve cómo pararla. */
-  function musica(nombre) {
-    nombre = NOMBRES_VIEJOS[nombre] || nombre;
-    const m = MELODIAS[nombre];
-    let vivo = true, pararArchivo = null, id = 0;
-    if (callado() || pref.musica === false) return () => {};
-    const mio = deCarpeta(nombre);
-    if (mio) {
-      listo(() => tocarArchivo(mio, { lazo: true, volumen: 0.8 }).then((r) => {
-        if (!r) return;
-        if (!vivo) { try { r.s.stop(); } catch (e) { /* nada */ } return; }
-        pararArchivo = () => { try { r.g.gain.setTargetAtTime(0, ac().currentTime, 0.12); r.s.stop(ac().currentTime + 0.5); } catch (e) { /* nada */ } };
-      }));
-      return () => { vivo = false; pararArchivo?.(); };
-    }
-    if (!m) return () => {};
-    let i = 0, t = 0, bajo = 0;
-    const tic = () => {
-      if (!vivo || callado()) return;
-      listo(() => {
-        const c = ac(), ahora = c.currentTime;
-        if (t < ahora) t = ahora + 0.05;
-        while (t < ahora + 0.4) {
-          const [n, d] = m.notas[i % m.notas.length];
-          if (n) nota([m.tipo, hz(n), hz(n), m.paso * d * 0.95, m.vol], t, 1, vol());
-          if (m.bajo && i % 4 === 0) { const b = m.bajo[bajo++ % m.bajo.length]; nota(["sine", hz(b), hz(b), m.paso * 3.5, m.vol * 0.8], t, 1, vol()); }
-          t += m.paso * d; i++;
-        }
+    if (archivos.voz?.length) { setTimeout(sonar, en, "voz", { tono: lim(hz / 220, 0.5, 2.4), volumen: volumen * 0.8, pan, canal: "voz" }); return; }
+    const pedido = performance.now();
+    listo(() => indice.then(() => {
+      const f = F[timbre >= 1.05 ? "voz-ella" : "voz-el"]; if (!f) return;
+      return buffer(FABRICA + f.a).then((x) => {
+        const tarde = (performance.now() - pedido) / 1000; if (!x || !ac() || tarde > 0.4 + en / 1000) return;
+        const b = mesa(), c = b.c, t = c.currentTime + 0.004 + Math.max(0, en / 1000 - tarde), d = Math.max(0.06, ms / 1000), mmm = v === "m", nasal = mmm || /[mnñ]/.test(con), suave = /[bdglrvywh]/.test(con);
+        const sorda = /[sfjzxhptkcq]/.test(con), t1 = t + (/[sfjzx]/.test(con) || con === "ch" ? 0.045 : sorda ? 0.018 : 0), fin = t1 + d + 0.09, sal = c.createGain();
+        let u = sal; if (pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = lim(pan, -0.7, 0.7); u = sal.connect(p); }
+        u.connect(b.voz); const m = c.createGain(); m.gain.value = 0.3; u.connect(m).connect(b.manda); sal.gain.value = volumen * 1.5;
+        // La vocal: una de sus dos tomas (o la del secreto), subiendo o bajando con la frase.
+        const i = Math.max(0, "aeiou".indexOf(mmm ? "u" : v)) * 3 + (aire > 0.6 ? 2 : Math.random() < 0.5 ? 0 : 1), s = c.createBufferSource(), g = c.createGain(), boca = c.createBiquadFilter(), k = lim(hz / f.hz, 0.72, 1.5), k2 = lim(hz2 / f.hz, 0.7, 1.6);
+        s.buffer = x; s.playbackRate.setValueAtTime(k, t1); s.playbackRate.linearRampToValueAtTime(k2, t1 + d); boca.type = "lowpass"; boca.Q.value = 0.5;
+        boca.frequency.setValueAtTime(nasal ? 420 : suave ? 700 : sorda ? 2600 : 1500, t1); boca.frequency.setTargetAtTime(mmm ? 480 : aire > 0.6 ? 9000 : 6200, t1 + (nasal ? 0.026 : 0.004), suave || nasal ? 0.017 : 0.008);
+        g.gain.setValueAtTime(0.0001, t1); g.gain.linearRampToValueAtTime(f.g, t1 + (nasal ? 0.03 : 0.016)); g.gain.setTargetAtTime(f.g * 0.8, t1 + d * 0.4, d * 0.4); g.gain.setTargetAtTime(0, t1 + d * 0.84, 0.022);
+        s.connect(boca).connect(g).connect(sal); s.start(t1, Math.max(0, f.v[i][0] + corrido(x, f) + Math.random() * 0.05), 0.42); s.stop(fin);
+        // La consonante: el soplido de la «s», la «f», la «j» y la «ch», o el golpecito de la «p», la «t» y la «k».
+        const cons = (hzC, q, seg, vol0, sube) => { const n = c.createBufferSource(), y = c.createBiquadFilter(), w = c.createGain(); n.buffer = soplo(c); y.type = "bandpass"; y.frequency.value = hzC; y.Q.value = q; w.gain.setValueAtTime(0.0001, t); w.gain.linearRampToValueAtTime(vol0 * 0.1, t + sube); w.gain.setTargetAtTime(0, t + seg * 0.6, seg * 0.25); n.connect(y).connect(w).connect(sal); n.start(t, Math.random()); n.stop(t + seg + 0.08); };
+        if (con === "ch") cons(3300, 1.1, 0.05, 0.42, 0.004); else if (/[szx]/.test(con) || (con === "c" && /[ei]/.test(v))) cons(6100, 1.3, 0.06, 0.3, 0.02); else if (con.includes("f")) cons(4200, 0.5, 0.055, 0.14, 0.02); else if (con.includes("j") || con === "g" && /[ei]/.test(v)) cons(1700, 1.2, 0.055, 0.22, 0.016);
+        else if (con.includes("p")) cons(1100, 0.7, 0.014, 0.3, 0.002); else if (con.includes("t")) cons(3600, 0.8, 0.016, 0.34, 0.001); else if (/[kqc]/.test(con)) cons(2100, 1.2, 0.02, 0.36, 0.002);
+        agacha(d + en / 1000);
+        setTimeout(() => { try { u.disconnect(); sal.disconnect(); } catch (e) { /* nada */ } }, en + ms + 480);
       });
-    };
-    tic();
-    id = setInterval(tic, 150);
-    return () => { vivo = false; clearInterval(id); };
+    }).catch(() => {}));
   }
-  /** La lluvia en bucle (tu archivo o un soplido suave); devuelve cómo cambiar su volumen y pararla. */
-  function lluvia(nivel = 1) {
-    let vivo = true, nodos = null;
-    const mio = deCarpeta("lluvia"), base = () => (mio ? 0.9 : 0.1) * vol() * nivel;
-    if (callado()) return { nivel() {}, parar() {} };
-    listo(() => {
-      if (!vivo) return;
-      if (mio) { tocarArchivo(mio, { lazo: true, volumen: nivel }).then((r) => { if (!r) return; nodos = { g: r.g, s: [r.s] }; if (!vivo) cortar(); }); return; }
-      const c = ac(), s = c.createBufferSource(), h = c.createBiquadFilter(), f = c.createBiquadFilter(), g = c.createGain();
-      s.buffer = bufRuido(); s.loop = true; h.type = "highpass"; h.frequency.value = 500; f.type = "lowpass"; f.frequency.value = 2600;
-      g.gain.value = 0.0001; g.gain.setTargetAtTime(base(), c.currentTime, 0.8);
-      s.connect(h).connect(f).connect(g).connect(salida()); s.start();
-      nodos = { g, s: [s] };
-    });
-    function cortar() { try { if (nodos) { nodos.g.gain.setTargetAtTime(0.0001, ac().currentTime, 0.4); for (const x of nodos.s) x.stop(ac().currentTime + 1.6); } } catch (e) { /* nada */ } }
-    return {
-      nivel(n) { nivel = n; try { nodos?.g.gain.setTargetAtTime(base(), ac().currentTime, 0.5); } catch (e) { /* nada */ } },
-      parar() { vivo = false; cortar(); },
-    };
-  }
-  /** (Fase 129) EL AIRE DEL JARDÍN: un soplido hondo, las hojas que se tallan y el agua de cerca, siempre andando y siguiendo
-   *  lo que se ve: `nivel(viento, follaje, agua)`, de 0 a 1. Con tus archivos en «brisa» y «arroyo», suenan los tuyos. */
+  /** La lluvia sola (para quien la pida aparte del ambiente). */
+  function lluvia(n = 1) { const b = bucle("lluvia", { volumen: n * 0.6 }); return { nivel: (v) => b.nivel(v * 0.6), parar: () => b.parar() }; }
+  /** El aire y el agua del patio: el viento, las hojas de los árboles y el río, según lo que tienes en la pantalla. */
   function aire() {
-    let vivo = true, V = null; const ult = [0, 0, 0];
-    if (callado()) return { nivel() {}, parar() {}, mudo: true };
-    listo(() => {
-      if (!vivo) return; const c = ac(), b = bufRuido(), n = [], capa = (filtros, vel) => { const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.loop = true; s.playbackRate.value = vel; let u = s; for (const [t, f, q] of filtros) { const x = c.createBiquadFilter(); x.type = t; x.frequency.value = f; x.Q.value = q; u.connect(x); u = x; } g.gain.value = 0.0001; u.connect(g).connect(salida()); s.start(0, Math.random()); n.push(s); return { g, f: filtros.length ? u : null }; };
-      V = { n, soplo: capa([["lowpass", 520, 0.6], ["bandpass", 260, 0.7]], 0.5), hojas: capa([["highpass", 2600, 0.5], ["lowpass", 7200, 0.4]], 0.9), agua: capa([["highpass", 420, 0.5], ["bandpass", 1250, 0.8]], 0.72), m: {} };
-      for (const [k, d] of [["brisa", "hojas"], ["arroyo", "agua"]]) { const f = deCarpeta(k); if (f) tocarArchivo(f, { lazo: true, volumen: 0 }).then((r) => { if (!r || !V) return; if (!vivo) { r.s.stop(); return; } V.m[d] = r.g; V.n.push(r.s); }); }
-      if (!vivo) cortar(); else poner(...ult);
-    });
-    function a(g, v, s) { try { g.gain.setTargetAtTime(Math.max(0.0001, v * vol()), ac().currentTime, s); } catch (e) { /* nada */ } }
-    function poner(w, h, q) { if (!V) return; a(V.soplo.g, w * w * 0.62, 0.35); a(V.hojas.g, V.m.hojas ? 0 : h * w * 0.085, 0.22); a(V.agua.g, V.m.agua ? 0 : q * 0.11, 0.5); if (V.m.hojas) a(V.m.hojas, w * 0.9, 0.3); if (V.m.agua) a(V.m.agua, q * 0.8, 0.5); try { V.soplo.f.frequency.setTargetAtTime(200 + w * 380, ac().currentTime, 0.4); } catch (e) { /* nada */ } }
-    function cortar() { if (!V) return; const c = ac(), q = V; V = null; for (const g of [q.soplo.g, q.hojas.g, q.agua.g, ...Object.values(q.m)]) try { g.gain.setTargetAtTime(0.0001, c.currentTime, 0.35); } catch (e) { /* nada */ } for (const s of q.n) try { s.stop(c.currentTime + 1.5); } catch (e) { /* nada */ } }
-    return { nivel(w, h, q) { ult[0] = w; ult[1] = h; ult[2] = q; if (callado() || document.hidden) poner(0, 0, 0); else poner(w, h, q); }, parar() { vivo = false; cortar(); } };
+    const V = bucle("viento"), H = bucle("brisa"), A = bucle("arroyo"); let v = true;
+    return { get mudo() { return !v; }, nivel(viento, follaje, agua) { const w = lim(viento, 0, 1); V.nivel(w * w * 0.8, 0.55 + w * 0.45, 0.5); H.nivel(w * follaje, 0.6 + w * 0.4, 0.4); A.nivel(lim(agua, 0, 1), 0.5 + agua * 0.5, 0.4); }, parar() { v = false; for (const b of [V, H, A]) b.parar(); } };
   }
-  /** (Pantalla de carga) Deja listos tus archivos y el ruido base, para que el primer sonido no tarde. */
+
+  /** Mientras alguien habla, lo demás baja un poquito (como en las películas) y luego regresa. */
+  let tBaja = 0;
+  function agacha(seg = 0.5) { try { const b = mesa(), t = b.c.currentTime; for (const k of ["ambiente", "musica"]) b[k].gain.setTargetAtTime(0.62, t, 0.08); clearTimeout(tBaja); tBaja = setTimeout(() => { try { for (const k of ["ambiente", "musica"]) b[k].gain.setTargetAtTime(1, b.c.currentTime, 0.5); } catch (e) { /* nada */ } }, seg * 1000 + 250); } catch (e) { /* nada */ } }
+
+  /** (Pantalla de carga) Trae los sonidos de a diario para que el primero no tarde; los demás llegan en los ratos libres. */
   function precargar() {
     return indice.then(() => {
       if (!ac()) return null;
-      bufRuido();
-      return Promise.all(Object.values(archivos).flat().slice(0, 48).map(buffer));
+      const de = (n) => (archivos[n]?.length ? archivos[n] : F[n] ? [FABRICA + F[n].a] : []), ya = [...Object.values(archivos).flat().slice(0, 48), ...PRIMERO.flatMap(de)];
+      const poco = navigator.connection?.saveData || /2g/.test(navigator.connection?.effectiveType || "");
+      if (!poco) setTimeout(() => {
+        // (Sólo se bajan al guardadito del navegador; se decodifican cuando hagan falta. Los ambientes, cuando toquen.)
+        const l = Object.keys(F).filter((n) => !F[n].l && !PRIMERO.includes(n)); let i = 0;
+        const uno = () => { if (i >= l.length || document.hidden) return; fetch(rutaAUrl(FABRICA + F[l[i++]].a)).then((r) => r.arrayBuffer()).catch(() => {}).finally(() => (window.requestIdleCallback ? requestIdleCallback(uno, { timeout: 1500 }) : setTimeout(uno, 150))); };
+        uno(); uno();
+      }, 6000);
+      return Promise.all([...new Set(ya)].map(buffer));
     });
   }
   return {
-    lluvia, aire, precargar,
-    sonar, musica, silaba,
+    sonar, bucle, musica, silaba, lluvia, aire, precargar, lugar, agacha,
+    /** ¿Está todo callado? (para que el ambiente también se calle) */
+    get callado() { return callado(); },
+    /** ¿Es de los que se repiten? (los ambientes) */
+    esLazo(n) { return !!F[n]?.b; },
     get pref() { return pref; },
-    ponerPref(c) { pref = { ...pref, ...c }; try { localStorage.setItem(PREF, JSON.stringify(pref)); } catch (e) { /* nada */ } },
+    ponerPref(c) { pref = { ...pref, ...c }; try { localStorage.setItem(PREF, JSON.stringify(pref)); } catch (e) { /* nada */ } try { if (B) B.maestro.gain.setTargetAtTime(pref.on ? vol() : 0, B.c.currentTime, 0.05); } catch (e) { /* nada */ } },
     /** (Para Ajustes) qué sonidos tienen archivo tuyo. */
     tuyos() { return Object.keys(archivos).filter((k) => archivos[k]?.length); },
+    /** (Para las pruebas) cuántos suenan y cuánta memoria llevan. */
+    estado() { let n = 0; for (const b of buffers.values()) n += b.n; return { sonando: sonando.size, listos: buffers.size, mb: +(n / 1e6).toFixed(1), lugar: lugarK, fabrica: Object.keys(F).length }; },
   };
 }

@@ -1,0 +1,158 @@
+"""(Fase 130) LAS RECETAS: de qué grabación sale cada sonido y cómo se prepara. Todas son de dominio público (CC0) y vienen de
+FSD50K (el número es el de freesound.org/s/NÚMERO). Volumen en LUFS: qué tan fuerte debe oírse al lado de los demás.
+
+  E(ids, n, …)  golpecitos sueltos: los busca, los recorta y se queda con los `n` más parejos (variantes que se turnan)
+  C(id, a, b)   un pedazo tal cual, del segundo `a` al `b`        L(ids, …)  un ambiente que se repite sin costura (estéreo)
+  S([…])        varias capas a la vez: (cuándo, receta, volumen)
+Opciones: hp/lp (quita graves/agudos), eq [(frecuencia, dB)], st (semitonos), max (lo más largo), sale (cuánto se desvanece),
+um/hueco (qué cuenta como golpe), ruido (cuánto soplido de fondo quitar), t (cuánto cambia de tono cada vez), r (eco del cuarto)."""
+
+
+def E(ids, n=4, **k): return ("E", [ids] if isinstance(ids, int) else ids, n, k)
+def C(i, a=0, b=None, **k): return ("C", i, a, b, k)
+def V(*xs, **k): return ("V", xs, k)
+def S(capas, **k): return ("S", capas, k)
+def L(ids, dura=24, **k): return ("L", [ids] if isinstance(ids, int) else ids, dura, k)
+
+
+R = {
+    # ── Pasitos y cuerpo ──
+    "paso": (E(148853, 6, max=.3, hp=105, lp=6500, eq=[(220, 2), (3200, -3)]), -29, dict(t=.05, r=.14)),
+    "paso2": (E(119132, 6, max=.3, hp=105, lp=6500, eq=[(3200, -3)]), -29, dict(t=.05, r=.14)),
+    "paso-duro": (E(138093, 8, max=.24, hp=120, lp=4200, eq=[(2600, -4)], st=-2), -29, dict(t=.05, r=.25)),
+    "paso-alfombra": (E([234855, 119913, 142008], 8, max=.3, hp=60, lp=3200, um=-20), -33, dict(t=.06, r=.15)),
+    "correr": (E(148853, 5, max=.24, hp=110, lp=7500, st=1), -29, dict(t=.05, r=.14)),
+    "pasto": (E([319206, 421791, 207125], 9, max=.36, hp=120, lp=8500, um=-14, hueco=.06), -29, dict(t=.08, r=.05)),
+    "brinco": (V(S([(0, E(402196, 1, max=.35, hp=150), .7), (.02, E(148853, 1, max=.2, hp=70, lp=3000), .5)]), S([(0, E(402181, 1, max=.35, hp=150), .7), (.02, E(119132, 1, max=.2, hp=70, lp=3000), .5)])), -27, dict(t=.06)),
+    "sentar": (V(*[S([(0, E(405705, 1, max=.5, lp=2200, st=s, sale=.25), .9), (.05, C(389805, a, a + .6, hp=150, lp=2800, forma="baja", liso=1), .45)]) for a, s in ((.8, -3), (.6, -5), (1.0, -4))]), -27, dict(t=.06, r=.25)),
+    "cobija": (V(*[C(i, a, a + 1.0, hp=150, lp=lp, forma="ola", liso=1) for i, a, lp in ((389805, .9, 3000), (60389, .88, 4200), (389805, .7, 3600), (60389, .3, 4200))]), -30, dict(t=.09, r=.2)),
+    "almohada": (V(*[E(405705, 1, max=.6, lp=2600, st=s, sale=.3) for s in (0, -2, -4)]), -28, dict(t=.07, r=.2)),
+    "abrazo": (V(*[S([(0, C(389805, a, a + .9, hp=130, lp=2400, forma="ola", liso=1), .9), (.12, E(405705, 1, max=.3, lp=500, st=-7), .3)]) for a in (.85, .6, 1.0)]), -29, dict(t=.08, r=.2)),
+    "levantar": (V(*[C(i, 0, .45, hp=180, lp=6500, forma="sube") for i in (402189, 402196, 402181)]), -28, dict(t=.08, r=.2)),
+    "soltar": (E([272022, 353105], 3, max=.35, hp=60, lp=5000), -26, dict(t=.06, r=.35)),
+    "dormir": (S([(0, C(389805, .8, 2.0, hp=200, lp=2600, forma="ola", liso=1), .5), (.8, C(242690, 0, 1.3, hp=250, lp=5000), .8)]), -30, dict(t=.03, r=.2)),
+    "saludo": (V(*[C(i, 0, .5, hp=250, lp=5000, forma="sube", st=2) for i in (60017, 402189)]), -31, dict(t=.08)),
+    "risa": (V(C(252234), C(351170), C(343944), sale=.06), -24, dict(t=.05, r=.35)),
+    "aplauso": (S([(0, E(347231, 1, max=.22), .9), (.24, E(330296, 1, max=.22), .8), (.47, E(180789, 1, max=.22), .9), (.7, E(347231, 1, max=.22, st=1), .8), (.94, E(330296, 1, max=.22, st=-1), .9)]), -23, dict(t=.03, r=.7)),
+    "chocalas": (E([330296, 347231], 3, max=.3, hp=120), -21, dict(t=.06, r=.7)),
+    "beso": (V(*[C(i, a, b, hp=500, lp=9000, forma="sube") for i, a, b in ((392154, 26.62, 26.95), (392154, 23.90, 24.15), (390801, 2.93, 3.2))]), -27, dict(t=.08, r=.2)),
+    "auch": (V(C(171758, 0, 1.0, hp=140), C(171758, 1.4, 2.4, hp=140), sale=.1), -25, dict(t=.05, r=.35)),
+    "bostezo": (V(C(422653, 0, 4), C(388774, 0, 4)), -26, dict(t=.03, r=.3)),
+    "suspiro": (V(C(242690), C(277043), C(411022, 0, 2.8)), -28, dict(t=.04, r=.25)),
+    "ronquido": (C(180148, 0, 3.6, hp=80, lp=6000), -31, dict(t=.05, r=.2)),
+    "toser": (V(C(240373), C(326096)), -25, dict(t=.05, r=.35)),
+    "achis": (V(C(150231), C(142601), C(339414)), -22, dict(t=.04, r=.45)),
+    "panza": (V(C(426954, 0, 1.3, st=-3), C(426954, 0, 1.3, st=-6), hp=50, lp=1600), -30, dict(t=.06)),
+    # ── Aire y movimiento ──
+    "whoosh": (V(*[C(i, 0, .6, hp=120, lp=9000) for i in (402189, 402196, 402181, 60017)]), -26, dict(t=.08, r=.2)),
+    "poof": (V(*[S([(0, E(405705, 1, max=.4, lp=1200, st=-4), .7), (0, C(i, 0, .6, hp=300, lp=6000, forma="baja"), .7)]) for i in (402189, 402196)]), -25, dict(t=.06, r=.3)),
+    "sacudir": (V(*[C(315750, a, a + .8, hp=900, lp=9000, forma="ola") for a in (2.5, 6.6, 12.1)]), -29, dict(t=.08, r=.2)),
+    "soplar": (V(C(406646), C(406648), C(406647), hp=120, lp=9000), -28, dict(t=.05, r=.2)),
+    "aleteo": (V(C(409643), C(409779), C(390559), C(390558), hp=180, lp=9000, sale=.12), -28, dict(t=.06, r=.05)),
+    # ── Botones, avisos y casa ──
+    "clic": (E(242866, 3, max=.12, hp=250), -30, dict(t=.04, r=.15)),
+    "tele": (S([(0, E(242866, 1, max=.1, hp=250), .8), (.09, E(414763, 1, max=.2), .4)]), -29, dict(t=.04, r=.25)),
+    "interruptor": (E([414763, 242866], 3, max=.22, hp=120), -26, dict(t=.03, r=.35)),
+    "pop": (V(*[E(273331, 1, max=.2, hp=250, st=s, salta=k) for k, s in enumerate((0, 2, -2, 1))]), -27, dict(t=.09, r=.15)),
+    "tok": (E(range(406270, 406279), 6, max=.16, hp=120, lp=6000), -26, dict(t=.06, r=.35)),
+    "boing": (V(*[S([(0, E(i, 1, max=.7, hp=60, lp=5000), 1)]) for i in (340293,)]), -26, dict(t=.08, r=.2)),
+    "abrir": (V(C(364106, 0, 1.5), C(344353, 0, 1.5), C(371300, 0, 1.6)), -26, dict(t=.04, r=.35)),
+    "cerrar": (V(*[E(i, 1, max=.7, fin=1, hp=50) for i in (364106, 383455, 413024)]), -25, dict(t=.04, r=.4)),
+    "puerta-cuarto": (V(C(335754), C(430600, 0, 2.2)), -24, dict(t=.03, r=.5)),
+    "puerta": (V(C(347944), C(349293)), -21, dict(t=.03, r=.55)),
+    "cortina": (V(*[S([(0, C(i, a, a + .8, hp=250, lp=5000, forma="ola", liso=1), .8), (.03, C(393462, b, b + .6, hp=2200, lp=9000, forma="ola"), .3)]) for i, a, b in ((389805, .9, .4), (60389, .88, .9))]), -29, dict(t=.07, r=.25)),
+    "refri": (V(C(344364, 0, 2.2), C(209533, 0, 2.0)), -26, dict(t=.03, r=.4)),
+    "ropero": (V(C(132821, 0, 1.9), C(72619, 0, 1.8)), -26, dict(t=.03, r=.35)),
+    "baul": (S([(0, C(273466, .3, 1.7, hp=90, lp=6000), .7), (1.35, E(369988, 1, max=.5), .5)]), -26, dict(t=.04, r=.4)),
+    "buzon": (S([(0, C(273466, .5, .95, hp=500, st=9), .35), (.32, E(369988, 1, max=.4, hp=200, st=7), .9)]), -25, dict(t=.04, r=.15)),
+    "tapa": (V(C(208718, 0, 1.6), C(413027, 0, 1.6), hp=70, lp=7000), -27, dict(t=.04, r=.3)),
+    "campanitas": (V(C(423495, 0, 5), C(375627, 0, 4.5), C(361427)), -30, dict(t=.03, r=.2)),
+    "timbre": None,
+    "bici": (E([210262, 415298], 3, max=1.6, um=-20), -25, dict(t=.03, r=.1)),
+    "claxon": (V(C(433578), C(118070), lp=5000, hp=200), -34, dict(t=.03, r=0)),
+    "tic": (E(418011, 6, max=.14, hp=300), -33, dict(t=.01, r=.25)),
+    "neon": (C(434344, 1, 2.6, hp=90, lp=6000), -33, dict(t=.02, r=.2)),
+    "consola": (V(*[("8", n) for n in ((72, 76, 79, 84), (79, 76, 81, 84), (76, 79, 83, 88))]), -29, dict(t=0, r=.2)),
+    "laptop": (E([389703, 389702, 389512], 3, max=.25, hp=120), -28, dict(t=.05, r=.2)),
+    "teclado": (V(C(387930, 1, 2.6), C(417549, 1, 2.8), C(388512, 1, 2.6), hp=120), -30, dict(t=.03, r=.2)),
+    # ── Cocina y baño ──
+    "agua": (C(363098, 1, 3.6, hp=120), -27, dict(t=.03, r=.4)),
+    "regadera": (C(390652, 2, 5.6, hp=120), -28, dict(t=.02, r=.7)),
+    "burbujas": (V(C(420869, 0, 2.2), C(139767, 1, 3), C(139767, 8, 10), hp=150), -27, dict(t=.06, r=.3)),
+    "descarga": (C(185777, 0, 7, hp=70, sale=1.6), -25, dict(t=.02, r=.6)),
+    "sarten": (V(C(188234, 1, 3.6), C(417913, 2, 4.6), hp=300, lp=13000), -29, dict(t=.03, r=.3)),
+    "horno-listo": (V(C(221515, 0, 1.8)), -25, dict(t=.02, r=.4)),
+    "tostador": (S([(0, E(414763, 1, max=.2, st=-5), 1), (.02, E(369988, 1, max=.35, hp=300, st=8), .7), (.09, E(272022, 1, max=.25, hp=300, st=5), .3)]), -25, dict(t=.03, r=.35)),
+    "cafe": (C(347385, 1, 4, hp=120), -28, dict(t=.03, r=.3)),
+    "comer": (E([400504, 155640], 6, max=.5, hp=200, lp=9000), -28, dict(t=.06, r=.15)),
+    "cuchara": (E([214849, 406441, 406436, 366205], 5, max=.5, hp=300, lp=12000), -30, dict(t=.05, r=.3)),
+    "mesa": (V(C(418523), E(386748, 1, max=.7), E(322406, 1, max=.7)), -26, dict(t=.04, r=.35)),
+    "micro": (S([(0, C(119093, 1.5, 4.0, hp=80, lp=5000), .8), (2.7, C(389214, 0, 1.2, hp=500), .5)]), -28, dict(t=0, r=.3)),
+    "licuadora": (C(340830, .3, 3.6, hp=120, lp=8000), -27, dict(t=.02, r=.3)),
+    "bebida": (C(193416, 0, 2.4, hp=250), -28, dict(t=.05, r=.2)),
+    "hielera": (V(C(119917, 0, 1.6), E(380273, 1, max=.8)), -26, dict(t=.04, r=.35)),
+    "frasco": (E([352066, 352071, 353105], 3, max=.6, hp=400), -28, dict(t=.04, r=.35)),
+    "trapear": (V(*[S([(0, C(138073, b, b + .9, hp=350, lp=7000, forma="ola"), .8), (.05, C(i, a, a + .7, hp=500, lp=6000, forma="ola"), .4)]) for i, a, b in ((333084, 3.87, 1), (428338, 1.0, 3), (333084, 5.06, 5))]), -29, dict(t=.06, r=.35)),
+    "barrer": (V(*[C(i, a, a + .7, hp=300, lp=8000, forma="ola") for i, a in ((333084, 3.87), (428338, 1.0), (333084, .3), (333084, 5.06))]), -28, dict(t=.07, r=.3)),
+    "aspirar": (C(154783, 8, 11.4, hp=90, lp=8000, sale=.5, entra=.25), -29, dict(t=.03, r=.25)),
+    "lavadora": (C(205694, 2, 6.5, hp=100, lp=4500, sale=.8, entra=.4, ruido=0), -30, dict(t=.02, r=.3)),
+    # ── Papel, plantas y cositas ──
+    "carta": (V(C(319154, 0, 1.0), C(197179, .2, 1.2), C(270364, .1, 1.0), hp=250, lp=10000), -29, dict(t=.05, r=.2)),
+    "hoja": (V(*[C(i, a, a + .4, hp=300, lp=9500, forma="sube") for i, a in ((319154, 12.8), (319154, 2.08), (412550, .2))]), -30, dict(t=.09, r=.2)),
+    "libro": (V(*[C(319154, a, a + .7, hp=250, lp=9500, sale=.2) for a in (12.75, 11.1, 2.0)], C(412550, 1.4, 2.1, hp=250, lp=9500, sale=.2)), -28, dict(t=.05, r=.2)),
+    "tirar": (V(C(270364, 0, 1.6, liso=1), C(173939, 2, 3.4, liso=1), sale=.3), -28, dict(t=.04, r=.3)),
+    "hojas": (E([362253], 5, max=.9, hp=300, lp=9500, um=-16, hueco=.2, sale=.3), -29, dict(t=.08, r=.08)),
+    "regar": (V(C(390652, 3, 5, hp=900, lp=9000, forma="ola"), C(390652, 6, 8.2, hp=900, lp=9000, forma="ola")), -30, dict(t=.05, r=.1)),
+    "fruta": (S([(0, E(411883, 1, max=.2, hp=300, lp=7000), .5), (.02, C(353954, 3, 3.6, hp=400, forma="baja"), .6)]), -28, dict(t=.06, r=.1)),
+    "pincel": (V(C(387927, 1, 2.2), C(387926, 2, 3.1), C(394117, 1, 2.2), hp=250, lp=9000), -32, dict(t=.05, r=.15)),
+    "fuego": (S([(0, C(423809, 0, 1.4, hp=120), .8)]), -26, dict(t=.03, r=.25)),
+    "charco": (E([398038, 364700, 398039, 164595], 4, max=.9, hp=120), -25, dict(t=.06, r=.15)),
+    "alberca": (C(269271, 0, 2.6, hp=160, lp=7500), -23, dict(t=.07, r=.15)),
+    "pez": (E([249324, 273331, 108456], 5, max=.35, hp=200), -29, dict(t=.08, r=.2)),
+    "vidrio": (V(C(245410, 0, 2.2)), -23, dict(t=.04, r=.5)),
+    "pum": (V(E(405705, 1, max=.5, lp=2600), E(399665, 1, max=.4, lp=2600, st=-4)), -20, dict(t=.05, r=.5)),
+    "golpe-suave": (V(*[E(405705, 1, max=.5, lp=2000, st=s, sale=.25) for s in (-1, -3, -5)]), -27, dict(t=.09, r=.25)),
+    "golpe-madera": (E(range(406270, 406279), 6, max=.3, hp=60, st=-3), -24, dict(t=.07, r=.45)),
+    "golpe-metal": (E([257938, 257947, 202010, 329961], 4, max=.8, hp=150, lp=7500), -27, dict(t=.06, r=.4)),
+    "golpe-vidrio": (E([214193, 352066, 404477, 352071], 4, max=.5, hp=300), -27, dict(t=.06, r=.4)),
+    "pelota": (E([88499], 4, max=.3, hp=55, lp=5000), -24, dict(t=.07, r=.4)),
+    "trampolin": (V(*[S([(0, E(340293, 1, max=.6, lp=2500, st=s), .7), (0, E(405705, 1, max=.3, lp=700), .6)]) for s in (-5, -3)]), -25, dict(t=.06, r=.05)),
+    "columpio": (V(C(400385, 0, 1.4), C(371023, 0, 1.4), C(264135, 0, 1.2), hp=150, lp=5000, st=-3), -33, dict(t=.05, r=.05)),
+    "hamaca": (V(C(264154, 0, 1.4), C(264135, 0, 1.4), hp=120, lp=3500, st=-6), -34, dict(t=.05, r=.05)),
+    # ── Animalitos ──
+    "miau": (V(C(66510), C(262312), C(66515)), -25, dict(t=.06, r=.35)),
+    "ronroneo": (C(420887, 1, 6, hp=35, lp=4000, sale=1, entra=.5), -29, dict(t=.02, r=.1)),
+    "guau": (V(C(372526), C(372521), C(372529)), -23, dict(t=.05, r=.35)),
+    "cuac": (V(C(418509), E(416519, 1, max=.5), E(233103, 1, max=.5)), -26, dict(t=.05, r=.05)),
+    "chillido": (V(C(24731), C(24734), C(24733)), -29, dict(t=.06, r=.25)),
+    "pio": (E([393655, 427893, 235175], 5, max=.9, hp=1200, um=-18), -32, dict(t=.05, r=.1)),
+    "pajaritos": (V(C(427893, 0, 4), C(427893, 9, 13), C(427040, 2, 6), C(262214, 1, 5), hp=900, sale=.5), -36, dict(t=.03, r=.05)),
+    "grillo": (V(C(341856, 0, 2.6), C(403294, 1, 4), hp=1800, sale=.6, entra=.3), -39, dict(t=.03, r=.05)),
+    "buho": (V(C(398734, 0, 4), hp=150, lp=3500, sale=.4), -37, dict(t=.03, r=.3)),
+    "perro-lejos": (V(C(54545, 0, 4), C(54545, 5, 9), hp=250, lp=3200, sale=.6), -40, dict(t=.03, r=.3)),
+    # ── La calle y el cielo ──
+    "auto": (V(C(39120, 2, 16), C(164948, 0, 14), C(429176, 0, 14), hp=240, lp=5200, eq=[(220, -4)], sale=3.5, entra=3, ruido=6), -36, dict(t=.04, r=0, l=1)),
+    "auto-mojado": (V(C(396489, 1, 12), C(396488, 1, 10), hp=250, lp=7500, sale=3.5, entra=3, ruido=0), -36, dict(t=.03, r=0, l=1)),
+    "campana-lejos": (C(56926, 0, 14, hp=150, lp=2600, sale=3.5, ruido=8), -41, dict(t=0, r=0, l=1)),
+    "avion": (C(251966, 3, 25, hp=280, lp=4200, sale=7, entra=7, ruido=4), -44, dict(t=.03, r=0, l=1)),
+    "tren-lejos": (C(141273, 0, 18, hp=280, lp=3600, sale=5, entra=4, ruido=6), -43, dict(t=0, r=0, l=1)),
+    "trueno": (V(C(242014, 0, 14), C(96080, 0, 15), C(96078, 0, 15), hp=30, lp=3600, sale=4, entra=.15, eq=[(55, -3)]), -20, dict(t=.05, r=0, l=1)),
+    "trueno-lejos": (V(C(242016, 0, 16), C(96080, 0, 15), C(96078, 0, 16), hp=45, lp=1900, sale=5, entra=1.8), -28, dict(t=.05, r=0, l=1)),
+    # ── Lo que se repite (ambientes) ──
+    "ciudad": (L([154858, 394913], 26, hp=80, lp=3000, eq=[(120, -3)], plano=1), -39, dict(l=1)),
+    "ciudad-noche": (L([134953, 344573], 24, hp=70, lp=1700, eq=[(120, -3)], plano=1), -42, dict(l=1)),
+    "barrio": (L([223127, 427085, 245703], 28, hp=450, lp=11000, suave=1), -42, dict(l=1)),
+    "noche": (L([222640, 424871], 22, hp=1200, lp=9000, plano=1), -45, dict(l=1)),
+    "lluvia": (L([101676, 265627], 26, hp=120, lp=12000), -32, dict(l=1)),
+    "lluvia-ventana": (L([394792, 427549], 24, hp=130, lp=5000), -33, dict(l=1)),
+    "viento": (L([165345], 20, hp=130, lp=2400, plano=1), -38, dict(l=1)),
+    "ventarron": (L([165345, 344887], 26, hp=150, lp=3200), -34, dict(l=1)),
+    "brisa": (L([353954, 405135, 238040], 24, hp=200, lp=8500, plano=1), -40, dict(l=1)),
+    "arroyo": (L([412748, 146008], 24, hp=180, lp=11000), -34, dict(l=1)),
+    "fuente": (L([193784, 156969], 22, hp=250, lp=11000), -35, dict(l=1)),
+    "fogata": (L([264312, 213887], 22, hp=120, lp=11000), -35, dict(l=1)),
+}
+R.pop("timbre")
+# Los que tocan los instrumentos (orquesta.py)
+AVISOS = {"ding": -24, "nop": -26, "campanita": -27, "mensaje": -25, "mensaje-llega": -23, "carta-llega": -23, "regalo": -21, "regalito": -23, "juntos": -22, "crecer": -23, "necesidad": -25, "telescopio": -26, "traes": -24, "voz": -30}
+CANCIONES = {"musica-baile": ("baile", -24), "musica-cuna": ("cuna", -26), "musica-fiesta": ("fiesta", -23)}

@@ -2602,6 +2602,49 @@ veces más lento, entre 5 y 6 contra 5.6 a 7.2 (en esta computadora de prueba, s
 - Con «Máximo rendimiento» o menos movimiento, el pasto y las copas se ven, pero quietos.
 - El jardín no tiene vista en 3D. Cada teléfono mueve a sus animales y a sus hojas sueltas: no son los mismos en los dos.
 
+### Fase 130: sonidos de verdad
+
+**De dónde salen**
+
+- Los sonidos de fábrica ya no se inventan con osciladores: son **grabaciones reales** de dominio público (CC0), casi 400,
+  recortadas, limpiadas y niveladas. Están en `EditorDev/assets/sonidos/` (147 archivos, 17 MB; cada uno se baja sólo cuando
+  hace falta) y sus autores en `CREDITOS.md`. La consola de juegos es la única que sigue sonando a cartucho, a propósito.
+- Casi todos traen varias tomas que se barajean: ningún pasito, plato o puerta suena dos veces seguidas igual.
+- **Avisos y canciones** (vals, bossa, fiesta, piano y guitarra) tocados con instrumentos grabados: arpa, marimba, celesta,
+  cuerdas, flauta, contrabajo, guitarra de nylon.
+- **Las voces** son vocales dichas por personas, una de él y una de ella, y otra en secreto. Antes eran un zumbido sintético.
+- Para rehacerlos: `python3 herramientas/sonidos-reales/hacer.py [nombres]` (las recetas, en `recetas.py`).
+- **Tus archivos siguen mandando**: lo que pongan en `assets/sonidos-casita/<nombre>/` se oye en lugar del de fábrica.
+
+**El motor** (`sonidos.js`)
+
+- Cada cosa suena del lado de la pantalla donde está; lo lejano llega más opaco. Cada cuarto rebota distinto (el baño brilla,
+  la recámara casi no) y el ambiente baja un poquito cuando alguien habla.
+- Los pasos cambian con el piso (madera, mosaico, alfombra, pasto) y lo que cae, con su material (tela, madera, metal, vidrio).
+- Nuevos: barrer, trapear, aspirar, sacudir, soplar velas, teclear, ronroneo, pelota y fuente.
+
+**El ambiente** (`ambiente.js`)
+
+- Ciudad, ciudad de noche, barrio con pajaritos, grillos, lluvia, lluvia en la ventana, ventarrón y fogata, según el cuarto,
+  la hora y el clima. De vez en cuando, un carro que cruza, un perrito, un tren, un avión, una campana o un búho.
+- Se apaga aparte en Ajustes: «Ambiente (ciudad, pajaritos, lluvia, viento)».
+
+**Corregido (lo que sonaba a pedos y explosiones)**
+
+- Un carro oído a través de la pared perdía sus agudos y quedaba en puro retumbo. Ahora la distancia también quita los graves.
+- Se cambiaron las tomas que un reconocedor de sonidos confundía con explosiones o pedos (carro, ciudad, cortina, lluvia en la
+  ventana, comer, alberca, entre otras) y la voz sintética.
+- El eco de los cuartos le dejaba a cada pasito una cola grave, como de cohete lejano: ahora el eco no lleva graves.
+- Los golpecitos (pasos, puertas, mesa) traían picos de hasta el doble del máximo: ahora cada sonido tiene su techo.
+- Si la lista de sonidos no llega por mala señal, se vuelve a pedir sola.
+
+**Probado** en celular y computadora simulados: los 144 sonidos, uno por uno dentro del juego (suenan y ninguno satura); la
+mezcla real grabada por cuarto, hora y clima y revisada con dos redes que reconocen sonidos (CLAP y YAMNet); archivo propio,
+faltante, roto y sin señal; interruptores; cerrar la casita; sin WebGL 2. Los cuadros por segundo, igual que antes.
+
+**Pendiente**: nadie los ha oído con oídos humanos ni en un teléfono de verdad. Los más flojos para el reconocedor son los de
+tela (cobija, abrazo, sentarse), el libro y las hojas. Los truenos, como los de verdad, sí se parecen un poco a una explosión.
+
 ## Cómo está hecho
 
 ```

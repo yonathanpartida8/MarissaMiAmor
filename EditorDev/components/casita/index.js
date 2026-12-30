@@ -56,6 +56,7 @@ import { monitoSVG, ropaDe } from "./monito.js";
 import { Animador } from "./animador.js";
 import { pistaSentarse, pistaPararse, vidaSentado } from "./sentarse.js";
 import { crearSonidos } from "./sonidos.js";
+import { Ambiente, panDe } from "./ambiente.js";
 import { Vals } from "./vals.js";
 import { ACCIONES, GESTOS, GESTOS_SOLOS, JUNTOS, rebote } from "./acciones.js";
 import { Sincro } from "./sincro.js";
@@ -114,6 +115,9 @@ const puedeSubir = (d) => d.capa === "piso" && d.h <= 120 && d.tope == null && !
 /** (Fase 97) Lo que tiene vidrio (y dónde está su vidrio en el dibujo: arriba, a los lados, abajo). */
 const VIDRIOS = { ventana: "27% 30% 32%", espejo: "10% 14% 16%", espejo_redondo: "16%", espejo_sol: "26%", tele: "12% 10% 36%", pecera: "20% 10% 14%" };
 const d0Mascota = (d) => !!d.mascota || /gatito|vecina/.test(d.k);
+/** (Fase 130) ¿A qué suena cuando cae o choca? Según de qué está hecho. */
+const deMetal = (d) => /sarten|olla|tetera|cafetera|licuadora|tostador|microondas|refri|estufa|lavadora|lampara|farol|candel|bici|asador|regadera|cubeta|trofeo|hielera|candil|perchero|buzon|robot/.test(d.k);
+const golpeDe = (d) => (blando(d) ? "golpe-suave" : d.fragil === "vidrio" ? "golpe-vidrio" : deMetal(d) ? "golpe-metal" : "golpe-madera");
 const blando = (d) => !!d.mascota || d.capa === "alfombra" || /cojin|peluche|puff|osito|almohada|globo|cobija|fuerte|flores|arbusto|arbol|tapete|hamaca|cama|pasto/.test(d.k);
 const danoPor = (alto) => (alto > 400 ? 3 : alto > 210 ? 2 : alto > 90 ? 1 : 0);
 const enPared = (o, d) => d.capa === "pared" && !o.e?.tirado;
@@ -138,6 +142,8 @@ function marcarQuieto(svg) {
   visita(svg);
 }
 
+/** Los que son de la pantalla (botones y avisos): suenan al centro, no en un lugar del cuarto. */
+const DE_LA_PANTALLA = new Set(["nop", "pop", "ding", "mensaje", "mensaje-llega", "carta-llega", "necesidad", "juntos", "crecer", "regalito", "tele"]);
 export class Casita {
   constructor(app, { pareja = "tu amorcito", volver = null } = {}) {
     this.app = app; this.pareja = pareja; this.volver = volver;
@@ -317,7 +323,7 @@ export class Casita {
     requestAnimationFrame(() => this.irCuarto("sala", false));
     this._tiempo();
     this._reloj = setInterval(() => this._tiempo(), 30000);
-    this._amb = setInterval(() => this._ambienteTic(), 3500);
+    this._amb = setInterval(() => this._ambienteTic(), 3500); this.ambiente = new Ambiente(this);
     this._tNec = setInterval(() => { if (this.vivo && !document.hidden) this.necesidades.tic(1); }, 1000);
     this.sync = new Sincro({ alRecibir: (r, p) => { this._yaLlego?.(); return r ? this._recibir(r, p) : this._pintarCasa(this.sync.casa()); }, alEstado: (t, k) => this._guardado(t, k) });
     this.sync.iniciar();
@@ -334,7 +340,7 @@ export class Casita {
     this.sync?.parar();
     this._ro?.disconnect();
     clearInterval(this._reloj); clearInterval(this._amb);
-    this._lluviaS?.parar(); this._lluviaS = null;
+    this.ambiente?.apagar(); this.ambiente = null;
     clearInterval(this._tNotas);
     for (const m of [this.yo, this.suyo]) if (m) { clearTimeout(m.tc); clearTimeout(m.tg); clearInterval(m.tp); clearTimeout(m.tgesto); clearTimeout(m.tcome); }
     for (const parar of this.musicas.values()) parar();
@@ -1420,7 +1426,7 @@ export class Casita {
     if (h !== "barrer" && cu.afuera) { this._globo(m, h === "aspirar" ? "La aspiradora es para adentro de la casa" : "El trapeador es para adentro de la casa", 2400); this.sonar("nop"); return; }
     const orden = m.orden;
     m.n.classList.add("limpiando", "l-" + h);
-    this.sonar(h === "aspirar" ? "viento" : h === "trapear" ? "burbujas" : "hojas", { volumen: 0.7 });
+    if (h === "aspirar" || !m.n.classList.contains("px")) this.sonar(h, { volumen: 0.9, gx: m.gx });
     // (Fase 127) De la malla: el polvito y los sonidos salen justo cuando la herramienta jala (reacciones.js).
     if (!m.n.classList.contains("px")) for (let i = 0; i < 3; i++) setTimeout(() => this.vivo && this.particulas(h === "trapear" ? "burbuja" : "polvo", { gx: m.gx + 26 * m.mira, y: m.y - 4 }, 0, 0, 3), i * 420);
     this._mandarYo({ ev: { k: "limpia", t: h } });
@@ -1581,7 +1587,7 @@ export class Casita {
         if (!reducido() && alto > 40) this.mundo.animate([{ translate: "0 0" }, { translate: "0 2px" }, { translate: "0 -1px" }, { translate: "0 0" }], { duration: 220, easing: "ease-out", composite: "add" });
       } else if (f > 0.12) {
         if (i === 0) this.particulas("polvo", { gx: r.gx, y: r.o.y }, 0, 0, 2);
-        this.sonar(blando(d) ? "boing" : d.fragil === "vidrio" ? "campanita" : "tok", { volumen: Math.max(0.12, 0.45 * f) });
+        this.sonar(golpeDe(d), { gx: r.gx, volumen: Math.max(0.12, 0.45 * f) });
       }
     }, g.t * 1000));
   }
@@ -1674,6 +1680,8 @@ export class Casita {
     const t = setTimeout(() => this._paraPrueba?.(), ms);
     this._paraPrueba = () => { clearTimeout(t); parar?.(); this._paraPrueba = null; };
   }
+  /** Un ambiente un ratito, solo y de cerca (para escucharlo en Ajustes). */
+  probarAmbiente(n, ms = 5000) { this._paraPrueba?.(); const b = this.son.bucle(n, { volumen: 2.2, entra: 0.3 }), t = setTimeout(() => this._paraPrueba?.(), ms); this._paraPrueba = () => { clearTimeout(t); b.parar(0.8); this._paraPrueba = null; }; }
   esNoche() { return this.mundo.classList.contains("noche"); }
   /** El reloj: día → tarde → noche → la hora de verdad (lo ven los dos). */
   cambiarHora() {
@@ -1751,28 +1759,16 @@ export class Casita {
       }
     }
     // La luz llega antes que el sonido: mientras más lejos, más tarda y más bajito.
-    setTimeout(() => { if (!this.vivo) return; this.sonar(dist < 0.5 ? "trueno" : "trueno-lejos", { volumen: (afuera ? 1 : 0.5) * (1.1 - dist * 0.7) }); if (dist < 0.3) vibrar(20); }, 120 + dist * 2600);
+    setTimeout(() => { if (!this.vivo) return; this.sonar(dist < 0.33 ? "trueno" : "trueno-lejos", { volumen: (afuera ? 1 : 0.62) * (1.1 - dist * 0.55), lejos: (afuera ? 0 : 0.4) + dist * 0.3, pan: Math.random() * 1.2 - 0.6, canal: "ambiente" }); if (dist < 0.3) vibrar(20); }, 120 + dist * 2600);
   }
-  /** El ambiente de afuera: lluvia (y truenos), pajaritos de día, grillos de noche y carros que pasan. */
+  /** El clima de afuera: los relámpagos sueltos y quién se moja. (Lo que se oye lo lleva ambiente.js.) */
   _ambienteTic(soloLluvia = false) {
     if (!this.vivo || document.hidden) return;
-    const afuera = !!cuarto(this.cuartoActual).afuera, cl = this.climaActual(), lluvia = cl !== "sol";
-    const fuerza = { lluvia: 1, tormenta: 1.3, extra: 1.6 }[cl] || 0, nv = afuera ? fuerza : fuerza * 0.35;
-    if (lluvia) { if (!this._lluviaS) this._lluviaS = this.son.lluvia(nv); else this._lluviaS.nivel(nv); }
-    else if (this._lluviaS) { this._lluviaS.parar(); this._lluviaS = null; }
+    const cl = this.climaActual();
     // (Para los reflejos de Ultra en el piso mojado: quién anda afuera.)
     for (const m of [this.yo, this.suyo]) m?.n.classList.toggle("fuera", !!cuarto(enCuarto(m.gx).c).afuera);
-    if (soloLluvia || this.editando) return;
-    const r = Math.random();
-    if (cl === "lluvia" && r < 0.05) this._relampago(false, true);
-    if (cl === "extra" && r < 0.35) this.sonar("viento", { volumen: afuera ? 0.75 : 0.3 });
-    if (!lluvia && afuera) { if (this.esNoche()) { if (r < 0.55) this.sonar("grillo", { volumen: 0.5 }); } else if (r < 0.4) this.sonar("pajaritos", { volumen: 0.55 }); }
-    if (r > 0.86) {
-      this.sonar("auto", { volumen: afuera ? 0.8 : 0.22 });
-      if (Math.random() < 0.25) setTimeout(() => this.sonar("claxon", { volumen: afuera ? 0.5 : 0.15 }), 800);
-      const a = this.cuartosN.get("jardin")?.querySelector(".ca-auto");
-      if (a && !reducido()) { a.classList.remove("pasa"); void a.offsetWidth; a.classList.add("pasa"); }
-    }
+    if (soloLluvia) { this.ambiente?.tic(); return; }
+    if (!this.editando && cl === "lluvia" && Math.random() < 0.05) this._relampago(false, true);
   }
   /** (Fase 104) La hora de la casita como parte del día (0 medianoche, .25 amanece, .5 mediodía, .76 atardece): la de
    *  verdad, o la que escogieron (de día, de tarde, de noche). */
@@ -1992,7 +1988,7 @@ export class Casita {
       if (!m.n.classList.contains("camina") && !m.n.classList.contains("px") && !reducido() && nivel(this.gfx) >= 1) m.caja.animate([{ scale: "1 1" }, { scale: "1.05 .94", offset: 0.45 }, { scale: "1 1" }], { duration: 200, easing: "ease-out" });
       m.n.classList.add("camina");
       // (Fase 113) Al monito de pixel le suenan los pasos desde su animación (cuando el pie toca el piso).
-      if ((!m.n.classList.contains("px") || reducido()) && (m.quien === "yo" || this._visible(m))) { let i = 0; clearInterval(m.tp); m.tp = setInterval(() => this.sonar(i++ % 2 ? "paso" : "paso2", { volumen: m.quien === "yo" ? 0.9 : 0.5 }), corre ? 300 : 400); }
+      if ((!m.n.classList.contains("px") || reducido()) && (m.quien === "yo" || this._visible(m))) { let i = 0; clearInterval(m.tp); m.tp = setInterval(() => this.sonar(this.pisada(m, i++ % 2), { volumen: m.quien === "yo" ? 0.9 : 0.5, gx: m.gx }), corre ? 300 : 400); }
     }
     // (Fase 123) Si el camino sigue en otro tramo, el que sigue sale tantito ANTES de que éste acabe (desde donde va de
     // verdad): antes se quedaba parado un ratito entre tramo y tramo (los 30 ms de margen más lo que se atrasa el reloj)
@@ -2570,7 +2566,19 @@ export class Casita {
   _mandarYo(d = {}) { this.sync?.yo({ ...this._posYo(), accion: this.yo.accion, mueble: this.yo.mueble, postura: this.yo.mueble && this.yo._posturaElegida ? this.yo._postura : "normal", ...d }); }
 
   // ── Lo que usan las acciones (acciones.js) ──
-  sonar(n, op) { this.son.sonar(n, op); }
+  /** Suena de donde pasa: con `gx` (dónde está) se oye de ese lado de la pantalla; sin él, de donde está lo que acabas de tocar o de tu monito. */
+  sonar(n, op = {}) {
+    if (op.pan == null && !DE_LA_PANTALLA.has(n)) { const f = this._foco, gx = op.gx ?? (f && performance.now() - f.t < 1600 ? f.gx : this.yo?.gx), p = gx == null ? 0 : this.panDe(gx); if (p == null) op = { ...op, lejos: 0.7, volumen: (op.volumen ?? 1) * 0.35 }; else if (p) op = { ...op, pan: p }; }
+    this.son.sonar(n, op);
+  }
+  panDe(gx) { return panDe(this, gx); }
+  /** Cómo suena el paso según lo que pisa: madera, mosaico, alfombra (el piso o un tapete) o pasto. */
+  pisada(m, par) {
+    const { c, x } = enCuarto(m.gx), cu = cuarto(c); if (m._piso === "pasto") return "pasto";
+    if (cu.mapa) return "paso-duro";
+    for (const r of this.objs.values()) if (r.o.c === c && /tapete|alfombra/.test(r.o.t) && Math.abs(r.o.x - x) < r.d.w * 0.46 && m.y < r.o.y + 6 && m.y > r.o.y - r.d.h * 0.9) return "paso-alfombra";
+    const p = this.casa?.cuartos?.[c]?.piso || cu.piso; return /mosaico|barro/.test(p) ? "paso-duro" : /alfombra/.test(p) ? "paso-alfombra" : /pasto/.test(p) ? "pasto" : par ? "paso2" : "paso";
+  }
   esperar(ms) { return new Promise((r) => setTimeout(r, ms)); }
   sigueEn(o) { return this.yo.mueble.startsWith(o.id + ":"); }
   /** ¿Ese lugar lo tiene (o va hacia él) ese monito? (Lo de tu amorcito llega antes de que termine de caminar.) */
@@ -3017,7 +3025,7 @@ export class Casita {
         if (!this.vivo) return;
         this.lluviaF?.chapoteo(ch.gx, ch.y);
         this.particulas("agua", { gx: ch.gx, y: ch.y }, 0, -6, 6);
-        if (m === this.yo || this._visible(m)) this.sonar("charco", { volumen: m === this.yo ? 1 : 0.6 });
+        if (m === this.yo || this._visible(m)) this.sonar("charco", { volumen: m === this.yo ? 1 : 0.6, gx: m.gx });
         if (m === this.yo) { vibrar(18); this.necesidades?.sumar("diversion", 6); }
       }, 260);
     };
@@ -3232,6 +3240,7 @@ export class Casita {
       const B = r.n.getBoundingClientRect(), fy = B.height ? (T.y - B.top) / B.height : 0;
       if (r.o.e?.abierto || fy >= d.guarda.abrirDesde) { ACCIONES.guarda(this, o, r.n); return; }
     }
+    this._foco = { gx: r.gx, t: performance.now() };
     this.reacciones?.toco(r);   // (Fase 126) la cosa responde y todos se dan cuenta
     if (d.al && ACCIONES[d.al]) { ACCIONES[d.al](this, o, r.n); return; }
     if (d.lugares) { this.usarLugar(o); return; }
@@ -3323,7 +3332,7 @@ export class Casita {
     [m.gx, m.y] = this.nav.libre(this.vistaCuarto, m.gx, m.y);
     m.n.style.transitionDuration = ".34s"; this._ponerMono(m); m.n.style.zIndex = zMono(m.y);
     m.n.classList.add("aterriza"); setTimeout(() => m.n.classList.remove("aterriza"), 480);
-    this.sonar("boing"); this.particulas("polvo", { gx: m.gx, y: m.y }, 0, 0, 3);
+    this.sonar("golpe-suave", { gx: m.gx }); this.particulas("polvo", { gx: m.gx, y: m.y }, 0, 0, 3);
     this._mandarYo({ accion: "", mueble: "" });
   }
   /** Si arrastras cerca de la orilla, la casita se desliza sola hacia ese lado. */
@@ -3491,7 +3500,7 @@ export class Casita {
     this.sync.op({ o: "pon", obj: o });
     this._pintarCasa(this.sync.casa());
     const r = this.objs.get(o.id);
-    if (r && !reducido()) { r.n.classList.remove("aparece"); r.n.classList.add("cae"); setTimeout(() => { r.n.classList.remove("cae"); this.particulas("polvo", { gx: r.gx, y: r.o.y }, 0, 0, 3); this.sonar("boing", { volumen: 0.7 }); if (d.larga) this._volcar(r); }, 430); }
+    if (r && !reducido()) { r.n.classList.remove("aparece"); r.n.classList.add("cae"); setTimeout(() => { r.n.classList.remove("cae"); this.particulas("polvo", { gx: r.gx, y: r.o.y }, 0, 0, 3); this.sonar(golpeDe(r.d), { gx: r.gx, volumen: 0.7 }); if (d.larga) this._volcar(r); }, 430); }
     this.sonar("pop"); vibrar(8);
     this._seleccionar(r);
     this.deshacerB.disabled = false;
@@ -3846,7 +3855,7 @@ export class Casita {
       if (r.d.k === "gatito" && (cayo > 8 || (desde && Math.abs(vx0) > 1.2))) this.gatitos?.caido(rv);
       else if (!reducido()) { r.n.classList.add("aterriza"); setTimeout(() => r.n.classList.remove("aterriza"), 480); }
       this.particulas("polvo", { gx: g.gx, y: g.y }, 0, 0, 3);
-      this.sonar({ miau: "miau", guau: "guau", chillido: "chillido", cuac: "cuac" }[r.d.al] || "boing", { volumen: 0.8 });
+      this.sonar({ miau: "miau", guau: "guau", chillido: "chillido", cuac: "cuac" }[r.d.al] || golpeDe(d), { volumen: 0.8, gx: g.gx });
       return;
     }
     this._guardarObj(r, nuevo, "soltar");
@@ -3874,7 +3883,7 @@ export class Casita {
     tr.golpes.forEach((g, i) => setTimeout(() => {
       if (!this.vivo) return;
       const f = Math.min(1, g.fuerza / 900);
-      if (f > 0.1) this.sonar(suave ? "boing" : "tok", { volumen: Math.max(0.12, 0.5 * f) });
+      if (f > 0.1) this.sonar(suave ? "golpe-suave" : golpeDe(r.d), { gx: r.gx, volumen: Math.max(0.12, 0.5 * f) });
       if (i === 0) { this.particulas("polvo", { gx: r.gx, y: r.o.y }, 0, 0, 2); this.fisica?.aterrizo(r); }
     }, g.t * 1000));
   }
@@ -4252,7 +4261,7 @@ export class Casita {
       if (this._visible(m)) this.sonar(ev.t === "guitarra" ? "guitarra" : "piano", { volumen: 0.5 });
     }, espera);
     else if (ev.k === "gesto") setTimeout(() => this.gesto(m, ev.t, false), espera);
-    else if (ev.k === "limpia") setTimeout(() => { m.n.classList.add("limpiando", "l-" + ev.t); setTimeout(() => m.n.classList.remove("limpiando", "l-" + ev.t), T_LIMPIA[ev.t] || 1400); if (this._visible(m) && !m.n.classList.contains("px")) { this.particulas(ev.t === "trapear" ? "burbuja" : "polvo", { gx: m.gx + 26 * m.mira, y: m.y - 4 }, 0, 0, 4); this.sonar(ev.t === "aspirar" ? "viento" : "hojas", { volumen: 0.4 }); } }, espera);
+    else if (ev.k === "limpia") setTimeout(() => { m.n.classList.add("limpiando", "l-" + ev.t); setTimeout(() => m.n.classList.remove("limpiando", "l-" + ev.t), T_LIMPIA[ev.t] || 1400); if (this._visible(m) && !m.n.classList.contains("px")) { this.particulas(ev.t === "trapear" ? "burbuja" : "polvo", { gx: m.gx + 26 * m.mira, y: m.y - 4 }, 0, 0, 4); this.sonar(ev.t, { volumen: 0.5, gx: m.gx }); } }, espera);
     else if (ev.k === "traes") this.traes.evento(ev.t);
     else if (ev.k === "charco") { const [gx, y] = String(ev.t).split(",").map(Number); if (Number.isFinite(gx) && Number.isFinite(y)) setTimeout(() => { this.lluviaF?.chapoteo(gx, y); this.particulas("agua", { gx, y }, 0, -6, 4); if (this._visible(m)) this.sonar("charco", { volumen: 0.6 }); }, espera + 260); }
     else if (ev.k === "come") { if (!m._comiendo && this._visible(m)) { m._comiendo = true; bocadosPlanos(this, m, { n: 3, lleva: true, color: RECETAS[ev.t]?.color, sigue: () => this.vivo, alBocado: (i) => mordida(m.cuerpo.querySelector(".ca-mano-cosa svg"), i) }).finally(() => { m._comiendo = false; }); } }

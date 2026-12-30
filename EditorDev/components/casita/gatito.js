@@ -523,7 +523,7 @@ export class Gatitos {
     j._caminar(m, x, y, () => {
       if (!j.vivo || m.orden !== orden || g.gx == null) return;
       const ahora = performance.now(); if (Math.hypot(m.gx - g.gx, (m.y - g.y) * 1.5) > 90) { j._mirar(m, -l); return; }
-      j._mirar(m, -l); j.gesto(m, "acaricia"); j.sonar?.("miau", { volumen: 0.3 });
+      j._mirar(m, -l); j.gesto(m, "acaricia"); j.sonar?.("miau", { volumen: 0.3 }); setTimeout(() => j.vivo && j.sonar?.("ronroneo", { volumen: 0.8, gx: r.gx }), 900);
       g.ruta = []; g.luego = null; g.uno = false; g.dormira = false; g.sueno = Math.min(1, g.sueno + 0.15);
       this._poner(g, "sit", dirDe(l, 0.2), ahora, 4.6);
       for (const e of [500, 1300, 2100]) setTimeout(() => j.vivo && j.particulas?.("corazon", { gx: g.gx, y: g.y, prof: g.y }, 0, -44, 1), e);

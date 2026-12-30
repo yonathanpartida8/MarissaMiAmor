@@ -395,7 +395,7 @@ export class Animador {
       }
       const fr = this._enMarcha(S, G);
       // Los pasos suenan cuando un pie toca el piso.
-      if (!quieto && (m.quien === "yo" || this.j._visible?.(m))) for (const k of [0, 1]) if (fr.pies[k] && !G.pies[k]) { try { this.j.sonar(m._piso === "pasto" ? "pasto" : k ? "paso2" : "paso", { tono: m._piso === "pasto" ? 0.9 + Math.random() * 0.25 : 1, volumen: (m.quien === "yo" ? 0.9 : 0.5) * (G.e > 0.6 ? 1.1 : 1) }); } catch (e) { /* sin sonido */ } }
+      if (!quieto && (m.quien === "yo" || this.j._visible?.(m))) for (const k of [0, 1]) if (fr.pies[k] && !G.pies[k]) { try { this.j.sonar(this.j.pisada(m, k), { gx: m.gx, volumen: (m.quien === "yo" ? 0.9 : 0.5) * (G.e > 0.6 ? 1.1 : 1) }); } catch (e) { /* sin sonido */ } }
       G.pies = fr.pies;
       S.ultimoMarcha = fr;
       const caraM = this._carita(S, caraEstado(m.n.classList) || this._emo(S, ahora), ahora, quieto);

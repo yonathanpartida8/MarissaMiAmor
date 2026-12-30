@@ -497,12 +497,12 @@ export class Fisica {
   /** Cada golpe del vuelo suena, levanta polvo y mueve lo que tocó: el mueble, los cuadros, el vidrio, los focos, un monito. */
   _suenaVuelo(r, sim, material, c, ver = false) {
     const j = this.j, luego = (t, f) => setTimeout(() => j.vivo && f(), t * 1000), ya = new Set();
-    const son = { pelota: "boing", blando: "boing", vidrio: "campanita", pesado: "pum", normal: "tok" }[material];
+    const son = { pelota: "pelota", blando: "golpe-suave", vidrio: "golpe-vidrio", pesado: "pum", normal: "golpe-madera" }[material];
     let n = 0;
     for (const g of sim.golpes) {
       const f = Math.min(1, g.fuerza / 900); if (f < 0.09 || n++ > 12) continue;
       luego(g.t, () => {
-        j.sonar(material === "pelota" && f < 0.5 ? "tok" : son, { volumen: Math.max(0.1, 0.5 * f) });
+        j.sonar(son, { volumen: Math.max(0.12, 0.9 * f), gx: r.gx });
         if (g.en.startsWith?.("esc:")) j.patio?.golpe(g.en.slice(4), f, g.z);
         else if (g.en === "piso") { if (cuarto(c).mapa && j.patio?.cae(g.x, g.y, f, r.d.w * 0.6)) return; if (f > 0.25) j.particulas("polvo", { gx: g.x, y: g.y }, 0, 0, f > 0.6 ? 3 : 1); }
         else if (g.en === "atras") this._golpePared(g, c, f, ver);

@@ -105,14 +105,15 @@ export function ajustes(j) {
   vol.addEventListener("input", () => s.ponerPref({ vol: +vol.value / 100 }));
   vol.addEventListener("change", () => j.sonar("pop"));
   const tuyos = s.tuyos();
-  const lista = el("div.ca-sonidos", { hidden: "" }, SONIDOS.map(([n, cuando]) => el("button.ca-sonido-b", { type: "button", "aria-label": `Escuchar ${n}`, onClick: () => { if (n.startsWith("musica-")) j.probarMusica(n); else j.sonar(n); } }, [
+  const lista = el("div.ca-sonidos", { hidden: "" }, SONIDOS.map(([n, cuando]) => el("button.ca-sonido-b", { type: "button", "aria-label": `Escuchar ${n}`, onClick: () => { if (n.startsWith("musica-")) j.probarMusica(n); else if (s.esLazo(n)) j.probarAmbiente(n); else j.sonar(n, { pan: 0 }); } }, [
     el("i", { html: ICO.play }), el("span", {}, [el("b", { text: n + (tuyos.includes(n) ? " · tuyo" : "") }), el("small", { text: cuando })]),
   ])));
   const verLista = el("button.ca-chip", { type: "button", text: "Escuchar cada sonido", onClick: () => { lista.hidden = !lista.hidden; verLista.textContent = lista.hidden ? "Escuchar cada sonido" : "Ocultar la lista"; } });
   hoja(j, "Ajustes de la casita", el("div.ca-deco", {}, [
     sec("Sonidos", fila("Sonidos del juego", p.on !== false, (v) => { s.ponerPref({ on: v }); if (v) j.sonar("ding"); }), el("label.ca-ajuste", {}, [el("span", { text: "Volumen" }), vol]), fila("Música de los aparatos", p.musica !== false, (v) => { s.ponerPref({ musica: v }); j.alCambiarMusica(); }),
+      fila("Ambiente (ciudad, pajaritos, lluvia, viento)", p.ambiente !== false, (v) => { s.ponerPref({ ambiente: v }); j.ambiente?.tic(); }),
       fila("Vocecitas al hablar", p.voces !== false, (v) => { s.ponerPref({ voces: v }); if (v) j.dialogo?.prueba(j.yo); }), fila("Que platiquen solitos", p.platican !== false, (v) => { s.ponerPref({ platican: v }); j.sonar("pop"); })),
-    sec("Tus propios sonidos", el("p.ca-nota", { text: tuyos.length ? `Ya suenan ${tuyos.length} tuyos.` : "Todos suenan como de fábrica." }),
+    sec("Tus propios sonidos", el("p.ca-nota", { text: tuyos.length ? `Ya suenan ${tuyos.length} tuyos.` : "Todos suenan como de fábrica: son grabaciones reales." }),
       el("p.ca-nota", { text: "Para cambiar uno, deja tu archivo (.mp3, .m4a, .ogg o .wav) en su carpeta, dentro de assets/sonidos-casita/ (cada sonido tiene la suya con su nombre), y súbelo." }), verLista, lista),
     sec("Gráficos", el("p.ca-nota", { text: "Elige cuánto se esfuerza tu teléfono. Si se calienta o va lento, baja un nivel." }),
       el("div.ca-gfx", { role: "radiogroup", "aria-label": "Perfil de gráficos" }, PERFILES.map(([k, t, d]) => {

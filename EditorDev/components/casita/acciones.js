@@ -88,7 +88,7 @@ export const ACCIONES = {
     j.mientras(o, "abierto", 1600); j.sonar("ropero");
     j.vestidor();
   },
-  laptop(j, o) { alternar(j, o, "on", "laptop", "interruptor"); },
+  laptop(j, o) { if (alternar(j, o, "on", "laptop", "interruptor")) setTimeout(() => { if (j.vivo) j.sonar("teclado", { volumen: 0.8 }); }, 650); },
   fuego(j, o) { if (alternar(j, o, "on", "fuego", "poof")) j.particulas("chispa", o, 0, -60, 4); },
   musica(j, o) { if (alternar(j, o, "on", "interruptor", "interruptor")) { j.particulas("nota", o, 0, -o.def.h, 4); j.emote("baila"); } },
   pecera(j, o, n) { rebote(n, "susto"); j.sonar("pez"); j.particulas("burbuja", o, 0, -110, 5); },
@@ -215,7 +215,7 @@ export const ACCIONES = {
     let k = 0;
     const t = setInterval(() => {
       if (!j.vivo || k++ > 4) return clearInterval(t);
-      j.sonar("viento", { volumen: 0.35 });
+      j.sonar("aspirar", { volumen: 0.45, gx: o.gx });
       j.particulas("polvo", o, (k % 2 ? -1 : 1) * 80, 0, 2);
     }, 1600);
     setTimeout(() => {

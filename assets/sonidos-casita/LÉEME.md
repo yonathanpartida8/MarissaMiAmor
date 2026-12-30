@@ -124,6 +124,34 @@ La lista de qué hay en cada carpeta (`indice.json`) se rehace sola en GitHub al
 | `campanitas/` | Las campanitas del viento | de fábrica |
 | `brisa/` | El viento entre las hojas del jardín (se repite) | de fábrica |
 | `arroyo/` | El río y la fuente de cerca (se repite) | de fábrica |
+| `paso-duro/` | Los pasitos sobre mosaico, barro o piedra | de fábrica |
+| `paso-alfombra/` | Los pasitos sobre la alfombra | de fábrica |
+| `golpe-suave/` | Algo suavecito que cae (cojines, peluches) | de fábrica |
+| `golpe-madera/` | Algo de madera que choca o cae | de fábrica |
+| `golpe-metal/` | Algo de metal que choca | de fábrica |
+| `golpe-vidrio/` | Vidrio o cerámica que choca sin romperse | de fábrica |
+| `pelota/` | El bote de la pelota | de fábrica |
+| `aspirar/` | La aspiradora | de fábrica |
+| `barrer/` | Barrer con la escoba o el rastrillo | de fábrica |
+| `trapear/` | Trapear el piso | de fábrica |
+| `sacudir/` | Sacudir con el plumero | de fábrica |
+| `soplar/` | Apagar las velitas | de fábrica |
+| `teclado/` | Escribir en la compu | de fábrica |
+| `ronroneo/` | El gatito contento | de fábrica |
+| `perro-lejos/` | Un perrito que ladra a lo lejos | de fábrica |
+| `campana-lejos/` | La campana de la iglesia, a lo lejos | de fábrica |
+| `avion/` | Un avión que pasa muy alto | de fábrica |
+| `tren-lejos/` | Un tren a lo lejos, de noche | de fábrica |
+| `buho/` | Un búho en la noche | de fábrica |
+| `auto-mojado/` | Un carro que pasa con la calle mojada | de fábrica |
+| `ciudad/` | La ciudad de día, a lo lejos (se repite) | de fábrica |
+| `ciudad-noche/` | La ciudad de noche (se repite) | de fábrica |
+| `barrio/` | El jardín de día con sus pajaritos (se repite) | de fábrica |
+| `noche/` | Los grillitos de la noche (se repite) | de fábrica |
+| `lluvia-ventana/` | La lluvia oída desde adentro (se repite) | de fábrica |
+| `ventarron/` | El viento fuerte de la tormenta (se repite) | de fábrica |
+| `fuente/` | El agüita de la fuente (se repite) | de fábrica |
+| `fogata/` | La leña que truena en la chimenea (se repite) | de fábrica |
 | `musica-baile/` | Canción del tocadiscos (se repite) | de fábrica |
 | `musica-cuna/` | Canción de la cajita musical (se repite) | de fábrica |
 | `musica-fiesta/` | Canción de la bocina (se repite) | de fábrica |

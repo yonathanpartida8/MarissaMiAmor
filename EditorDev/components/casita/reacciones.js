@@ -170,11 +170,11 @@ export class Reacciones {
   delClip(m, ev) {
     const j = this.j; if (!j.vivo || !j._visible?.(m)) return;
     const cu = cuarto(enCuarto(m.gx).c), v = m === j.yo ? 1 : 0.6, S = m._px, lado = m.mira || 1, mejor = nivel(j.gfx) >= 2;
-    const suena = (k, vol) => j.sonar(k, { volumen: vol * v });
-    if (ev === "barre") { j.particulas(cu.afuera ? "hoja" : "polvo", { gx: m.gx + 24 * lado, y: m.y - 4 }, 0, 0, 2); suena("hojas", 0.4); if (!cu.afuera) j.polvo?.levanta(m); }
-    else if (ev === "trapea") { j.particulas("burbuja", { gx: m.gx + 26 * lado, y: m.y - 4 }, 0, 0, 2); suena("burbujas", 0.25); }
-    else if (ev === "aspira") { if (mejor) j.particulas("polvo", { gx: m.gx + 44 * lado, y: m.y }, 0, 0, 1); suena("viento", 0.3); }
-    else if (ev === "sacude") { j.particulas("polvo", { gx: m.gx + 30 * lado, y: m.y - 84 }, 0, 0, 2); j.polvo?.levanta(m); }
+    const suena = (k, vol) => j.sonar(k, { volumen: vol * v, gx: m.gx });
+    if (ev === "barre") { j.particulas(cu.afuera ? "hoja" : "polvo", { gx: m.gx + 24 * lado, y: m.y - 4 }, 0, 0, 2); suena("barrer", 0.8); if (!cu.afuera) j.polvo?.levanta(m); }
+    else if (ev === "trapea") { j.particulas("burbuja", { gx: m.gx + 26 * lado, y: m.y - 4 }, 0, 0, 2); suena("trapear", 0.7); }
+    else if (ev === "aspira") { if (mejor) j.particulas("polvo", { gx: m.gx + 44 * lado, y: m.y }, 0, 0, 1); }
+    else if (ev === "sacude") { j.particulas("polvo", { gx: m.gx + 30 * lado, y: m.y - 84 }, 0, 0, 2); suena("sacudir", 0.8); j.polvo?.levanta(m); }
     else if (ev === "riega") { if (mejor) j.particulas("agua", { gx: m.gx + 38 * lado, y: m.y - 2 }, 0, 0, 1); }
     else if (ev === "revuelve") { if (Math.random() < 0.5) j.particulas("vapor", { gx: m.gx + 44 * lado, y: m.y - 84 }, 0, 0, 1); }
     else if (ev === "ritmo") { if (Math.random() < 0.3) j.particulas("nota", { gx: m.gx, y: m.y - 140 }, 0, 0, 1); }

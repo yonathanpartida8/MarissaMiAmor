@@ -133,7 +133,7 @@ const DETALLE = [
   [/^(cojin)$/, { ms: 1500, pinta: [petalosBlancos], m: M.infla, s: V([0, "poof", 0.22, { tono: 0.8 }]) }],
   [/^(luces|farolitos|guirnalda|guirnalda_foquitos|cortina_foquitos|luces_fachada|estrellas_luz|farolito_pared|arbolito|banderines)$/, { ms: 2600, pinta: [ola(3)], s: V([0, "telescopio", 0.35], [600, "telescopio", 0.2, { tono: 1.12 }]), cara: "sonriente" }],
   [/^(lampara_nube|estrellas|velas)$/, { ms: 2200, pinta: [ola(2), brillos(5)], m: M.onda, s: V([0, "telescopio", 0.3]), cara: "sonriente" }],
-  [/^pastel_cumple$/, { ms: 2000, pinta: [confeti(30), humo], m: M.infla, s: V([0, "viento", 0.2, { tono: 1.6 }], [160, "regalito", 0.4], [420, "aplauso", 0.25]), cara: "feliz", ambos: true }],
+  [/^pastel_cumple$/, { ms: 2000, pinta: [confeti(30), humo], m: M.infla, s: V([0, "soplar", 0.8], [160, "regalito", 0.4], [420, "aplauso", 0.25]), cara: "feliz", ambos: true }],
   [/^(pay|panquecito)$/, { ms: 3000, pinta: [vapor(3)], m: M.infla, s: V([0, "mesa", 0.3]), cara: "feliz", solo: 0.4 }],
   [/^(fotos|portarretrato|guirnalda_foto|poster|vinilo_corazones|letrero|pizarra_pareja)$/, { ms: 2100, pinta: [corazones(4)], m: M.pendulo, s: V([0, "beso", 0.22], [260, "hoja", 0.2]), cara: "enamorado" }],
   [/^pizarra_amor$/, { ms: 3600, pinta: [gis], s: V([0, "pincel", 0.4], [420, "pincel", 0.35], [840, "pincel", 0.3]), cara: "enamorado" }],
