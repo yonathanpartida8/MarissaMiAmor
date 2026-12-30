@@ -1393,6 +1393,18 @@ export class Vista3D {
       if (enCuarto(pos.gx).c !== c) continue;
       const x = pos.gx - x0, z = hondo(pos.y), p = P(x, z, 0);
       if (pos.mov) this._caminan = true;
+      // (Fase 127) Bañándose de pie: va ADENTRO de la regadera (delante de su azulejo, detrás de su cortina y su vidrio).
+      const dr = m.accion === "duchando" ? j.objs.get(String(m.mueble || "").split(":")[0]) : null;
+      if (dr && this._conVolumen(dr)) {
+        const g0 = j._giro(dr.d, dr.o), f = !!dr.o.f, gq = norm(f ? g0 - TQ : g0 + TQ), pr = P(dr.o.x, hondo(dr.o.y) + hondura(dr.d) / 2, 0);
+        if (gq === 0) {
+          p[2] = pr[2] - 0.5;
+          lista.push({ z: pr[2] - 0.6, pintar: (ctx, base) => {
+            const [v, gv] = this._vistaEn(dr, gq, g0, f); if (!v?.matriz || gv !== 0) return;
+            const M = v.matriz; base(); ctx.translate(pr[0], pr[1]); if (f) ctx.scale(-1, 1); this._encima(ctx, dr, [M[0], M[1], M[2], M[3], M[4] - v.ax, M[5] - v.ay]);
+          } });
+        }
+      }
       // (Fase 97) El monito de siempre (su dibujo con sus animaciones), entre sus capas.
       // (Fase 125) Con el motor PBR: su malla con huesos, en el mismo cuadro en que va su animación, con su luz.
       if (this._est && this.j.animador?.puede3d?.(m)) { lista.push({ z: p[2], pintar: (ctx, base) => this._malla(ctx, base, m, pos, p, TQ) }); continue; }

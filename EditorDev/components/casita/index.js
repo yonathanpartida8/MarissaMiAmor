@@ -35,7 +35,7 @@ import { Suciedad } from "./suciedad.js";
 import { Viento } from "./viento.js";
 import { Recolectar, FORRAJE, imagenForraje } from "./recolectar.js";
 import { Vida } from "./vida.js";
-import { Fisica, trayecto, cuadrosDe } from "./fisica.js";
+import { Fisica, trayecto, cuadrosDe, firme, sanar } from "./fisica.js";
 import { LINEAL, perfilPaso, qPaso, ARRANQUE, FRENADA } from "./paso.js";
 /** (Fase 68) El paso de los monitos (del mundo por segundo): caminando, trotando (viajes de más de TROTE_DESDE). */
 const VEL_PASO = 168, VEL_TROTE = 246, TROTE_DESDE = 640;
@@ -55,6 +55,7 @@ import { Munecos, modeloBulto } from "./munecos.js";
 import { Animador } from "./animador.js";
 import { pistaSentarse, pistaPararse, vidaSentado } from "./sentarse.js";
 import { crearSonidos } from "./sonidos.js";
+import { Vals } from "./vals.js";
 import { ACCIONES, GESTOS, GESTOS_SOLOS, JUNTOS, rebote } from "./acciones.js";
 import { Sincro } from "./sincro.js";
 import { ICO } from "./iconos.js";
@@ -96,6 +97,8 @@ const REGALITO = "editordev:casita-regalito";
 const PLEGADO = "editordev:casita-cuartos-plegados";
 const PIXEL = "editordev:casita-pixel";
 // Los monitos van siempre enfrente de los muebles (y las mascotas, enfrente de los muebles pero detrás de ellos).
+/** (Fase 127) Lo que tarda en limpiar con cada cosa (su animación completa). */
+const T_LIMPIA = { barrer: 2400, trapear: 2300, aspirar: 2200, sacudir: 1900, regar: 2300 };
 const zMono = (y) => Math.round(y) + 2;     // (detrás del sillón, el sillón lo tapa; enfrente, se ve encima)
 const zMascota = (y) => Math.round(y) + 1;   // (Fase 61: por hondura, como todo; ya no siempre encima de los muebles)
 /** (Fase 75) Qué tan honda es la tapa de un mueble con volumen: la cara de arriba que se ve en su dibujo 3/4 (sin su orillita). */
@@ -184,6 +187,7 @@ export class Casita {
     // (Fase 113) El animador de pixel de los monitos de siempre (cada cuadro dibujado desde su esqueleto).
     this.animador = new Animador(this); this.animador.prender();
     this.fisica = new Fisica(this);
+    this.vals = new Vals(this);
     this._tReco = setInterval(() => { if (this.vivo && !document.hidden && this.vistaCuarto === "jardin") this.recolectar.pintar(); }, 30000);
     this.cielo = new CieloVivo(this);
     this.cielo.armar();
@@ -360,7 +364,7 @@ export class Casita {
   }
   /** (Fase 58) Tocar una necesidad: tu monito va solito a lo que la llena (la cama, la regadera, el refri…). */
   ayudaNecesidad(k) {
-    const QUE = { sueno: ["cama", "hamaca", "camastro"], ducha: ["regadera", "tina"], bano: ["inodoro"], hambre: ["refri", "frutero", "galletas", "hielera"], sed: ["lavabo", "refri", "hielera", "cafetera"], diversion: ["columpio", "trampolin", "arcade", "consola"] };
+    const QUE = { sueno: ["cama", "hamaca", "camastro"], ducha: ["ducha", "tina"], bano: ["inodoro"], hambre: ["refri", "frutero", "galletas", "hielera"], sed: ["lavabo", "refri", "hielera", "cafetera"], diversion: ["columpio", "trampolin", "arcade", "consola"] };
     const nom = NECESIDADES.find((x) => x[0] === k);
     if (k === "diversion" && this.suyo && !this.solo && !this.traes.activo && this.estadoN?.classList.contains("aqui")) { aviso(`¡Jueguen a las traes! (o toca a ${this.pareja})`, 2600); this._menuSuyo(); return; }
     let mejor = null, dist = Infinity;
@@ -1247,6 +1251,9 @@ export class Casita {
     for (const o of casa.objetos || []) {
       const d = CATALOGO[o.t];
       if (!d || !CUARTOS.some((c) => c.k === o.c)) continue;
+      // (Fase 127) Una ventana que se había enchuecado, caído o dañado con los golpes de antes: queda como nueva.
+      const sana = sanar(o, d);
+      if (sana) { Object.assign(o, sana); if (!this._sanas?.has(o.id)) { (this._sanas ||= new Set()).add(o.id); try { this.sync.op({ o: "pon", obj: sana }); } catch (e) { /* nada */ } } }
       vistos.add(o.id);
       let r = this.objs.get(o.id);
       const nuevo = !r || r.d !== d;
@@ -1397,9 +1404,10 @@ export class Casita {
     const orden = m.orden;
     m.n.classList.add("limpiando", "l-" + h);
     this.sonar(h === "aspirar" ? "viento" : h === "trapear" ? "burbujas" : "hojas", { volumen: 0.7 });
-    for (let i = 0; i < 3; i++) setTimeout(() => this.vivo && this.particulas(h === "trapear" ? "burbuja" : "polvo", { gx: m.gx + 26 * m.mira, y: m.y - 4 }, 0, 0, 3), i * 420);
+    // (Fase 127) De la malla: el polvito y los sonidos salen justo cuando la herramienta jala (reacciones.js).
+    if (!m.n.classList.contains("px")) for (let i = 0; i < 3; i++) setTimeout(() => this.vivo && this.particulas(h === "trapear" ? "burbuja" : "polvo", { gx: m.gx + 26 * m.mira, y: m.y - 4 }, 0, 0, 3), i * 420);
     this._mandarYo({ ev: { k: "limpia", t: h } });
-    await this.esperar(1400);
+    await this.esperar(T_LIMPIA[h]);
     m.n.classList.remove("limpiando", "l-" + h);
     if (m.orden !== orden || m.lleva !== k) return;
     const n = this.suciedad.limpiar(c, m.gx, m.y, h === "aspirar" ? 130 : 100);
@@ -1412,7 +1420,8 @@ export class Casita {
     const m = this.yo;
     m.n.classList.add("limpiando", "l-sacudir"); r.n.classList.add("reluce");
     this.sonar("hojas", { volumen: 0.6 }); this.particulas("polvo", { gx: r.gx, y: r.o.y - r.d.h * 0.6 }, 0, 0, 5);
-    await this.esperar(1200);
+    this._mandarYo({ ev: { k: "limpia", t: "sacudir" } });
+    await this.esperar(T_LIMPIA.sacudir);
     m.n.classList.remove("limpiando", "l-sacudir"); setTimeout(() => r.n.classList.remove("reluce"), 1800);
     this.particulas("brillo", { gx: r.gx, y: r.o.y - r.d.h * 0.7 }, 0, 0, 5);
     this.suciedad.limpiar(r.o.c, r.gx, r.o.y + 10, 90);
@@ -1422,7 +1431,8 @@ export class Casita {
   async _regarObj(r) {
     if (!(await this.irJunto({ id: r.o.id }))) return;
     ACCIONES.regar(this, { ...r.o, def: r.d, gx: r.gx }, r.n);
-    this.yo.n.classList.add("limpiando", "l-regar"); setTimeout(() => this.yo.n.classList.remove("limpiando", "l-regar"), 1200);
+    this._mandarYo({ ev: { k: "limpia", t: "regar" } });
+    this.yo.n.classList.add("limpiando", "l-regar"); setTimeout(() => this.yo.n.classList.remove("limpiando", "l-regar"), T_LIMPIA.regar);
     this.necesidades?.sumar("diversion", 1);
   }
   _colocar(r) {
@@ -2881,6 +2891,13 @@ export class Casita {
       this._mandarYo({ lleva: "", ev: { k: "regalo", t: cosa } });
       return;
     }
+    // (Fase 127) De malla los dos y en el mismo cuarto: se acerca y bailan un vals agarrados (vals.js).
+    if (k === "bailemos" && this.vals.puede(yo, el2) && !reducido()) {
+      const lado = yo.gx < el2.gx ? -1 : 1, orden = ++yo.orden, gx = el2.gx + lado * 50;
+      this._mandarYo({ accion: "", mueble: "", ...enCuartoXY(gx, el2.y), mira: -lado, ev: { k: "bailemos" } });
+      this._caminar(yo, gx, el2.y, () => { if (yo.orden !== orden || !this.vivo) return; this._mirar(yo, -lado); this._mirar(el2, lado); if (this.vals.puede(yo, el2)) this.vals.empezar(yo, el2); });
+      return;
+    }
     if (k === "bailemos") { this.gesto(yo, "baila", false); this.gesto(el2, "baila", false); this._mandarYo({ ev: { k: "bailemos" } }); return; }
     // Abrazo, besito, chócalas, de la mano, cosquillas, selfie o empujar el columpio: primero se acerca.
     const lado = yo.gx < el2.gx ? -1 : 1, enPiso = !el2.mueble;
@@ -3200,11 +3217,32 @@ export class Casita {
   // ── Cargar a tu monito con el dedo ──
   _cargar(g, e) {
     const m = this.yo, p = this._xy(e);
-    if (!g.cargando) { g.cargando = true; m.orden++; m._enRuta = false; clearTimeout(m.tc); clearInterval(m.tp); this._pose(m, ""); m.n.classList.remove("camina"); m.n.classList.add("cargado"); m.n.style.transitionDuration = "0s"; vibrar(10); this.sonar("levantar"); }
+    if (!g.cargando) { g.cargando = true; m.orden++; m._enRuta = false; clearTimeout(m.tc); clearInterval(m.tp); this._pose(m, ""); m.n.classList.remove("camina"); m.n.classList.add("cargado"); m.n.style.transitionDuration = "0s"; vibrar(10); this.sonar("levantar"); this._colgar(m); }
     const x0 = inicioDe(this.vistaCuarto);
     m.y = Math.min(frenteDe(this.vistaCuarto), p.y + 74); m.gx = lim(desproyectar(p.X, lim(m.y, PISO, H)), x0 + 20, x0 + cuarto(this.vistaCuarto).w - 20);
     m.n.style.left = p.X.toFixed(1) + "px"; m.n.style.top = m.y.toFixed(1) + "px";
     this._autoDeslizar(e);
+  }
+  /**
+   * (Fase 127) Cuelga de tu dedo como péndulo de verdad: al moverlo se queda atrás, se pasa, se mece y se calma solo
+   * (θ'' = −(g/L)·sen θ − (a/L)·cos θ − roce, con `a` lo que acelera tu dedo).
+   */
+  _colgar(m) {
+    if (reducido()) return;
+    const caja = m.caja, L = 120, g = 2300; let th = 0, w = 0, x0 = null, v0 = 0, t0 = performance.now();
+    m.n.classList.add("pendulo");
+    const paso = () => {
+      if (!this.vivo || !m.n.classList.contains("cargado")) {   // (al soltarlo se endereza en lo que cae)
+        m.n.classList.remove("pendulo"); if (Math.abs(th) > 0.02) caja.animate([{ rotate: th + "rad" }, { rotate: -th * 0.35 + "rad" }, { rotate: "0rad" }], { duration: 380, easing: "ease-out" });
+        caja.style.rotate = ""; return;
+      }
+      const t = performance.now(), dt = Math.min(0.05, Math.max(0.001, (t - t0) / 1000)), x = parseFloat(m.n.style.left) || 0; t0 = t;
+      const v = x0 == null ? 0 : (x - x0) / dt, a = lim((v - v0) / dt, -9000, 9000); x0 = x; v0 = v0 + (v - v0) * 0.5;
+      for (let i = 0; i < 4; i++) { w += (-(g / L) * Math.sin(th) + (a / L) * 0.55 * Math.cos(th) - 2.1 * w) * (dt / 4); th = lim(th + w * (dt / 4), -1.1, 1.1); }
+      caja.style.rotate = th.toFixed(3) + "rad";
+      requestAnimationFrame(paso);
+    };
+    requestAnimationFrame(paso);
   }
   _soltarMono(g, e) {
     const m = this.yo, p = this._xy(e);
@@ -3396,7 +3434,7 @@ export class Casita {
   _seleccionar(r) {
     if (this.sel?.n) this.sel.n.classList.remove("sel");
     this.sel = r || null;
-    if (r) { r.n.classList.add("sel"); rebote(r.n, "toque"); this.selColorB.hidden = !r.d.colores; this.selPuertaB.hidden = r.d.al !== "puerta"; this.selArreglarB.hidden = !(r.o.e?.dano > 0); this.selGirarB.hidden = !this._girable(r.d); this._pintarColores(); this.sonar("pop", { volumen: 0.5 }); }
+    if (r) { r.n.classList.add("sel"); rebote(r.n, "toque"); this.selColorB.hidden = !r.d.colores; this.selPuertaB.hidden = r.d.al !== "puerta"; this.selArreglarB.hidden = !(r.o.e?.dano > 0) || firme(r.d); this.selGirarB.hidden = !this._girable(r.d); this._pintarColores(); this.sonar("pop", { volumen: 0.5 }); }
     this.selN.hidden = !r;
     this._ubicarSel();
   }
@@ -3706,11 +3744,13 @@ export class Casita {
     if (d.tira) { const B = this._pegarTira(r.d, r.o.f, g.gx, g.y, c0, r.o.id); if (B) { g.gx = B.x; g.y = B.y; this.sonar("clic", { volumen: 0.4 }); } }
     // (Fase 65) Una escoba no se para solita: se recarga en lo de junto o en la pared, o se cae al piso.
     if (d.larga) { const A = this._recargar(d, c0, g.gx, g.y, r.o.id, g.gx >= r.gx ? 1 : -1); g.gx = A.gx; g.y = A.y; e0.pose = A.pose; e0.ang = A.ang; }
+    // (Fase 127) Una ventana no se queda en el piso ni se rompe: si la sueltas donde no hay pared, regresa a donde estaba.
+    if (firme(d) && tirado) { this._colocar(r); this.sonar("nop", { volumen: 0.6 }); aviso("Las ventanas van en la pared", 1800); this._seleccionar(r); return; }
     const { c, x } = enCuarto(g.gx);
     // (Fase 64) Si cayó de alto, se daña: poquito (despostillado), roto (de adorno) o hecho pedacitos (se quita; se puede deshacer).
     // (Fase 68) Lo de vidrio o talavera se rompe (con sus pedacitos en el piso).
     if (this.fisica?.seRompe(d, cayo, !!g.jugando)) { this._ponerObj(r, g.gx, g.y); this._caer(r, cayo, 3, () => this.fisica.romper(r, g.gx, g.y)); return; }
-    const golpe = blando(d) ? 0 : danoPor(cayo), dano = Math.max(e0.dano | 0, golpe);
+    const golpe = blando(d) || firme(d) ? 0 : danoPor(cayo), dano = Math.max(e0.dano | 0, golpe);
     if (d.capa === "pared") { if (tirado) e0.tirado = true; else delete e0.tirado; }
     if (dano) e0.dano = dano;
     if (golpe >= 3) { this._ponerObj(r, g.gx, g.y); this._caer(r, cayo, 3, () => this._hechoPedazos(r)); return; }
@@ -4128,10 +4168,11 @@ export class Casita {
       if (this._visible(m)) this.sonar(ev.t === "guitarra" ? "guitarra" : "piano", { volumen: 0.5 });
     }, espera);
     else if (ev.k === "gesto") setTimeout(() => this.gesto(m, ev.t, false), espera);
-    else if (ev.k === "limpia") setTimeout(() => { m.n.classList.add("limpiando", "l-" + ev.t); setTimeout(() => m.n.classList.remove("limpiando", "l-" + ev.t), 1400); if (this._visible(m)) { this.particulas(ev.t === "trapear" ? "burbuja" : "polvo", { gx: m.gx + 26 * m.mira, y: m.y - 4 }, 0, 0, 4); this.sonar(ev.t === "aspirar" ? "viento" : "hojas", { volumen: 0.4 }); } }, espera);
+    else if (ev.k === "limpia") setTimeout(() => { m.n.classList.add("limpiando", "l-" + ev.t); setTimeout(() => m.n.classList.remove("limpiando", "l-" + ev.t), T_LIMPIA[ev.t] || 1400); if (this._visible(m) && !m.n.classList.contains("px")) { this.particulas(ev.t === "trapear" ? "burbuja" : "polvo", { gx: m.gx + 26 * m.mira, y: m.y - 4 }, 0, 0, 4); this.sonar(ev.t === "aspirar" ? "viento" : "hojas", { volumen: 0.4 }); } }, espera);
     else if (ev.k === "traes") this.traes.evento(ev.t);
     else if (ev.k === "charco") { const [gx, y] = String(ev.t).split(",").map(Number); if (Number.isFinite(gx) && Number.isFinite(y)) setTimeout(() => { this.lluviaF?.chapoteo(gx, y); this.particulas("agua", { gx, y }, 0, -6, 4); if (this._visible(m)) this.sonar("charco", { volumen: 0.6 }); }, espera + 260); }
     else if (ev.k === "come") { if (!m._comiendo && this._visible(m)) { m._comiendo = true; bocadosPlanos(this, m, { n: 3, lleva: true, color: RECETAS[ev.t]?.color, sigue: () => this.vivo, alBocado: (i) => mordida(m.cuerpo.querySelector(".ca-mano-cosa svg"), i) }).finally(() => { m._comiendo = false; }); } }
+    else if (ev.k === "bailemos" && !reducido() && this.vals.puede(m, yo)) setTimeout(() => { if (!this.vivo) return; this._globo(m, "¡Bailemos!", 1800); if (this.vals.puede(m, yo)) this.vals.empezar(m, yo); }, espera);
     else if (ev.k === "bailemos") { this.gesto(m, "baila", false); if (!yo.mueble) this.gesto(yo, "baila", false); this._globo(m, "¡Bailemos!", 1800); }
     else if (["abrazo", "beso", "choca", "manita", "cosquillas", "selfie", "empujar"].includes(ev.k)) setTimeout(() => { if (ev.k !== "empujar") this._mirar(m, yo.gx < m.gx ? -1 : 1); this._juntosHacer(ev.k, m, yo); }, espera);
     else if (ev.k === "regalo" && COSAS_MANO[ev.t]) {

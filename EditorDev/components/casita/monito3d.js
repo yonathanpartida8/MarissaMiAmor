@@ -19,6 +19,7 @@ import { rasterizar, ELEV_GIRO as E } from "./girar.js";
 import { rampa } from "./cuerpo.js";
 import { posar, rasterizarMalla, MAT } from "./malla.js";
 import { mapasMonito } from "./pbr.js";
+import { piezasDe, rasterizarPiezas, orillasDe } from "./utiles3d.js";
 const CERO2 = [0, 0];
 
 const CW = 25, R0 = -6, FILAS = 47, CEL = 3.52;   // (un cuadrito del monito mide 3.52 en el mundo: 100 → 88)
@@ -325,13 +326,11 @@ function conSombraDePelo(M, cab) {
   SOMBRA_PELO.set(cab, r);
   return r;
 }
-export function pintar(M, pose, o) {
-  const clave = [o.clave, o.gb ? "pbr" : "", Object.keys(pose).sort().map((k) => k + (+pose[k] || 0).toFixed(1)).join(","), o.g, o.yaw, o.ancla.map((v) => v.toFixed(1)).join(","), o.ancla3d, o.cel.toFixed(2), o.cara, o.vg?.g ?? "-", o.vg ? o.vg.OW + "x" + o.vg.OH : "", o.sombra ? 1 : 0].join("|");
-  if (CUADROS.has(clave)) { const r = CUADROS.get(clave); if (!r.url && !o.sinUrl) r.url = r.cv.toDataURL(); return r; }
-  const cel = o.cel, co = Math.cos(rad(o.g)), si = Math.sin(rad(o.g)), cy = Math.cos(rad(o.yaw || 0)), sy = Math.sin(rad(o.yaw || 0));
-  const ax = 12, ay = o.ancla3d === "centro" ? M.centro : M.cadera, az = M.zc;
+/** (Fase 127: aparte, para que los brazos se puedan calcular antes de pintar) Los huesos en una pose: `xr(p, hueso)` mueve
+ *  un punto del cuerpo (en cuadritos, en reposo) a donde queda. */
+export function huesosEn(M, pose) {
   const hy = M.cadera, hz = M.zc, ky = M.rodilla, sh = M.hombro, tob = M.pie - 1.6;
-  const xr = (p, h) => {
+  return (p, h) => {
     // (Fase 125) Dos huesos más para la malla: la pelvis (gira con el paso, sin inclinarse con el torso) y el torso (igual
     // que «t», pero su respiración va aparte, en la malla).
     const soloTorso = h === "torso";
@@ -399,6 +398,13 @@ export function pintar(M, pose, o) {
     // Acostarse de ladito: rueda sobre su centro (la cabeza hacia la izquierda con -90).
     if (pose.rodar) { const c = Math.cos(rad(pose.rodar)), s = Math.sin(rad(pose.rodar)), dx = p[0] - 12, dy = p[1] - M.centro; p[0] = 12 + dx * c - dy * s; p[1] = M.centro + dx * s + dy * c; }
   };
+}
+export function pintar(M, pose, o) {
+  const clave = [o.clave, o.gb ? "pbr" : "", Object.keys(pose).sort().map((k) => k + (+pose[k] || 0).toFixed(1)).join(","), pose.util || "", o.g, o.yaw, o.ancla.map((v) => v.toFixed(1)).join(","), o.ancla3d, o.cel.toFixed(2), o.cara, o.vg?.g ?? "-", o.vg ? o.vg.OW + "x" + o.vg.OH : "", o.sombra ? 1 : 0].join("|");
+  if (CUADROS.has(clave)) { const r = CUADROS.get(clave); if (!r.url && !o.sinUrl) r.url = r.cv.toDataURL(); return r; }
+  const cel = o.cel, co = Math.cos(rad(o.g)), si = Math.sin(rad(o.g)), cy = Math.cos(rad(o.yaw || 0)), sy = Math.sin(rad(o.yaw || 0));
+  const ax = 12, ay = o.ancla3d === "centro" ? M.centro : M.cadera, az = M.zc;
+  const xr = huesosEn(M, pose);
   // Del monito al mueble (mundo) y a la pantalla (la misma proyección de girar.js).
   const local = (p) => {
     const x = (p[0] - ax) * cel, y = (p[1] - ay) * cel, z = (p[2] - az) * cel;
@@ -466,6 +472,9 @@ export function pintar(M, pose, o) {
   };
   // (Fase 125) El cuerpo es una MALLA con huesos (malla.js); los cubitos quedan de respaldo.
   const malla = o.cubos ? null : posar(M, pose, xr, { cel, ax, ay, az, cy, sy, co, si, E, ancla: o.ancla });
+  // (Fase 127) Lo que trae en las manos, de bulto (utiles3d.js).
+  const piezas = pose.util ? piezasDe(M, pose, xr) : null;
+  if (piezas) { const q = orillasDe(piezas, alMundo); X0 = Math.min(X0, q.X0 - cel); X1 = Math.max(X1, q.X1 + cel); Y0 = Math.min(Y0, q.Y0 - cel); Y1 = Math.max(Y1, q.Y1 + cel); }
   if (malla) { X0 = Math.min(X0, malla.X0); X1 = Math.max(X1, malla.X1); Y0 = Math.min(Y0, malla.Y0); Y1 = Math.max(Y1, malla.Y1); }
   else for (const v of M.vox) {
     const cols = v.c, sv = v.s || 1, MU = sv < 1 ? MUESTRAS2 : MUESTRAS;
@@ -568,12 +577,15 @@ export function pintar(M, pose, o) {
   // (Fase 125) El mapa del monito para la luz PBR (sólo si se pide): su normal, su material y su hondura, cuadrito por
   // cuadrito.
   const G = o.gb ? { nor: new Int8Array(W * H * 3), mat: new Uint8Array(W * H), uv: new Int16Array(W * H * 2), tela: new Uint8Array(W * H) } : null;
+  // (Fase 127) Qué hay en cada cuadrito: 1 lo que trae en la mano, 2 su brazo (para lo que pasa por delante de la cara).
+  const QUE = new Uint8Array(W * H);
   if (malla) rasterizarMalla(malla.g, OX, OY, cp, W, H, zb, (k, Z, nx, ny, nz, vx, yr, atras, ur, parte) => {
     const X = OX + ((k % W) + 0.5) * cp, Y = OY + (Math.floor(k / W) + 0.5) * cp;
     if (tapa(X, Y, Z)) { out[k * 4 + 3] = 1; return; }
     const v = atras || vx, I = (nx * LUZ2[0] + ny * LUZ2[1] + nz * LUZ2[2] + 0.6) / 1.6, pl = pliegue({ h: vx.h, y: yr, s: 0 });
     const c = v.r ? v.r[Math.max(0, (I < 0.4 ? 0 : I < 0.61 ? 1 : I < 0.85 ? 2 : I < 0.95 ? 3 : 4) - pl)] : v.b;
     out[k * 4] = c[0]; out[k * 4 + 1] = c[1]; out[k * 4 + 2] = c[2]; out[k * 4 + 3] = 255;
+    QUE[k] = parte[0] === "b" ? 2 : 0;
     if (G) {
       G.nor[k * 3] = nx * 127; G.nor[k * 3 + 1] = ny * 127; G.nor[k * 3 + 2] = nz * 127;
       G.mat[k] = v.piel ? MAT.piel : (vx.h === "ci" || vx.h === "cd") && yr > M.pie - 2.6 ? MAT.zapato : MAT.tela;
@@ -581,6 +593,11 @@ export function pintar(M, pose, o) {
       G.uv[k * 2] = ur * 3; G.uv[k * 2 + 1] = yr * 3; G.tela[k] = parte === "t" || parte[0] === "b" ? 1 : 2;
     }
   }, { codoI: codI, codoD: codD, rodI, rodD });
+  if (piezas) rasterizarPiezas(piezas, { aP: alMundo, aN: ([x, y, z]) => { const a = x * cy - z * sy, b = x * sy + z * cy; return [a * co - b * si, y, a * si + b * co]; } }, OX, OY, cp, W, H, zb, LUZ2, (k, Z, n, c, m) => {
+    if (tapa(OX + ((k % W) + 0.5) * cp, OY + (Math.floor(k / W) + 0.5) * cp, Z)) { out[k * 4 + 3] = 1; return; }
+    out[k * 4] = c[0]; out[k * 4 + 1] = c[1]; out[k * 4 + 2] = c[2]; out[k * 4 + 3] = 255; QUE[k] = 1;
+    if (G) { G.nor[k * 3] = n[0] * 127; G.nor[k * 3 + 1] = n[1] * 127; G.nor[k * 3 + 2] = n[2] * 127; G.mat[k] = m; G.tela[k] = 0; }
+  });
   for (let k = 0; k < W * H; k++) if (out[k * 4 + 3] === 1) out[k * 4 + 3] = 0;
   // Huequitos de un cuadrito (por lo doblado): se rellenan con el de junto.
   for (let j = 1; j < H - 1; j++) for (let i = 1; i < W - 1; i++) {
@@ -664,6 +681,8 @@ export function pintar(M, pose, o) {
   for (let q = 0; q < celdasCab.length; q += 5) {
     const X = celdasCab[q], Y = celdasCab[q + 1], col = celdasCab[q + 2], i = Math.floor((X - OX) / cp), j = Math.floor((Y - OY) / cp), k = j * W + i;
     if (i < 0 || j < 0 || i >= W || j >= H || tapa(X, Y, Zn)) continue;
+    // (Fase 127) La mano que se tapa la boca, el plumero levantado o el celular pasan por delante de la cara.
+    if (QUE[k] && zb[k] < Zn - (QUE[k] === 1 ? 1.5 : 4.4) * cel) continue;
     out[k * 4] = col[0]; out[k * 4 + 1] = col[1]; out[k * 4 + 2] = col[2]; out[k * 4 + 3] = 255; zb[k] = Zn - 2 * cel;
     if (G) { G.nor[k * 3] = celdasCab[q + 3] * 127; G.nor[k * 3 + 1] = celdasCab[q + 4] * 127; G.mat[k] = pielCab(col) ? MAT.piel : MAT.pelo; }
   }

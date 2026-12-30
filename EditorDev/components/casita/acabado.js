@@ -28,7 +28,7 @@ export const M = { NADA: 0, PINTADO: 1, MADERA: 2, TELA: 3, CUERO: 4, METAL: 5, 
 /* ── Qué es cada cosa ── */
 const TEXTIL = /sofa|sillon|cojin|cama|almohada|puff|pouf|tapiz|cortina|alfombra|tapete|cobija|manta|hamaca|tienda|toalla|peluche|colchon|futon|banco_tapizado|orejero|edredon|sabana|ropa|cesta|canasta|camita|cojines|tumbona|silla_|sillita|mecedora|columpio|banca|puf/;
 const CUERO = /cuero|masaje|chester|maleta|bota/;
-const CERAMICA = /inodoro|lavabo|lavamanos|tina|taza|plato|jarron|florero|maceta|tetera|bowl|vasija|ceramica|regadera|lavadero|fregadero|refri|lavadora|estufa|horno|micro|tostador|cafetera|licuadora|olla|bidet|jabon/;
+const CERAMICA = /^ducha|inodoro|lavabo|lavamanos|tina|taza|plato|jarron|florero|maceta|tetera|bowl|vasija|ceramica|regadera|lavadero|fregadero|refri|lavadora|estufa|horno|micro|tostador|cafetera|licuadora|olla|bidet|jabon/;
 const VIDRIOSO = /ventana|pecera|acuario|vaso|botella|frasco|espejo|vitrina|cristal|vidrio|lampara|foco|farol|candil|plafon|terrario/;
 const PANTALLAS = /tele|monitor|laptop|compu|consola|pantalla|arcade|celular|tablet|rocola/;
 const COLGANTE = /cortina|cobija|manta|toalla|tienda|sabana|mantel|bandera|hamaca|fuerte|tapiz_pared|edredon/;

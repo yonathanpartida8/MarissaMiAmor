@@ -34,11 +34,12 @@ const DEF = {
   bostezo: { ojo: "z", ceja: "t", boca: "o" },
   habla: { ojo: "n", ceja: "", boca: "a" },
   come: { ojo: "n", ceja: "", boca: "o" },
+  ojosD: { ojo: "d", ceja: "", boca: "n" }, ojosI: { ojo: "i", ceja: "", boca: "n" },   // (Fase 127) sólo los ojos voltean (a la derecha o a la izquierda de la pantalla)
 };
 export const CARITAS = Object.keys(DEF);
 /** ¿Las dos caritas tienen los mismos ojos? (si no, al cambiar de una a otra los ojos pasan por la mitad) */
 export const mismosOjos = (a, b) => (DEF[a]?.ojo ?? "n") === (DEF[b]?.ojo ?? "n");
-const OJOS_CL = ["n", "m", "a", "f", "c", "s", "t", "e", "v", "z", "l", "g"].map((k) => "ojo-" + k);
+const OJOS_CL = ["n", "m", "a", "f", "c", "s", "t", "e", "v", "z", "l", "g", "d", "i"].map((k) => "ojo-" + k);
 const BOCAS_CL = ["n", "a", "s", "o", "t", "e", "v", "z", "l", "b"].map((k) => "bo-" + k);
 const CEJAS_CL = ["ca-cejas", "ca-cejas-f", "ca-cejas-s", "ca-cejas-t", "ca-cejas-e"];
 /** Lo que va escondido de entrada (todo lo que no es la carita normal). */
@@ -71,6 +72,9 @@ const OJO = {
   v: [".....", ".....", ".kkk.", "LLLLl", "LKKWD", "LPPIC", ".CC..", "....."],
   z: [".....", ".....", ".....", ".....", ".....", "L....", ".LLLl", "....."],
   l: [".....", ".....", "LLLLl", "LKKWK", "LDPPD", ".IPPW", ".TTT.", "....."],
+  // (Fase 127) El iris hacia un lado y lo blanco del otro (d: hacia la nariz en este ojo; i: hacia afuera).
+  d: [".....", ".....", "LLLLl", "LSKKW", "LSDPP", ".SIPP", ".SIIC", "..CC."],
+  i: [".....", ".....", "LLLLl", "KKWKS", "DPPDS", "IPPIS", ".IICS", ".CC.."],
 };
 // Las cejas (izquierda de la pantalla; filas 11 a 15, justo arriba del párpado). B ceja · b ceja suave.
 const CEJA = {
@@ -108,7 +112,7 @@ const columnas = (map, cs) => map.map((f) => cs.map((c) => f[c] || ".").join("")
 function ojoDe(k, estilo) {
   let m = OJO[k].slice();
   if (estilo === "puntitos" && !["f", "z", "m"].includes(k)) {
-    const p = k === "s" ? [".....", ".....", "..LL.", ".L..L", ".L..L", "..LL.", ".....", "....."] : k === "e" ? [".....", ".....", ".....", ".LL..", "..LL.", "..LL.", ".....", "....."] : [".....", ".....", ".....", "..LL.", "..LW.", "..LL.", ".....", "....."];
+    const p = k === "s" ? [".....", ".....", "..LL.", ".L..L", ".L..L", "..LL.", ".....", "....."] : k === "e" ? [".....", ".....", ".....", ".LL..", "..LL.", "..LL.", ".....", "....."] : k === "d" ? [".....", ".....", ".....", "...LL", "...LW", "...LL", ".....", "....."] : k === "i" ? [".....", ".....", ".....", "LL...", "LW...", "LL...", ".....", "....."] : [".....", ".....", ".....", "..LL.", "..LW.", "..LL.", ".....", "....."];
     return p;
   }
   if (estilo === "grandes" && !["f", "z", "m"].includes(k)) {
@@ -146,6 +150,7 @@ export function caritaSVG(K, R, svgDe) {
       let m = base;
       if (k === "g" && der) m = ojoDe("f", estilo);
       else if (k === "g") m = ojoDe("n", estilo);
+      if ((k === "d" || k === "i") && der) m = ojoDe(k === "d" ? "i" : "d", estilo);   // (los dos ojos ven hacia el mismo lado)
       if (der) {
         const brillos = [];
         m.forEach((f, r) => [...f].forEach((ch, c) => { if (ch === "W" || ch === "w") brillos.push([c - 1, r, ch]); }));
@@ -160,7 +165,7 @@ export function caritaSVG(K, R, svgDe) {
     return n;
   };
   out.push(`<g class="ca-ojos ojo-n">${svgDe(ojoCapa("n"))}</g>`);
-  for (const k of ["m", "a", "f", "c", "s", "t", "e", "v", "z", "l", "g"]) out.push(grupo("ojo-" + k, ojoCapa(k)));
+  for (const k of ["m", "a", "f", "c", "s", "t", "e", "v", "z", "l", "g", "d", "i"]) out.push(grupo("ojo-" + k, ojoCapa(k)));
 
   // Las cejas.
   const cejaCapa = (k) => {

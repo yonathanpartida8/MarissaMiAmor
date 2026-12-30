@@ -683,8 +683,8 @@ body.ca-en-completa { overflow: hidden; }
 .ca-obj.tortuga .patas { transition: transform .3s, opacity .3s; transform-origin: center; }
 .ca-obj.tortuga.esconde .patas { transform: scale(.3); opacity: 0; }
 .ca-obj.lavadora.lava .tambor { animation: caGiraRueda .45s linear infinite; transform-origin: center; }
-.ca-obj.regadera .agua-cae { opacity: 0; transition: opacity .3s; }
-.ca-obj.regadera.ocupado .agua-cae { opacity: 1; animation: caLluvia .35s linear infinite; }
+.ca-obj.ducha .agua-cae { opacity: 0; transition: opacity .3s; }
+.ca-obj.ducha.ocupado .agua-cae { opacity: 1; animation: caLluvia .35s linear infinite; }
 .ca-obj.alberca .ola { animation: caOla 6s ease-in-out infinite alternate; }
 :is(.ca-obj, .ca-obj-frente).alberca .patito-a { animation: caFlota 2.4s ease-in-out infinite alternate; }
 .ca-obj :is(.tapa, .juguetes) { transition: transform .35s cubic-bezier(.3, 1.4, .5, 1), opacity .3s; transform-origin: left bottom; }
@@ -2847,3 +2847,16 @@ html.ca-abierta .jt-capa, html.ca-abierta .jt-capa > .jt-secpanel { background: 
 .ca-obj-arte > .ca-pulso { position: absolute; pointer-events: none; z-index: 2; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--c) 70%, #fff) 0 8%, color-mix(in srgb, var(--c) 55%, transparent) 26%, transparent 68%); mix-blend-mode: screen; animation: caPulso .72s cubic-bezier(.2, .7, .3, 1) both; }
 @keyframes caPulso { 0% { transform: scale(.2); opacity: 0; } 22% { transform: scale(.72); opacity: .95; } 100% { transform: scale(1.25); opacity: 0; } }
 .ca.editando :is(.ca-destello, .ca-pulso, .ca-tele-abre) { display: none; }
+
+/* ═══ Fase 127: los monitos hacen todo con su malla ═══ */
+.ca-monito.px:is(.choca, .g-trampolin) .ca-mono-caja { animation-name: none; }
+.ca-monito.px.g-trampolin .ca-mono-caja { animation: caTrampolin .56s cubic-bezier(.3, .8, .4, 1) infinite; }
+.ca-monito.cargado.pendulo .ca-mono-caja { animation: none; transform-origin: 50% 8%; }
+.ca-monito:not(.px).g-emociona .ca-mono-caja { animation: caBrinco .45s cubic-bezier(.3, .8, .4, 1) 3; transform-origin: 50% 100%; }
+.ca-monito:not(.px).g-ritmo .ca-mono-caja { animation: caBaile .8s ease-in-out infinite; transform-origin: 50% 100%; }
+/* Las estrellitas del mareo: tres, en un óvalo alrededor de la cabeza (atrás se ven más chicas). */
+.ca-mareo { position: absolute; left: 50%; bottom: 100px; width: 0; height: 0; pointer-events: none; z-index: 3; }
+.ca-mareo b { position: absolute; left: -5px; top: -5px; width: 2px; height: 2px; color: #ffd65e; animation: caMareo .95s linear infinite;
+  box-shadow: 4px 0, 4px 2px, 0 4px, 2px 4px, 4px 4px #fff3b8, 6px 4px, 8px 4px, 4px 6px, 2px 8px #f0a93a, 6px 8px #f0a93a; }
+.ca-mareo b:nth-child(2) { animation-delay: -.317s; color: #ff9cbf; } .ca-mareo b:nth-child(3) { animation-delay: -.634s; color: #bfe6ff; }
+@keyframes caMareo { 0% { transform: translate(30px, 0) scale(1); } 12.5% { transform: translate(21px, 6px) scale(1.15); } 25% { transform: translate(0, 9px) scale(1.25); } 37.5% { transform: translate(-21px, 6px) scale(1.15); } 50% { transform: translate(-30px, 0) scale(1); } 62.5% { transform: translate(-21px, -6px) scale(.8); opacity: .7; } 75% { transform: translate(0, -9px) scale(.7); opacity: .55; } 87.5% { transform: translate(21px, -6px) scale(.8); opacity: .7; } 100% { transform: translate(30px, 0) scale(1); } }

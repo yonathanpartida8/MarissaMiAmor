@@ -13,7 +13,7 @@
  *     derechito en su lugar).
  *   · Todo lo decide el teléfono de quien lo hizo y se guarda en la casa: tu amorcito ve lo mismo.
  */
-import { cuarto, inicioDe, enCuarto, FONDO, frenteDe } from "./cuartos.js";
+import { cuarto, inicioDe, enCuarto, FONDO, PISO, frenteDe } from "./cuartos.js";
 import { vibrar } from "../../integraciones/plataforma.js";
 
 const lim = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -21,6 +21,21 @@ const azar = (a, b) => a + Math.random() * (b - a);
 const elige = (l) => l[Math.floor(Math.random() * l.length)];
 const sinMov = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const copia = (o) => JSON.parse(JSON.stringify(o));
+/**
+ * (Fase 127) LO QUE ES PARTE DE LA CASA (las ventanas): va empotrado en la pared. No se enchueca, no se cae, no se daña ni
+ * se rompe, pase lo que pase; así que tampoco hay nada que arreglarle. Si le pegan, su vidrio vibra y ya.
+ */
+export const firme = (d) => !!d && (!!d.rayo || !!d.fijo || !!d.codigo?.ventana || !!d.codigo?.fijo);
+/** Lo que le hubiera quedado de un golpe de antes: se le quita (y si se había caído, regresa a su lugar). O null si está bien. */
+export function sanar(o, d) {
+  const e = o.e || {};
+  if (!firme(d) || !(+e.chueco || e.tirado || e.dano || e.de || e.pose || e.ang)) return null;
+  const n = copia(o), de = String(e.de || "").split("|").map(Number);
+  for (const k of ["chueco", "tirado", "dano", "de", "pose", "ang"]) delete n.e[k];
+  if (de.length === 2 && de.every(Number.isFinite)) [n.x, n.y] = de;
+  else if (n.y > PISO - 6) n.y = Math.min(PISO - 40, d.y ?? 300);
+  return n;
+}
 /** Lo chiquito y ligero que se patea al pasar. */
 const ligero = (d) => d.capa === "piso" && !d.mascota && !d.larga && d.w <= 90 && (d.portatil || d.h <= 70);
 
@@ -206,14 +221,14 @@ export class Fisica {
 
   /** ¿Se rompe si cae de esta altura? (jugando, cualquier caidita; acomodando, sólo de alto) */
   seRompe(d, cayo, jugando = true) {
-    if (!d.fragil) return false;
+    if (!d.fragil || firme(d)) return false;
     const tope = d.fragil === "vidrio" ? (jugando ? 26 : 120) : (jugando ? 50 : 170);
     return cayo > tope;
   }
   /** Se hace pedacitos: los vidrios (y su charquito) se quedan en el piso hasta que los barran. */
   romper(r, gx = r.gx, y = r.o.y) {
     const j = this.j, d = r.d, c = r.o.c;
-    if (!j.objs.has(r.o.id)) return;
+    if (!j.objs.has(r.o.id) || firme(d)) return;
     const yy = lim(y, FONDO + 6, frenteDe(c) - 6), xx = lim(gx, inicioDe(c) + 20, inicioDe(c) + cuarto(c).w - 20);
     this.pedazos(r);   // (Fase 90: su propio dibujo se parte y sale volando antes de quedar en vidrios)
     j.sync.op({ o: "quita", id: r.o.id });
@@ -367,12 +382,16 @@ export class Fisica {
     const j = this.j, c = enCuarto(m.gx).c;
     j.sonar("pum");
     if (m === j.yo) vibrar(34);
+    // (Fase 127) ¿Fue contra el vidrio de la ventana? (yendo para la pared de atrás, enfrente de ella)
+    const rumbo = m._px?.dir || "N", vidrio = /N/.test(rumbo) ? [...j.objs.values()].find((r) => r.o.c === c && r.d.capa === "pared" && firme(r.d) && Math.abs(r.gx - m.gx) < r.d.w * 0.46 && r.o.y > 300) : null;
+    m._rumbo = rumbo; m._vidrio = !!vidrio; m._golpes = (m._golpes | 0) + 1;
     m.n.classList.remove("choca"); void m.n.offsetWidth; m.n.classList.add("choca");
-    setTimeout(() => m.n.classList.remove("choca"), 950);
+    clearTimeout(m._tChoca);
+    m._tChoca = setTimeout(() => { m.n.classList.remove("choca"); m._rumbo = null; }, !m.n.classList.contains("px") || sinMov() ? 950 : vidrio ? 2300 : 3500);
     j.particulas("chispa", { gx: m.gx, y: m.y - 120 }, 0, 0, 4);
     if (!sinMov()) j.mundo.animate([{ translate: "0 0" }, { translate: "4px 0" }, { translate: "-4px 1px" }, { translate: "2px 0" }, { translate: "0 0" }], { duration: 300, easing: "ease-out", composite: "add" });
     if (m !== j.yo) return;
-    j._globo(m, elige(["¡Auch!", "¡Ay, la pared!", "Uy, qué golpazo"]), 1800);
+    j._globo(m, elige(vidrio ? ["¡Ay! No vi el vidrio", "Qué limpia está la ventana…", "¡Auch, mi nariz!"] : ["¡Auch!", "¡Ay, la pared!", "Uy, qué golpazo"]), 1800);
     j._mandarYo({ ev: { k: "choca" } });
     const bx = m.gx;
     for (const r of [...j.objs.values()]) {
@@ -382,6 +401,8 @@ export class Fisica {
       // (Fase 123) …con su péndulo de verdad: más fuerte mientras más cerca del golpe y alejándose de él.
       const lado = r.gx >= bx ? 1 : -1;
       if (r.d.techo) { if (dx < 420) mecerColgado(r.n, lado * 8 * Math.exp(-dx / 260)); continue; }
+      // (Fase 127) La ventana es de la casa: aguanta. Sólo vibra su vidrio (más fuerte mientras más cerca le pegaste).
+      if (firme(r.d)) { if (dx < 320) this.vibra(r, Math.exp(-dx / 170)); continue; }
       // Lo colgado se chuequea; si ya estaba muy chueco, se cae.
       if (r.d.capa === "pared" && !e.tirado && dx < 220) {
         const ch = +e.chueco || 0, nuevo = lim(Math.round(ch + (Math.random() < 0.5 ? -1 : 1) * azar(3, 8)), -14, 14);
@@ -399,6 +420,21 @@ export class Fisica {
       // Lo que se vuelca (sillas, lámparas, el perchero) se va de lado.
       if (r.d.volcable && !e.pose && dx < 160 && r.o.y < FONDO + 90 && Math.random() < 0.6) setTimeout(() => this._tumbar(r.o.id, r.gx >= bx ? 1 : -1), azar(80, 300));
     }
+  }
+  /**
+   * (Fase 127) El vidrio de una ventana vibra: un temblor cortito y rapidísimo que se apaga solo (una onda amortiguada, no
+   * cuadros fijos), un destello que lo cruza y su «tin». No cambia nada de cómo está: ni se guarda ni se manda.
+   */
+  vibra(r, f = 1) {
+    const j = this.j, arte = r.n.querySelector(":scope > .ca-obj-arte");
+    if (!arte || r.o.c !== j.vistaCuarto) return;
+    j.sonar("campanita", { volumen: Math.min(0.5, 0.12 + 0.34 * f) });
+    j.reacciones?.brillito(r);
+    if (sinMov()) return;
+    const A = 2.6 * f, K = [], N = 22;
+    for (let i = 0; i <= N; i++) { const u = i / N, a = A * Math.exp(-4.2 * u) * Math.sin(u * Math.PI * 13); K.push({ offset: u, translate: `${a.toFixed(2)}px ${(a * 0.35).toFixed(2)}px` }); }
+    for (const n of [arte, r.fr?.querySelector(":scope > .ca-obj-arte")]) try { n?.animate(K, { duration: 520, composite: "add" }); } catch (e) { /* nada */ }
+    if (f > 0.45) j.particulas("polvo", { gx: r.gx, y: r.o.y - r.d.h * 0.96 }, 0, 0, 3);   // (el polvito que se sacude del marco)
   }
   /** (Fase 123) Se tambalea sobre su base (un resorte de giro duro y con mucho roce), `fuerza` grados hacia un lado. */
   _tiembla(r, fuerza = 4) {
@@ -451,6 +487,7 @@ export class Fisica {
   }
   /** Lo colgado se cae al piso (y si es frágil, se rompe). */
   _descolgar(r) {
+    if (firme(r.d)) return;
     const j = this.j, c = r.o.c, x0 = inicioDe(c), y = FONDO + 12, cayo = y - r.o.y;
     if (r.d.fragil) { this.romper(r, r.gx, y); return; }
     j.sync.op({ o: "pon", obj: { ...copia(r.o), y, e: { ...(r.o.e || {}), tirado: true, chueco: 0, de: `${Math.round(r.o.x)}|${Math.round(r.o.y)}` } } });
@@ -464,7 +501,7 @@ export class Fisica {
   /** ¿Se cayó (o se chueó) y se puede levantar? */
   levantable(r) {
     const e = r.o.e || {};
-    if (r.d.larga) return false;
+    if (r.d.larga || firme(r.d)) return false;
     return e.pose === "suelo" || !!e.de || (r.d.capa === "pared" && Math.abs(+e.chueco || 0) >= 2);
   }
   /** Tu monito va, se agacha y lo pone donde estaba (lo colgado, derechito en su lugar). */

@@ -18,7 +18,7 @@
 import { M } from "./acabado.js";
 import { mapasDeVista } from "./pbr.js";
 import { sinMovimiento as reducido } from "../transiciones.js";
-import { enCuarto } from "./cuartos.js";
+import { enCuarto, cuarto } from "./cuartos.js";
 import { nivel } from "./graficos.js";
 
 /** Cómo responde cada clase: [cuadros (de 0 a 1): ancho, alto, giro (grados), sube (px)], ms, de dónde se mueve. */
@@ -35,7 +35,7 @@ const CARA_DE = [
   [/cama|hamaca|almohada|cobija|puff/, "sonriente"], [/arcade|consola|tele|trampolin|bocina|karaoke|chicles|palomitas|pastel|dona|helado/, "feliz"], [/espejo|tocador/, "guino"], [/pecera|acuario|tortuga|ventana|telescopio/, "sorpresa"],
 ];
 /** Lo que se le contagia al otro cuando uno hace un gesto. */
-const CONTAGIO = { saluda: "sonriente", baila: "feliz", brinca: "feliz", besito: "avergonzado", volado: "enamorado", corazon: "enamorado", aplaude: "feliz", rie: "feliz", guino: "avergonzado", sorpresa: "sorpresa", piensa: null, estira: null, triste: "triste", enojado: "sorpresa" };
+const CONTAGIO = { saluda: "sonriente", baila: "feliz", brinca: "feliz", besito: "avergonzado", volado: "enamorado", corazon: "enamorado", aplaude: "feliz", rie: "feliz", guino: "avergonzado", sorpresa: "sorpresa", piensa: null, estira: null, emociona: "feliz", ritmo: "sonriente", celular: null, triste: "triste", enojado: "sorpresa" };
 
 export class Reacciones {
   constructor(j) { this.j = j; this.imp = new Map(); this.que = new WeakMap(); this.antes = new WeakMap(); this.t = 0; this.paso = new Map(); this.trueno = false; }
@@ -102,6 +102,8 @@ export class Reacciones {
     im.parentElement.append(n);
     return n;
   }
+  /** (Fase 127) El destello solo (al vibrar un vidrio). */
+  brillito(r) { if (r?.n?.isConnected && this._mueve) this._destello(r, this._de(r)); }
   _destello(r, q) {
     if (!q.im || nivel(this.j.gfx) < 2 || r._dest) return;
     const n = (r._dest = this._encima(r, q.im, "ca-destello")), u = `url("${q.im.currentSrc || q.im.src}")`;
@@ -159,6 +161,39 @@ export class Reacciones {
   _haz(m, k, ms) {
     this.j._limpiarGestos(m); void m.n.offsetWidth;
     m.n.classList.add("g-" + k); m.tgesto = setTimeout(() => m.n.classList.remove("g-" + k), ms);
+  }
+  /**
+   * (Fase 127) Lo que pasa JUSTO en un cuadro de su animación (clips127.js, `ev`): el polvo sale cuando la escoba jala, el
+   * golpe suena cuando pega, las estrellitas cuando se marea… en vez de por reloj.
+   */
+  delClip(m, ev) {
+    const j = this.j; if (!j.vivo || !j._visible?.(m)) return;
+    const cu = cuarto(enCuarto(m.gx).c), v = m === j.yo ? 1 : 0.6, S = m._px, lado = m.mira || 1, mejor = nivel(j.gfx) >= 2;
+    const suena = (k, vol) => j.sonar(k, { volumen: vol * v });
+    if (ev === "barre") { j.particulas(cu.afuera ? "hoja" : "polvo", { gx: m.gx + 24 * lado, y: m.y - 4 }, 0, 0, 2); suena("hojas", 0.4); }
+    else if (ev === "trapea") { j.particulas("burbuja", { gx: m.gx + 26 * lado, y: m.y - 4 }, 0, 0, 2); suena("burbujas", 0.25); }
+    else if (ev === "aspira") { if (mejor) j.particulas("polvo", { gx: m.gx + 44 * lado, y: m.y }, 0, 0, 1); suena("viento", 0.3); }
+    else if (ev === "sacude") { j.particulas("polvo", { gx: m.gx + 30 * lado, y: m.y - 84 }, 0, 0, 2); }
+    else if (ev === "riega") { if (mejor) j.particulas("agua", { gx: m.gx + 38 * lado, y: m.y - 2 }, 0, 0, 1); }
+    else if (ev === "revuelve") { if (Math.random() < 0.5) j.particulas("vapor", { gx: m.gx + 44 * lado, y: m.y - 84 }, 0, 0, 1); }
+    else if (ev === "ritmo") { if (Math.random() < 0.3) j.particulas("nota", { gx: m.gx, y: m.y - 140 }, 0, 0, 1); }
+    else if (ev === "achis") {
+      suena("achis", 0.8); j.particulas("agua", { gx: m.gx + 16 * lado, y: m.y - 104 }, 0, 0, 1);
+      const o = this._otro(m); if (o && this._juntos(m, o, 420)) setTimeout(() => { if (!j.vivo) return; j.animador?.mirar(o, m.gx, 1800); j._globo(o, "¡Salud!", 1600); }, 620);
+    } else if (ev === "pum") {
+      // El rebote lo echa para atrás de verdad (del lado contrario a la pared).
+      const d = m._rumbo || "N", dx = /E/.test(d) ? -30 : /W/.test(d) ? 30 : 0, dy = /N/.test(d) ? 26 : /S/.test(d) ? -20 : 0, c = enCuarto(m.gx).c;
+      const [gx, y] = j.nav.libre(c, m.gx + dx, m.y + dy); m.gx = gx; m.y = y;
+      m.n.style.transitionDuration = ".5s"; j._ponerMono(m); m.n.style.zIndex = Math.round(y) + 2;
+    } else if (ev === "cae") { suena("tok", 0.7); suena("sentar", 0.7); j.particulas("polvo", { gx: m.gx, y: m.y }, 0, 0, 4); m._rumbo = lado < 0 ? "SW" : "SE"; if (m === j.yo) { try { navigator.vibrate?.(18); } catch (e) { /* nada */ } } }
+    else if (ev === "estrellas") this.marea(m);
+    else if (ev === "vidrio") { if (S) j.particulas("vapor", { gx: m.gx, y: m.y - 96 }, 0, 0, 1); }
+  }
+  /** Las estrellitas que le dan vueltas a la cabeza (tres, en un óvalo: pasan por delante y por detrás). */
+  marea(m, ms = 1250) {
+    m.n.querySelector(":scope > .ca-mareo")?.remove();
+    const n = document.createElement("i"); n.className = "ca-mareo"; n.setAttribute("aria-hidden", "true"); n.innerHTML = "<b></b><b></b><b></b>";
+    m.n.append(n); setTimeout(() => n.remove(), ms);
   }
   /** Alguien hizo un gesto: su amorcito voltea y se le contagia. */
   gesto(m, k) {

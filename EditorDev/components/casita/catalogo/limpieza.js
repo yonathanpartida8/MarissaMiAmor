@@ -79,7 +79,7 @@ export const ITEMS = {
   monstera: { n: "Monstera", cat: "deco", w: 104, h: 132, y: 548, al: "sacude", pie: 0.3, fondo: 20, colores: ["#ffffff", "#ff9cbf", "#c9a7ff", "#ffd36e"],
     arte: (e, C) => svg(104, 132, `${[[-38, 52, 34], [32, 46, 32], [-8, 30, 34], [44, 74, 26], [-46, 80, 24]].map(([a, y, l]) => `<g transform="translate(52 ${y}) rotate(${a})"><path d="M0 0c-${l * 0.7}-${l * 0.2}-${l * 0.8}-${l}-0-${l * 1.25}c${l * 0.8} ${l * 0.25} ${l * 0.7} ${l * 1.05} 0 ${l * 1.25}z" fill="#57a85f" ${OL2}/><path d="M0 0v-${l * 1.1}M0 -${l * 0.4}l-${l * 0.35}-${l * 0.15}M0 -${l * 0.7}l${l * 0.32}-${l * 0.12}" stroke="#3f8a4a" stroke-width="2" fill="none"/></g>`).join("")}
       <path d="M52 96V60" stroke="#3f8a4a" stroke-width="3"/><path d="M24 96h56l-6 34H30z" fill="${C}" ${OL}/>${brillo(30, 99, 6, 26, 3, 0.35)}<rect x="20" y="92" width="64" height="8" rx="4" fill="${tono(C, 0.88)}" ${OL2}/>`) },
-  macrame: { n: "Macramé", cat: "deco", capa: "pared", w: 76, h: 118, y: 250,
+  macrame_pared: { n: "Macramé de pared", cat: "deco", capa: "pared", w: 76, h: 118, y: 250,
     arte: () => svg(76, 118, `<path d="M6 8h64" stroke="${MADERA_O}" stroke-width="6" stroke-linecap="round"/>${[14, 26, 38, 50, 62].map((x, i) => `<path d="M${x} 10q${i % 2 ? 6 : -6} 30 ${x > 38 ? -6 : 6} 56" stroke="#fff4e6" stroke-width="3" fill="none"/>`).join("")}
       <path d="M14 40q24 22 48 0M18 60q20 16 40 0" stroke="#f3dfc8" stroke-width="3.5" fill="none"/>${corazon(38, 76, 1.1, "#ff9cbf", OL2)}${[20, 30, 46, 56].map((x) => `<path d="M${x} 82v${20 + (x % 3) * 6}" stroke="#fff4e6" stroke-width="2.5"/>`).join("")}`) },
   // ── Árboles (pixel, se mecen y sueltan hojitas) ──

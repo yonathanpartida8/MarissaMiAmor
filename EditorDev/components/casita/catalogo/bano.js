@@ -55,22 +55,37 @@ export const ITEMS = {
     n: "Tapete", cat: "bano", capa: "alfombra", w: 132, h: 34, y: 556, colores: ["#cdeeff", "#ffd0e2", "#d4f3e3", "#fff0b8"],
     arte: (e, C) => svg(132, 34, `<rect x="2" y="4" width="128" height="26" rx="13" fill="${C}" ${OL}/>${[18, 40, 62, 84, 106].map((x) => `<circle cx="${x + 4}" cy="17" r="4" fill="#fff" opacity=".7"/>`).join("")}`),
   },
-  regadera: {
-    n: "Regadera", cat: "bano", w: 118, h: 234, al: "ducha", colores: ["#ff9cbf", "#c9a7ff", "#8fd0ff", "#94dfbd", "#ffd36e"],
+  // (Fase 127: su clave era «regadera», la misma que la de plantas, y por eso había desaparecido del cajón.)
+  ducha: {
+    n: "Regadera de baño", cat: "bano", w: 118, h: 234, al: "ducha", colores: ["#ff9cbf", "#c9a7ff", "#8fd0ff", "#94dfbd", "#ffd36e"],
     // En la regadera: el monito va entre la pared de azulejo y el vidrio con la cortina.
-    lugares: [{ dx: 10, dy: -14, pose: "duchando", z: 1 }],
-    arte: () => svg(118, 234, `
-      <rect x="6" y="12" width="106" height="210" rx="8" fill="#eaf6fb" ${OL}/>
-      <path d="M6 54h106M6 96h106M6 138h106M6 180h106M41 12v210M77 12v210" stroke="#fff" stroke-width="2.5"/>
-      <path d="M90 222V40a14 14 0 0 0-14-14H62" stroke="#b39a8a" stroke-width="6" fill="none" stroke-linecap="round"/>
-      <path d="M46 24h28l-4 11H50z" fill="#d9cfd6" ${OL2}/><circle cx="92" cy="150" r="5" fill="#d9cfd6" ${OL2}/>
-      <g class="agua-cae"><path d="M52 38v150M58 38v156M64 38v150M70 38v156" stroke="#8fd0ff" stroke-width="2.2" stroke-dasharray="7 9" stroke-linecap="round"/></g>
-      <rect x="0" y="216" width="118" height="16" rx="6" fill="#fff" ${OL}/>`),
+    lugares: [{ dx: 14, dy: -14, pose: "duchando", z: 1 }],
+    arte: (e, C) => svg(118, 234, `
+      <rect x="6" y="12" width="106" height="210" rx="4" fill="#e3f0f6" ${OL}/>
+      ${Array.from({ length: 9 }, (_, f) => Array.from({ length: 5 }, (_, c) => { const x = 8 + c * 21 - (f % 2) * 10, a = Math.max(8, x), b = Math.min(110, x + 19); return b - a < 4 ? "" : `<rect x="${a}" y="${16 + f * 22}" width="${b - a}" height="20" fill="${f === 3 ? tono(C, 1.12) : (f * 3 + c) % 4 ? "#eef7fb" : "#d6e8f1"}"/><path d="M${a} ${17 + f * 22}h${b - a}" stroke="#fff" stroke-width="2"/>${f === 3 ? `<path d="M${(a + b) / 2 - 4} ${92}h8M${(a + b) / 2} ${88}v8" stroke="#fff" stroke-width="3"/>` : ""}`; }).join("")).join("")}
+      <path d="M92 150V40a14 14 0 0 0-14-14H64" stroke="#6f7484" stroke-width="8" fill="none" stroke-linecap="round"/>
+      <path d="M91 150V41a13 13 0 0 0-13-13H64" stroke="#d5dae4" stroke-width="4" fill="none" stroke-linecap="round"/>
+      <path d="M44 26h34l-5 12H49z" fill="#c3c9d6" ${OL2}/><path d="M48 29h26" stroke="#fff" stroke-width="2"/><path d="M50 38h22" stroke="#7b8092" stroke-width="3"/>
+      <rect x="80" y="142" width="24" height="12" rx="4" fill="#c3c9d6" ${OL2}/><path d="M83 145h18" stroke="#fff" stroke-width="2"/>
+      <circle cx="82" cy="160" r="5" fill="#e0607a" ${OL2}/><circle cx="102" cy="160" r="5" fill="#5b9fe0" ${OL2}/>
+      <rect x="74" y="116" width="34" height="5" fill="#a9b0c0" ${OL2}/>
+      <rect x="77" y="100" width="8" height="16" rx="2" fill="#94dfbd" ${OL2}/><rect x="79" y="96" width="4" height="5" fill="#fff" ${OL2}/>
+      <rect x="88" y="104" width="8" height="12" rx="2" fill="#c9a7ff" ${OL2}/><rect x="99" y="109" width="8" height="7" rx="3" fill="#ffd36e" ${OL2}/>
+      <g class="agua-cae"><path d="M50 40v150M55 40v160M60 40v154M65 40v160M70 40v150" stroke="#9fd8ff" stroke-width="2.2" stroke-dasharray="9 7" stroke-linecap="round"/></g>
+      <rect x="0" y="212" width="118" height="20" rx="5" fill="#f4f1f4" ${OL}/><ellipse cx="66" cy="219" rx="9" ry="3" fill="#a9b0c0" ${OL2}/>`),
     frente: (e, C) => svg(118, 234, `
-      <rect x="40" y="22" width="74" height="196" rx="6" fill="#cdeeff" fill-opacity=".2" stroke="#9fc9df" stroke-width="2"/>
-      <path d="M58 44l12 140" stroke="#fff" stroke-opacity=".55" stroke-width="5" stroke-linecap="round"/>
-      <path d="M4 16h40v196c-12 5-28 5-40 0z" fill="${C}" ${OL}/><path d="M14 22v186M26 22v188M36 22v186" stroke="${tono(C, 0.85)}" stroke-width="2"/>
-      <rect x="0" y="12" width="118" height="6" rx="3" fill="#b39a8a"/><rect x="0" y="216" width="118" height="16" rx="6" fill="#fff" ${OL}/>`),
+      <rect x="42" y="20" width="72" height="198" fill="#cdeeff" fill-opacity=".16"/>
+      <path d="M58 40l10 120M66 34l12 150" stroke="#fff" stroke-opacity=".5" stroke-width="4" stroke-linecap="round"/>
+      <g fill="#fff" fill-opacity=".75"><circle cx="52" cy="176" r="2"/><circle cx="88" cy="58" r="2"/><circle cx="98" cy="184" r="2"/><circle cx="82" cy="196" r="2"/></g>
+      <path d="M42 20v198M113 20v198" stroke="#8d93a5" stroke-width="5"/><path d="M41 22v194M112 22v194" stroke="#dfe3ec" stroke-width="2"/>
+      <rect x="48" y="112" width="6" height="26" rx="3" fill="#c3c9d6" ${OL2}/>
+      <path d="M4 20h40c-3 40 2 90-3 130 3 20 2 42 3 60-12 6-28 6-40 0z" fill="${C}" ${OL}/>
+      <path d="M12 22c2 60-2 120 0 188M22 22c-2 60 3 130 0 191M33 22c2 50-3 120 1 190" stroke="${tono(C, 0.78)}" stroke-width="4" fill="none"/>
+      <path d="M8 24c1 60-1 120 0 184M17 24c-1 60 2 130 0 188M28 24c1 50-2 120 1 188" stroke="${tono(C, 1.16)}" stroke-width="3" fill="none"/>
+      <path d="M4 192c12 5 28 5 40 0v7c-12 5-28 5-40 0z" fill="#fff" ${OL2}/>
+      <rect x="0" y="9" width="118" height="8" rx="4" fill="#aab0bf" ${OL2}/><path d="M4 11h110" stroke="#fff" stroke-width="2"/>
+      ${[8, 18, 28, 39].map((x) => `<circle cx="${x}" cy="17" r="4" fill="none" stroke="#6f7484" stroke-width="2.4"/>`).join("")}
+      <rect x="0" y="216" width="118" height="16" rx="5" fill="#fff" ${OL}/><path d="M6 227h106" stroke="#d5cfd9" stroke-width="3"/>`),
   },
   lavadora: {
     n: "Lavadora", cat: "bano", w: 98, h: 124, al: "lavadora", colores: ["#ffffff", "#ffd0e2", "#cdeeff", "#e3d6ff"],
