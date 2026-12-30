@@ -2828,3 +2828,22 @@ html.ca-abierta .jt-capa, html.ca-abierta .jt-capa > .jt-secpanel { background: 
 /* (Con el velo de noche más ligero, lo de enfrente —el corte de la casita— se oscurece aparte.) */
 .ca.horno .ca-mundo.noche :is(.ca-frente-muro, .ca-techo-corte, .ca-tabique) { filter: brightness(.66) saturate(.9) hue-rotate(-8deg); }
 .ca.horno .ca-mundo.tarde :is(.ca-frente-muro, .ca-techo-corte, .ca-tabique) { filter: brightness(.94) sepia(.08); }
+
+/* ═══ Fase 126: las cosas contestan, los espejos reflejan ═══ */
+.ca-obj-arte > .ca-espejo { position: absolute; pointer-events: none; image-rendering: crisp-edges; image-rendering: pixelated; }
+.ca-obj-arte > .ca-destello { position: absolute; pointer-events: none; z-index: 2; background: linear-gradient(112deg, transparent 38%, rgba(255, 255, 255, .22) 44%, rgba(255, 255, 255, .8) 50%, rgba(255, 246, 225, .3) 55%, transparent 62%) 150% 0 / 240% 100% no-repeat; -webkit-mask: 0 0 / 100% 100% no-repeat; mask: 0 0 / 100% 100% no-repeat; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; mix-blend-mode: screen; }
+/* La pantalla se prende: una rayita de luz que se abre, y se aclara; al apagarse, se cierra en ella. */
+.ca-obj-arte > .ca-tele-abre { position: absolute; pointer-events: none; z-index: 2; overflow: hidden; background: #11131c; animation: caTeleFondo .5s steps(8) both; }
+.ca-tele-abre::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 50%, #fff 0 30%, #cfe6ff 60%, #8fb8ff); animation: caTeleAbre .5s steps(12) both; }
+.ca-tele-abre.cierra { background: transparent; animation: none; }
+.ca-tele-abre.cierra::after { animation: caTeleCierra .42s steps(10) both; }
+.ca-tele-abre.canal { background: transparent; animation: caTeleCanal .24s steps(4) both; }
+.ca-tele-abre.canal::after { background: repeating-linear-gradient(0deg, rgba(255, 255, 255, .5) 0 2px, rgba(30, 40, 60, .4) 2px 4px); animation: none; }
+@keyframes caTeleFondo { 0%, 55% { background-color: #11131c; } 100% { background-color: transparent; } }
+@keyframes caTeleAbre { 0% { transform: scale(.02, .03); opacity: 1; } 28% { transform: scale(1, .03); opacity: 1; } 58% { transform: scale(1, 1); opacity: .95; } 100% { transform: scale(1, 1); opacity: 0; } }
+@keyframes caTeleCierra { 0% { transform: scale(1, 1); opacity: .7; } 40% { transform: scale(1, .03); opacity: 1; } 80% { transform: scale(.03, .03); opacity: 1; } 100% { transform: scale(.01, .01); opacity: 0; } }
+@keyframes caTeleCanal { 0% { opacity: .9; translate: 0 -4px; } 100% { opacity: 0; translate: 0 3px; } }
+/* El foco se prende: un pulso de su luz. */
+.ca-obj-arte > .ca-pulso { position: absolute; pointer-events: none; z-index: 2; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--c) 70%, #fff) 0 8%, color-mix(in srgb, var(--c) 55%, transparent) 26%, transparent 68%); mix-blend-mode: screen; animation: caPulso .72s cubic-bezier(.2, .7, .3, 1) both; }
+@keyframes caPulso { 0% { transform: scale(.2); opacity: 0; } 22% { transform: scale(.72); opacity: .95; } 100% { transform: scale(1.25); opacity: 0; } }
+.ca.editando :is(.ca-destello, .ca-pulso, .ca-tele-abre) { display: none; }

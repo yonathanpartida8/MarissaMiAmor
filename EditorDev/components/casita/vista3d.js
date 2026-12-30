@@ -634,7 +634,7 @@ export class Vista3D {
   }
   /** ¿Dónde está (o se vería) esa cosa? (llevándola con el dedo, donde va) */
   _posDe(r) {
-    const M = this.mueve;
+    const M = this.mueve, G = r._gatoPos; if (G) return { gx: G[0], x: G[0] - inicioDe(r.o.c), y: G[1], lleva: false, noCabe: false };   // (Fase 126: el gatito anda por el cuarto)
     if (M && M.id === r.o.id) return { gx: M.gx, x: M.gx - inicioDe(r.o.c), y: M.y, lleva: true, noCabe: M.noCabe };
     return { gx: r.gx, x: r.o.x, y: r.o.y, lleva: false, noCabe: false };
   }
@@ -769,7 +769,7 @@ export class Vista3D {
     const mueve = this._avanzar(ahora, dt);
     if (this.espacio && ahora - (this._tEsp || 0) > (this.espacio.bajo ? 66 : 33)) { this._tEsp = ahora; this.espacio.pintar(ahora, this.th, this.foco?.[0] || 0); }
     // (Fase 114) Mientras alguien se sienta o se para (su pista), también a ~30 cuadros por segundo.
-    const cada = this._caminan || j.yo?._3dAnima || j.suyo?._3dAnima ? 33 : 120;
+    const cada = this._caminan || this.j.reacciones?.moviendo || j.yo?._3dAnima || j.suyo?._3dAnima ? 33 : 120;
     if (mueve || this.sucio || ahora - (this._ultimo || 0) > cada) {
       this.sucio = false; this._ultimo = ahora; this._pintoAnt = true;
       try { this._dibujar(ahora); } catch (e) { try { console.debug("DBG 3d", e?.message); } catch (e2) { /* nada */ } }
@@ -1267,15 +1267,20 @@ export class Vista3D {
       const C = colorDe(d, e), v = vistaFrenteYa(d, e, C);
       // (Fase 90) Lo tuyo (imagen o código) ya es su foto entera: sin orilla y sin dibujar encima otra vez.
       let img = v ? (v.cv || imagen(v.url, () => (this.sucio = true))) : null, iw = v?.w, ih = v?.h, pad = d.propio ? 0 : 4;
-      if (!img && d.mascota) { const u = this._foto(r); if (u) { img = imagen(u, () => (this.sucio = true)) || r._foto3 || null; if (img) { r._foto3 = img; w = d.w; h = d.h; ax = d.w / 2; ay = d.h - bajo; } } }
-    if (!img) { img = imagen(svgUrl(d.arte(e, C), d.w, d.h), () => (this.sucio = true)); iw = d.w; ih = d.h; pad = 0; if (!img) continue; }
+      if (!img) { img = imagen(svgUrl(d.arte(e, C), d.w, d.h), () => (this.sucio = true)); iw = d.w; ih = d.h; pad = 0; if (!img) continue; }
       const q = this._enPared(r, M), vb = (fuera || HW) - q.hb, u = fuera ? M.L - q.u : q.u, entero = !fuera || vb - d.h >= -1;
       ctx.save();
       ctx.translate(u, vb - d.h);
       if (+e.chueco) ctx.rotate(rad(+e.chueco));
       ctx.save();
+      this._empuje(ctx, r, 0);
       if (o.f) ctx.scale(-1, 1);
       ctx.drawImage(img, -iw / 2, d.h - ih + pad, iw, ih);
+      if (/espejo|tocador/.test(d.k) && !fuera && M.nz < -0.5 && v && !d.propio) {
+        // (Fase 126) Quién está enfrente: a lo largo de la pared, y tan atrás del vidrio como está de él.
+        const inv = this._caras?.[M.k]?.inv, C0 = this._cam;
+        if (inv) this._refleja(ctx, r, v, img, -iw / 2, d.h - ih + pad, iw, ih, ahora, (p) => { const s = inv.transformPoint(new DOMPoint(C0.k * p[0] + C0.ox, C0.k * p[1] + C0.oy)); return [s.x - u, 2 * HW - s.y - (vb - d.h), HW * 2 - s.y < HW]; });
+      }
       if (entero) this._hit("obj", r, -iw / 2, d.h - ih + pad, iw, ih, img);
       if (this._est) {
         const vent = d.k === "ventana" || o.t === "ventana" || d.codigo?.ventana, m = d.propio ? this._mapasCod(r, "m", img, iw, ih) : this._mapas(v, img, d, iw, ih), pz = this._profMuro(M, !!fuera);
@@ -1349,7 +1354,7 @@ export class Vista3D {
         h = Math.max(0, s.o.y - a.y);
         zc = hondo(s.o.y) + lim((a.y - o.y) / E, 0, Math.max(0, hondura(s.d) - 8)) + 6;
         zOrden = P(s.o.x, hondo(s.o.y) + hondura(s.d) / 2)[2] - 0.5 - (a.y - o.y) * 0.001;
-      } else zc = hondo(o.y) + hondura(d) / 2;
+      } else zc = hondo(r._gatoPos ? r._gatoPos[1] : o.y) + hondura(d) / 2;
       if (q.lleva) h += 10;
       const p = P(o.x, zc, h), z = zOrden ?? p[2], monos = sentados.get(o.id) || [];
       if (!a && this._conVolumen(r)) {
@@ -1362,8 +1367,10 @@ export class Vista3D {
           const img = v.cv || imagen(v.url, () => (this.sucio = true));
           if (!img) { this._faltan++; this._cartel(ctx, base, r, p, false, monos); return; }
           base(); ctx.translate(p[0], p[1]); if (f) ctx.scale(-1, 1);
+          this._empuje(ctx, r, 0);
           this._vivo(ctx, r, v, false);
           ctx.drawImage(img, -v.ax, -v.ay, v.w, v.h);
+          if (gv === 0 && /espejo|tocador/.test(d.k)) this._refleja(ctx, r, v, img, -v.ax, -v.ay, v.w, v.h, ahora, (q) => [q[0] - p[0], p[1] - q[1], q[2] < p[2]]);
           this._hit("obj", r, -v.ax, -v.ay, v.w, v.h, img);
           this._luzDe(ctx, this._mapas(v, img, d, v.w, v.h), -v.ax, -v.ay, v.w, v.h, p[2], { grueso: hondura(d) * 0.9, on: this._prendida(r), espejo: /espejo|tocador/.test(d.k) });
           this._vivo(ctx, r, v, true);
@@ -1396,6 +1403,25 @@ export class Vista3D {
     }
     return lista;
   }
+  /** (Fase 126) El reflejo de quien está enfrente de un espejo. `donde(p)`: de su lugar en la pantalla a la caja del mueble:
+   *  [x, y de sus pies reflejados, ¿está enfrente?]. */
+  _refleja(ctx, r, v, img, x, y, w, h, ahora, donde) {
+    const E3 = this.j.espejos, C = this._cam; if (!E3 || nivel(this.j.gfx) < 1) return;
+    const TQ = Math.round(this.th / PASO) * PASO, gente = [];
+    for (const m of [this.j.yo, this.j.suyo]) {
+      if (!m || m._3d || m.n?.hidden || !m.ropa) continue;
+      const pos = this._donde(m, ahora); if (enCuarto(pos.gx).c !== r.o.c) continue;
+      const a = pos.gx - C.x0 - C.cx, b = hondo(pos.y) - C.cz, p = [a * C.co - b * C.si, -(a * C.si + b * C.co) * E, a * C.si + b * C.co], [gx, gy, si] = donde(p);
+      if (!si || Math.abs(gx) > w / 2 + 40) continue;
+      gente.push({ m, x: gx, y: gy, z: -p[2], psi: this._psi(m, pos, TQ) });
+    }
+    if (gente.length) { E3.en3d(ctx, r, v, img, x, y, w, h, !!r.o.f, gente); }
+  }
+  /** (Fase 126) La cosa que se acaba de tocar responde también aquí (se hunde, se mece, da un golpecito): reacciones.js. */
+  _empuje(ctx, r, y0) {
+    const I = this.j.reacciones?.moviendo && this.j.reacciones.impulso(r.o.id, performance.now()); if (!I) return;
+    ctx.translate(0, y0); ctx.rotate(I[2]); ctx.scale(I[0], I[1]); ctx.translate(0, -y0);
+  }
   /** Lo que se ve de frente desde cualquier lado (lo chiquito, lo redondo, las mascotas, tus fotos…): su dibujo de
    *  siempre, parado en su lugar. */
   _cartel(ctx, base, r, p, colgado, monos = []) {
@@ -1420,11 +1446,17 @@ export class Vista3D {
     }
     if (v) img = v.cv || imagen(v.url, () => (this.sucio = true));
     let w = v?.w, h = v?.h;
+    // (Fase 126) El gatito, vivo: su cuadro de ahorita visto desde la cámara. Las demás mascotas, con su foto de ahorita.
+    // (En la Fase 125 esto quedó por error en lo de las paredes: el gatito salía siempre sentadito y quieto.)
+    const gato = d.mascota ? this.j.gatitos?.cuadro3d(r, Math.round(this.th / PASO) * PASO) : null;
+    if (gato) { img = gato; w = h = 64; ax = 32; ay = 58; }
+    else if (d.mascota) { const u = this._foto(r); if (u) { img = imagen(u, () => (this.sucio = true)) || r._foto3 || null; if (img) { r._foto3 = img; w = d.w; h = d.h; ax = d.w / 2; ay = d.h - bajo; } } }
     if (!img) { img = imagen(svgUrl(d.arte(e, C), d.w, d.h), () => (this.sucio = true)); w = d.w; h = d.h; ax = d.w / 2; ay = d.h - bajo; bx = 0; by = 0; girada = false; }
     if (!img) return;
     base(); ctx.translate(p[0], p[1]);
     if (colgado) ctx.translate(0, d.h);   // (cuelga: lo de arriba del dibujo queda en el techo)
-    if (o.f) ctx.scale(-1, 1);
+    if (o.f && !gato) ctx.scale(-1, 1);
+    this._empuje(ctx, r, colgado ? -d.h : 0);
     // (Fase 99) Sentado en un objeto de código (el sofá): se ve desde donde está la cámara (de lado, de espaldas) y su
     // lugar gira con el mueble. Visto de lado o por detrás, el mueble va ENFRENTE (el respaldo y el descansabrazos lo
     // tapan); de frente, el monito va encima del asiento.
@@ -1471,8 +1503,9 @@ export class Vista3D {
   _vivoPlano(ctx, r, x, y) {
     const url = this._foto(r);
     if (!url) return;
-    const img = imagen(url, () => (this.sucio = true));
-    if (img) ctx.drawImage(img, x, y, r.d.w, r.d.h);
+    // (Fase 126) Mientras carga la foto nueva, se queda la de antes: ya no parpadean las flores, las hojas ni las cortinas.
+    const img = imagen(url, () => (this.sucio = true)) || r._vivo3;
+    if (img) { r._vivo3 = img; ctx.drawImage(img, x, y, r.d.w, r.d.h); }
   }
   /** Las fotitas (o iniciales) que van encima de un cuadro, donde están en la cajita. */
   _fotos(ctx, r, x0, y0) {
@@ -1534,8 +1567,9 @@ export class Vista3D {
     // (Fase 99) Lo de adentro de un gabinete (el hueco oscuro y su repisa) sólo se ve abierto, como en la cajita: antes
     // en el 3D el fregadero y las barras salían con las puertas «abiertas» (todo oscuro).
     const vivo = r.o.e?.abierto ? v.vivo : sinAdentro(v.vivo);
-    const img = imagen(svgUrl(vivo, r.d.w, r.d.h), () => (this.sucio = true));
+    const img = imagen(svgUrl(vivo, r.d.w, r.d.h), () => (this.sucio = true)) || v._vivoAnt;
     if (!img) return;
+    v._vivoAnt = img;
     ctx.save(); ctx.translate(-v.ax, -v.ay); ctx.transform(...v.matriz); ctx.drawImage(img, 0, 0, r.d.w, r.d.h); ctx.restore();
   }
   /** Un monito sentado o acostado adentro de su mueble (con lo hondo del mueble, para que lo de enfrente lo tape).
@@ -1635,6 +1669,8 @@ export class Vista3D {
   }
   /** Hacia dónde ve un monito de pie, visto desde la cámara (grados). */
   _psi(m, pos, TQ) {
+    // (Fase 126) Con su malla: la dirección del animador (ocho, y voltea pasando por las de en medio).
+    const dA = !m._mun && this.j.animador?.puede3d?.(m) ? this.j.animador.rumbo(m) : null; if (dA != null) return norm(dA + TQ);
     let yaw;
     if (pos.mov && Math.hypot(pos.dx, pos.dz) > 1) yaw = (Math.atan2(pos.dx, -pos.dz) * 180) / Math.PI;
     else if (m.n?.classList.contains("atras")) yaw = 180;

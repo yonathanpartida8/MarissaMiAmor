@@ -1,0 +1,197 @@
+/**
+ * (Fase 126) EL MUNDO TE CONTESTA: lo que pasa alrededor cuando alguien toca, prende, abraza, pasa cerca…
+ *
+ *   · Las COSAS responden según de qué son (lo dicen sus mapas PBR, no una lista): lo blandito se hunde y regresa, las
+ *     plantas se mecen, la madera da un golpecito, lo pulido (metal, vidrio, loza) suelta un destello que lo cruza. Lo
+ *     mismo en el cuarto en 3D (`impulso`).
+ *   · Los APARATOS prenden de verdad: la pantalla se abre desde una rayita (y se cierra en ella), el foco suelta un pulso
+ *     de luz de su color.
+ *   · Los MONITOS se dan cuenta: voltean a ver lo que tocaste, estiran la mano si les queda cerca, ponen la cara que les
+ *     da eso, y a su amorcito también le llama la atención. Se voltean a ver cuando el otro habla o hace un gesto, y se
+ *     les contagia lo que siente.
+ *   · El GATITO también: se asoma a lo que tocaste, se acerca cuando se abrazan, brinca con los truenos (gatito.js).
+ *   · Al pasar junto a una planta, se mece.
+ *
+ * Nada de esto se guarda ni cambia lo que hacen las cosas: es sólo cómo se ve. Con «menos movimiento» las cosas no se
+ * mueven (las caritas sí). En Máximo rendimiento tampoco hay destellos ni pulsos.
+ */
+import { M } from "./acabado.js";
+import { mapasDeVista } from "./pbr.js";
+import { sinMovimiento as reducido } from "../transiciones.js";
+import { enCuarto } from "./cuartos.js";
+import { nivel } from "./graficos.js";
+
+/** Cómo responde cada clase: [cuadros (de 0 a 1): ancho, alto, giro (grados), sube (px)], ms, de dónde se mueve. */
+const RESPUESTA = {
+  blando: { ms: 560, pie: "50% 100%", c: [[0, 1, 1, 0, 0], [0.2, 1.035, 0.93, 0, 0], [0.45, 0.985, 1.03, 0, 0], [0.7, 1.008, 0.988, 0, 0], [1, 1, 1, 0, 0]] },
+  planta: { ms: 900, pie: "50% 100%", c: [[0, 1, 1, 0, 0], [0.18, 1, 1, 2.4, 0], [0.42, 1, 1, -1.8, 0], [0.64, 1, 1, 1, 0], [0.83, 1, 1, -0.4, 0], [1, 1, 1, 0, 0]] },
+  pulido: { ms: 300, pie: "50% 100%", c: [[0, 1, 1, 0, 0], [0.25, 1, 1, 0.45, 0], [0.55, 1, 1, -0.35, 0], [0.8, 1, 1, 0.15, 0], [1, 1, 1, 0, 0]] },
+  duro: { ms: 280, pie: "50% 100%", c: [[0, 1, 1, 0, 0], [0.3, 1.006, 0.985, 0, 0], [0.62, 0.998, 1.008, 0, 0], [1, 1, 1, 0, 0]] },
+  pared: { ms: 620, pie: "50% 0%", c: [[0, 1, 1, 0, 0], [0.2, 1, 1, 1.3, 0], [0.48, 1, 1, -0.9, 0], [0.75, 1, 1, 0.4, 0], [1, 1, 1, 0, 0]] },
+};
+/** La cara que pone según lo que tocó. */
+const CARA_DE = [
+  [/cactus|alacran/, "triste"], [/foto|cuadro|carta|corazon|regalo|cajita|ramo|rosa|peluche|osito/, "enamorado"], [/flor|planta|maceta|girasol|lavanda|vela|chimenea|luces|estrella|luna|medusa/, "sonriente"],
+  [/cama|hamaca|almohada|cobija|puff/, "sonriente"], [/arcade|consola|tele|trampolin|bocina|karaoke|chicles|palomitas|pastel|dona|helado/, "feliz"], [/espejo|tocador/, "guino"], [/pecera|acuario|tortuga|ventana|telescopio/, "sorpresa"],
+];
+/** Lo que se le contagia al otro cuando uno hace un gesto. */
+const CONTAGIO = { saluda: "sonriente", baila: "feliz", brinca: "feliz", besito: "avergonzado", volado: "enamorado", corazon: "enamorado", aplaude: "feliz", rie: "feliz", guino: "avergonzado", sorpresa: "sorpresa", piensa: null, estira: null, triste: "triste", enojado: "sorpresa" };
+
+export class Reacciones {
+  constructor(j) { this.j = j; this.imp = new Map(); this.que = new WeakMap(); this.antes = new WeakMap(); this.t = 0; this.paso = new Map(); this.trueno = false; }
+  prender() { clearInterval(this.t); this.t = setInterval(() => { try { this._tic(); } catch (e) { /* un detallito no tumba la casita */ } }, 260); }
+  apagar() { clearInterval(this.t); this.t = 0; this.imp.clear(); }
+  get _mueve() { return !reducido() && nivel(this.j.gfx) >= 1; }
+
+  /* ── De qué es cada cosa (de sus mapas PBR) ── */
+  _de(r) {
+    const im = r.n?.querySelector(":scope > .ca-obj-arte > img.ca-plana, :scope > .ca-obj-arte > img.ca-girado"), v = r._pv;
+    const nada = { clase: r.d.capa === "pared" ? "pared" : /planta|flor|arbol|arbusto|maceta/.test(r.d.k) ? "planta" : /sofa|cama|cojin|puff|sillon|peluche/.test(r.d.k) ? "blando" : "duro", brilla: false, pantalla: null, im: null };
+    if (!im?.complete || !v || r.d.propio || r.d.mascota) return nada;
+    const mp = mapasDeVista(v, im); if (!mp) return nada;
+    let q = this.que.get(mp);
+    if (!q) {
+      const n = new Uint32Array(256); let tot = 0, x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1, np = 0;
+      for (let i = 3, k = 0; i < mp.b.length; i += 4, k++) {
+        const m = mp.b[i]; if (!m) continue;
+        n[m]++; tot++;
+        if (m === M.PANTALLA) { const x = k % mp.W, y = (k / mp.W) | 0; np++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      }
+      const p = (...ms) => ms.reduce((a, m) => a + n[m], 0) / (tot || 1);
+      const brilla = p(M.METAL, M.VIDRIO, M.CERAMICA, M.LATON) > 0.16;
+      const clase = r.d.capa === "pared" ? "pared" : p(M.PLANTA) > 0.3 ? "planta" : p(M.TELA, M.CUERO) > 0.42 ? "blando" : brilla ? "pulido" : "duro";
+      q = { clase, brilla, pantalla: np > 40 && np > (x1 - x0) * (y1 - y0) * 0.35 ? ((dx, dy) => [(x0 + dx) / mp.W, (y0 + dy) / mp.H, (x1 + 1 - x0 - 2 * dx) / mp.W, (y1 + 1 - y0 - 2 * dy) / mp.H])(Math.max(1, Math.round((x1 - x0) * 0.055)), Math.max(1, Math.round((y1 - y0) * 0.075))) : null };   // (sin tapar su marco)
+      this.que.set(mp, q);
+    }
+    return { ...q, im };
+  }
+
+  /* ── Las cosas ── */
+  /** La cosa responde (se hunde, se mece, da un golpecito) y, si es pulida, le corre un destello. `f`: qué tan fuerte. */
+  responde(r, f = 1) {
+    if (!r?.n?.isConnected || !this._mueve || r.d.mascota) return;
+    const q = this._de(r), R = RESPUESTA[q.clase], lado = Math.random() < 0.5 ? -1 : 1, ya = r.d.capa === "techo" || r.d.techo;
+    if (!ya) {
+      this.imp.set(r.o.id, { R, f, lado, t0: performance.now() });
+      const arte = r.n.querySelector(":scope > .ca-obj-arte");
+      // (Si lo que hace esa cosa ya la mueve —la guitarra, el pan que brinca—, eso manda.)
+      const suyo = (r.n.getAnimations?.() || []).some((a) => a.playState === "running" && a.animationName && !/caAparece/.test(a.animationName));
+      if (arte?.animate && !suyo && !r.o.e?.dano) {
+        const fr = R.c.map(([o, sx, sy, g, y]) => ({ offset: o, scale: `${1 + (sx - 1) * f} ${1 + (sy - 1) * f}`, rotate: g * f * lado + "deg", translate: `0 ${y * f}px`, transformOrigin: R.pie, easing: "ease-in-out" }));
+        for (const n of [arte, r.fr?.querySelector(":scope > .ca-obj-arte")]) n?.animate(fr, { duration: R.ms });
+      }
+    }
+    if (q.brilla && f >= 0.8) this._destello(r, q);
+    if (this.j.vista3d?.abierta) this.j.vista3d.sucio = true;
+  }
+  /** (Para el 3D) Cómo va el empujoncito de esa cosa ahorita: [ancho, alto, giro en radianes, desde arriba], o null. */
+  impulso(id, ahora) {
+    const I = this.imp.get(id); if (!I) return null;
+    const u = (ahora - I.t0) / I.R.ms;
+    if (u >= 1) { this.imp.delete(id); return null; }
+    const c = I.R.c; let i = 0; while (i < c.length - 2 && c[i + 1][0] <= u) i++;
+    const a = c[i], b = c[i + 1], k = (u - a[0]) / (b[0] - a[0]), e = k * k * (3 - 2 * k), v = (n) => a[n] + (b[n] - a[n]) * e;
+    return [1 + (v(1) - 1) * I.f, 1 + (v(2) - 1) * I.f, (v(3) * I.f * I.lado * Math.PI) / 180, I.R.pie === "50% 0%"];
+  }
+  get moviendo() { return this.imp.size > 0; }
+  /** Donde va su dibujo dentro de la cosa (para poner algo encima, del mismo tamaño). */
+  _encima(r, im, clase, caja = null) {
+    const n = document.createElement("i"); n.className = clase; n.setAttribute("aria-hidden", "true");
+    const [x, y, w, h] = caja || [0, 0, 1, 1];
+    Object.assign(n.style, { left: im.offsetLeft + im.offsetWidth * x + "px", top: im.offsetTop + im.offsetHeight * y + "px", width: im.offsetWidth * w + "px", height: im.offsetHeight * h + "px" });
+    im.parentElement.append(n);
+    return n;
+  }
+  _destello(r, q) {
+    if (!q.im || nivel(this.j.gfx) < 2 || r._dest) return;
+    const n = (r._dest = this._encima(r, q.im, "ca-destello")), u = `url("${q.im.currentSrc || q.im.src}")`;
+    n.style.maskImage = u; n.style.webkitMaskImage = u;
+    const a = n.animate([{ backgroundPosition: "150% 0" }, { backgroundPosition: "-60% 0" }], { duration: 620, easing: "steps(22)" });
+    a.onfinish = a.oncancel = () => { n.remove(); r._dest = null; };
+  }
+  /** Se prendió o se apagó (tuyo o de tu amorcito): la pantalla se abre desde una rayita; el foco suelta un pulso de luz. */
+  estado(r) {
+    const e = r.o.e || {}, ahora = { on: r.glow ? r.glow.classList.contains("on") : !!e.on, canal: e.canal ?? null }, antes = this.antes.get(r.o) || this.antes.get(r);
+    this.antes.set(r, ahora);
+    if (!antes || !this._mueve || r.o.c !== this.j.vistaCuarto || !this.j._yaPintada) return;
+    if (antes.on === ahora.on && antes.canal === ahora.canal) return;
+    requestAnimationFrame(() => {
+      if (!r.n?.isConnected) return;
+      const q = this._de(r);
+      if (q.pantalla && q.im) {
+        const n = this._encima(r, q.im, "ca-tele-abre" + (ahora.on ? "" : " cierra") + (antes.on === ahora.on ? " canal" : ""), q.pantalla);
+        n.addEventListener("animationend", () => n.remove()); setTimeout(() => n.remove(), 900);
+      } else if (ahora.on && !antes.on && r.d.brilla && !r.d.brilla.cuarto) this._pulso(r);
+    });
+  }
+  _pulso(r) {
+    const b = r.d.brilla, n = document.createElement("i"), R = Math.min(120, Math.max(36, (b.r || 60) * 0.8));
+    n.className = "ca-pulso"; n.setAttribute("aria-hidden", "true"); n.style.setProperty("--c", b.c || "#ffd9a0");
+    Object.assign(n.style, { left: b.x - R + "px", top: b.y - R + "px", width: R * 2 + "px", height: R * 2 + "px" });
+    r.n.querySelector(":scope > .ca-obj-arte")?.append(n);
+    n.addEventListener("animationend", () => n.remove()); setTimeout(() => n.remove(), 1000);
+  }
+
+  /* ── Los monitos ── */
+  _otro(m) { const j = this.j, o = m === j.yo ? j.suyo : j.yo; return o && !(j.solo && o === j.suyo) && !o.n.hidden ? o : null; }
+  _libre(m) { const c = m?.n?.classList; return !!m && !m.n.hidden && !m.mueble && !m._3d && !m._enRuta && !m.lleva && !c.contains("camina") && !c.contains("cargado") && !/\bg-[a-z]/.test(m.n.className); }
+  _juntos(a, b, d) { return a && b && enCuarto(a.gx).c === enCuarto(b.gx).c && Math.hypot(a.gx - b.gx, (a.y - b.y) * 1.5) < d; }
+  /** Tocaste algo: la cosa responde, tu monito lo ve (y estira la mano si le queda cerca), y a los demás les llama la atención. */
+  toco(r) {
+    const j = this.j, yo = j.yo, A = j.animador; if (!yo || !r?.d || r.d.mascota) return;
+    this.responde(r);
+    if (enCuarto(yo.gx).c !== r.o.c || (r.o.e?.dano | 0) >= 2) return;
+    const cara = CARA_DE.find(([k]) => k.test(r.d.k))?.[1], dx = r.gx - yo.gx, cerca = Math.abs(dx) < r.d.w / 2 + 62 && Math.abs((r.d.capa === "pared" ? 470 : r.o.y) - yo.y) < 80;
+    A?.mirar(yo, r.gx, 1700);
+    if (cara) A?.siente(yo, cara, 1500);
+    // La mano: un ratito después, sólo si sigue ahí parado sin hacer nada (si lo que tocaste lo pone a hacer algo, eso manda).
+    clearTimeout(yo._tToca);
+    if (cerca) yo._tToca = setTimeout(() => {
+      if (!j.vivo || !this._libre(yo) || yo.accion) return;
+      if (Math.abs(dx) > 14) j._mirar(yo, dx);
+      this._haz(yo, "toca", 420);
+    }, 60);
+    const el2 = this._otro(yo);
+    if (el2 && enCuarto(el2.gx).c === r.o.c && Math.abs(el2.gx - r.gx) < 420) setTimeout(() => { if (!j.vivo) return; A?.mirar(el2, r.gx, 1500); if (cara && Math.random() < 0.5) A?.siente(el2, cara === "triste" ? "sorpresa" : cara, 1300); }, 260);
+    j.gatitos?.curioso(r.o.c, r.gx, r.o.y);
+  }
+  /** Un movimiento cortito que no es un gesto del menú (tocar, asomarse, acariciar). */
+  _haz(m, k, ms) {
+    this.j._limpiarGestos(m); void m.n.offsetWidth;
+    m.n.classList.add("g-" + k); m.tgesto = setTimeout(() => m.n.classList.remove("g-" + k), ms);
+  }
+  /** Alguien hizo un gesto: su amorcito voltea y se le contagia. */
+  gesto(m, k) {
+    const o = this._otro(m), A = this.j.animador; if (!o || !(k in CONTAGIO) || !this._juntos(m, o, 420)) return;
+    setTimeout(() => { if (!this.j.vivo) return; A?.mirar(o, m.gx, 1900); if (CONTAGIO[k]) A?.siente(o, CONTAGIO[k], 1800); }, 320);
+  }
+  /** Alguien dijo algo: el otro lo voltea a ver. */
+  habla(m) { const o = this._otro(m); if (o && this._juntos(m, o, 460)) this.j.animador?.mirar(o, m.gx, 2200); }
+  /** Se abrazaron, se besaron, se tomaron de la mano…: al soltarse se quedan viéndose, y el gatito se acerca. */
+  juntos(k, a, b) {
+    const A = this.j.animador; if (k === "empujar") return;
+    setTimeout(() => { if (!this.j.vivo) return; for (const [x, y] of [[a, b], [b, a]]) { A?.mirar(x, y.gx, 2600); A?.siente(x, k === "cosquillas" || k === "choca" ? "feliz" : Math.random() < 0.5 ? "enamorado" : "avergonzado", 2200); } }, k === "manita" ? 3650 : 2350);
+    if (k !== "choca") this.j.gatitos?.acompana(enCuarto(a.gx).c, (a.gx + b.gx) / 2, Math.max(a.y, b.y));
+  }
+  /* ── Cada ratito ── */
+  _tic() {
+    const j = this.j; if (!j.vivo || document.hidden || j.editando) return;
+    // Un trueno: los tres brincan del susto.
+    const tr = !!j.mundo?.classList.contains("relampago");
+    if (tr && !this.trueno) { for (const m of [j.yo, j.suyo]) if (this._libre(m)) j.animador?.siente(m, "sorpresa", 1100); setTimeout(() => j.vivo && j.gatitos?.susto(), 420); }
+    this.trueno = tr;
+    if (!this._mueve || j.vista3d?.abierta) return;
+    // Pasar junto a una planta: se mece.
+    const ahora = performance.now();
+    for (const m of [j.yo, j.suyo]) {
+      if (!m?.n?.classList.contains("camina") || m.n.hidden) continue;
+      const q = j.luz2d?._donde(m) || m, c = enCuarto(q.gx).c;
+      if (c !== j.vistaCuarto) continue;
+      for (const r of j.objs.values()) {
+        if (r.o.c !== c || r.d.capa !== "piso" || Math.abs(r.gx - q.gx) > r.d.w / 2 + 20 || Math.abs(r.o.y - q.y) > 26 || ahora - (this.paso.get(r.o.id) || 0) < 1600) continue;
+        if (!/planta|flor|maceta|arbusto|monstera|girasol|lavanda|helecho|palm|bambu|pasto/.test(r.d.k) && this._de(r).clase !== "planta") continue;
+        this.paso.set(r.o.id, ahora); this.responde(r, 0.7);
+      }
+    }
+  }
+}

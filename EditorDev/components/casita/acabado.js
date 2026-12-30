@@ -63,7 +63,7 @@ export function rasgos(d) {
   const k = d.k || "";
   return {
     cuelga: COLGANTE.test(k), textil: TEXTIL.test(k) || PELUCHE.test(k) || !!d.lugares?.some((l) => l.pose === "sentado" || l.pose === "acostado"), peluche: PELUCHE.test(k),
-    cuero: CUERO.test(k), ceramica: CERAMICA.test(k) || d.cat === "bano", vidrio: VIDRIOSO.test(k), pantalla: PANTALLAS.test(k),
+    cuero: CUERO.test(k), espejo: /espejo|tocador/.test(k), ceramica: CERAMICA.test(k) || d.cat === "bano", vidrio: VIDRIOSO.test(k), pantalla: PANTALLAS.test(k),
     metalico: METALICO.test(k), pixel: !!d.pixel, madera: MUEBLE_MADERA.test(k), planta: PLANTA.test(k) || d.cat === "plantas" || d.cat === "jardin" || d.cat === "rio",
   };
 }
@@ -83,6 +83,8 @@ export function materialDe(r, g, b, R, rampaC) {
     }
   }
   const [h, s, l] = hsl(r, g, b);
+  // (Fase 126) El azulito clarísimo de un espejo es su vidrio, no un foco (por eso los espejos no reflejaban).
+  if (R.espejo && ((h >= 175 && h <= 225 && l > 0.78) || l > 0.985)) return M.VIDRIO;
   if (l > 0.93 && s > 0.6) return M.LUZ;
   if (l < 0.2) return R.pantalla ? M.PANTALLA : M.OSCURO;
   if (h >= 65 && h <= 170 && s > 0.2 && l < 0.82 && R.planta) return M.PLANTA;

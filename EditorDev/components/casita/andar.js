@@ -148,6 +148,10 @@ export function cicloMarcha(M, cel, e = 0, N = 16, zancada = 1) {
       brazoI: r1(bI), codoI: r1(cI), juntaI: r1(jI), brazoD: r1(bD), codoD: r1(cD), juntaD: r1(jD),
       tronco: r1(-inclina), ladeo: r1(G0.ladeo * carga), ladoX: r2(-G0.lado * carga), pelvis: r1(pel), torsion: r1(tor),
       cabezaY: r2(cabY), peloY, rodar: 0,
+      // (Fase 126) La falda y la orilla de la ropa: se quedan atrás, se mecen con la cadera (un poquito después) y se
+      // abren al caer; la melena se mece al revés del paso.
+      faldaX: r2(-(0.35 + 0.35 * e) * Math.sin(2 * Math.PI * (u - 0.2))), faldaZ: r2(0.35 + 0.75 * e + (0.12 + 0.2 * e) * Math.sin(4 * Math.PI * (u - 0.1))), faldaV: r2(Math.max(0, -vel) * (1.2 + e) + 0.12 * e),
+      melena: Math.round((0.9 + 1.1 * e) * Math.sin(2 * Math.PI * (u - 0.22))),
     };
     cuadros.push({ p, suelo: G * cel, pies: [pI.apoyo, pD.apoyo], vuelo: !pI.apoyo && !pD.apoyo, alto: G, pelo: G0.pelo, u });
   }
@@ -170,9 +174,9 @@ export function frenar(M, cel, ultimo, quieto, corre) {
     return { ...o, ...extra };
   };
   const pasos = [];
-  if (corre) pasos.push({ p: k(0.35, { tronco: 6, rodilla: (p0.rodilla + 30) / 2 + 10, rodillaD: (p0.rodillaD + 30) / 2 + 10, peloX: 1, peloY: 1 }), ms: 90 });
-  pasos.push({ p: k(0.6, { tronco: -5, peloX: 1, brazoI: (p0.brazoI || 0) * 0.3 + 8, brazoD: (p0.brazoD || 0) * 0.3 + 8 }), ms: 90 });
-  pasos.push({ p: k(0.88, { tronco: -2, rodilla: 6, rodillaD: 6, brazoI: -4, brazoD: -4 }), ms: 100 });
-  pasos.push({ p: k(1, { tronco: 1, brazoI: 2, brazoD: 2 }), ms: 110 });
+  if (corre) pasos.push({ p: k(0.35, { tronco: 6, rodilla: (p0.rodilla + 30) / 2 + 10, rodillaD: (p0.rodillaD + 30) / 2 + 10, peloX: 1, peloY: 1, faldaZ: -0.9, faldaV: 0.3, melena: 0 }), ms: 90 });
+  pasos.push({ p: k(0.6, { tronco: -5, peloX: 1, faldaZ: -0.7, faldaX: 0.2, melena: 1, brazoI: (p0.brazoI || 0) * 0.3 + 8, brazoD: (p0.brazoD || 0) * 0.3 + 8 }), ms: 90 });
+  pasos.push({ p: k(0.88, { faldaZ: 0.4, faldaX: -0.2, faldaV: 0, melena: -1, tronco: -2, rodilla: 6, rodillaD: 6, brazoI: -4, brazoD: -4 }), ms: 100 });
+  pasos.push({ p: k(1, { faldaZ: -0.15, faldaX: 0, melena: 0, tronco: 1, brazoI: 2, brazoD: 2 }), ms: 110 });
   return pasos.map((x) => ({ ...x, p: Object.fromEntries(Object.entries(x.p).map(([a, b]) => [a, typeof b === "number" ? Math.round(b * 2) / 2 : b])) }));
 }

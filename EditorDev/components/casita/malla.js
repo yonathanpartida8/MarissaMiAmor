@@ -14,6 +14,12 @@
  *     rodilla, el hombro y la cintura se doblan como tela, sin huecos, y la falda se abre y se acomoda con los muslos.
  *   · MATERIAL: cada cuadrito sabe si es piel, tela, zapato o pelo (para la luz PBR del cuarto en 3D: motor3d.js).
  *
+ * (Fase 126) ANATOMÍA y TELA CON PESO:
+ *   · Los hombros, la cintura, el muslo, la rodilla, la pantorrilla, el tobillo, la muñeca y la mano tienen su grueso
+ *     (`ancho`), no son tubos parejos.
+ *   · La falda (y la orilla de cualquier prenda) cuelga: se retrasa cuando el cuerpo se mueve, se abre al bajar de un
+ *     brinco y se acomoda sola (`faldaX`, `faldaZ`, `faldaV` de la pose: animador.js y andar.js).
+ *
  * La malla se pinta en la misma rejilla de pixel art del monito (cada triángulo llena cuadritos, con su hondura y su
  * normal), así que sigue siendo pixel art y sirve igual en la casita que en el 3D.
  */
@@ -99,13 +105,20 @@ function armar(M) {
       if (p[0] === "p") { const muslo = 1 - suave(hy, ky + 1, y), pan = Math.exp(-(((y - (ky + 3)) / 2) ** 2)); return [1.06 + 0.2 * muslo + 0.08 * pan, 0.12 * pan]; }
       return [1.1 + 0.12 * (1 - suave(sh, codo, y)), 0];
     };
+    // (Fase 126) Y de frente: el grueso de cada tramo (cuánto por lo que mide en el dibujo).
+    const yFin = rs[rs.length - 1] * 0.5, lomo = (y, c, s) => Math.exp(-(((y - c) / s) ** 2));
+    const ancho = (y) => {
+      if (p === "t") return y > hy + 0.4 ? 1 : 1 + 0.035 * lomo(y, sh + 1.2, 1.4) - 0.075 * lomo(y, hy - 3.2, 1.9) + 0.02 * lomo(y, hy, 1.4);
+      if (p[0] === "p") return y > tob - 0.2 ? 1 : 1 + 0.1 * lomo(y, hy + 2, 2.4) - 0.09 * lomo(y, ky, 1.1) + 0.09 * lomo(y, ky + 2.6, 1.6) - 0.15 * lomo(y, tob - 0.4, 1.3);
+      return 1 + 0.13 * lomo(y, sh + 0.8, 1.5) - 0.07 * lomo(y, codo, 1) + 0.07 * lomo(y, codo + 1.7, 1.3) - 0.2 * lomo(y, yFin - 1.9, 0.75) + 0.1 * lomo(y, yFin - 0.5, 0.7);
+    };
     const G0 = 0.2;
     const aro = (A, y, e, ny0) => {
-      const [kz, dz] = perfil(y);
+      const [kz, dz] = perfil(y), an = ancho(y);
       const ini = X.length, u = A.arr || A, d = A.aba || A, pend = d === u ? 0 : -(d.rxs - u.rxs) / (((d.r - u.r) * 0.5) || 1);
       for (let s = 0; s < N; s++) {
         const t = (s / N) * Math.PI * 2, co = Math.cos(t), si = Math.sin(t);
-        vert(p, A.cxs + (A.rxs + G0) * e * co, y, A.czs + dz + (A.rzs * kz + G0 * 0.6) * e * si, co / Math.max(0.5, A.rxs), ny0 + lim(pend, -1.2, 1.2) * 0.5 / Math.max(0.5, A.rxs), si / Math.max(0.5, A.rzs));
+        vert(p, A.cxs + (A.rxs * an + G0) * e * co, y, A.czs + dz + (A.rzs * kz + G0 * 0.6) * e * si, co / Math.max(0.5, A.rxs), ny0 + lim(pend, -1.2, 1.2) * 0.5 / Math.max(0.5, A.rxs), si / Math.max(0.5, A.rzs));
       }
       return ini;
     };
@@ -123,8 +136,10 @@ function armar(M) {
       }
     }
   });
+  // (Hasta dónde llega lo de arriba: si pasa de la cadera por mucho, es falda o vestido.)
+  let bajo = hy; for (let i = 0; i < X.length; i++) if (B[i * 3] <= 1 && Y[i] > bajo) bajo = Y[i];
   const n = X.length, f32 = (a) => Float32Array.from(a);
-  return { n, x: f32(X), y: f32(Y), z: f32(Z), nx: f32(NX), ny: f32(NY), nz: f32(NZ), b: Uint8Array.from(B), w: f32(W), idx: Uint16Array.from(idx), parte: Uint8Array.from(deT), tex, S: new Float32Array(n * 9), hy, ky, sh, codo, tob };
+  return { n, x: f32(X), y: f32(Y), z: f32(Z), nx: f32(NX), ny: f32(NY), nz: f32(NZ), b: Uint8Array.from(B), w: f32(W), idx: Uint16Array.from(idx), parte: Uint8Array.from(deT), tex, S: new Float32Array(n * 9), bajo, falda: bajo > hy + 2.4, hy, ky, sh, codo, tob };
 }
 
 /** Las matrices de los huesos en una pose (de reposo → a su lugar), sacadas de la cinemática de siempre (`xr`). */
@@ -147,6 +162,8 @@ export function posar(M, pose, xr, V) {
   const g = mallaDe(M), S = g.S, H = esqueleto(M, xr), re = pose.respira || 0, hy = M.cadera, sh = M.hombro;
   const { cel, ax, ay, az, cy, sy, co, si, E, ancla } = V;
   let X0 = 1e9, X1 = -1e9, Y0 = 1e9, Y1 = -1e9;
+  // (Fase 126) La tela que cuelga: cuánto se va de lado, hacia atrás y cuánto se abre (en cuadritos, en la orilla).
+  const fx = pose.faldaX || 0, fz = pose.faldaZ || 0, fv = pose.faldaV || 0, vuela = fx || fz || fv, y0f = g.falda ? hy - 0.4 : hy - 3, kf = g.falda ? 1 : 0.3, mov = Math.min(1, Math.abs(fx) + Math.abs(fz) * 0.6);
   for (let i = 0; i < g.n; i++) {
     const x = g.x[i]; let y = g.y[i], z = g.z[i];
     // (Respirar: el pecho sale y los hombros suben; la cadera se queda. Es un «morph» antes de los huesos.)
@@ -158,6 +175,10 @@ export function posar(M, pose, xr, V) {
       px += w * (m[0] * x + m[3] * y + m[6] * z + m[9]); py += w * (m[1] * x + m[4] * y + m[7] * z + m[10]); pz += w * (m[2] * x + m[5] * y + m[8] * z + m[11]);
       qx += w * (m[0] * a + m[3] * b + m[6] * c); qy += w * (m[1] * a + m[4] * b + m[7] * c); qz += w * (m[2] * a + m[5] * b + m[8] * c);
       tx += w * m[3]; ty += w * m[4]; tz += w * m[5];
+    }
+    if (vuela && g.b[i * 3] <= 1 && g.y[i] > y0f) {
+      const w = Math.pow(lim((g.y[i] - y0f) / Math.max(0.5, g.bajo - y0f), 0, 1), 1.35) * kf, an = Math.atan2(g.nz[i], g.nx[i]), ola = Math.sin(an * 3 + fx * 2.4 + fz * 1.7) * 0.32 * mov;
+      px += w * (fx + (fv + ola) * g.nx[i]); pz += w * (fz + (fv + ola) * g.nz[i]); py -= w * Math.abs(fv) * 0.35;
     }
     // Del monito al mueble y del mueble a la vista.
     const lx = (px - ax) * cel, ly = (py - ay) * cel, lz = (pz - az) * cel, wx = lx * cy - lz * sy + ancla[0], wy = ly + ancla[1], wz = lx * sy + lz * cy + ancla[2];
@@ -229,7 +250,7 @@ export function rasterizarMalla(g, OX, OY, cp, W, H, zb, pon, dobla = {}) {
         nx += F[0] * tx + F[1] * bx2; ny += F[0] * ty + F[1] * by2; nz += F[0] * tz + F[1] * bz2;
       }
       const l = Math.hypot(nx, ny, nz) || 1;
-      pon(k, Z, nx / l, ny / l, nz / l, vx, v, T.atras && zr > 0.15 ? T.atras.get(r * 64 + q) || null : null);
+      pon(k, Z, nx / l, ny / l, nz / l, vx, v, T.atras && zr > 0.15 ? T.atras.get(r * 64 + q) || null : null, u, T.p);
     }
   }
 }

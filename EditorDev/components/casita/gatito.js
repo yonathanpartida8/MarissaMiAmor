@@ -101,6 +101,7 @@ const elige = (l) => l[Math.floor(Math.random() * l.length)];
 const VEL = { walk: 34, run: 112 };
 const BLANDO = /alfombra|tapete|cojin|cama|puff|almohada|canasta|cobija|camita|futon|tumbona/;
 
+const CUADROS3 = new Map(), HOJAS3 = new Map();   // (los cuadros recortados y las hojas ya cargadas, para el 3D)
 export class Gatitos {
   constructor(j) { this.j = j; this.g = new Map(); this.raf = 0; this.t0 = 0; this.paso = 0; }
   prender() {
@@ -149,11 +150,11 @@ export class Gatitos {
     // Su color (el atlas pintado, cuando esté listo).
     // (Como colorDe del catálogo; sin importarlo, para no hacer un círculo con mascotas.js.)
     const C = (d.colores ? d.colores[Math.abs(o.e?.col | 0) % d.colores.length] : null) || NATIVO;
-    if (g.color !== C) { g.color = C; atlasDe(C).then((url) => { if (g.color === C) for (const n of [g.spr, g.refl]) n.style.backgroundImage = `url("${url}")`; }); }
+    if (g.color !== C) { g.color = C; atlasDe(C).then((url) => { if (g.color === C) g.url3 = url; if (g.color === C) for (const n of [g.spr, g.refl]) n.style.backgroundImage = `url("${url}")`; }); }
     // Si lo cambiaron de lugar (al acomodar, o lo llevaste y lo soltaste), ahí empieza.
     const home = `${o.c}:${o.x}:${o.y}`;
     if (g.home !== home || g.gx == null) { const primera = g.gx == null; g.home = home; g.gx = global(o.c, o.x); g.y = o.y; g.ruta = []; g.luego = null; if (primera) this._poner(g, "sit", g.dir, t, azar(2, 5)); else if (!g.uno) this._poner(g, "idle", g.dir, t, azar(1.2, 2.5)); }
-    const levantado = r.n.classList.contains("levantado"), quieto = j.editando || j.vista3d?.abierta || levantado || j.vistaCuarto !== o.c;
+    const levantado = r.n.classList.contains("levantado"), quieto = j.editando || levantado || j.vistaCuarto !== o.c;
     if (levantado) { if (!g.clip.startsWith("hurt")) this._poner(g, "hurt", g.dir, t); g.fi = 1; g.ft = 0; }
     else if (quieto) { if (g.acc === "walk" || g.acc === "run") { g.ruta = []; this._poner(g, "sit", dirPara("sit", g.dir), t, 4); } }
     else this._vivir(r, g, t, dt);
@@ -216,9 +217,25 @@ export class Gatitos {
     if (sw !== g.ultSw) { g.ultSw = sw; g.sombra.style.backgroundImage = sombraDe(sw); g.sombra.style.width = sw + "px"; g.sombra.style.marginLeft = -sw / 2 + "px"; }
     g.sombra.style.opacity = aire ? "0.55" : "";
     g.n.classList.toggle("duerme", g.acc === "sleep");
+    // (Fase 126) La luz del lugar donde anda (se cambia sólo si se movió o cambió la luz).
+    const L = this.j.luz2d, kl = L?.on && r.o.c === this.j.vistaCuarto ? L.v + "|" + (this.j.horno?.version(r.o.c) || 0) + "|" + Math.round(g.gx / 26) + "|" + Math.round(g.y / 26) : "";
+    if (g.luzK !== kl) { g.luzK = kl; g.spr.style.filter = kl ? L.filtro({ gx: g.gx, y: g.y }) : ""; }
     // En piso brillante se refleja (como los monitos).
     const cR = enCuarto(g.gx).c, cu = cuarto(cR), piso = this.j.cfgCuarto?.(cR)?.piso || cu.piso || "";
     r.n.classList.toggle("refleja", !cu.afuera && /madera|clara|mosaico|duela/.test(piso));
+  }
+
+  /** (Fase 126) Para el cuarto en 3D: su cuadro de ahorita (lo que está haciendo, de su color), visto desde la cámara (`tq`:
+   *  cuánto está girado el cuarto). Cada cuadro se recorta una vez. */
+  cuadro3d(r, tq) {
+    const g = this.g.get(r.o.id); if (!g?.clip || g.gx == null) return null;
+    const url = g.url3 || ATLAS, yaw = (2 - DIR8.indexOf(g.dir)) * 45 + tq, d3 = dirPara(g.acc, DIR8[(((2 - Math.round(yaw / 45)) % 8) + 8) % 8]), clip = CLIPS[`${g.acc}_${d3}`] || CLIPS[g.clip], i = clip[1][Math.min(g.fi, clip[1].length - 1)][0], k = url + "|" + i;
+    let cv = CUADROS3.get(k); if (cv) return cv;
+    let im = HOJAS3.get(url); if (!im) { im = new Image(); im.src = url; HOJAS3.set(url, im); }
+    if (!im.complete || !im.naturalWidth) return null;
+    const l = Math.round((im.naturalWidth / 1024) * LADO); cv = document.createElement("canvas"); cv.width = cv.height = l;
+    cv.getContext("2d").drawImage(im, (i % COLS) * l, Math.floor(i / COLS) * l, l, l, 0, 0, l, l);
+    CUADROS3.set(k, cv); return cv;
   }
 
   /* ── La conducta ── */
@@ -226,7 +243,9 @@ export class Gatitos {
     const j = this.j, c = r.o.c, yo = j.yo;
     this._revisaDormir(g, t);
     g.sueno = Math.min(1, g.sueno + dt * (g.acc === "sleep" ? -0.02 : 0.0035));
-    const mono = yo && yo.n && enCuarto(yo.gx).c === c && !yo.mueble ? yo : null;
+    // (Fase 126) Le hace caso al que tenga más cerquita de los dos (antes, sólo al tuyo).
+    const suyo = j.solo ? null : j.suyo, puede = (m) => (m && m.n && !m.n.hidden && enCuarto(m.gx).c === c && !m.mueble ? m : null), lejosDe = (m) => Math.hypot(m.gx - g.gx, (m.y - g.y) * 1.5);
+    const a1 = puede(yo), a2 = puede(suyo), mono = a1 && a2 ? (lejosDe(a2) < lejosDe(a1) - 20 ? a2 : a1) : a1 || a2;
     const dist = mono ? Math.hypot(mono.gx - g.gx, (mono.y - g.y) * 1.5) : 1e9;
     // ¡Susto! Tu monito pasó corriendo junto a él: se va corriendo.
     if (mono && dist < 80 && mono.n.classList.contains("corre") && g.acc !== "run" && g.acc !== "sleep" && t - (g.susto || 0) > 6000) {
@@ -280,6 +299,7 @@ export class Gatitos {
     if (calma) pon(g.sueno > 0.8 || noche ? 30 : 0, () => { this._poner(g, "sit", g.dir, t, 1.4); g.dormira = true; }, false);
     pon(mono && dist > 100 && dist < 460 ? 20 : 0, () => this._seguir(r, g, t, mono, dist));
     pon(mono && dist <= 100 ? 12 : 0, () => this._jugar(r, g, t, mono));
+    pon(mono && dist <= 170 && t - (g.froto || 0) > 24000 ? 22 : 0, () => this._frotar(r, g, t, mono));
     pon(6, () => this._brincar(r, g, t));
     pon(plato ? 6 : 0, () => this._comer(r, g, t, plato));
     pon(noche ? 1 : 2.5, () => this._carreritas(r, g, t));
@@ -318,6 +338,50 @@ export class Gatitos {
     const dir = dirDe(mono.gx - g.gx, mono.y - g.y);
     this._poner(g, "swipe", dir, t);
     g.luego = () => { if (Math.random() < 0.5) { this._poner(g, "swipe", dir, performance.now()); g.luego = () => this._poner(g, "sit", dir, performance.now(), azar(3, 6)); } else this._poner(g, "sit", dir, performance.now(), azar(3, 6)); };
+  }
+  /** (Fase 126) Se le frota en las piernas: le pasa por enfrente de un lado al otro, regresa por atrás y se sienta a verlo.
+   *  Al monito se le ilumina la cara y lo voltea a ver. */
+  _frotar(r, g, t, mono) {
+    g.froto = t;
+    const c = r.o.c, l = g.gx < mono.gx ? -1 : 1, A = this.j.animador, p = (dx, dy) => this._lugar(c, mono.gx + dx, mono.y + dy);
+    const quieto = () => Math.hypot(mono.gx - g.gx, (mono.y - g.y) * 1.5) < 90 && !mono.n.classList.contains("camina"), siente = () => { A?.mirar(mono, g.gx, 1500); A?.siente(mono, "feliz", 1900); };
+    const [ax, ay] = p(l * 24, 6), [bx, by] = p(-l * 24, 7), [ex, ey] = p(l * 20, -6);
+    this._ir(r, g, t, ax, ay, false, () => {
+      if (!quieto()) { this._poner(g, "sit", g.dir, performance.now(), 3); return; }
+      siente(); this.j.particulas?.("corazon", { gx: g.gx, y: g.y, prof: g.y }, 0, -40, 2);
+      this._ir(r, g, performance.now(), bx, by, false, () => this._ir(r, g, performance.now(), ex, ey, false, () => { if (quieto()) siente(); this._poner(g, "sit", dirDe(mono.gx - g.gx, mono.y - g.y), performance.now(), azar(5, 9)); }));
+    });
+  }
+  /** (Fase 126) Alguien tocó algo cerca: lo voltea a ver y a veces va a olerlo. */
+  curioso(c, gx, y) {
+    const t = performance.now();
+    for (const [id, g] of this.g) {
+      const r = this.j.objs.get(id); if (!r || r.o.c !== c || g.gx == null || g.acc === "sleep" || g.uno || g.ruta.length || t - (g.curio || 0) < 3500) continue;
+      const d = Math.hypot(gx - g.gx, (y - g.y) * 1.5); if (d > 340 || d < 8) continue;
+      g.curio = t;
+      const dir = dirDe(gx - g.gx, y - g.y);
+      if (Math.random() < 0.35 && !sinMovimiento()) { const [x, yy] = this._lugar(c, gx + (g.gx < gx ? -30 : 30), Math.max(FONDO + 8, y + 10)); this._ir(r, g, t, x, yy, false, () => { this._poner(g, "sniff", dirDe(gx - g.gx, y - g.y), performance.now()); g.luego = () => this._poner(g, "sit", g.dir, performance.now(), azar(3, 6)); }); }
+      else this._poner(g, "sit", dir, t, azar(2.5, 4));
+    }
+  }
+  /** (Fase 126) Se abrazaron: va y se sienta junto a ellos. */
+  acompana(c, gx, y) {
+    const t = performance.now(); if (sinMovimiento()) return;
+    for (const [id, g] of this.g) {
+      const r = this.j.objs.get(id); if (!r || r.o.c !== c || g.gx == null || g.acc === "sleep" || g.uno) continue;
+      const [x, yy] = this._lugar(c, gx + (g.gx < gx ? -58 : 58), y + 8);
+      this._ir(r, g, t, x, yy, false, () => { this._poner(g, "sit", dirDe(gx - g.gx, y - g.y - 14), performance.now(), azar(5, 9)); this.j.particulas?.("corazon", { gx: g.gx, y: g.y, prof: g.y }, 0, -40, 2); });
+      return;
+    }
+  }
+  /** (Fase 126) ¡Un trueno!: brinca del susto y corre a esconderse un ratito. */
+  susto() {
+    const t = performance.now();
+    for (const [id, g] of this.g) {
+      const r = this.j.objs.get(id); if (!r || r.o.c !== this.j.vistaCuarto || g.gx == null || t - (g.susto || 0) < 9000) continue;
+      g.susto = t; g.ruta = []; g.dormira = false; this._poner(g, "hurt", g.dir, t);
+      g.luego = () => { const [x, y] = this._lugar(r.o.c, g.gx + (Math.random() < 0.5 ? -1 : 1) * azar(90, 170), FONDO + 14); if (sinMovimiento()) this._poner(g, "sit", g.dir, performance.now(), 6); else this._ir(r, g, performance.now(), x, y, true, () => this._poner(g, "sit", "S", performance.now(), azar(6, 10))); };
+    }
   }
   _brincar(r, g, t) {
     // Brinca hacia adelante (como cazando algo): sólo si donde cae está libre.
@@ -385,7 +449,23 @@ export class Gatitos {
     else if (Math.random() < 0.3) { this._poner(g, "swipe", "S", t); g.luego = () => this._poner(g, "sit", "S", performance.now(), azar(3, 6)); j.sonar?.("miau", { volumen: 0.7 }); }
     else { this._poner(g, "sit", "S", t, azar(3, 6)); j.sonar?.("miau", { volumen: 0.8 }); }
     j.particulas?.("corazon", { gx: g.gx, y: g.y, prof: g.y }, 0, -46, 4);
+    this._acariciar(r, g);
     return true;
+  }
+  /** (Fase 126) Tu monito se acerca, se agacha y lo acaricia: el gatito se queda sentadito viéndolo (y ronronea). */
+  _acariciar(r, g) {
+    const j = this.j, m = j.yo; if (!m || m.mueble || m.accion || m._3d || m.lleva || j.herramienta?.() || enCuarto(m.gx).c !== r.o.c || Math.hypot(m.gx - g.gx, (m.y - g.y) * 1.5) > 520) return;
+    const l = m.gx < g.gx ? -1 : 1, [x, y] = this._lugar(r.o.c, g.gx + l * 34, g.y + 2), orden = ++m.orden, espera = 1600 + Math.hypot(m.gx - x, m.y - y) * 12;
+    if (g.acc === "sit" && !g.uno) g.hasta = performance.now() + espera + 3200;
+    j._caminar(m, x, y, () => {
+      if (!j.vivo || m.orden !== orden || g.gx == null) return;
+      const ahora = performance.now(); if (Math.hypot(m.gx - g.gx, (m.y - g.y) * 1.5) > 90) { j._mirar(m, -l); return; }
+      j._mirar(m, -l); j.gesto(m, "acaricia"); j.sonar?.("miau", { volumen: 0.3 });
+      g.ruta = []; g.luego = null; g.uno = false; g.dormira = false; g.sueno = Math.min(1, g.sueno + 0.15);
+      this._poner(g, "sit", dirDe(l, 0.2), ahora, 4.6);
+      for (const e of [500, 1300, 2100]) setTimeout(() => j.vivo && j.particulas?.("corazon", { gx: g.gx, y: g.y, prof: g.y }, 0, -44, 1), e);
+    });
+    j._mandarYo?.({ accion: "", mueble: "" });
   }
   /** Lo soltaste de alto: se asusta y se sacude. */
   caido(r) {

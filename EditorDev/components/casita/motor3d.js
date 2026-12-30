@@ -312,13 +312,14 @@ void main() {
   o1 = vec4(sqrt(clamp(c * (em * 0.85 + smoothstep(0.95, 1.7, lum) * 0.4) / 2.0, 0.0, 1.0)), 1.0);
   vec3 N = normalize(c0.xyz * 2.0 - 1.0);
   float pul = pow(1.0 - c1.x, 2.0);
-  // (Fase 126) Los espejos, los vidrios, las pantallas apagadas, la loza y el metal parados: también reflejan.
+  // (Fase 126) Los vidrios, las pantallas apagadas, la loza y el metal parados: también reflejan.
   float mat = floor(c1.a * 255.0 + 0.5);
-  if (calidad > 0 && c2.z > 0.5 && em < 0.3 && (mat == 30.0 || mat == 6.0 || mat == 10.0 || mat == 7.0 || mat == 5.0 || mat == 13.0)) {
-    float D = aD(c2.xy); vec2 p2 = (rej.xy + gl_FragCoord.xy) * rej.z; vec3 P = vec3(p2.x, p2.y + D * E, D), I = vec3(0.0, 0.3387, 0.9409), Nn = mat == 30.0 ? vec3(0.0, 0.0, -1.0) : N, R = mat == 30.0 ? normalize(vec3(0.0, 0.66, -0.75)) : reflect(I, Nn);   // (el espejo se cuelga tantito inclinado: así te ves)
-    float fr = 0.05 + 0.95 * pow(1.0 - max(0.0, dot(-I, Nn)), 5.0), k = mat == 30.0 ? 0.78 : mat == 6.0 || mat == 10.0 ? 0.15 + fr * 0.6 : mat == 7.0 ? 0.06 + fr * 0.4 : 0.2 + fr * 0.3;
+  if (mat == 30.0) return;   // (el espejo ya trae pintado quién está enfrente: espejos.js)
+  if (calidad > 0 && c2.z > 0.5 && em < 0.3 && ( mat == 6.0 || mat == 10.0 || mat == 7.0 || mat == 5.0 || mat == 13.0)) {
+    float D = aD(c2.xy); vec2 p2 = (rej.xy + gl_FragCoord.xy) * rej.z; vec3 P = vec3(p2.x, p2.y + D * E, D), I = vec3(0.0, 0.3387, 0.9409), Nn = N, R = reflect(I, Nn);
+    float fr = 0.05 + 0.95 * pow(1.0 - max(0.0, dot(-I, Nn)), 5.0), k = mat == 6.0 || mat == 10.0 ? 0.15 + fr * 0.6 : mat == 7.0 ? 0.06 + fr * 0.4 : 0.2 + fr * 0.3;
     vec4 e = rayo(P + Nn * 2.0, R, calidad > 1 ? 44 : 28, calidad > 1 ? 6.0 : 9.0, bayer(mod(rej.xy + gl_FragCoord.xy, 4.0)));
-    vec3 cu = mix(fondo * 0.62, e.rgb, e.a); if (mat == 30.0) cu = cu * vec3(0.95, 0.98, 1.02) + 0.02;
+    vec3 cu = mix(fondo * 0.62, e.rgb, e.a);
     o0 = vec4(sqrt(clamp(cu / 2.0, 0.0, 1.0)), k); return;
   }
   if (N.y > -0.7 || c2.z > 0.5 || pul < 0.12 || calidad < 1) return;

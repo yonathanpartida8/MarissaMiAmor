@@ -88,7 +88,8 @@ export class Vida {
     if (ahora - this.sonrisa < 9000 || Math.random() > 0.35) return;
     if (enCuarto(yo.gx).c !== enCuarto(m.gx).c || Math.hypot(yo.gx - m.gx, (yo.y - m.y) * 1.6) > 150) return;
     this.sonrisa = ahora;
-    for (const x of [m, yo]) if (!x.n.classList.contains("camina")) this._contento(x, 1600);
+    // (Fase 126) Se voltean a ver y sonríen (a veces a uno le da pena).
+    for (const [x, o] of [[m, yo], [yo, m]]) if (!x.n.classList.contains("camina")) { this._contento(x, 1600); this.j.animador?.mirar(x, o.gx, 1900); this.j.animador?.siente(x, Math.random() < 0.6 ? "sonriente" : Math.random() < 0.5 ? "enamorado" : "avergonzado", 2000); }
     this.j.particulas?.("corazon", { gx: (m.gx + yo.gx) / 2, y: Math.min(m.y, yo.y) - 150 }, 0, 0, 2);
   }
   _contento(m, ms) { m.n.classList.add("contento"); clearTimeout(m._tCont); m._tCont = setTimeout(() => m.n.classList.remove("contento"), ms); }

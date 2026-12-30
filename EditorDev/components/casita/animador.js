@@ -21,11 +21,18 @@
  *     estirarse, tristecito, enojadito) y lo de juntos (abrazo, chócalas, de la manita, selfie, cosquillas, besito,
  *     empujar el columpio: se voltean a ver de tres cuartos y usan la mano del lado del otro), y
  *     recoger, comer y platicar: cada uno con su intención, su ritmo y su carita.
+ *   · (Fase 126) ENTRE POSE Y POSE ya no brinca: hay cuadros de en medio, y no van parejos (los brazos se pasan tantito y
+ *     regresan, el antebrazo llega después que el brazo, la cabeza se adelanta), y al acabar el movimiento el pelo, la
+ *     melena y la falda se siguen meciendo y se asientan (`entre`, `asienta`). Cuántos cuadros de en medio depende de lo
+ *     que tarde ese teléfono en dibujar uno (de 24 por segundo a ninguno): un teléfono lento se queda con las poses.
+ *   · (Fase 126) MIRA lo que pasa (`mirar`: lo que tocaste, su amorcito, el gatito) y SIENTE (`siente`: una carita que
+ *     dura un ratito y se quita sola). Quieto respira, se acomoda el pelo, se alisa la ropa, se balancea en los talones.
  *   · Los pies van en el piso en cada cuadro (o despegan lo que diga el brinco) y lo que trae en la mano va en su mano.
  * Lo que el monito hace con cosas largas o muebles especiales (barrer, cocinar, tocar, bañarse, que lo carguen) sigue
  * con el dibujo de antes; sentado y acostado ya era el monito de bulto. En «Máximo rendimiento» se queda el dibujo de
  * antes. Los cuadros se dibujan una vez (se guardan) y los de caminar se adelantan cuando el teléfono no hace nada.
  */
+import { suaviza, arrastre, conArrastre, entre } from "./inercia.js";
 import { modelo, pintar, carasExtra, CEL, mezclaPose } from "./monito3d.js";
 import { cicloMarcha, frenar } from "./andar.js";
 import { qPaso } from "./paso.js";
@@ -73,12 +80,25 @@ const brazos = (I, D) => ({ ...(I ? { brazoI: I[0], codoI: I[1], juntaI: I[2] } 
 /** Las animaciones: entrada (se toca una vez), ciclo (se repite mientras dure) y salida (al terminar). (Caminar y
  *  correr no van aquí: salen de andar.js.) */
 const CLIPS = {
-  quieto: { ciclo: [C({}, 1100), C(brazos([0, 10, -6], [0, 10, -6]), 420), C({ ...brazos([0, 11, -7], [0, 11, -7]), cabezaY: -0.5 }, 900), C(brazos([0, 10, -6], [0, 10, -6]), 420)] },
+  quieto: { ciclo: [C({}, 1250), C({ ...brazos([0, 11, -6.5], [0, 11, -6.5]), cabezaY: -0.5, respira: 1 }, 1350)] },
   peso: { entrada: [C({ ladeo: 1, rodillaD: 4 }, 160)], ciclo: [C({ ladeo: 2, rodillaD: 9, musloD: 3, ...brazos([0, 10, -5], [2, 14, -2]) }, 2400)], salida: [C({ ladeo: 1, rodillaD: 4 }, 160)] },
   mira: { entrada: [C({ cabezaGiro: 20 }, 90)], ciclo: [C({ cabezaGiro: 42 }, 1100), C({ cabezaGiro: 42, cabezaY: -0.5 }, 500)], salida: [C({ cabezaGiro: 18 }, 90)] },
+  // (Fase 126) Más cosas de estar quieto: se acomoda el pelo, se alisa la ropa, se balancea con las manos atrás y mira
+  // para arriba suspirando.
+  pelo: { entrada: [C(brazos(null, [26, 70, -46]), 170), C({ ...brazos(null, [12, 42, -160]), cabezaX: 0.5, ladeo: 1 }, 280, "feliz"), C({ ...brazos(null, [24, 58, -156]), cabezaX: -0.5, ladeo: -1, peloX: 1 }, 260, "feliz"), C({ ...brazos(null, [14, 48, -162]), cabezaX: 0.5 }, 260, "feliz")], ciclo: [C(brazos(null, [6, 34, -30]), 260)], salida: [C(brazos(null, [2, 14, -6]), 130)] },
+  ropa: { entrada: [C({ ...brazos([24, 40, 14], [24, 40, 14]), tronco: 4, cabezaY: 0.5 }, 260), C({ ...brazos([12, 14, 8], [12, 14, 8]), tronco: 6, cabezaY: 0.5 }, 240), C({ ...brazos([22, 36, 12], [22, 36, 12]), tronco: 5, cabezaY: 0.5 }, 220), C({ ...brazos([10, 12, 4], [10, 12, 4]), tronco: 4, cabezaY: 0.5 }, 240)], ciclo: [C({ tronco: -1 }, 380, "feliz")] },
+  balanceo: { entrada: [C(brazos([-14, 22, 6], [-14, 22, 6]), 200)], ciclo: [C({ ...brazos([-20, 30, 9], [-20, 30, 9]), tronco: 4, tobilloI: 6, tobilloD: 6 }, 620), C({ ...brazos([-20, 30, 9], [-20, 30, 9]), tronco: -3, cabezaY: -0.5, tobilloI: -4, tobilloD: -4 }, 620, "feliz")], salida: [C(brazos([-8, 24, 6], [-8, 24, 6]), 160)] },
+  // Agacharse a acariciar al gatito (o a algo del piso): una rodilla doblada y la mano que va y viene.
+  acaricia: { entrada: [C({ rodilla: 26, rodillaD: 20, muslo: 14, musloD: 10, tobilloI: -12, tobilloD: -10, tronco: 10 }, 130, "feliz"), C({ muslo: 62, rodilla: 104, tobilloI: -42, musloD: 40, rodillaD: 92, tobilloD: -52, tronco: 22, ...brazos([26, 40, 8], [48, 16, 0]) }, 220, "feliz")],
+    ciclo: [C({ muslo: 62, rodilla: 104, tobilloI: -42, musloD: 40, rodillaD: 92, tobilloD: -52, tronco: 24, ...brazos([26, 40, 8], [62, 6, 6]) }, 330, "enamorado"), C({ muslo: 62, rodilla: 104, tobilloI: -42, musloD: 40, rodillaD: 92, tobilloD: -52, tronco: 21, cabezaX: 0.5, ...brazos([26, 40, 8], [44, 22, -6]) }, 330, "feliz")],
+    salida: [C({ muslo: 30, rodilla: 50, tobilloI: -20, musloD: 20, rodillaD: 42, tobilloD: -22, tronco: 10, ...brazos([12, 20, 2], [18, 20, 0]) }, 150, "feliz")] },
+  // Tocar algo de enfrente: estira la mano, lo toca y la regresa.
+  toca: { entrada: [C(brazos(null, [28, 50, -6]), 90), C({ ...brazos(null, [72, 8, 2]), tronco: 5, cabezaY: 0.5 }, 200, "feliz")], salida: [C(brazos(null, [30, 30, -4]), 130)] },
+  // Asomarse a ver algo de cerca, con las manos en las rodillas.
+  asoma: { entrada: [C({ rodilla: 14, rodillaD: 14, tronco: 8 }, 130)], ciclo: [C({ muslo: 20, rodilla: 34, tobilloI: -14, musloD: 20, rodillaD: 34, tobilloD: -14, tronco: 20, ...brazos([30, 14, 4], [30, 14, 4]) }, 700, "sorpresa"), C({ muslo: 20, rodilla: 34, tobilloI: -14, musloD: 20, rodillaD: 34, tobilloD: -14, tronco: 22, cabezaX: 0.5, ...brazos([30, 14, 4], [30, 14, 4]) }, 600, "feliz")], salida: [C({ rodilla: 10, rodillaD: 10, tronco: 6 }, 140, "feliz")] },
   // Saluda: baja tantito el brazo (preparación), lo sube y mueve la mano de lado a lado, y lo baja con calma.
   saluda: { entrada: [C({ ...brazos(null, [-8, 4, 2]), rodilla: 4, rodillaD: 4 }, 80), C(brazos(null, [10, 40, -110]), 90, "feliz")],
-    ciclo: [C(brazos(null, [10, 22, -130]), 130, "feliz"), C({ ...brazos(null, [12, 64, -116]), cabezaX: 0.5 }, 130, "feliz")],
+    ciclo: [C({ ...brazos(null, [10, 24, -146]), ladeo: -1 }, 170, "feliz"), C({ ...brazos(null, [14, 66, -138]), cabezaX: 0.5, ladeo: 1 }, 170, "feliz")],
     salida: [C(brazos(null, [6, 30, -40]), 100), C(brazos(null, [2, 12, -8]), 110)] },
   // Baila: la cadera de lado a lado, los brazos arriba por turnos, rebotito en las rodillas.
   baila: { entrada: [C({ rodilla: 12, rodillaD: 12, ...brazos([10, 40, -30], [10, 40, -30]) }, 110, "feliz")],
@@ -134,10 +154,11 @@ const CLIPS = {
   enojado: { entrada: [C(brazos([42, 104, 72], [42, 104, 72]), 140, "enojado")],
     ciclo: [C({ ...brazos([42, 104, 72], [42, 104, 72]), muslo: 24, rodilla: 34 }, 140, "enojado"), C(brazos([42, 104, 72], [42, 104, 72]), 100, "enojado"), C({ ...brazos([42, 104, 72], [42, 104, 72]), musloD: 24, rodillaD: 34 }, 140, "enojado"), C(brazos([42, 104, 72], [42, 104, 72]), 100, "enojado")],
     salida: [C(brazos([10, 30, 10], [10, 30, 10]), 130)] },
-  // Abrazo: abre los brazos, se acerca y aprieta.
-  abrazo: { entrada: [C(brazos([30, 20, -60], [30, 20, -60]), 160, "feliz")],
-    ciclo: [C({ ...brazos([62, 58, 34], [62, 58, 34]), tronco: 4 }, 400, "feliz"), C({ ...brazos([64, 62, 38], [64, 62, 38]), tronco: 5, ladeo: 1 }, 300, "dormido")],
-    salida: [C(brazos([20, 20, -10], [20, 20, -10]), 140)] },
+  // (Fase 126) Abrazo: se le ilumina la cara, abre los brazos, da el paso, uno arriba y otro abajo, aprieta (hundiendo la
+  // carita y cerrando los ojos), se mecen juntos, y se separan despacito mirándose.
+  abrazo: { entrada: [C({ ...brazos([10, 14, -30], [10, 14, -30]), rodilla: 6, rodillaD: 6 }, 110, "sorpresa"), C({ ...brazos([34, 16, -74], [34, 16, -58]), tronco: -2, alza: 0 }, 190, "feliz"), C({ ...brazos([58, 34, -8], [54, 30, 2]), tronco: 6, muslo: 14, rodilla: 10 }, 150, "feliz")],
+    ciclo: [C({ ...brazos([74, 62, 30], [56, 70, 40]), tronco: 7, cabezaY: 0.5, cabezaX: 0.5, ladeo: 2, rodilla: 5, rodillaD: 5 }, 620, "dormido"), C({ ...brazos([76, 66, 33], [58, 74, 43]), tronco: 8, cabezaY: 0.5, cabezaX: 0.5, ladeo: -2, rodilla: 3, rodillaD: 3 }, 620, "enamorado")],
+    salida: [C({ ...brazos([46, 34, 6], [40, 34, 10]), tronco: 3 }, 200, "enamorado"), C({ ...brazos([16, 20, -6], [16, 20, -6]) }, 420, "avergonzado")] },
   // ¡Chócalas!: arma la mano y la sube.
   choca: { entrada: [C({ ...brazos(null, [30, 90, -70]), rodilla: 6, rodillaD: 6 }, 120), C(brazos(null, [20, 8, -152]), 90, "feliz", 2)],
     ciclo: [C(brazos(null, [20, 10, -148]), 400, "feliz")],
@@ -175,8 +196,9 @@ const espejo = (clip) => {
   const f = (L) => L && L.map((c) => ({ ...c, p: sw(c.p) }));
   return { ...clip, entrada: f(clip.entrada), ciclo: f(clip.ciclo), salida: f(clip.salida) };
 };
+CLIPS.miraD = CLIPS.mira; CLIPS.miraI = espejo(CLIPS.mira); CLIPS.pesoI = espejo(CLIPS.peso); CLIPS.peloI = espejo(CLIPS.pelo); CLIPS.tocaI = espejo(CLIPS.toca);
 CLIPS.chocaD = CLIPS.choca; CLIPS.chocaI = espejo(CLIPS.choca);
-const GESTO = { saluda: "saluda", baila: "baila", brinca: "brinca", trampolin: null, besito: "besito", beso: "besito", volado: "volado", corazon: "corazon", aplaude: "aplaude", rie: "rie", cosquillas: "cosquillas", guino: "guino", sorpresa: "sorpresa", piensa: "piensa", estira: "estira", triste: "triste", enojado: "enojado", abrazo: "abrazo", choca: "choca", manita: "manita", selfie: "selfie", come: "come", empuja: "empuja" };
+const GESTO = { saluda: "saluda", baila: "baila", brinca: "brinca", trampolin: null, besito: "besito", beso: "besito", volado: "volado", corazon: "corazon", aplaude: "aplaude", rie: "rie", cosquillas: "cosquillas", guino: "guino", sorpresa: "sorpresa", piensa: "piensa", estira: "estira", triste: "triste", enojado: "enojado", abrazo: "abrazo", choca: "choca", manita: "manita", selfie: "selfie", come: "come", empuja: "empuja", acaricia: "acaricia", toca: "toca", asoma: "asoma" };
 /** Lo que sigue con el dibujo de antes (cosas largas, muebles especiales, que lo carguen, sentarse con su CSS). */
 const CON_DIBUJO = /\b(con-larga|limpiando|l-sacudir|l-aspirar|l-regar|cocinando|tocando|duchando|cargado|empujado|sentandose|levantandose|g-trampolin|comiendo|en3d|sentado|dormido|banando|columpio)\b/;
 const LOCO = new Set(["camina", "corre"]);
@@ -186,7 +208,7 @@ const caraEstado = (c) => (c.contains("enamorado") ? "enamorado" : c.contains("s
   : (c.contains("n-hambre") || c.contains("n-sed") || c.contains("n-aburrido")) && !c.contains("g-rie") && !c.contains("g-baila") ? "triste" : null);
 
 export class Animador {
-  constructor(j) { this.j = j; this.raf = 0; this.t0 = 0; this.cola = []; this.idle = 0; }
+  constructor(j) { this.j = j; this.raf = 0; this.t0 = 0; this.cola = []; this.idle = 0; this.costo = 6; this._idE = 0; }
   prender() {
     const paso = (t) => {
       this.raf = requestAnimationFrame(paso);
@@ -263,6 +285,8 @@ export class Animador {
     const h = this._haciaOtro(m);
     if (h) return h;
     const izq = m.mira < 0;
+    // (Fase 126) Al acariciar, tocar o asomarse se pone de lado, viendo a eso.
+    if (c.contains("g-acaricia") || c.contains("g-toca") || c.contains("g-asoma")) return c.contains("g-toca") ? (izq ? "SW" : "SE") : izq ? "W" : "E";
     if (c.contains("atras")) return c.contains("lado") ? (izq ? "NW" : "NE") : "N";
     if (c.contains("lado")) return izq ? "W" : "E";
     return "S";
@@ -279,10 +303,15 @@ export class Animador {
       if (!S.varAt) S.varAt = ahora + 7000 + Math.random() * 6000;
       if (S.variante && ahora > S.varFin) { S.variante = null; S.varAt = ahora + 8000 + Math.random() * 8000; }
       if (!S.variante && ahora > S.varAt && !quieto) {
-        S.variante = S.dir === "S" || S.dir === "SE" || S.dir === "SW" ? (Math.random() < 0.5 ? "mira" : "peso") : "peso";
-        const v = CLIPS[S.variante]; S.varFin = ahora + [...(v.entrada || []), ...v.ciclo].reduce((a, f) => a + f.ms, 0);
+        const frente = S.dir === "S" || S.dir === "SE" || S.dir === "SW", otro = this._otro(m), cerca = otro && Math.abs(otro.gx - m.gx) < 300 && Math.random() < 0.6 ? (otro.gx > m.gx ? "miraD" : "miraI") : null;
+        const op = frente && !m.lleva ? [cerca || "mira", cerca || "miraI", "peso", "pesoI", "pelo", "peloI", "ropa", "balanceo"] : frente ? [cerca || "mira", "miraI", "peso"] : ["peso", "pesoI"];
+        S.variante = op.filter((x) => x !== S.varAnt)[Math.floor(Math.random() * (op.length - 1))] || "peso"; S.varAnt = S.variante;
+        const v = CLIPS[S.variante]; S.varFin = ahora + [...(v.entrada || []), ...v.ciclo].reduce((a, f) => a + f.ms, 0) * (S.variante === "balanceo" ? 1.8 : 1);
       }
       if (S.variante) { base = S.variante; marca = "v"; }
+      // (Fase 126) Algo le llamó la atención: lo voltea a ver (si está de espaldas o de lado de más, no se retuerce).
+      const Q = S.interes;
+      if (Q && ahora < Q.hasta && /^S/.test(S.dir) && Math.abs(Q.gx - m.gx) > 24) { base = Q.gx > m.gx ? "miraD" : "miraI"; marca = "i"; S.variante = null; }
     } else { S.variante = null; S.varAt = 0; }
     // Cambió de acción: transición (arrancar, frenar, la salida del gesto) y luego la entrada de la nueva.
     if (base !== S.base || marca !== S.marca) {
@@ -333,7 +362,7 @@ export class Animador {
       if (!quieto && (m.quien === "yo" || this.j._visible?.(m))) for (const k of [0, 1]) if (fr.pies[k] && !G.pies[k]) { try { this.j.sonar(k ? "paso2" : "paso", { volumen: (m.quien === "yo" ? 0.9 : 0.5) * (G.e > 0.6 ? 1.1 : 1) }); } catch (e) { /* sin sonido */ } }
       G.pies = fr.pies;
       S.ultimoMarcha = fr;
-      const caraM = this._carita(S, caraEstado(m.n.classList), ahora, quieto);
+      const caraM = this._carita(S, caraEstado(m.n.classList) || this._emo(S, ahora), ahora, quieto);
       this._mostrar(m, S, fr, caraM, S.dir);
       return;
     }
@@ -366,6 +395,8 @@ export class Animador {
     const est = caraEstado(m.n.classList);
     if (est === "enamorado" && (!cara || cara === "feliz" || cara === "habla")) cara = est;
     else if (est && !cara) cara = est;
+    cara = cara || this._emo(S, ahora);
+    if (!quieto) fr = this._enMedio(S, fr, dt);
     this._mostrar(m, S, fr, this._carita(S, cara, ahora, quieto), S.dir);
   }
   /**
@@ -394,6 +425,39 @@ export class Animador {
       S.parpadeo = ahora + (Math.random() < 0.18 ? 140 : 2400 + Math.random() * 4200);
     }
     return "normal";
+  }
+  /** (Fase 126) La carita que le dejó algo que pasó (si todavía le dura). */
+  _emo(S, ahora) { return S.emo && ahora < S.emo.hasta ? S.emo.cara : null; }
+  /** (Fase 126) Siente algo un ratito: "feliz", "sorpresa", "enamorado", "triste", "avergonzado"… */
+  siente(m, cara, ms = 1500) { if (m?._px) m._px.emo = { cara, hasta: performance.now() + ms }; }
+  /** (Fase 126) Voltea a ver hacia ese lugar del mundo un ratito (si está quieto). */
+  mirar(m, gx, ms = 1600) { if (m?._px && !reducido()) m._px.interes = { gx, hasta: performance.now() + ms }; }
+  /**
+   * (Fase 126) El cuadro de en medio que toca: del último cuadro clave a éste, y al llegar, tres cuadritos en que el pelo y
+   * la falda se asientan. Son siempre los mismos para el mismo par de poses: se dibujan una vez y se guardan.
+   */
+  _enMedio(S, fr, dt) {
+    let T = S.tw;
+    if (!T || T.fr !== fr) {
+      const antes = T?.visto || S.ultimoMarcha || null, limpio = T && T.listo ? T.fr : null, de = limpio || antes;
+      T = S.tw = { fr, de, t: 0, listo: false, visto: fr };
+      const paso = this.costo < 9 ? 42 : this.costo < 16 ? 62 : this.costo < 26 ? 90 : 0;
+      T.dur = de && paso ? Math.min(fr.ms * 0.78, 230) : 0; T.n = paso ? Math.round(T.dur / paso) : 0;
+      if (T.n < 1 || de?.suelo != null) T.n = 0;
+      if (de) { const q = arrastre(de.p, fr.p, (fr.alza || 0) - (de.alza || 0)); T.peso = Math.max(Math.abs(q.lado), Math.abs(q.sube), Math.abs(q.frente)); T.q = q; }
+      T.cu = [];
+    } else T.t += dt;
+    if (!T.n) { T.listo = true; return (T.visto = fr); }
+    const u = T.t / T.dur;
+    if (u < 1) {
+      const i = Math.min(T.n, Math.floor(u * T.n) + 1); if (i >= T.n) { T.visto = fr; return fr; }
+      const A = T.de, k = i / T.n; return (T.visto = T.cu[i] ||= { p: entre(A.p, fr.p, k, (fr.alza || 0) - (A.alza || 0), fr.ms < 260), ms: 40, cara: fr.cara, alza: Math.round((A.alza || 0) + ((fr.alza || 0) - (A.alza || 0)) * suaviza(k)) });
+    }
+    T.listo = true;
+    // Se asienta: el pelo y la falda siguen de largo, regresan y se quedan.
+    const s = Math.floor((T.t - T.dur) / 85);
+    if (T.peso > 0.45 && s < 3 && fr.ms - T.dur > (s + 1) * 85) return (T.visto = T.cu["a" + s] ||= { p: conArrastre(fr.p, T.q, [-1, 0.6, -0.3][s]), ms: 85, cara: fr.cara, alza: fr.alza });
+    return (T.visto = fr);
   }
   /** Cuánto dura un cuadro. */
   _ms(m, clip, fr) { return fr.ms; }
@@ -437,7 +501,8 @@ export class Animador {
     if (c) return c;
     if (this._dibujados >= 1 && (ultimo || S.ultimo)) return null;   // (uno nuevo por tic; mientras, el de antes)
     this._dibujados++;
-    const im = pintar(S.M, pose, { clave: "px" + S.clave, g: 0, yaw: YAW[dir], ancla: [0, 0, 0], ancla3d: "cadera", cel: CEL, cara, sinUrl: true, efimero: true, manos: true, pies: true, gb });
+    const t0 = performance.now(), im = pintar(S.M, pose, { clave: "px" + S.clave, g: 0, yaw: YAW[dir], ancla: [0, 0, 0], ancla3d: "cadera", cel: CEL, cara, sinUrl: true, efimero: true, manos: true, pies: true, gb });
+    this.costo = this.costo * 0.9 + (performance.now() - t0) * 0.1;   // (lo que tarda aquí un cuadro: de eso depende cuántos hay en medio)
     // (Fase 115) El piso: donde dice el paso (corriendo, en el aire, queda abajo) o, si no, la suela más baja. Antes era
     // el pixel más bajo del dibujo: de lado el pie de adelante y el de atrás quedan a distinta hondura, el «piso»
     // brincaba de uno al otro y el cuerpo subía y bajaba disparejo (parecía que renqueaba).
@@ -458,6 +523,25 @@ export class Animador {
     if (!c) return null;
     S.ultimo3 = c;
     return { c, alza: A.fr.alza || 0, cp: CP };
+  }
+  /** (Fase 126) Hacia dónde ve ahorita, en grados (0: de frente, 90: a la derecha). */
+  rumbo(m) { return ANILLO.indexOf(m._px.dir) * 45; }
+  /** (Fase 126) Lo que se ve de él en un espejo (espejos.js): su cuadro de ahorita visto desde el otro lado, con su luz. */
+  cuadroEspejo(m, psi = null) {
+    const S = m._px, A = S?.ahora; if (!A || !S.M || !this._activo(m)) return null;
+    if (psi != null) {   // (en el 3D: visto desde el otro lado de la cámara; la luz la pone el motor)
+      const g = this._dibujados; this._dibujados = 0; const c = this._cuadro(m, S, A.fr, A.cara, dir8(psi + 180), true, S.ultimoE3) || S.ultimoE3; this._dibujados = g; if (!c) return null;
+      S.ultimoE3 = c; return { im: c.cv, id: 0, sx: 0, sy: 0, sw: c.cv.width, sh: c.cv.height, x: c.x * CP, y: -(Math.round(c.fila) + (A.fr.alza || 0)) * CP, w: c.cv.width * CP, h: c.cv.height * CP };
+    }
+    const luz = this.j.luz2d?.on ? this.j.luz2d : null, g = this._dibujados; this._dibujados = 0;
+    const c = this._cuadro(m, S, A.fr, A.cara, ANILLO[(ANILLO.indexOf(S.dir) + 4) % 8], !!luz, S.ultimoE) || S.ultimoE; this._dibujados = g;
+    if (!c) return null;
+    S.ultimoE = c;
+    const id = (c.idE ||= ++this._idE) + "|" + (luz ? luz.claveMono(m) : "");
+    if (S.idE !== id) {   // (alumbrado una sola vez: se queda en su lienzo)
+      S.idE = id; const o = luz ? luz.mono(m, c, CP) : c.cv, z = (S.lzE ||= document.createElement("canvas")); z.width = o.width; z.height = o.height; z.getContext("2d").drawImage(o, 0, 0);
+    }
+    return { im: S.lzE, id, sx: 0, sy: 0, sw: S.lzE.width, sh: S.lzE.height, x: c.x * CP, y: -(Math.round(c.fila) + (A.fr.alza || 0)) * CP, w: S.lzE.width * CP, h: S.lzE.height * CP };
   }
   _mostrar(m, S, fr, cara, dir) {
     // (Fase 125) Con el 3D abierto y su motor PBR, el 3D pide el cuadro que toca (aquí sólo se le avisa si cambió).

@@ -27,6 +27,7 @@ const DEF = {
   enojado: { ojo: "e", ceja: "e", boca: "e" },
   avergonzado: { ojo: "v", ceja: "t", boca: "v", extra: ["rubor"] },
   dormido: { ojo: "z", ceja: "", boca: "z" },
+  sonando: { ojo: "z", ceja: "", boca: "s", extra: ["rubor"] },   // (Fase 126) soñando bonito
   llorando: { ojo: "l", ceja: "t", boca: "l", extra: ["lagrimas"] },
   guino: { ojo: "g", ceja: "f", boca: "a" },
   besito: { ojo: "f", ceja: "f", boca: "b", extra: ["rubor"] },

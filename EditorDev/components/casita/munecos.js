@@ -159,6 +159,8 @@ function clipDe(CL, base, d, n = 0) {
   return t.length ? `${base}_${t[0]}` : "quieto_S";
 }
 const GESTO = { saluda: "saluda", baila: "baila", brinca: "brinca", trampolin: "brinca", besito: "besito", beso: "besito", volado: "volado", corazon: "corazon", aplaude: "aplaude", rie: "rie", cosquillas: "rie", guino: "guino", sorpresa: "sorpresa", piensa: "piensa", estira: "estira", triste: "triste", enojado: "enojado", abrazo: "abrazo", choca: "choca", manita: "manita", selfie: "selfie", come: "come", empuja: "choca" };
+/** El otro lado de cada dirección (lo que se ve en un espejo) y los atlas ya cargados. */
+const OPUESTA = { S: "N", SE: "NW", E: "W", NE: "SW", N: "S", NW: "SE", W: "E", SW: "NE" }, IMAGENES = new Map();
 const COME = /\b(comiendo|mastica|muerde|saborea|mira-comida|con-bocado|come73)\b/;
 const LIMPIA = /\b(limpiando|l-sacudir|l-aspirar|l-regar|cocinando)\b/;
 
@@ -268,6 +270,7 @@ export class Munecos {
     if (quieto && clip[0]) S.fi = 0;
     S.d = d;
     this._pintar(m, clip[1][S.fi][0], CUADRO);
+    if (!m.n.classList.contains("en3d")) this._luz(m);
     // En el cuarto en 3D: su dirección vista desde la cámara.
     const D = this.j.vista3d?.doms?.get(m);
     if (D?.n?.isConnected && D.psi != null) {
@@ -275,6 +278,28 @@ export class Munecos {
       const i3 = c3[1][Math.min(S.fi, c3[1].length - 1)][0];
       for (const s of D.n.querySelectorAll(".ca-muneco-spr")) { this._pos(s, i3, CUADRO, S.url); if (!S.url) this._mientras(s, m); }
     }
+  }
+  /** (Fase 126) Lo que se ve de él en un espejo (espejos.js): su mismo paso, visto desde el otro lado. */
+  cuadroEspejo(m, psi = null) {
+    const S = m._mun; if (!S?.url) return null;
+    let im = IMAGENES.get(S.url); if (!im) { im = new Image(); im.src = S.url; IMAGENES.set(S.url, im); }
+    if (!im.complete || !im.naturalWidth) return null;
+    const { CLIPS, CUADRO: C } = DATOS[S.e], [base] = this._base(m), d = psi != null ? dir8(psi + 180) : OPUESTA[S.d] || "N";
+    let k = clipDe(CLIPS, base.includes("_") ? "quieto" : base, d);
+    // (Si ese gesto sólo está dibujado de frente, en el espejo se ve su espalda quieta: nunca su cara dos veces.)
+    if (d.includes("N") !== k.slice(k.lastIndexOf("_") + 1).includes("N")) k = clipDe(CLIPS, "quieto", d);
+    const clip = CLIPS[k] || CLIPS.quieto_S, i = clip[1][Math.min(S.fi, clip[1].length - 1)][0];
+    return { im, id: S.e + i, sx: (i % C.cols) * C.w, sy: Math.floor(i / C.cols) * C.h, sw: C.w, sh: C.h, x: -C.x * PIXEL, y: -C.y * PIXEL, w: C.w * PIXEL, h: C.h * PIXEL };
+  }
+  /** (Fase 126) La luz del cuarto donde va: más clarito en el sol o junto a la lámpara, más oscuro en los rincones, y tantito
+   *  del color de la luz (con un filtro: su dibujo no se toca). Se cambia sólo si se movió un buen tramo o cambió la luz. */
+  _luz(m) {
+    const L = this.j.luz2d, S = m._mun; let f = "";
+    if (L?.on) {
+      const k = L.claveMono(m) + (this.j.horno?.version(this.j.vistaCuarto) || 0); if (S.luzK === k) return; S.luzK = k;
+      f = L.filtro(m) || "";
+    } else { if (S.luzK === "") return; S.luzK = ""; }
+    for (const s of this._nodos(m)) if (s._f !== f) { s.style.filter = f; s._f = f; }
   }
   _pintar(m, i, CUADRO) { for (const s of this._nodos(m)) this._pos(s, i, CUADRO); }
   _pos(s, i, CUADRO, url = null) {

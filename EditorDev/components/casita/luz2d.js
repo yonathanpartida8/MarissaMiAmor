@@ -210,6 +210,16 @@ export class Luz2D {
     if (P && P.ms > 0) { const t = (performance.now() - P.t0) / P.ms; if (t < 1) { const q = qPaso(P, t); gx = P.gx0 + (P.gx1 - P.gx0) * q; y = P.y0 + (P.y1 - P.y0) * q; } }
     return { gx, y };
   }
+  /** (Fase 126) La luz de ese lugar como filtro, para lo que va con su dibujo de siempre (Muñeca, Muñeco, Florecita y el
+   *  gatito): cuánta luz le llega y qué tan cálida o fría es. */
+  filtro(m) {
+    const q = m.n ? this._donde(m) : m, c = this.j.vistaCuarto, v = this.j._vista(q.gx, q.y), L = this._para(this._ambiente(c), v.x, v.y - 50 * v.s, q.y, ""), l = L.lugar;
+    if (!l) return "";
+    const g = l[0] * 0.3 + l[1] * 0.59 + l[2] * 0.11 || 1, noche = L.noche; let br = 1 + (Math.min(1.7, g) - 1) * (noche ? 0.4 : 0.3); if (noche) br *= 0.92;
+    const calor = Math.max(-1, Math.min(1, (l[0] - l[2]) / g)), r = (x) => Math.round(x * 50) / 50;
+    br = Math.max(0.74, Math.min(1.14, br));
+    return `brightness(${r(br)})${calor > 0.05 ? ` sepia(${r(Math.min(0.24, calor * 0.4))}) saturate(1.1)` : calor < -0.05 ? ` saturate(${r(1 + calor * 0.3)})` : ""}`;
+  }
   /** Cuándo hay que volver a alumbrarlo: cambió la luz o ya se movió un buen tramo. */
   claveMono(m) { const q = this._donde(m); return `${this.v}|${Math.round(q.gx / 26)}|${Math.round(q.y / 26)}`; }
   /** El lienzo con su cuadro alumbrado (`c`: el cuadro del animador, con sus mapas y pixeles). */

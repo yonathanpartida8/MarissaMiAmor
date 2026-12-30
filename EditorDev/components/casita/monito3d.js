@@ -113,6 +113,12 @@ async function celdasFinas(svg, vista, cara = "normal") {
 }
 
 /** El modelo de bulto de un monito con esa ropa (se hace una vez por ropa). */
+/** (Fase 126) De qué tela es cada prenda (la escaneada que le toca), por su nombre. */
+const telasDe = (R) => {
+  const de = (n) => /mezclilla|jean|overol|pesquer|short|jogger/.test(n) ? "mezclilla" : /sueter|tejid|cardigan|gorro|bufanda|hoodie|sudadera|deportiv/.test(n) ? "tejido" : /cuero|motocicl|biker/.test(n) ? "cuero" : /traje|saco|blazer|formal|vestir|gala|chaleco|espiga|falda|vestido/.test(n) ? "espiga" : "lino";
+  const t = Object.fromEntries(Object.entries(R).filter(([, v]) => typeof v === "string").map(([k, v]) => [k, v.toLowerCase()]));
+  return { arriba: de([t.arriba, t.top, t.playera, t.torso, t.abrigo].join(" ")), abajo: de([t.abajo, t.pantalon, t.piernas, t.falda].join(" ")) };
+};
 export function modelo(ropa) {
   const clave = JSON.stringify(ropa || {});
   if (MODELOS.has(clave)) return MODELOS.get(clave);
@@ -231,7 +237,7 @@ export function modelo(ropa) {
       if (!RAMP.has(k)) RAMP.set(k, rampa(hexDe(b), esPiel(b) ? "piel" : "tela").map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))));
       espaldaPx.set(r * 64 + c, { b, r: RAMP.get(k), h: "t", y: r * S2, s: S2, piel: esPiel(b) ? 1 : 0 });
     }
-    return { vox, espaldaPx, cabezas, cuello, cadera, rodilla, hombro, codo, hxI: hx("bi"), hxD: hx("bd"), pie: pb + 0.5, zc: zt, centro: (FILAS - 1) / 2 + 2, medio, ante: Math.max(4.5, Math.floor(bb) - 1.5 - codo), pielRGB: pp, version: 107 };
+    return { vox, espaldaPx, cabezas, telas: telasDe(R), cuello, cadera, rodilla, hombro, codo, hxI: hx("bi"), hxD: hx("bd"), pie: pb + 0.5, zc: zt, centro: (FILAS - 1) / 2 + 2, medio, ante: Math.max(4.5, Math.floor(bb) - 1.5 - codo), pielRGB: pp, version: 107 };
   })();
   MODELOS.set(clave, p);
   if (MODELOS.size > 12) MODELOS.delete(MODELOS.keys().next().value);
@@ -515,6 +521,8 @@ export function pintar(M, pose, o) {
   // atrás al avanzar (peloX, en pixeles finos de la pantalla) y arriba o abajo al subir y bajar el cuerpo (peloY).
   // Las puntas se mueven más que lo de junto a la frente; nunca se separa de la cabeza.
   const pX = rs ? 0 : pose.peloX || 0, pY = rs ? 0 : pose.peloY || 0, Rp = (pX || pY) ? filaFrente(M, cab) : 0;
+  // (Fase 126) La MELENA: lo que cuelga del pelo (de los cachetes para abajo) se mece aparte, más mientras más abajo.
+  const mX = rs ? 0 : pose.melena || 0, pcM = M.pielRGB, noPiel = (q) => !!q && !(pcM && Math.abs(q[0] - pcM[0]) + Math.abs(q[1] - pcM[1]) + Math.abs(q[2] - pcM[2]) < 110);
   for (let r = 0; r < FILASF; r++) for (let c = 0; c < CWF; c++) {
     const col = cab[r * CWF + c];
     if (!col) continue;
@@ -527,6 +535,14 @@ export function pintar(M, pose, o) {
       const dy = Math.round(pY * Math.min(1, w * 1.8));
       if (dy < 0) celdasCab.push(X, Y, col, rnx, rny);   // (sube: se estira, no deja hueco)
       Y += dy * cp;
+    }
+    if (mX && dr > -5 && noPiel(col)) {
+      const dx = Math.round(mX * Math.min(1, (dr + 5) / 7));
+      if (dx) {
+        // (Junto a la piel se queda también donde estaba: no deja hueco.)
+        const iz = cab[r * CWF + c - 1], de = cab[r * CWF + c + 1]; if ((iz && !noPiel(iz)) || (de && !noPiel(de))) celdasCab.push(X, Y, col, rnx, rny);
+        X += dx * cp;
+      }
     }
     celdasCab.push(X, Y, col, rnx, rny);
     if (X - cel < X0) X0 = X - cel; if (X + cel > X1) X1 = X + cel; if (Y - cel < Y0) Y0 = Y - cel; if (Y + cel > Y1) Y1 = Y + cel;
@@ -551,8 +567,8 @@ export function pintar(M, pose, o) {
   }
   // (Fase 125) El mapa del monito para la luz PBR (sólo si se pide): su normal, su material y su hondura, cuadrito por
   // cuadrito.
-  const G = o.gb ? { nor: new Int8Array(W * H * 3), mat: new Uint8Array(W * H) } : null;
-  if (malla) rasterizarMalla(malla.g, OX, OY, cp, W, H, zb, (k, Z, nx, ny, nz, vx, yr, atras) => {
+  const G = o.gb ? { nor: new Int8Array(W * H * 3), mat: new Uint8Array(W * H), uv: new Int16Array(W * H * 2), tela: new Uint8Array(W * H) } : null;
+  if (malla) rasterizarMalla(malla.g, OX, OY, cp, W, H, zb, (k, Z, nx, ny, nz, vx, yr, atras, ur, parte) => {
     const X = OX + ((k % W) + 0.5) * cp, Y = OY + (Math.floor(k / W) + 0.5) * cp;
     if (tapa(X, Y, Z)) { out[k * 4 + 3] = 1; return; }
     const v = atras || vx, I = (nx * LUZ2[0] + ny * LUZ2[1] + nz * LUZ2[2] + 0.6) / 1.6, pl = pliegue({ h: vx.h, y: yr, s: 0 });
@@ -561,6 +577,8 @@ export function pintar(M, pose, o) {
     if (G) {
       G.nor[k * 3] = nx * 127; G.nor[k * 3 + 1] = ny * 127; G.nor[k * 3 + 2] = nz * 127;
       G.mat[k] = v.piel ? MAT.piel : (vx.h === "ci" || vx.h === "cd") && yr > M.pie - 2.6 ? MAT.zapato : MAT.tela;
+      // (Fase 126) El lugar de ese cuadrito EN LA PRENDA: así el tejido escaneado se mueve con ella.
+      G.uv[k * 2] = ur * 3; G.uv[k * 2 + 1] = yr * 3; G.tela[k] = parte === "t" || parte[0] === "b" ? 1 : 2;
     }
   }, { codoI: codI, codoD: codD, rodI, rodD });
   for (let k = 0; k < W * H; k++) if (out[k * 4 + 3] === 1) out[k * 4 + 3] = 0;
@@ -653,7 +671,7 @@ export function pintar(M, pose, o) {
   cv.getContext("2d").putImageData(new ImageData(out, W, H), 0, 0);
   // (Fase 80) También el lienzo (el cuarto en 3D lo pinta directo, sin esperar a que se lea la imagen).
   const r = { url: o.sinUrl ? "" : cv.toDataURL(), cv, x: OX, y: OY, w: W * cp, h: H * cp };
-  if (G) r.pbr = mapasMonito(out, G, zb, W, H);
+  if (G) r.pbr = mapasMonito(out, G, zb, W, H, M.telas);
   // (Fase 113) Dónde quedaron las manitas (en el mundo, como x/y): para que lo que trae en la mano vaya en su mano.
   // (Fase 115) Dónde quedaron las suelas (para pisar el piso de verdad): lo más bajo de cada pie en el mundo (sin
   // contar lo hondo: así el piso es el mismo de frente que de lado) y su lugar en la pantalla.
