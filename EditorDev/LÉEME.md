@@ -2452,6 +2452,52 @@ contaba como foco; las flores y las cortinas parpadeaban en 3D al cambiar de fot
   por su dibujo.
 - El jardín y la terraza no tienen horno de luz ni 3D: llevan la luz por mueble, con la hora y el clima.
 
+### Fase 127: todo contesta, vuela y pesa
+
+**La ventana no se rompe** (`fisica.js`: `firme`, `sanar`): es una ventana. Al chocar con ella el vidrio vibra, le corre un
+destello y el monito se soba; ya no se enchueca, no se cae, no aparece «reparar» y no se puede dejar en el piso. Las que ya
+estaban dañadas en una casita guardada se componen solas al entrar.
+
+**Los monitos** (`clips127.js`, `capas.js`, `utiles3d.js`, `vals.js`)
+
+- **Trabajan con su malla**: barrer, trapear, aspirar, sacudir, regar y cocinar, con la herramienta en las dos manos. El polvo
+  sale cuando la escoba jala y el golpe suena cuando pega, no por reloj.
+- **Bailan juntos un vals** con vuelta («Bailar juntos»), y tienen acciones nuevas: emocionarse, llevar el
+  ritmo y ver el celular en su menú; patear y estornudar les salen solos. Primero voltean los ojos y luego la cabeza. Cargados, cuelgan como péndulo.
+
+**Físicas** (`vuelo.js`, `rodar.js`, `carga.js`)
+
+- **Vuelo de verdad**: lo que avientas con el dedo o pateas sale con esa fuerza y rebota en el piso, las paredes, el techo, los
+  muebles y los monitos (que se quejan), empuja lo ligero y puede quedarse encima de una mesa. Lo frágil se rompe al pegar
+  fuerte. Tu amorcito ve el mismo vuelo.
+- **La pelota** (cosa nueva, en Jardín, en seis colores) rueda como esfera: giran los gajos y la luz se queda quieta.
+- **Lo de encima se va con su mueble**: al mover una mesa se lleva todo, que se ladea y se tambalea; si quitas la mesa, cae al
+  piso. «Deshacer» regresa todo junto. Antes se quedaba flotando.
+- **El peso se siente**: lo pesado se levanta menos, casi no se ladea y suena más grave. Las lámparas mecen también su luz.
+- **El gatito** corre tras la pelota y le pega hasta tres veces; si tocas su platito, viene a comer.
+
+**126 cositas con su propia respuesta** (`detalles.js`): antes todas daban el mismo golpecito. La bola de nieve nieva, el reloj de
+arena se voltea, la cámara saca una foto, el perfume rocía, la máquina escribe, el alhajero toca su cancioncita, del vinilo salen
+mariposas, el pizarrón dibuja un corazón, el pastel echa confeti, las lucecitas prenden en ola, el agua hace ondas… El vapor de
+la taza, la niebla del difusor y las ondas del agua también pasan solitos. Se ven igual en el 3D, y tu amorcito ve lo que tocas.
+Para agregar o cambiar una: la lista `DETALLE` (qué cosa, cuánto dura, qué pinta, cómo se mueve y qué suena).
+
+**Corregido**: lo que caía o rodaba se salía de su lugar a media vuelta (el eje de giro se sumaba dos veces); la regadera del baño
+y el macramé de pared no aparecían en el catálogo (su nombre chocaba con el de otra cosa) y la necesidad de bañarse mandaba a la
+regadera de las plantas; en el jardín la pelota se perdía detrás de los árboles (ahora la copa se aclara).
+
+**Probado** en Chromium, en compu y con medidas de celular: los siete cuartos en la vista normal y los de adentro en 3D, muñecos,
+menos movimiento, los perfiles de gráficos y sin WebGL 2, sin errores. Caminando, con el procesador 4 veces más lento: 15 a 24
+cuadros por segundo contra 14 a 20 de la Fase 126 (prácticamente igual).
+
+**Pendiente**
+
+- Falta probarlo en teléfonos reales (Android y iPhone).
+- Lo que ve tu amorcito se probó mandando los avisos en una sola casita, no con dos teléfonos a la vez.
+- Muñeca, Muñeco y Florecita hacen las acciones nuevas con sus dibujos de siempre, no con la malla de huesos.
+- En el jardín las cosas que vuelan no chocan con los árboles ni con lo que pusiste (sí caen en un lugar libre).
+- Los objetos de código tienen su propia respuesta sólo si la traen en su código.
+
 ## Cómo está hecho
 
 ```
