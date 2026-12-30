@@ -15,10 +15,13 @@
  * Se guardan en dos imágenes RGBA de 8 bits, del mismo tamaño que su dibujo:
  *   a = [normal x, normal y, hondura alta, hondura baja]     b = [rugosidad, metal, emisión, material (0 = nada)]
  * La normal va en el espacio de la vista (x a la derecha, y hacia abajo; z sale sola: siempre ve hacia ti).
- * Las usa motor3d.js. Aquí no se descarga nada: todo sale del dibujo de cada cosa.
+ * Las usa motor3d.js. (Fase 126) Encima del relieve del dibujo va el de su MATERIAL DE VERDAD, escaneado (materiales.js):
+ * la veta del roble, el tejido del lino, el grano del cuero. Cada parte (cada cajón, cada cojín) agarra su propio pedazo.
+ * `t` (128 = igual) es cuánto aclara u oscurece cada cuadrito ese material: en promedio, nada (no cambia el color).
  */
 import { M } from "./acabado.js";
 import { MAT } from "./malla.js";
+import { materiales, lugarReal, REAL } from "./materiales.js";
 
 /** Por material: [rugosidad, metal, emisión, relieve fino, bisel, ancho del bisel]. */
 export const PROPS = {
@@ -30,6 +33,13 @@ export const PROPS = {
   [MAT.piel]: [0.58, 0, 0, 0, 0, 0], [MAT.zapato]: [0.45, 0, 0, 0, 0, 0], [MAT.pelo]: [0.5, 0, 0, 0.7, 0, 0], [MAT.ojo]: [0.1, 0, 0, 0, 0, 0],
 };
 const propsDe = (m) => PROPS[m] || PROPS[1];
+/** (Fase 126) El material escaneado de cada cosa: [cuál, cuánto se nota su tono, su relieve, cuánto cambia lo pulido, ¿con veta?]. */
+export const ESCANEO = {
+  [M.MADERA]: [REAL.roble, 1.25, 0.9, 1, 1], [M.MADERA_PINTADA]: [REAL.roble, 0.45, 0.6, 0.8, 1], [M.PINTADO]: [REAL.yeso, 0.5, 0.35, 0.6, 0],
+  [M.TELA]: [REAL.terciopelo, 0.5, 0.5, 0.5, 0], [M.CUERO]: [REAL.cuero, 0.9, 0.9, 1, 0], [M.METAL]: [REAL.metal, 0.9, 0.7, 1, 1], [M.LATON]: [REAL.metal, 0.8, 0.6, 1, 1],
+  [M.CERAMICA]: [REAL.marmol, 0.35, 0.2, 0.4, 0], [M.PIEDRA]: [REAL.tosco, 0.8, 1, 0.8, 0], [M.PLANTA]: [REAL.pasto, 0.3, 0.45, 0.5, 0],
+};
+const azar1 = (n) => { let h = Math.imul(n ^ 0x5bd1e995, 374761393); h = Math.imul(h ^ (h >>> 13), 1274126177); return (h ^ (h >>> 16)) >>> 0; };
 const lim = (v, a, b) => (v < a ? a : v > b ? b : v);
 const n8 = (v) => Math.round(lim(v, -1, 1) * 127) + 128;
 /** La hondura (en medidas del mundo, contada desde el centro de la cosa) en dos bytes. */
@@ -53,10 +63,11 @@ const HECHOS = new WeakMap();
 export function mapasDeVista(v, img) {
   if (!v || !img) return null;
   const llave = v.pbr || img, ya = HECHOS.get(llave);
-  if (ya) return ya;
+  if (ya && ya.vm === materiales.v) return ya;
   const px = pixelesDe(img, v.pbr ? v.pbr.W * 2 : 0, v.pbr ? v.pbr.H * 2 : 0);
   if (!px) return null;
   const r = v.pbr ? deVolumen(px, v.pbr) : deImagen(px);
+  r.vm = materiales.v;
   HECHOS.set(llave, r);
   return r;
 }
@@ -85,7 +96,7 @@ export function pixelesDe(img, W, H) {
 const luz = (d, k) => (d[k] * 0.3 + d[k + 1] * 0.59 + d[k + 2] * 0.11) / 255;
 
 function deVolumen({ W, H, d }, P) {
-  const n = W * H, a = new Uint8Array(n * 4), b = new Uint8Array(n * 4), cel = (x, y) => (y >> 1) * P.W + (x >> 1);
+  const n = W * H, a = new Uint8Array(n * 4), b = new Uint8Array(n * 4), t = new Uint8Array(n).fill(128), rl = materiales.relieve, tn = materiales.tono, cel = (x, y) => (y >> 1) * P.W + (x >> 1);
   // Lo hondo, suavizado entre cuadritos (así lo redondo se siente redondo y no de escalones).
   const zs = new Float32Array(P.W * P.H);
   for (let y = 0; y < P.H; y++) for (let x = 0; x < P.W; x++) {
@@ -98,6 +109,9 @@ function deVolumen({ W, H, d }, P) {
     }
     zs[q] = s / w / 64;
   }
+  // (Fase 126) Cada parte: qué tan ancha y alta es (la veta corre a lo largo) y de qué pedazo del material sale.
+  const partes = new Map();
+  if (rl) for (let y = 0; y < P.H; y++) for (let x = 0; x < P.W; x++) { const q = y * P.W + x; if (!P.cara[q]) continue; const k = P.cara[q] * 4096 + P.reg[q]; let r = partes.get(k); if (!r) partes.set(k, (r = [x, x, y, y])); if (x < r[0]) r[0] = x; if (x > r[1]) r[1] = x; if (y > r[3]) r[3] = y; }
   /** ¿Sigue la misma parte en ese cuadrito fino? (para el bisel) */
   const igual = (q, x, y) => { if (x < 0 || y < 0 || x >= W || y >= H) return false; const t = cel(x, y); return P.cara[t] === P.cara[q] && P.reg[t] === P.reg[q] && Math.abs(P.z[t] - P.z[q]) < 180; };
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
@@ -131,10 +145,17 @@ function deVolumen({ W, H, d }, P) {
       nx += lim(en(x - 1, y) - en(x + 1, y), -0.3, 0.3) * det * 1.5; ny += lim(en(x, y - 1) - en(x, y + 1), -0.3, 0.3) * det * 1.5;
     }
     const L = luz(d, k), brillo = me > 0.5 ? (0.5 - L) * 0.16 : (0.55 - L) * 0.12;
-    escribir(a, b, k, nx, ny, (P.z[q] / 64) * 4, ru + brillo, me, em, m);
+    let pule = 0; const es = rl && ESCANEO[m];
+    if (es) {
+      const kp = f * 4096 + P.reg[q], r = partes.get(kp), h1 = azar1(kp), parado = es[4] && r && r[3] - r[2] > (r[1] - r[0]) * 1.15;
+      const u = parado ? y : x, v2 = parado ? x : y, i = lugarReal(es[0], u + (h1 & 127), v2 + ((h1 >> 8) & 127)), rx = (rl[i] - 128) / 127, ry = (rl[i + 1] - 128) / 127;
+      nx += (parado ? ry : rx) * es[2]; ny += (parado ? rx : ry) * es[2] * (arriba ? 0.5 : 1); pule = ((rl[i + 2] - 128) / 127) * es[3] * 0.6;
+      const lt = (tn[i] * 0.3 + tn[i + 1] * 0.59 + tn[i + 2] * 0.11) / 128; t[k >> 2] = lim(Math.round(128 * (1 + (lt - 1) * es[1])), 70, 200);
+    }
+    escribir(a, b, k, nx, ny, (P.z[q] / 64) * 4, ru + brillo + pule, me, em, m);
   }
   contorno(a, b, d, W, H);
-  return { W, H, a, b };
+  return { W, H, a, b, t: rl ? t : null };
 }
 
 function deImagen({ W, H, d }, mat = M.PINTADO) {

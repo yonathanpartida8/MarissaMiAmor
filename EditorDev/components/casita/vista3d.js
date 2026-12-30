@@ -44,6 +44,9 @@ import { mapasDeVista, mapasDeImagen, mapasSuperficie } from "./pbr.js";
 import { M as MATE } from "./acabado.js";
 import { ICO } from "./iconos.js";
 import { nivel } from "./graficos.js";
+import { luzDe, horaSol } from "./sol.js";
+import { PISOS, TAPICES, TAPIZ_LISO, matLambrin } from "./materiales.js";
+import { vidaLuz, latido } from "./vivas.js";
 
 const HW = 498, T = 18, BASE = 30, CORTE = 44, PASO = 90, DW = 92, DH = 184, LAMB = 155, SP = 6;
 // (Fase 86) El pedazo de tierra debajo de la casita: lo que sobresale alrededor de la base (con pasto) y su hondo.
@@ -773,6 +776,8 @@ export class Vista3D {
       const est = (this._faltan > 0 ? 1 : 0) + (this.libre ? 2 : 0) + (this.edita ? 4 : 0) + (this.selId ? 8 : 0) + (this.agarre ? 16 : 0) + (this.fuera ? 32 : 0);
       if (est !== this._estAyuda) { this._estAyuda = est; this._ayuda(); }
     }
+    // (Fase 126) Entre cuadro y cuadro, sólo se mueve el polvito del rayo (la última pasada del motor).
+    else if (this.motor && !this._nCapa && this._polvo() && ahora - (this._tAire || 0) > 58) { this._tAire = ahora; this.motor.aire(ahora / 1000); }
     if (ahora - (this._tRell || 0) > 400) { this._tRell = ahora; this._rellenar(); this._ayuda(); }
     if (ahora - (this._tViva || 0) > 120) { this._tViva = ahora; this._vivas(ahora); }
   }
@@ -920,18 +925,8 @@ export class Vista3D {
     }
     return lista.sort((a, b) => b.abierta - a.abierta);
   }
-  /** La luz de esta hora: el cielo, el sol (o la luna), el rebote del piso y la gradación de color. */
-  _hora(noche, tarde, apagado, ll) {
-    const mez = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t), por = (a, k) => a.map((x) => x * k);
-    let H;
-    if (noche) H = { tonoDom: " hue-rotate(-14deg) saturate(1.12)", cielo: [0.25, 0.24, 0.41], suelo: [0.17, 0.14, 0.26], rebote: [0.03, 0.02, 0.035], sol: [0.24, 0.32, 0.58], claro: [0.09, 0.12, 0.24], baja: 0.8, ladea: 0.24, rayos: 0.22, oclusion: 1.7, sube: [0.12, 0.04, 0.3], gana: [1.03, 0.99, 0.99], saturacion: 1.13, contraste: 0.1, resplandor: 1.15, exposicion: 1.14 };
-    else if (tarde) H = { tonoDom: " hue-rotate(-6deg) saturate(1.06)", cielo: [0.72, 0.58, 0.6], suelo: [0.56, 0.43, 0.48], rebote: [0.2, 0.11, 0.07], sol: [1.9, 1.02, 0.48], claro: [0.5, 0.32, 0.21], baja: 0.56, ladea: 0.36, rayos: 0.34, oclusion: 1.6, sube: [0.26, 0.05, 0.22], gana: [1.06, 0.985, 0.92], saturacion: 1.1, contraste: 0.1, resplandor: 1, exposicion: 1.06 };
-    else H = { cielo: [0.86, 0.85, 0.89], suelo: [0.76, 0.7, 0.73], rebote: [0.15, 0.11, 0.085], sol: [1.2, 0.98, 0.66], claro: [0.42, 0.4, 0.38], baja: 0.76, ladea: 0.26, rayos: 0.16, oclusion: 1.5, sube: [0.1, 0.02, 0.12], gana: [1.02, 1.0, 0.975], saturacion: 1.1, contraste: 0.14, resplandor: 0.75, exposicion: 1.0 };
-    if (ll) { H.sol = por(H.sol, 1 - Math.min(0.92, ll * 1.3)); H.cielo = mez(H.cielo, por([0.62, 0.68, 0.8], noche ? 0.24 : 1), ll * 0.6); H.claro = por(H.claro, 1 - ll * 0.4); }
-    if (apagado && !noche) { H.cielo = por(H.cielo, 0.66); H.suelo = por(H.suelo, 0.6); }
-    if (apagado && noche) { H.cielo = por(H.cielo, 0.7); H.suelo = por(H.suelo, 0.7); }
-    return H;
-  }
+  /** (Fase 126) ¿Se mueve el aire? (el polvo y las luces vivas; no con «menos movimiento» ni en teléfonos que ya batallan) */
+  _polvo() { return nivel(this.j.gfx) >= 2 && !reducido() && (this._motorLento || 0) < 2; }
   /** Qué tanto alumbra en un punto (para lo que va como página encima del motor: un objeto de código vivo). */
   _luzEn(p, H, luces) {
     const h = -p[1] - p[2] * E + 60, v = [0, 1, 2].map((i) => H.cielo[i] * 0.55 + H.suelo[i] * 0.45);
@@ -943,12 +938,14 @@ export class Vista3D {
     const { c, P, k, ox, oy, co, si, cx, cz, w, porK, SUELO, noche, tarde, apagado, ll, fuera, tfu } = X, j = this.j;
     const esq = [[0, 0], [w, 0], [0, DZ], [w, DZ]].map(([x, z]) => P(x, z, 0)), ext = { X0: Math.min(...esq.map((q) => q[0])), X1: Math.max(...esq.map((q) => q[0])), D0: Math.min(...esq.map((q) => q[2])), D1: Math.max(...esq.map((q) => q[2])) };
     const lejos = Object.values(porK).find((M) => M.nz < -0.5) || porK.atras, cerca = Object.values(porK).find((M) => M.nz > 0.5), E2 = lejos.est;
+    const seg = performance.now() / 1000, quieta = !this._polvo();
     const luces = this._luces(c, P).map((L) => {
+      if (L.vivo && !quieta) { const q = latido(L.vivo, seg, L.n); L.i *= q.i; if (q.k) L.c = q.k; }   // (Fase 126: la vela tiembla, la tele cambia)
       const cuartoE = L.r > 800, cl = L.c.map((v) => Math.pow(v / 255, 2.2)), mx = Math.max(...cl, 0.01), col = cl.map((v) => (cuartoE ? 0.82 + 0.18 * (v / mx) : 0.16 + 0.84 * (v / mx)));
       const base = noche ? (cuartoE ? 0.92 : 2.7) : tarde ? (cuartoE ? 0.3 : 1.1) : apagado ? 0.55 : cuartoE ? 0.1 : 0.34;
       return { X: L.p[0], h: -L.p[1] - L.p[2] * E, D: cuartoE ? ext.D0 * 0.95 : L.p[2] - 8, r: cuartoE ? 1150 : L.r * 1.45, i: base * L.i, c: cuartoE ? [col[0], col[1] * 0.95, col[2] * 0.84] : col };
     }).sort((a, b) => b.i * b.r - a.i * a.r);
-    const H = this._hora(noche, tarde, apagado, ll);
+    const H = luzDe(horaSol(j), ll, apagado);   // (Fase 126: la de esa hora exacta, sol.js)
     // Lo que va encima de un objeto vivo (una página): lo pintado en capas se junta en una sola imagen.
     let albedo = this.cv;
     const n = this._nCapa;
@@ -961,10 +958,11 @@ export class Vista3D {
     }
     G.medir(this.cv.width, this.cv.height);
     const ok = G.cuadro({
-      albedo, k, ox, oy, cosas: this._est, luces, ventanas: this._ventanas(c, P, porK, ext), hora: H,
+      albedo, k, ox, oy, cosas: this._est, luces, seg: performance.now() / 1000, polvo: this._polvo(), mueve: !!(this.tw || this.arr || this.pinza || Math.abs(this.vel) > 0.004), ventanas: this._ventanas(c, P, porK, ext), hora: H,
       cuarto: {
         ...ext, HW, T, LAMB, co, si, cx, cz, sPiso: SP, piso: mapasSuperficie("f" + SUELO.tipo, SUELO.cv, SUELO.tipo, "piso"),
         tapiz: mapasSuperficie("p" + E2.pared + E2.patron, lejos.tp.cv, E2.patron, "muro"), lambrin: lejos.tl ? mapasSuperficie("l" + E2.pared + E2.lambrin, lejos.tl.cv, "lambrin", "muro") : null, sLambrin: lejos.tl ? LAMB / lejos.tl.th : 0,
+        mPiso: PISOS[SUELO.tipo] || PISOS.madera, mTapiz: TAPICES[E2.patron] || TAPIZ_LISO, mLambrin: matLambrin(E2.lambrin),
         moldura: E2.moldura === "no" ? 0 : E2.moldura === "ancha" ? 1.6 : 1, cerca: cerca ? cerca.h : 0, fachada: mapasSuperficie("x" + fuera.pared + fuera.patron, tfu.cv, "fachada", "muro"), fachadaDy: cerca ? cerca.h % (tfu.th * 4) : 0,
         huecos: (cerca?.puertas || []).map((p) => { const a = P(cerca.A[0] + ((cerca.B[0] - cerca.A[0]) / cerca.L) * p.u, cerca.A[1] + ((cerca.B[1] - cerca.A[1]) / cerca.L) * p.u, 0)[0]; return [a - DW / 2, a + DW / 2]; }),
       },
@@ -1281,7 +1279,7 @@ export class Vista3D {
       if (entero) this._hit("obj", r, -iw / 2, d.h - ih + pad, iw, ih, img);
       if (this._est) {
         const vent = d.k === "ventana" || o.t === "ventana" || d.codigo?.ventana, m = d.propio ? this._mapasCod(r, "m", img, iw, ih) : this._mapas(v, img, d, iw, ih), pz = this._profMuro(M, !!fuera);
-        this._luzDe(ctx, m, -iw / 2, d.h - ih + pad, iw, ih, pz, { grueso: 12, on: this._prendida(r), brilla: vent && !fuera && !e.cerrada ? 0.62 : 0, fuera: !!fuera });
+        this._luzDe(ctx, m, -iw / 2, d.h - ih + pad, iw, ih, pz, { grueso: 12, on: this._prendida(r), brilla: vent && !fuera && !e.cerrada ? 0.62 : 0, fuera: !!fuera, espejo: /espejo|tocador/.test(d.k) });
       }
       // (Y sus partes vivas encima —las hojas de la maceta, el neón, el cielo de la ventana—, como en la cajita.)
       if (pad) this._vivoPlano(ctx, r, -d.w / 2, 0);
@@ -1367,7 +1365,7 @@ export class Vista3D {
           this._vivo(ctx, r, v, false);
           ctx.drawImage(img, -v.ax, -v.ay, v.w, v.h);
           this._hit("obj", r, -v.ax, -v.ay, v.w, v.h, img);
-          this._luzDe(ctx, this._mapas(v, img, d, v.w, v.h), -v.ax, -v.ay, v.w, v.h, p[2], { grueso: hondura(d) * 0.9, on: this._prendida(r) });
+          this._luzDe(ctx, this._mapas(v, img, d, v.w, v.h), -v.ax, -v.ay, v.w, v.h, p[2], { grueso: hondura(d) * 0.9, on: this._prendida(r), espejo: /espejo|tocador/.test(d.k) });
           this._vivo(ctx, r, v, true);
           this._zSent = p[2];
           for (const m of monos.sort((x, y) => (y._3dUlt?.[1]?.[2] ?? 0) - (x._3dUlt?.[1]?.[2] ?? 0))) this._sentado(ctx, m, v, gv, null);
@@ -1439,7 +1437,7 @@ export class Vista3D {
     if (atras) for (const m of codSent) this._sentado(ctx, m, volDe(m), gCam, { x: -d.w / 2, y: -ay + (h - d.h) });
     ctx.drawImage(img, -ax, -ay, w, h);
     this._hit("obj", r, -ax, -ay, w, h, img);
-    if (this._est) this._luzDe(ctx, d.propio ? this._mapasCod(r, gCam, img, w, h) : this._mapas(v, img, d, w, h), -ax, -ay, w, h, p[2] - (v?.pbr && v.zb ? 0 : Math.min(18, bajo / E * 0.6)), { grueso: hondura(d) * 0.8, on: this._prendida(r) });
+    if (this._est) this._luzDe(ctx, d.propio ? this._mapasCod(r, gCam, img, w, h) : this._mapas(v, img, d, w, h), -ax, -ay, w, h, p[2] - (v?.pbr && v.zb ? 0 : Math.min(18, bajo / E * 0.6)), { grueso: hondura(d) * 0.8, on: this._prendida(r), espejo: /espejo|tocador/.test(d.k) });
     this._zSent = p[2];
     // Sus partes vivas encima (la flamita, la pantalla, las hojas…): con la vista girada, en su plano; con la de frente,
     // en el dibujo de siempre.
@@ -1704,7 +1702,7 @@ export class Vista3D {
       }
       else p = P(o.x + dx, hondo(o.y) + hondura(d) / 2, d.h - b.y);
       const n = /^#?([0-9a-f]{6})$/i.exec(b.c || "") ? parseInt(b.c.replace("#", ""), 16) : 0xfff1d0;
-      lista.push({ p, r: b.cuarto ? 1100 : Math.max(170, b.r * 2.2), i: b.cuarto ? 1 : 0.9, c: [n >> 16, (n >> 8) & 255, n & 255] });
+      lista.push({ vivo: b.cuarto ? "" : vidaLuz(d), n: (o.id?.length || 0) * 3 + (o.x | 0) % 7, p, r: b.cuarto ? 1100 : Math.max(170, b.r * 2.2), i: b.cuarto ? 1 : 0.9, c: [n >> 16, (n >> 8) & 255, n & 255] });
     }
     return lista;
   }

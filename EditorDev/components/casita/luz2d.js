@@ -18,16 +18,10 @@ import { hondura, ELEV_GIRO } from "./girar.js";
 import { mapasDeVista, pixelesDe } from "./pbr.js";
 import { nivel } from "./graficos.js";
 import { qPaso } from "./paso.js";
+import { luzPlana, horaSol, nubes } from "./sol.js";
 
 const lim = (v, a, b) => (v < a ? a : v > b ? b : v);
 const rgb = (h) => { const m = /^#?([0-9a-f]{6})$/i.exec(h || ""), n = m ? parseInt(m[1], 16) : 0xffd68c; return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; };
-/** La luz de cada hora: relleno (lo que está en sombra), la principal y qué tanto se nota. */
-const HORAS = {
-  dia: { relleno: [0.78, 0.76, 0.84], sol: [0.46, 0.43, 0.35], alto: -0.62, brillo: 0.5, fuerza: 0.92 },
-  tarde: { relleno: [0.72, 0.64, 0.8], sol: [0.78, 0.5, 0.25], alto: -0.4, brillo: 0.6, fuerza: 0.95 },
-  noche: { relleno: [0.8, 0.78, 0.9], sol: [0.17, 0.2, 0.32], alto: -0.6, brillo: 0.4, fuerza: 1 },
-  gris: { relleno: [0.84, 0.86, 0.94], sol: [0.2, 0.21, 0.24], alto: -0.8, brillo: 0.3, fuerza: 0.85 },
-};
 const PASOS = 26;   // (en escalones: sigue siendo pixel art, sin degradados lisos)
 
 /**
@@ -35,10 +29,12 @@ const PASOS = 26;   // (en escalones: sigue siendo pixel art, sin degradados lis
  * k, i}], x0, y0, dx, dy (dónde cae cada cuadrito), voltea, prendido, monito }. Escribe en `out`.
  */
 export function alumbrar(mp, px, e, out) {
-  const { W, H, a, b } = mp, h = e.H, [rr, rg, rb] = h.relleno, [sr, sg, sb] = h.sol, [Lx, Ly, Lz] = e.sol, sv = e.voltea ? -1 : 1;
+  const { W, H, a, b, t: tono } = mp, h = e.H, [rr, rg, rb] = h.relleno, [sr, sg, sb] = h.sol, [Lx, Ly, Lz] = e.sol, sv = e.voltea ? -1 : 1;
   const luces = e.luces, nl = luces.length, hx = Lx, hy = Ly, hz = Lz + 1, hl = 1 / Math.hypot(hx, hy, hz), F = h.fuerza * (e.monito ? 0.9 : 1);
   // Lo parejo: lo que recibiría algo plano viendo hacia ti (contra eso se compara, para no aclarar ni oscurecer de más).
   const env = 0.3, llano = (Lz + env) / (1 + env);
+  // (Fase 126) Cuánta luz hay de verdad en su lugar (horno.js): `e.lugar` = [r, g, b] (1 = lo parejo) y cuánto pesa abajo.
+  const lg = e.lugar || [1, 1, 1], ll0 = lg[0] * 0.3 + lg[1] * 0.59 + lg[2] * 0.11 || 1, lv = Math.max(0.6, Math.min(e.monito ? 1.24 : 1.2, Math.pow(ll0, 0.45) * (e.noche ? 0.86 : 1), e.noche ? 1.08 : 9)), lt = lg.map((v) => 1 + (Math.max(0.6, Math.min(1.7, v / ll0)) - 1) * 0.42), sombraPie = e.pie || 0;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const k = (y * W + x) * 4;
     if (px[k + 3] < 200 || !b[k + 3]) { out[k + 3] = 0; continue; }
@@ -67,8 +63,10 @@ export function alumbrar(mp, px, e, out) {
     let mr = r / lf, mg = g / lf, mb = z / lf; const m0 = mr * 0.3 + mg * 0.59 + mb * 0.11, tin = e.monito ? 0.36 : 0.45;
     let v = 1 + (m0 - 1) * F; v = Math.floor(v * PASOS + 0.5) / PASOS * sube;
     mr = v * (1 + (mr / m0 - 1) * tin); mg = v * (1 + (mg / m0 - 1) * tin); mb = v * (1 + (mb / m0 - 1) * tin);
+    { const pie = sombraPie && y > H * 0.72 ? 1 - sombraPie * Math.pow((y / H - 0.72) / 0.28, 1.6) : 1, k0 = lv * pie; mr *= k0 * lt[0]; mg *= k0 * lt[1]; mb *= k0 * lt[2]; }
     if (em > 0.5) { const u = e.prendido ? 1.08 : 1; mr = mr + (u - mr) * em; mg = mg + (u - mg) * em; mb = mb + (u - mb) * em; }
     // El brillo: lo metálico, de su color; lo demás, del color de la luz y poquito.
+    if (tono) { const q = tono[k >> 2] / 128; mr *= q; mg *= q; mb *= q; }
     const A = px[k] / 255, B = px[k + 1] / 255, C = px[k + 2] / 255, di = 0.05 * (1 - me) * (1.25 - ru), q = Math.floor(8 * Math.min(1, pr * 0.3 + pg * 0.59 + pb * 0.11) + 0.35) / 8, pl = pr * 0.3 + pg * 0.59 + pb * 0.11 || 1;
     const ks = Math.min(1.2, q / Math.min(1, pl)) * (em > 0.5 ? 0 : 1);
     // El metal, además, contrasta más (refleja lo claro de arriba y lo oscuro de abajo).
@@ -98,8 +96,8 @@ export class Luz2D {
       if (q.cuarto) luces.push({ id: r.o.id, x, y, p: null, r: 900, k: rgb(q.c), i: 0.65 });
       else luces.push({ id: r.o.id, x, y, p: r.d.capa === "pared" ? 520 : r.o.y, r: Math.max(170, q.r * 2.6) * s, k: rgb(q.c), i: 1 });
     }
-    const H = this.hora(), firma = H + "|" + luces.map((l) => `${l.x | 0},${l.y | 0},${l.p},${l.r | 0},${l.k}`).join(";") + "|" + ventanas.map((x) => x | 0).join();
-    A = { v: this.v, luces, ventanas, afuera: !!cu.afuera, hora: H, H: HORAS[H], firma, x0: inicioDe(c), w: cu.w };
+    const H = this.hora(), hs = horaSol(j), ll = nubes(j.climaActual?.()), firma = H + hs + "|" + ll + "|" + (j.horno?.version(c) || 0) + "|" + luces.map((l) => `${l.x | 0},${l.y | 0},${l.p},${l.r | 0},${l.k}`).join(";") + "|" + ventanas.map((x) => x | 0).join();
+    A = { c, v: this.v, luces, ventanas, afuera: !!cu.afuera, hora: H, hs, H: luzPlana(hs, ll), firma, x0: inicioDe(c), w: cu.w };
     this._env.set(c, A);
     return A;
   }
@@ -116,7 +114,7 @@ export class Luz2D {
       luces.push({ ...L, z, d });
     }
     luces.sort((a, b) => a.d / a.r - b.d / b.r);
-    return { sol, H: A.H, luces: luces.slice(0, 4) };
+    return { sol, H: A.H, noche: A.hora === "noche" && !A.afuera && !!this.j.horno?.esta(A.c), luces: luces.slice(0, 4), lugar: A.afuera ? null : this.j.horno?.factor(A.c, x - A.x0, p === 520 && y < 420 ? y + 40 : p + 5, 26) };
   }
   /** Algo cambió (una lámpara, la hora, un mueble que se movió): se vuelve a ver qué hay que alumbrar, en los ratitos libres. */
   pedir(ms = 90) {
@@ -128,6 +126,7 @@ export class Luz2D {
     const j = this.j;
     if (!j.vivo || !j.objs) return;
     j.raiz?.classList.toggle("pbr", this.on);
+    j.horno?.pedir(20);   // (Fase 126: el cuarto también se vuelve a hornear si algo cambió)
     if (!this.on) { this.cola = []; return; }
     const c = j.vistaCuarto;
     this.cola = [...j.objs.values()].filter((r) => r.o.c === c && this._clave(r) !== r._luzK);
@@ -171,7 +170,7 @@ export class Luz2D {
     if (!mp) return;
     const px = pixelesDe(im, mp.W, mp.H), clave = this._clave(r);
     if (!px) return;
-    const d = r.d, s = r.v.s, sv = r.o.f ? -1 : 1, giro = !!r.vg, ux = (v.w / mp.W) * s, uy = (v.h / mp.H) * s;
+    const j = this.j, d = r.d, s = r.v.s, sv = r.o.f ? -1 : 1, giro = !!r.vg, ux = (v.w / mp.W) * s, uy = (v.h / mp.H) * s;
     // Dónde cae su esquina de arriba (con su perspectiva y, si está volteado, al revés).
     const ox = giro ? -v.ax : (v.fx + v.fy > 0 ? -v.fx : -4) - d.w / 2, oy = giro ? -(hondura(d) * ELEV_GIRO) / 2 - v.ay : (v.fx + v.fy > 0 ? -v.fy : -4) - d.h;
     const A = this._ambiente(r.o.c), base = d.capa === "pared" ? 520 : r.o.y, L = this._para(A, r.v.x, r.v.y - (d.h * s) / 2, base, r.o.id);
@@ -180,9 +179,24 @@ export class Luz2D {
     if (cv.width !== mp.W || cv.height !== mp.H) { cv.width = mp.W; cv.height = mp.H; }
     if (!giro) Object.assign(cv.style, { width: v.w + "px", height: v.h + "px", left: (v.fx + v.fy > 0 ? -v.fx : -4) + "px", top: (v.fx + v.fy > 0 ? -v.fy : -4) + "px" });
     const x = cv.getContext("2d"), img = x.createImageData(mp.W, mp.H);
+    const X0 = r.v.x + ox * s * sv - A.x0, Y0 = r.v.y + oy * s, hn = d.capa === "alfombra" && !A.afuera ? j.horno?.hechos.get(r.o.c) : null;
+    if (hn?.luz) { this._enPiso(mp, px.d, img.data, r.o.c, hn, X0, Y0, ux * sv, uy); x.putImageData(img, 0, 0); r._luzK = clave; return; }
+    if (d.capa === "piso" && !A.afuera && j.horno?.esta(r.o.c)) L.pie = 0.2;
     alumbrar(mp, px.d, { ...L, x0: r.v.x + ox * s * sv, y0: r.v.y + oy * s, dx: ux * sv, dy: uy, voltea: sv < 0, prendido: !!r.glow?.classList.contains("on") }, img.data);
     x.putImageData(img, 0, 0);
     r._luzK = clave;
+  }
+  /** (Fase 126) Una alfombra: está en el piso, así que recibe la misma luz que él (el parche de sol, las sombras de encima). */
+  _enPiso(mp, px, out, c, hn, X0, Y0, ux, uy) {
+    const { W, H, a, b } = mp, ho = this.j.horno, F = hn.ref, noche = hn.HL.noche, techo = noche ? 1.04 : 1.35; let ant = null;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const k = (y * W + x) * 4;
+      if (px[k + 3] < 200 || !b[k + 3]) { out[k + 3] = 0; continue; }
+      if (!(x & 1) || !ant) ant = ho.luzEn(c, X0 + x * ux, Y0 + y * uy) || ant;
+      const l = ant || F, rel = 1 - ((a[k + 1] - 128) / 127) * 0.16 + ((a[k] - 128) / 127) * 0.06;
+      for (let i = 0; i < 3; i++) out[k + i] = Math.min(255, px[k + i] * Math.min(techo, Math.pow(l[i] / F[i], noche ? 0.36 : 0.5) * (noche ? 0.86 : 1)) * rel);
+      out[k + 3] = 255;
+    }
   }
   /** Se volvió a pintar un mueble: `v` es la vista con que se pintó (o null si va con su dibujo liso). */
   pinto(r, v) {

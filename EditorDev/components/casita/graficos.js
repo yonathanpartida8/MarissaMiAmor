@@ -13,6 +13,7 @@
  * WebGL dibuja a media resolución, a 30 cuadros por segundo como mucho, y se detiene sola si la casita
  * se esconde, se sale o se pierde el contexto.
  */
+import { latido } from "./vivas.js";
 export const PERFILES = [
   ["max", "Máximo rendimiento", "Lo más ligero: sin efectos ni sombras, para que no se caliente"],
   ["rend", "Rendimiento", "Animaciones básicas, sin filtros"],
@@ -55,6 +56,15 @@ uniform int n; uniform vec4 luz[16]; uniform vec3 tono[16];
 // (Fase 125) El cuarto por dentro (x, y, ancho, alto), sus ventanas (x, y, alcance, cuánta luz), el color del sol o la luna,
 // el de los rincones (y cuánto) y de qué tamaño para abajo una lámpara lleva su resplandor.
 uniform vec4 sala, ventana[4], rincon; uniform int nv; uniform vec3 solc; uniform float halo;
+// (Fase 126) Los rayos que entran por las ventanas (de dónde: x, y, medio ancho, medio alto; y dónde caen), su color y su
+// fuerza, cuánto mide aquí un paso del mundo, y si una luz es una pantalla (alumbra ancho).
+uniform vec4 hz0[4], hz1[4], solh; uniform int nh; uniform float esc; uniform float ancha[16];
+float haz(vec2 p) {
+  float s = 0.0;
+  for (int i = 0; i < 4; i++) { if (i >= nh) break;
+    for (int k = 0; k < 9; k++) { float f = (float(k) + 0.5) / 9.0; vec2 c = mix(hz0[i].xy, hz1[i].xy, f), e = mix(hz0[i].zw, hz1[i].zw, f), q = abs(p - c) / max(e, vec2(1.0)); s += (1.0 - smoothstep(0.62, 1.02, q.x)) * (1.0 - smoothstep(0.35, 1.05, q.y)) * (1.0 - f * 0.6) * (0.82 + 0.18 * sin((p.x - c.x) / max(e.x, 1.0) * 7.0 + t * 0.25 + float(i))); } }
+  return s / 4.5;
+}
 float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float bayer(vec2 p) { vec2 q = mod(floor(p), 4.0); float a = mod(q.x + q.y * 2.0, 4.0); return (a * 4.0 + mod(q.x * 3.0 + q.y, 4.0)) / 16.0; }
 void main() {
@@ -70,6 +80,7 @@ void main() {
     abre = 1.0 - (1.0 - abre) * (1.0 - f);
     tinte += tono[i] * f; peso += f;
     // (Fase 125) El resplandor junto a la lámpara, de su color y en escalones.
+    if (ancha[i] > 0.5) { float q = pow(clamp(1.0 - d * 0.75, 0.0, 1.0), 2.2); resp += tono[i] * L.w * floor(q * 16.0 + tr * 0.9) / 16.0 * 1.15; }
     if (L.z < halo) { float q = pow(clamp(1.0 - d * 1.9, 0.0, 1.0), 2.0); resp += tono[i] * L.w * floor(q * 12.0 + tr * 0.8) / 12.0; }
   }
   // (Fase 72) Escalones más finos (menos puntitos) y, con el foco del techo prendido, el cuarto queda bien alumbrado.
@@ -89,6 +100,18 @@ void main() {
       float s = 0.0;
       for (int i = 0; i < 4; i++) { if (i >= nv) break; vec4 v = ventana[i]; vec2 dv = (px - v.xy) / v.z; dv.y *= dv.y > 0.0 ? 0.72 : 1.5; s += v.w * pow(clamp(1.0 - length(dv), 0.0, 1.0), 1.5); }
       c += solc * floor(min(s, 1.0) * 14.0 + tr * 0.9) / 14.0;
+      // (Fase 126) El rayo de sol (o de luna) en el aire, y el polvito que flota y sólo se ve donde le pega la luz.
+      if (efectos > 0.5) {
+        float z = nh > 0 ? haz(px) : 0.0; c += solh.rgb * solh.a * 1.25 * floor(min(z, 1.4) * 16.0 + tr * 0.9) / 16.0;
+        float cerca = min(1.0, dot(resp, vec3(0.33)) * 1.6); vec2 w = (px - sala.xy) / max(esc, 0.05);
+        for (int l = 0; l < 2; l++) {
+          float fl = float(l), ce = 30.0 - fl * 9.0; vec2 g = w / ce + vec2(sin(t * 0.07 + fl * 2.0) * 0.6 + fl * 7.3, t * (0.028 + fl * 0.017)), id = floor(g), f = fract(g);
+          float h1 = h(id + fl * 17.0), h2 = h(id.yx + 3.7 + fl); if (h1 < 0.42) continue;
+          vec2 o2 = vec2(0.5 + 0.34 * sin(t * (0.19 + h1 * 0.2) + h2 * 6.3), 0.5 + 0.34 * cos(t * (0.15 + h2 * 0.2) + h1 * 6.3)), dq = abs(f - o2) * ce * esc;
+          float m = 1.0 - smoothstep(0.55, 0.85, max(dq.x, dq.y) / (h2 > 0.86 ? 1.1 : 0.62)), v = 0.35 + 0.65 * pow(0.5 + 0.5 * sin(t * (0.5 + h1) + h2 * 20.0), 2.0);
+          c += (solh.rgb * min(z, 1.0) * 1.5 * min(1.0, solh.a * 7.0) + (peso > 0.0 ? tinte / peso : vec3(0.0)) * cerca * 0.32) * m * v;
+        }
+      }
     }
   }
   // Luciérnagas chiquitas (afuera, de noche, sin lluvia).
@@ -133,11 +156,13 @@ export function crearCapaGL(j, nv = 4) {
   gl.enableVertexAttribArray(ap); gl.vertexAttribPointer(ap, 2, gl.FLOAT, false, 0, 0);
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   const U = {};
-  for (const k of ["res", "t", "noche", "lluvia", "viento", "flash", "afuera", "ambiente", "n", "luz", "tono", "oscuro", "efectos", "sala", "ventana", "nv", "solc", "rincon", "halo"]) U[k] = gl.getUniformLocation(pr, k);
-  const luces = new Float32Array(64), tonos = new Float32Array(48), vents = new Float32Array(16);
+  for (const k of ["res", "t", "noche", "lluvia", "viento", "flash", "afuera", "ambiente", "n", "luz", "tono", "oscuro", "efectos", "sala", "ventana", "nv", "solc", "rincon", "halo", "hz0", "hz1", "solh", "nh", "esc", "ancha"]) U[k] = gl.getUniformLocation(pr, k);
+  const luces = new Float32Array(64), tonos = new Float32Array(48), vents = new Float32Array(16), hz0 = new Float32Array(16), hz1 = new Float32Array(16), anchas = new Float32Array(16);
+  // (Fase 126) Cada luz se prende y se apaga con su transición, y las que están vivas (la vela, la tele…) se mueven.
+  const vivas = new Map(); let cuartoAnt = "", soloAire = false;
   // (Fase 63) En todos los modos: los ligeros dibujan más chiquito y menos seguido (y sin lluvia ni luciérnagas).
   let rq = 0, ult = 0, urgente = false, perdido = false, muerto = false, escala = 0.5, ultFirma = "", cada = 32, efectos = 1;
-  const ajustar = (k) => { escala = [0.3, 0.36, 0.45, 0.55, 0.65][k] ?? 0.5; cada = k <= 1 ? 66 : 32; efectos = k >= 2 ? 1 : 0; ultFirma = ""; };
+  const ajustar = (k) => { escala = [0.3, 0.36, 0.45, 0.55, 0.65][k] ?? 0.5; cada = k <= 1 ? 66 : 32; efectos = k >= 4 ? 2 : k >= 2 ? 1 : 0; ultFirma = ""; };
   ajustar(nv);
   const t0 = performance.now();
   const hex = (c) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(c || "").trim()); const v = m ? parseInt(m[1], 16) : 0xffd68c; return [(v >> 16 & 255) / 255, (v >> 8 & 255) / 255, (v & 255) / 255]; };
@@ -164,26 +189,38 @@ export function crearCapaGL(j, nv = 4) {
     if (j._pellizcando) return;   // (Fase 76: mientras pellizcas, la capa se escala igual que la casita)
     // 30 cuadros por segundo como mucho (15 en los modos ligeros)… salvo cuando la cámara se mueve o haces zoom: ahí
     // la luz se acomoda en el mismo cuadro, para que no se quede atrás (se veía temblar y parpadear). (Fase 76)
-    if (!urgente && ahora - ult < cada) return;
+    if (!urgente && ahora - ult < (soloAire ? Math.max(cada, efectos > 1 ? 45 : 70) : cada)) return;
     urgente = false;
     // Si el teléfono va lento (más de 70 ms entre cuadros seguido), baja la resolución.
     const dt = ahora - ult; ult = ahora;
     if (dt > 70 && dt < 500) { escala = Math.max(0.33, escala - 0.02); }
     const [W, H] = medir(), s = W / Math.max(1, cw || cv.clientWidth);
     const e = j.estadoGL();
-    let n = 0;
-    for (const L of e.luces) {
-      if (n >= 16) break;
+    let n = 0, mueve = false, late = false; const seg = (ahora - t0) / 1000, paso = Math.min(1, Math.min(dt, 120) / 130), igual = cuartoAnt === e.c;
+    if (!igual) { vivas.clear(); cuartoAnt = e.c; }
+    e.luces.forEach((L, i) => {
+      const k = L.id || "f" + i; let v = vivas.get(k); if (!v) vivas.set(k, (v = { cur: igual ? 0 : L.i, t0: ahora, n: (k.length * 7 + (k.charCodeAt(k.length - 1) || 0)) % 13 }));
+      v.L = L; v.vis = ahora; v.meta = L.i;
+    });
+    for (const [k, v] of vivas) {
+      if (v.vis !== ahora) v.meta = 0;
+      if (Math.abs(v.meta - v.cur) > 0.012) { v.cur += (v.meta - v.cur) * paso; mueve = true; } else v.cur = v.meta;
+      if (v.meta === 0 && v.cur <= 0.012) { vivas.delete(k); continue; }
+      const L = v.L; if (n >= 16) break;
       if (L.x < -L.r || L.x > (cw || cv.clientWidth) + L.r) continue;
-      luces.set([L.x * s, L.y * s, L.r * s, L.i], n * 4);
-      tonos.set(hex(L.c), n * 3);
+      let i2 = v.cur, c2 = hex(L.c);
+      if (L.vivo && efectos) { late = true; const q = latido(L.vivo, seg, v.n); i2 *= q.i; if (q.k) c2 = q.k.map((z) => z / 255); if (L.vivo === "neon" && ahora - v.t0 < 620 && igual) i2 *= ((ahora - v.t0) / 70 | 0) % 3 === 1 ? 0.2 : 1; }
+      luces.set([L.x * s, L.y * s, L.r * s, i2], n * 4); tonos.set(c2, n * 3); anchas[n] = L.vivo === "tele" ? 1 : 0;
       n++;
     }
+    const nh = efectos ? Math.min(4, e.haces?.length || 0) : 0;
+    for (let i = 0; i < nh; i++) { const z = e.haces[i]; hz0.set(z.slice(0, 4).map((v) => v * s), i * 4); hz1.set(z.slice(4, 8).map((v) => v * s), i * 4); }
     // Si nada se mueve (sin lluvia, relámpago ni luciérnagas) y las luces siguen igual, no se vuelve a dibujar.
     // (Fase 125) El cuarto y sus ventanas.
     const S = e.sala, nve = Math.min(4, e.ventanas?.length || 0);
     for (let i = 0; i < nve; i++) { const v = e.ventanas[i]; vents.set([v.x * s, v.y * s, v.r * s, v.i], i * 4); }
-    const anima = efectos && e.afuera && e.noche > 0.5 && e.lluvia < 0.1 || e.flash > 0;
+    const anima = efectos && e.afuera && e.noche > 0.5 && e.lluvia < 0.1 || e.flash > 0 || mueve || late || (efectos && !!S && e.aire);
+    soloAire = anima && !mueve && !e.flash;
     const firma = anima ? "" : `${W}x${H}|${e.oscuro}|${n}|${luces.subarray(0, n * 4).join(",")}|${S ? S.join(",") : ""}|${nve}|${vents.subarray(0, nve * 4).join(",")}|${e.solc}|${e.rincon}`;
     if (firma && firma === ultFirma) { quietos++; return; }
     quietos = 0;
@@ -199,6 +236,7 @@ export function crearCapaGL(j, nv = 4) {
     if (S) gl.uniform4f(U.sala, S[0] * s, S[1] * s, S[2] * s, S[3] * s); else gl.uniform4f(U.sala, 0, 0, 0, 0);
     gl.uniform1i(U.nv, nve); gl.uniform4fv(U.ventana, vents); gl.uniform3fv(U.solc, e.solc || [0, 0, 0]); gl.uniform4fv(U.rincon, e.rincon || [0, 0, 0, 0]);
     gl.uniform1f(U.halo, (e.halo || 0) * s);
+    gl.uniform1i(U.nh, nh); gl.uniform4fv(U.hz0, hz0); gl.uniform4fv(U.hz1, hz1); gl.uniform4fv(U.solh, e.solh || [0, 0, 0, 0]); gl.uniform1f(U.esc, (e.k || 1) * s); gl.uniform1fv(U.ancha, anchas);
     gl.uniform4fv(U.luz, luces); gl.uniform3fv(U.tono, tonos);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }

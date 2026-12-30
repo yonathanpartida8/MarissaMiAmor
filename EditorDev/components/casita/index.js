@@ -74,6 +74,8 @@ import { CieloVivo } from "./cielo.js";
 import { texPared, texPiso, texLambrin, texLluvia, texCharcos, pintarFrente, texAuto, texSol, texLuna, texRayos, pintarCaja, claveTapiz, clavePiso, claveLambrin, sombraPx, conoLuzPx, texSubsuelo, texTierra3d, rayoVentana, pintarColgadoLado, pintarPenumbra } from "./texturas.js";
 import { Luces } from "./luces.js";
 import { Luz2D } from "./luz2d.js";
+import { Horno } from "./horno.js";
+import { pedirMateriales } from "./materiales.js";
 import { Puertas, hondoPuerta } from "./puertas.js";
 import { Navegacion } from "./ruta.js";
 import { Vista3D, DZ as DZ3D, yDeHondo } from "./vista3d.js";
@@ -156,6 +158,8 @@ export class Casita {
     this._pellizco();   // (Fase 72) acercar y alejar con dos dedos (regresa sola)
     this._armarCuartos();
     this.luz2d = new Luz2D(this);   // (Fase 125) la luz PBR de cada cosa
+    this.horno = new Horno(this);   // (Fase 126) la luz de cine del cuarto (sol, sombras suaves, rebotes y reflejos)
+    pedirMateriales();              // (Fase 126) los materiales escaneados (madera, tela, yeso…)
     this.luces = new Luces(this); this.luces.armar();   // (Fase 61) la luz de verdad
     // (Fase 63) Las puertas de verdad, la navegación que rodea los muebles y el cuarto que se ve (uno a la vez).
     this.puertasN = new Puertas(this); this.nav = new Navegacion(this); this.vistaCuarto = "sala";
@@ -304,7 +308,7 @@ export class Casita {
     document.documentElement.classList.remove("ca-abierta");   // (Fase 79: lo de atrás vuelve a pintarse)
     this.suciedad?.limpiarTodo();
     this.viento?.apagar();
-    clearInterval(this._tReco); clearInterval(this._tEspacio); this.luz2d?.destruir(); this.recolectar?.limpiar(); this.vida?.apagar(); this.gatitos?.apagar(); this.vecinas?.apagar(); this.munecos?.apagar(); this.animador?.apagar(); this.fisica?.apagar(); this.cocina?.limpiar();
+    clearInterval(this._tReco); clearInterval(this._tEspacio); this.luz2d?.destruir(); this.horno?.destruir(); this.recolectar?.limpiar(); this.vida?.apagar(); this.gatitos?.apagar(); this.vecinas?.apagar(); this.munecos?.apagar(); this.animador?.apagar(); this.fisica?.apagar(); this.cocina?.limpiar();
     this.vivo = false;
     this.vista3d?.destruir();   // (Fase 80)
     this.codigo?.apagarTodo();   // (Fase 90)
@@ -633,6 +637,7 @@ export class Casita {
       cv._clave = clave; cv._base = base;
       pintarCaja(cv, c, soloP);
       if (lados.cosas.length) pintarColgadoLado(cv, cu.w, lados.cosas);
+      this.horno?.pedir(soloP ? 0 : 40);   // (Fase 126: con su luz)
     } catch (e) { /* nada: se queda la pared de siempre */ }
   }
   /** (Fase 118) Lo colgado en la pared de la izquierda y en la de la derecha de un cuarto: dónde va a lo hondo (de la
@@ -712,8 +717,10 @@ export class Casita {
     const x0 = inicioDe(c);
     const cl = this.climaActual(), ll = { sol: 0, lluvia: 0.5, tormenta: 0.8, extra: 1 }[cl] || 0;
     const apagado = !cu.afuera && this.cfgCuarto(c).luz === false;
+    // (Fase 126) Con el cuarto horneado, lo oscuro ya está en las paredes, el piso y los muebles: aquí queda un velo ligero.
+    const hr = !cu.afuera && this.horno?.esta(c) ? this.horno : null;
     let oscuro = noche ? (cu.afuera ? 0.42 : apagado ? 0.72 : 0.5) : tarde ? 0.2 : apagado ? 0.36 : 0;
-    oscuro = Math.min(0.8, oscuro + ll * 0.1);
+    oscuro = Math.min(0.8, oscuro + ll * 0.1); if (hr) oscuro *= 0.42;
     // (Fase 76) Dónde está el mundo en la pantalla sólo se pregunta si hay luces que dibujar (preguntarlo cuesta), y con
     // la escala que de verdad se ve (con el pellizco incluido): así la luz no se despega al hacer zoom.
     let ox = 0, oy = 0, kv = k; const dentro = !cu.afuera;
@@ -723,7 +730,7 @@ export class Casita {
       const g = this._geo || (this._geo = this._medirGeo());
       if (g) { ox = g.V.left + g.L - (this._sx ?? this.vistaN.scrollLeft) - x0 * k - g.G.left; oy = g.V.top + this.offY - (this._subir || 0) - (this._sy ?? this.vistaN.scrollTop) - g.G.top; }
     }
-    if (oscuro > 0) for (const f of this.luces?._fuentes(c) || []) luces.push({ x: ox + (x0 + f.x) * kv, y: oy + f.y * kv, r: f.r * kv, i: Math.min(1, f.i), c: "#" + f.k.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("") });
+    if (oscuro > 0 || dentro) for (const f of this.luces?._fuentes(c) || []) if (oscuro > 0 || f.vivo) luces.push({ id: f.id, vivo: f.vivo, x: ox + (x0 + f.x) * kv, y: oy + f.y * kv, r: f.r * kv, i: Math.min(1, f.i) * (oscuro > 0 ? 1 : 0.6), c: "#" + f.k.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("") });
     // (Fase 125) El cuarto por dentro y sus ventanas, para la luz que entra y los rincones (graficos.js).
     let sala = null; const ventanas = [];
     if (dentro && nivel(this.gfx) >= 1) {
@@ -732,9 +739,13 @@ export class Casita {
       // (Sin ventanas, de día: la claridad pareja del cuarto, desde arriba.)
       if (!ventanas.length && !noche) ventanas.push({ x: ox + (x0 + cu.w / 2) * kv, y: oy + 250 * kv, r: 420 * kv, i: 0.6 });
     }
+    // (Fase 126) Los rayos de cada ventana, de donde entran a donde caen (horno.js), y el color del sol de esta hora.
+    let haces = null, solh = null;
+    if (hr) { const q = hr.rayos(c), px = (X) => ox + (x0 + X) * kv, py = (Y) => oy + Y * kv; haces = q.haces.map((z) => [px(z[0]), py(z[1]), z[2] * kv, z[3] * kv, px(z[4]), py(z[5]), z[6] * kv, z[7] * kv]); solh = q.color; ventanas.length = 0; }
     const solc = ll ? [0.02, 0.025, 0.035] : noche ? [0.02, 0.032, 0.08] : tarde ? [0.15, 0.072, 0.02] : [0.08, 0.064, 0.03];
     const rincon = noche ? [0.06, 0.02, 0.16, 0.3] : tarde ? [0.3, 0.08, 0.26, 0.2] : [0.4, 0.22, 0.44, 0.12];
-    return { sala, ventanas, solc, rincon, halo: 520 * kv, luces, noche: noche ? 1 : tarde ? 0.45 : 0, oscuro, lluvia: ll, viento: cl === "extra" ? 1.6 : cl === "tormenta" ? 0.9 : 0.35, flash: Math.min(1, this._flash || 0), afuera: !!cu.afuera, ambiente: noche ? [0.075, 0.03, 0.2] : ll ? [0.1, 0.12, 0.18] : [0.22, 0.1, 0.16] };
+    if (hr) rincon[3] *= 0.3;
+    return { c, k: kv, haces, solh, aire: !!hr, sala, ventanas, solc, rincon, halo: 520 * kv, luces, noche: noche ? 1 : tarde ? 0.45 : 0, oscuro, lluvia: ll, viento: cl === "extra" ? 1.6 : cl === "tormenta" ? 0.9 : 0.35, flash: Math.min(1, this._flash || 0), afuera: !!cu.afuera, ambiente: noche ? [0.075, 0.03, 0.2] : ll ? [0.1, 0.12, 0.18] : [0.22, 0.1, 0.16] };
   }
   /** El fondo pixel de afuera (jardín y terraza): se dibuja sólo cuando cambia la hora, el clima o el perfil. */
   _pintarFondos() {
@@ -784,7 +795,7 @@ export class Casita {
       // (Fase 75) Que todos los muebles ya tengan su imagen (con volumen) antes de enseñar la casa: así no aparecen de a
       // poquito ni cambian de dibujo. La segunda vez salen de la memoria del teléfono, al instante.
       ["Dando volumen a los muebles", async () => { await vistasListas; await Promise.all([...(this.objs?.values() || [])].map((r) => r._listo).filter(Boolean)); }],
-      ["Prendiéndoles su luz", () => this.luz2d?.listo()],
+      ["Prendiéndoles su luz", async () => { await Promise.race([pedirMateriales(), new Promise((ok) => setTimeout(ok, 2500))]); await this.luz2d?.listo(); await this.horno?.listo(); }],
     ];
     for (let i = 0; i < pasos.length; i++) {
       if (!this.vivo) return;

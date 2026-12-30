@@ -16,10 +16,21 @@
  *   5. COLOR      Junta todo en alta resolución con el dibujo original, con su curva de tono y su gradación según la
  *                 hora (la mañana, la tarde dorada, la noche violeta).
  *
+ * (Fase 126) Y ahora, además:
+ *   · REBOTE: cada cuadrito junta la luz de color que le mandan los de alrededor (el piso de madera le pasa su calorcito al
+ *     sillón, la cama rosa a la pared). A media medida y luego suavizado.
+ *   · PENUMBRA: el sol y las lámparas ya no son un punto: la sombra sale nítida junto a la cosa y se va abriendo.
+ *   · ESPEJOS Y VIDRIOS: reflejan de veras lo que tienen enfrente (se sigue el rayo por el cuarto).
+ *   · MATERIALES ESCANEADOS en el piso, las paredes y los muebles (materiales.js); su tono va en el alfa de la normal.
+ *   · POLVO que flota adentro del rayo de sol: se repinta sólo la última pasada (`aire`), sin volver a calcular la luz.
+ *   · RESPLANDOR en dos tamaños (el brillito y el halo ancho).
+ *   · DETALLE SEGÚN HAGA FALTA: girando o caminando da menos pasos de sombra y de rebote; al quedarse quieto, todos.
+ *
  * La luz se calcula en los mismos cuadritos del dibujo y en escalones tramados: sigue siendo pixel art, nada borroso.
  * Si el teléfono no tiene WebGL 2 o se pierde, vista3d.js pinta como antes.
  */
 import { HONDURA_K } from "./pbr.js";
+import { materiales, TAM } from "./materiales.js";
 
 const CAB = "#version 300 es\nprecision highp float; precision highp int; precision highp sampler2D;\n";
 const VS_TODO = CAB + "in vec2 p; void main() { gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }";
@@ -28,6 +39,8 @@ uniform vec4 rej;                       // (por qué cuadrito empieza la rejilla
 const float E = 0.36;
 float bayer(vec2 p) { ivec2 q = ivec2(p) & 3; int a = (q.x ^ q.y), b = q.y; int v = ((a & 1) << 3) | ((b & 1) << 2) | (a & 2) | ((b & 2) >> 1); return (float(v) + 0.5) / 16.0; }
 vec2 deD(float D) { float v = clamp(floor((D + 1024.0) * 16.0 + 0.5), 0.0, 65535.0); float a = floor(v / 256.0); return vec2(a, v - a * 256.0) / 255.0; }
+float tonoA(float a) { return (a - 0.52) / 0.48 * 1.4 + 0.3; }      // (cuánto aclara u oscurece el material escaneado)
+float aTono(float t) { return 0.52 + clamp((t - 0.3) / 1.4, 0.0, 1.0) * 0.48; }
 float aD(vec2 c) { c = floor(c * 255.0 + 0.5); return (c.x * 256.0 + c.y) / 16.0 - 1024.0; }
 `;
 
@@ -41,6 +54,15 @@ uniform float paso, grueso;             // 0: piso y pared del fondo; 1: la pare
 uniform sampler2D pa, pb, wa, wb, la, lb;
 uniform vec4 esc;                       // medida de un cuadrito: piso, tapiz, lambrín, y dónde empieza el de afuera
 uniform vec4 huecos[4];                 // (puertas de la pared de tu lado: de x a x)
+uniform sampler2D mt, mr; uniform vec4 mP, mW, mL; uniform float tablas;   // materiales escaneados: cuál (−1: ninguno), cuánto se nota, ·, relieve
+float azar(float n) { return fract(sin(n * 127.1) * 43758.5453); }
+/** Le suma a un cuadrito el relieve y el tono de su material de verdad. */
+float real(vec4 q4, vec2 q, inout vec2 n, inout vec3 m) {
+  if (q4.x < 0.0) return 1.0;
+  ivec2 t = ivec2(mod(floor(q), 128.0)) + ivec2(int(q4.x) % 4, int(q4.x) / 4) * 128;
+  vec3 r = (texelFetch(mr, t, 0).xyz * 255.0 - 128.0) / 127.0, c = texelFetch(mt, t, 0).rgb; n += r.xy * q4.w; m.x = clamp(m.x + r.z * 0.3, 0.05, 1.0);
+  return 1.0 + (dot(c, vec3(0.3, 0.59, 0.11)) * 255.0 / 128.0 - 1.0) * q4.y;
+}
 void tesela(sampler2D a, sampler2D b, vec2 q, out vec2 n, out vec3 m) { ivec2 s = textureSize(a, 0); ivec2 t = ivec2(mod(floor(q), vec2(s))); n = (texelFetch(a, t, 0).xy * 255.0 - 128.0) / 127.0; m = texelFetch(b, t, 0).xyz; }
 void main() {
   vec2 p = (rej.xy + gl_FragCoord.xy) * rej.z;
@@ -50,11 +72,11 @@ void main() {
     if (alto.w < 1.0 || X < caja.x - grueso || X > caja.y + grueso) discard;
     D = caja.z - grueso; float h = -Y - D * E;
     if (h < 0.0) discard;
-    if (h > alto.w) { D = (-Y - alto.w) / E; if (D > caja.z) discard; N = vec3(0.0, -1.0, 0.0); g0 = vec4(N * 0.5 + 0.5, 1.0); g1 = vec4(0.6, 0.0, 0.0, 0.0); g2 = vec4(deD(D), 0.0, 0.02); return; }
+    if (h > alto.w) { D = (-Y - alto.w) / E; if (D > caja.z) discard; N = vec3(0.0, -1.0, 0.0); g0 = vec4(N * 0.5 + 0.5, aTono(1.0)); g1 = vec4(0.6, 0.0, 0.0, 0.0); g2 = vec4(deD(D), 0.0, 0.02); return; }
     if (h < 184.0) for (int i = 0; i < 4; i++) if (X > huecos[i].x && X < huecos[i].y) discard;
     tesela(la, lb, vec2((X - caja.x) / 4.0, (alto.w - h - esc.w) / 4.0), n, m);
     N = normalize(vec3(n, -1.0));
-    g0 = vec4(N * 0.5 + 0.5, 1.0); g1 = vec4(m.x, 0.0, 0.0, 1.0); g2 = vec4(deD(D), 0.0, 0.02); return;
+    g0 = vec4(N * 0.5 + 0.5, aTono(1.0)); g1 = vec4(m.x, 0.0, 0.0, 1.0); g2 = vec4(deD(D), 0.0, 0.02); return;
   }
   if (X < caja.x || X > caja.y) discard;
   D = -Y / E;
@@ -63,20 +85,24 @@ void main() {
     // El piso.
     vec2 w = vec2(X * giro.x + D * giro.y + giro.z, -X * giro.y + D * giro.x + giro.w);
     tesela(pa, pb, w / esc.x, n, m);
+    vec2 q = w * 0.5; if (tablas > 0.5) { float fi = floor(q.y / 8.0); q += vec2(azar(fi), azar(fi + 31.0)) * 128.0; }
+    // (El piso se ve acostado: cada renglón abarca varios cuadritos del material, así que se juntan.)
+    vec2 dq = vec2(giro.y, giro.x) / E * 0.25, n1 = n, n2 = n, n3 = n; vec3 m1 = m, m2 = m, m3 = m; float to = (real(mP, q, n1, m1) + real(mP, q + dq, n2, m2) + real(mP, q - dq, n3, m3) + real(mP, q + dq * 2.0, n, m)) * 0.25; n = (n1 + n2 + n3 + n) * 0.25; m = (m1 + m2 + m3 + m) * 0.25;
     N = normalize(vec3(n.x * giro.x - n.y * giro.y, -1.0, n.x * giro.y + n.y * giro.x));
-    g0 = vec4(N * 0.5 + 0.5, 1.0); g1 = vec4(m.x, 0.0, 0.0, 0.5); g2 = vec4(deD(D), 0.0, 0.0);
+    g0 = vec4(N * 0.5 + 0.5, aTono(to)); g1 = vec4(m.x, 0.0, 0.0, 0.5); g2 = vec4(deD(D), 0.0, 0.0);
     return;
   }
   D = caja.w; float h = -Y - D * E;
   if (h > alto.x) discard;
   float v = alto.x - h, u = X - caja.x;
-  if (alto.y > 0.0 && h < alto.y) tesela(la, lb, vec2(u, alto.y - h) / esc.z, n, m);
-  else tesela(wa, wb, vec2(u, v) / esc.y, n, m);
+  float to = 1.0; vec2 qp = vec2(u, v) * 0.5;
+  if (alto.y > 0.0 && h < alto.y) { tesela(la, lb, vec2(u, alto.y - h) / esc.z, n, m); to = real(mL, qp, n, m); }
+  else { tesela(wa, wb, vec2(u, v) / esc.y, n, m); to = real(mW, qp, n, m); }
   float z = alto.z;
   if (z > 0.0 && v < 14.0 * z) { n = vec2(0.0, v < 3.0 ? -0.5 : v < 9.0 * z ? 0.0 : 0.6); m = vec3(0.4, 0.0, 0.0); }
   if (alto.y <= 0.0 && h < 22.0) { n = vec2(0.0, h > 18.0 ? -0.6 : 0.0); m = vec3(0.4, 0.0, 0.0); }
   N = normalize(vec3(n, -1.0));
-  g0 = vec4(N * 0.5 + 0.5, 1.0); g1 = vec4(m.x, 0.0, 0.0, 0.25); g2 = vec4(deD(D), 0.0, 0.0);
+  g0 = vec4(N * 0.5 + 0.5, aTono(to)); g1 = vec4(m.x, 0.0, 0.0, 0.25); g2 = vec4(deD(D), 0.0, 0.0);
 }`;
 /* ── 1b. Lo demás: cada cosa con sus mapas, donde la pintó el lienzo ── */
 const VS_COSA = CAB + `in vec2 p; out vec2 uv; uniform vec4 mt, re; uniform vec4 org; uniform vec4 rej; uniform vec2 tam;
@@ -84,8 +110,8 @@ void main() { uv = p; vec2 q = re.xy + p * re.zw; vec2 d = vec2(mt.x * q.x + mt.
 const FS_COSA = CAB + COMUN + `
 in vec2 uv;
 layout(location=0) out vec4 g0; layout(location=1) out vec4 g1; layout(location=2) out vec4 g2;
-uniform sampler2D ma, mb; uniform vec4 cosa;   // hondura, escala de la hondura, tipo (0 parada, 1 en el piso), prendida
-uniform vec4 cosa2;                            // espejo, grueso, brillo propio, ·
+uniform sampler2D ma, mb, mc; uniform vec4 cosa;   // hondura, escala de la hondura, tipo (0 parada, 1 en el piso), prendida
+uniform vec4 cosa2;                            // volteada, grueso, brillo propio, (1: trae su tono, 2: es un espejo)
 uniform vec4 giro;
 void main() {
   ivec2 s = textureSize(ma, 0), t = clamp(ivec2(uv * vec2(s)), ivec2(0), s - 1);
@@ -97,7 +123,9 @@ void main() {
   if (cosa.z > 0.5) { D = -((rej.y + gl_FragCoord.y) * rej.z) / E; N = normalize(vec3(n.x * giro.x + n.y * giro.y, -1.4, n.x * giro.y - n.y * giro.x)); }
   else { D = cosa.x + ((floor(a.z * 255.0 + 0.5) * 256.0 + floor(a.w * 255.0 + 0.5)) - 32768.0) / ${HONDURA_K}.0 * cosa.y; N = vec3(n, -sqrt(max(0.03, 1.0 - dot(n, n)))); }
   em = max(em * cosa.w, cosa2.z);
-  g0 = vec4(N * 0.5 + 0.5, 1.0); g1 = vec4(b.xy, em, b.a); g2 = vec4(deD(D), cosa.z > 0.5 ? 0.0 : 1.0, cosa2.y / 200.0);
+  float to = mod(cosa2.w, 2.0) > 0.5 ? texelFetch(mc, t, 0).r * 255.0 / 128.0 : 1.0;
+  if (cosa2.w > 1.5 && b.a > 0.0216 && b.a < 0.0254) { b = vec4(0.03, 0.0, 0.0, 0.118); em = 0.0; N = normalize(vec3(N.xy * 0.05, -1.0)); }   // (el vidrio de un espejo)
+  g0 = vec4(N * 0.5 + 0.5, aTono(to)); g1 = vec4(b.xy, em, b.a); g2 = vec4(deD(D), cosa.z > 0.5 ? 0.0 : 1.0, cosa2.y / 200.0);
 }`;
 
 /* ── 2. La luz ── */
@@ -108,7 +136,7 @@ uniform sampler2D t0, t1, t2;
 uniform vec4 caja;
 uniform vec3 cielo, suelo, rebote, sol, claro;   // ambiente de arriba y de abajo, rebote del piso, el sol (o la luna), la claridad de las ventanas
 uniform vec4 solDir;                             // cuánto baja y cuánto se ladea por cada paso hacia adentro, rayos en el aire, oclusión
-uniform int nl, nv, calidad;
+uniform int nl, nv, calidad; uniform float quieto, rebota;
 uniform vec4 lp[${NL}], lc[${NL}];               // (x, −alto, hondura, alcance) (color, fuerza)
 uniform vec4 vp[${NV}], vq[${NV}];               // (pared, centro, medio ancho, abierta) (abajo, arriba, ·, ·)
 const vec3 V = vec3(0.0, -0.3387, -0.9409);
@@ -144,12 +172,14 @@ float porVentana(int i, vec3 P, out float a) {
 }
 vec3 haciaSol(int i) { float k = vp[i].x, s = solDir.y; vec3 d = k < 0.5 ? vec3(-s, 0.0, 1.0) : k < 1.5 ? vec3(-1.0, 0.0, -s) : k < 2.5 ? vec3(1.0, 0.0, -s) : vec3(-s, 0.0, -1.0); d.y = -solDir.x; return normalize(d); }
 float ggx(vec3 N, vec3 L, float r) { vec3 H = normalize(L + V); float a = r * r, a2 = a * a, nh = max(dot(N, H), 0.0), nl = max(dot(N, L), 0.0), nv = max(dot(N, V), 0.08), d = nh * nh * (a2 - 1.0) + 1.0; float k = a * 0.5; return a2 / (3.1416 * d * d) / (4.0 * mix(nl, 1.0, k) * mix(nv, 1.0, k)) * nl; }
+/** Un rayo hacia una luz con tamaño: cada cuadrito apunta a otro pedacito de ella (luego se suaviza: FS_SUAVE). */
+vec3 ancho(vec3 L, float r, float a, float b) { vec3 u = normalize(cross(L, abs(L.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0))), v = cross(L, u); float g = a * 6.2832, k = sqrt(b) * r; return normalize(L + (u * cos(g) + v * sin(g)) * k); }
 vec3 raiz(vec3 c) { return sqrt(clamp(c, 0.0, 4.0) / 4.0); }
 void main() {
   ivec2 t = ivec2(gl_FragCoord.xy);
   vec4 c0 = texelFetch(t0, t, 0), c1 = texelFetch(t1, t, 0), c2;
   vec2 pm = rej.xy + gl_FragCoord.xy;
-  float jit = bayer(mod(pm, 4.0)), js = 0.5 + (jit - 0.5) * 0.3;
+  float jit = bayer(mod(pm, 4.0)), js = jit, j2 = fract(jit * 7.0 + 0.31), pq = quieto > 0.5 ? 1.0 : 0.65;
   vec3 P = pos(t, c2);
   if (c0.a < 0.5) { o0 = vec4(raiz(mix(cielo, suelo, 0.4)), 1.0); o1 = vec4(0.0); o2 = vec4(0.0); return; }
   vec3 N = normalize(c0.xyz * 2.0 - 1.0);
@@ -160,7 +190,7 @@ void main() {
   vec3 Na = cosa > 0.5 && N.y > -0.75 ? normalize(vec3(N.xy * 0.12, -1.0)) : N;
   float ao = 0.0, pesos = 0.0;
   // (Los puntos que mira son siempre los mismos: así sale parejita, sin tramado.)
-  int na = calidad > 1 ? 20 : 12;
+  int na = int((calidad > 1 ? 20.0 : 12.0) * pq);
   for (int i = 0; i < na; i++) {
     float g = (float(i) + 0.5) * 2.39996, r = sqrt((float(i) + 0.6) / float(na)) * 26.0;
     ivec2 q = t + ivec2(round(vec2(cos(g), sin(g)) * r / rej.z));
@@ -172,7 +202,7 @@ void main() {
   ao = 1.0 - clamp(ao / max(pesos, 1.0) * solDir.w, 0.0, 0.72);
   // El rincón entre el piso y la pared del fondo (más ancho que lo que alcanza a ver lo de arriba).
   float ri = smoothstep(0.0, 74.0, max(caja.w - P.z, N.z < -0.6 ? h : 74.0)); ao *= mix(0.86, 1.0, ri);
-  vec3 dif = mix(suelo, cielo, arriba) * ao + rebote * (1.0 - smoothstep(0.0, 170.0, h)) * (0.35 + 0.65 * max(0.0, N.y + 0.4)) * ao;
+  vec3 dif = mix(suelo, cielo, arriba) * ao + rebote * (1.0 - smoothstep(0.0, 170.0, h)) * (0.35 + 0.65 * max(0.0, N.y + 0.4)) * ao * rebota;
   vec3 esp = vec3(0.0), aire = vec3(0.0);
   float env = max(0.05, 0.05 + 0.6 * me), piel = c1.a > 0.0765 && c1.a < 0.0805 ? 1.0 : 0.0, abre = 0.22 + 0.18 * piel;
   // El sol por las ventanas y la claridad del cielo que entra por ellas.
@@ -180,7 +210,7 @@ void main() {
     if (fachada) break;
     float a, s = porVentana(i, P + N * 1.5, a); vec3 L = haciaSol(i); float nl = dot(N, L);
     if (s > 0.01 && nl > -0.1) {
-      float sm = calidad > 0 ? sombra(P + N * 2.5, L, min(210.0, a * 1.25), calidad > 1 ? 20 : 13, js) : 1.0;
+      float sm = calidad > 0 ? sombra(P + N * 2.5, ancho(L, 0.075, jit, j2), min(210.0, a * 1.25), int((calidad > 1 ? 22.0 : 14.0) * pq), js) : 1.0;
       s *= sm; dif += sol * s * clamp((nl + 0.1) / 1.1, 0.0, 1.0); esp += sol * s * min(ggx(N, L, ru), 6.0) * env * 1.2;
     }
     vec4 v = vp[i]; vec3 c = v.x < 0.5 ? vec3(v.y, 0.0, caja.w - 6.0) : v.x < 1.5 ? vec3(caja.x + 6.0, 0.0, v.y) : v.x < 2.5 ? vec3(caja.y - 6.0, 0.0, v.y) : vec3(v.y, 0.0, caja.z + 6.0);
@@ -201,7 +231,7 @@ void main() {
     float cerca = 1.0 - smoothstep(6.0, 34.0, l);
     nl2 = mix(nl2, 1.6, cerca * 0.85);
     if (at * nl2 < 0.004) continue;
-    float s = calidad > 0 && i < (calidad > 1 ? 6 : 3) && l > 26.0 ? sombra(P + N * 2.5, d, min(l - 20.0, 170.0), calidad > 1 ? 18 : 12, js) : 1.0;
+    float s = calidad > 0 && i < (calidad > 1 ? 6 : 3) && l > 26.0 ? sombra(P + N * 2.5, ancho(d, min(0.35, 17.0 / l), fract(jit + float(i) * 0.37), j2), min(l - 20.0, 170.0), int((calidad > 1 ? 18.0 : 12.0) * pq), js) : 1.0;
     vec3 c = lc[i].rgb * at * mix(1.0, s, r > 800.0 ? 0.62 : 0.8);
     dif += c * nl2 * mix(1.0, ao, 0.6) + lc[i].rgb * at * (r > 800.0 ? 0.26 : 0.12) * ao; esp += c * min(ggx(N, d, ru), 5.0) * env * 1.3;
   }
@@ -210,17 +240,70 @@ void main() {
   // La orilla de tela y piel: un hilito de luz a contraluz (y a la piel, su calorcito).
   float bor = pow(1.0 - max(dot(N, V), 0.0), 3.0) * cosa; dif += (cielo * 0.35 + claro * 0.1) * bor * ao;
   dif *= mix(vec3(1.0), vec3(1.05, 0.985, 0.965), piel);
-  // En escalones tramados (pixel art): más finos en lo oscuro.
-  vec3 q0 = raiz(dif); float L0 = max(max(q0.r, q0.g), q0.b), n0 = 58.0; float e = (floor(L0 * n0 + 0.35 + jit * 0.3) / n0) / max(L0, 0.001);
-  o0 = vec4(q0 * e, 1.0); o1 = vec4(raiz(min(esp, vec3(3.0))), 1.0);
+  o0 = vec4(raiz(dif), 1.0); o1 = vec4(raiz(min(esp, vec3(3.0))), 1.0);
   vec3 qa = sqrt(clamp(aire, 0.0, 1.0)); o2 = vec4(qa, 1.0);
+}`;
+
+/* ── 2b. (Fase 126) El rebote: la luz de color que le mandan los cuadritos de alrededor (a media medida) ── */
+const FS_REBOTE = CAB + COMUN + `
+out vec4 o; uniform sampler2D t0, t1, t2, l0, alb; uniform vec4 org; uniform vec2 res; uniform int pasos;
+vec3 pos(ivec2 t, out vec4 c2) { c2 = texelFetch(t2, t, 0); vec2 p = (rej.xy + vec2(t) + 0.5) * rej.z; float D = aD(c2.xy); return vec3(p.x, p.y + D * E, D); }
+void main() {
+  ivec2 t = ivec2(gl_FragCoord.xy) * 2, tam = textureSize(t0, 0); vec4 c0 = texelFetch(t0, t, 0), c2; o = vec4(0.0);
+  if (c0.a < 0.5 || texelFetch(t1, t, 0).a > 0.99) return;
+  vec3 P = pos(t, c2), N = normalize(c0.xyz * 2.0 - 1.0), s = vec3(0.0); if (c2.z > 0.5) N = normalize(vec3(N.xy * 0.7, N.z));
+  float j = bayer(mod(floor(rej.xy * 0.5) + gl_FragCoord.xy, 4.0)), R = 132.0, area = R * R / float(pasos);
+  for (int i = 0; i < pasos; i++) {
+    float g = (float(i) + j) * 2.39996, r = sqrt((float(i) + 0.4 + j * 0.6) / float(pasos)) * R; ivec2 q = t + ivec2(vec2(cos(g), sin(g)) * r / rej.z);
+    if (q.x < 0 || q.y < 0 || q.x >= tam.x || q.y >= tam.y) continue;
+    vec4 n1 = texelFetch(t0, q, 0); if (n1.a < 0.5) continue; vec4 cq; vec3 d = pos(q, cq) - P; float l2 = dot(d, d); d /= sqrt(max(l2, 1.0));
+    vec3 Nq = normalize(n1.xyz * 2.0 - 1.0); float w = max(0.0, dot(N, d)) * max(0.0, 0.12 - dot(Nq, d)); if (w < 0.002) continue;
+    vec4 a = textureLod(alb, ((rej.xy + vec2(q) + 0.5) * rej.z * org.z + org.xy) / res, 0.0); vec3 L = texelFetch(l0, q, 0).rgb; float em = texelFetch(t1, q, 0).z;
+    s += pow(a.rgb / max(a.a, 0.01), vec3(2.2)) * mix(L * L * 4.0, vec3(2.6), em) * w * area / (l2 + 520.0);
+  }
+  o = vec4(sqrt(clamp(s * 0.95, 0.0, 2.0) / 2.0), 1.0);
+}`;
+/* ── 2c. (Fase 126) Se suaviza lo que quedó tramado (4 × 4), sin salirse de cada cosa, y se le suma el rebote ── */
+const FS_SUAVE = CAB + COMUN + `
+out vec4 o; uniform sampler2D t0, t1, t2, l0, gi; uniform int calidad, conGi;
+void main() {
+  ivec2 t = ivec2(gl_FragCoord.xy), tam = textureSize(t0, 0); vec4 c0 = texelFetch(t0, t, 0); vec3 L = texelFetch(l0, t, 0).rgb;
+  if (c0.a < 0.5) { o = vec4(L, 1.0); return; }
+  vec3 N = c0.xyz * 2.0 - 1.0, s = L * L, G = vec3(0.0); float D = aD(texelFetch(t2, t, 0).xy), w = 1.0, wg = 0.0001; vec4 c1 = texelFetch(t1, t, 0);
+  if (calidad > 0 && c1.a < 0.99) for (int y = -2; y < 2; y++) for (int x = -2; x < 2; x++) {
+    if (x == 0 && y == 0) continue; ivec2 q = t + ivec2(x, y); if (q.x < 0 || q.y < 0 || q.x >= tam.x || q.y >= tam.y) continue;
+    vec4 n1 = texelFetch(t0, q, 0); if (n1.a < 0.5) continue; vec3 Nq = n1.xyz * 2.0 - 1.0;
+    float k = exp(-abs(aD(texelFetch(t2, q, 0).xy) - D) * 0.11) * exp(-(1.0 - dot(N, Nq)) * 26.0); vec3 l = texelFetch(l0, q, 0).rgb; s += l * l * k; w += k;
+  }
+  if (conGi > 0 && c1.a < 0.99) {
+    ivec2 h = t / 2, th = textureSize(gi, 0);
+    for (int y = -2; y < 2; y++) for (int x = -2; x < 2; x++) {
+      ivec2 q = h + ivec2(x, y); if (q.x < 0 || q.y < 0 || q.x >= th.x || q.y >= th.y) continue; ivec2 q2 = min(q * 2, tam - 1); vec4 n1 = texelFetch(t0, q2, 0); if (n1.a < 0.5) continue;
+      float k = exp(-abs(aD(texelFetch(t2, q2, 0).xy) - D) * 0.08) * (0.04 + pow(max(0.0, dot(N, n1.xyz * 2.0 - 1.0)), 4.0)); vec3 l = texelFetch(gi, q, 0).rgb; G += l * l * 2.0 * k; wg += k;
+    }
+  }
+  vec3 dif = s / w * 4.0 + G / wg;
+  // En escalones tramados (pixel art): más finos en lo oscuro.
+  vec3 q0 = sqrt(clamp(dif, 0.0, 4.0) / 4.0); float jit = bayer(mod(rej.xy + gl_FragCoord.xy, 4.0)), L0 = max(max(q0.r, q0.g), q0.b), n0 = 58.0, e = (floor(L0 * n0 + 0.35 + jit * 0.3) / n0) / max(L0, 0.001);
+  o = vec4(q0 * e, 1.0);
 }`;
 
 /* ── 3. Los reflejos del piso y lo que brilla (para el resplandor) ── */
 const FS_REFLEJO = CAB + COMUN + `
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
 uniform sampler2D t0, t1, t2, l0, l1, alb; uniform vec4 org; uniform vec2 res; uniform vec3 fondo; uniform int calidad;
-vec3 color(ivec2 t) { vec4 a = textureLod(alb, ((rej.xy + vec2(t) + 0.5) * rej.z * org.z + org.xy) / res, 0.0); vec3 c = pow(a.rgb / max(a.a, 0.01), vec3(2.2)), L = texelFetch(l0, t, 0).rgb; float em = texelFetch(t1, t, 0).z; return c * mix(L * L * 4.0, vec3(1.15), em); }
+vec3 color(ivec2 t) { vec4 a = textureLod(alb, ((rej.xy + vec2(t) + 0.5) * rej.z * org.z + org.xy) / res, 0.0); vec3 c = pow(a.rgb / max(a.a, 0.01), vec3(2.2)) * tonoA(texelFetch(t0, t, 0).a), L = texelFetch(l0, t, 0).rgb; float em = texelFetch(t1, t, 0).z; return c * mix(L * L * 4.0, vec3(1.15), em); }
+/** Se sigue el rayo por el cuarto hasta que se topa con algo (lo que se ve en un espejo o en un vidrio). */
+vec4 rayo(vec3 P, vec3 R, int n, float paso, float jit) {
+  ivec2 tam = textureSize(t0, 0); float s = 3.0 + paso * jit;
+  for (int i = 0; i < n; i++) {
+    vec3 q = P + R * s; ivec2 t = ivec2(floor(vec2(q.x, q.y - q.z * E) / rej.z - rej.xy));
+    if (t.x < 0 || t.y < 0 || t.x >= tam.x || t.y >= tam.y) break;
+    vec4 a = texelFetch(t0, t, 0); if (a.a >= 0.5) { vec4 c = texelFetch(t2, t, 0); float D = aD(c.xy); if (c.z > 0.5 ? (q.z > D - 1.0 && q.z < D + 14.0 + c.w * 260.0 && i > 1) : (a.y < 0.2 ? q.y > -2.0 : q.z > D)) return vec4(color(t), 1.0); }
+    s += paso; paso *= 1.05;
+  }
+  return vec4(0.0);
+}
 void main() {
   ivec2 t = ivec2(gl_FragCoord.xy), tam = textureSize(t0, 0); vec4 c0 = texelFetch(t0, t, 0), c1 = texelFetch(t1, t, 0), c2 = texelFetch(t2, t, 0);
   o0 = vec4(0.0); o1 = vec4(0.0);
@@ -229,6 +312,15 @@ void main() {
   o1 = vec4(sqrt(clamp(c * (em * 0.85 + smoothstep(0.95, 1.7, lum) * 0.4) / 2.0, 0.0, 1.0)), 1.0);
   vec3 N = normalize(c0.xyz * 2.0 - 1.0);
   float pul = pow(1.0 - c1.x, 2.0);
+  // (Fase 126) Los espejos, los vidrios, las pantallas apagadas, la loza y el metal parados: también reflejan.
+  float mat = floor(c1.a * 255.0 + 0.5);
+  if (calidad > 0 && c2.z > 0.5 && em < 0.3 && (mat == 30.0 || mat == 6.0 || mat == 10.0 || mat == 7.0 || mat == 5.0 || mat == 13.0)) {
+    float D = aD(c2.xy); vec2 p2 = (rej.xy + gl_FragCoord.xy) * rej.z; vec3 P = vec3(p2.x, p2.y + D * E, D), I = vec3(0.0, 0.3387, 0.9409), Nn = mat == 30.0 ? vec3(0.0, 0.0, -1.0) : N, R = mat == 30.0 ? normalize(vec3(0.0, 0.66, -0.75)) : reflect(I, Nn);   // (el espejo se cuelga tantito inclinado: así te ves)
+    float fr = 0.05 + 0.95 * pow(1.0 - max(0.0, dot(-I, Nn)), 5.0), k = mat == 30.0 ? 0.78 : mat == 6.0 || mat == 10.0 ? 0.15 + fr * 0.6 : mat == 7.0 ? 0.06 + fr * 0.4 : 0.2 + fr * 0.3;
+    vec4 e = rayo(P + Nn * 2.0, R, calidad > 1 ? 44 : 28, calidad > 1 ? 6.0 : 9.0, bayer(mod(rej.xy + gl_FragCoord.xy, 4.0)));
+    vec3 cu = mix(fondo * 0.62, e.rgb, e.a); if (mat == 30.0) cu = cu * vec3(0.95, 0.98, 1.02) + 0.02;
+    o0 = vec4(sqrt(clamp(cu / 2.0, 0.0, 1.0)), k); return;
+  }
   if (N.y > -0.7 || c2.z > 0.5 || pul < 0.12 || calidad < 1) return;
   // El rayo rebota hacia arriba y hacia atrás: en la pantalla sube derechito.
   float D = aD(c2.xy), Y = (rej.y + gl_FragCoord.y) * rej.z, jit = bayer(mod(rej.xy + gl_FragCoord.xy, 4.0));
@@ -252,26 +344,36 @@ void main() { ivec2 tam = textureSize(t, 0); vec2 uv = gl_FragCoord.xy * dir.x /
 
 /* ── 5. El color final, en la resolución de la pantalla ── */
 const FS_FINAL = CAB + COMUN + `
-out vec4 o; uniform sampler2D alb, t0, t1, l0, l1, l2, rf, br; uniform vec4 org; uniform vec2 res;
+out vec4 o; uniform sampler2D alb, t0, t1, l0, l1, l2, rf, br, br2; uniform float seg, polvo; uniform vec4 org; uniform vec2 res;
 uniform vec3 sube, gana; uniform vec4 tono;    // (gradación) · saturación, contraste, resplandor, exposición
 vec3 dec(sampler2D s, ivec2 t, float k) { vec3 c = texelFetch(s, t, 0).rgb; return c * c * k; }
 /** La curva de tono: deja igual lo de en medio y acuesta lo muy brillante, sin quemarlo ni desteñirlo. */
 vec3 curva(vec3 c) { float m = max(max(c.r, c.g), c.b); if (m < 0.76) return c; float k = 0.76 + 0.24 * (1.0 - exp(-(m - 0.76) / 0.24)); vec3 r = c * (k / m); return mix(r, vec3(k), smoothstep(1.0, 3.6, m) * 0.5); }
+float h1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 void main() {
   vec2 px = vec2(gl_FragCoord.x, res.y - gl_FragCoord.y);
   vec4 A = texture(alb, px / res);
   vec2 g = (px - org.xy) / (org.z * rej.z) - rej.xy; ivec2 t = clamp(ivec2(floor(g)), ivec2(0), textureSize(t0, 0) - 1);
-  vec3 bl = texture(br, g / vec2(textureSize(t0, 0))).rgb; bl = bl * bl * 2.0 * tono.z;
+  vec2 ub = g / vec2(textureSize(t0, 0)); vec3 bl = texture(br, ub).rgb, b2 = texture(br2, ub).rgb; bl = (bl * bl * 1.5 + b2 * b2 * 1.5) * tono.z;
   float j = bayer(mod(floor(g) + rej.xy, 4.0));
   bl = floor(bl * 140.0 + j) / 140.0;
   if (A.a < 0.004) { o = vec4(sqrt(bl) * 0.5, 0.0); return; }
   vec4 c0 = texelFetch(t0, t, 0), c1 = texelFetch(t1, t, 0);
-  vec3 c = pow(A.rgb / A.a, vec3(2.2));
+  vec3 c = pow(A.rgb / A.a, vec3(2.2)) * (c0.a < 0.5 ? 1.0 : tonoA(c0.a));
   vec3 L = dec(l0, t, 4.0), S = dec(l1, t, 4.0), ai = dec(l2, t, 1.0);
   float me = c1.y, em = c1.z;
   vec3 col = c * L * (1.0 - me * 0.35) + S * mix(vec3(1.0), c * 2.2 + 0.05, me);
   vec4 r = texelFetch(rf, t, 0); vec3 rr = r.rgb * r.rgb * 2.0; col = mix(col, rr * mix(vec3(1.0), c * 1.2, 0.35) + col * 0.25, r.a);
   col = mix(col, c * 1.18, em);
+  // (Fase 126) El polvito que flota: sólo se ve donde lo cruza un rayo de luz (o cerca de una lámpara).
+  if (polvo > 0.5) {
+    vec2 w = (floor(g) + rej.xy) * rej.z; float luzA = dot(ai, vec3(0.33)); vec3 cp = ai * 5.0 + bl * 0.9;
+    if (luzA > 0.004 || dot(bl, vec3(0.33)) > 0.03) for (int l = 0; l < 2; l++) {
+      float fl = float(l), ce = 34.0 - fl * 10.0; vec2 k = w / ce + vec2(sin(seg * 0.07 + fl * 2.0) * 0.6 + fl * 7.3, seg * (0.028 + fl * 0.017)), id = floor(k), f = fract(k); float a = h1(id + fl * 17.0), b = h1(id.yx + 3.7 + fl); if (a < 0.4) continue;
+      vec2 o2 = vec2(0.5 + 0.34 * sin(seg * (0.19 + a * 0.2) + b * 6.3), 0.5 + 0.34 * cos(seg * (0.15 + b * 0.2) + a * 6.3)), dq = abs(f - o2) * ce;
+      col += min(cp, vec3(0.5)) * step(max(dq.x, dq.y), b > 0.86 ? 2.0 : 1.0) * (0.35 + 0.65 * pow(0.5 + 0.5 * sin(seg * (0.5 + a) + b * 20.0), 2.0));
+    }
+  }
   col += ai * (1.0 - em) + bl;
   col *= tono.w;
   // La gradación: las sombras hacia su color, las luces hacia el suyo, y un poquito más de vida.
@@ -303,7 +405,7 @@ export function crearMotor3d() {
   };
   let P;
   try {
-    P = { cuarto: prog(VS_TODO, FS_CUARTO), cosa: prog(VS_COSA, FS_COSA), luz: prog(VS_TODO, FS_LUZ), refl: prog(VS_TODO, FS_REFLEJO), borra: prog(VS_TODO, FS_BORRA), fin: prog(VS_TODO, FS_FINAL) };
+    P = { cuarto: prog(VS_TODO, FS_CUARTO), cosa: prog(VS_COSA, FS_COSA), luz: prog(VS_TODO, FS_LUZ), refl: prog(VS_TODO, FS_REFLEJO), rebote: prog(VS_TODO, FS_REBOTE), suave: prog(VS_TODO, FS_SUAVE), borra: prog(VS_TODO, FS_BORRA), fin: prog(VS_TODO, FS_FINAL) };
     // (Se revisan hasta el final: así el teléfono los compila a la vez.)
     for (const r of PROG) if (!gl.getProgramParameter(r.p, gl.LINK_STATUS)) throw new Error((gl.getShaderInfoLog(r.a) || "") + (gl.getShaderInfoLog(r.b) || "") + (gl.getProgramInfoLog(r.p) || "link"));
   } catch (e) { try { console.warn("[casita] motor 3D:", e.message); } catch (e2) { /* nada */ } return null; }
@@ -324,20 +426,28 @@ export function crearMotor3d() {
     if (B) { for (const t of B.ts) gl.deleteTexture(t); for (const f of B.fs) gl.deleteFramebuffer(f); }
     const w2 = Math.max(1, W >> 1), h2 = Math.max(1, H >> 1);
     const g = [tex(W, H), tex(W, H), tex(W, H)], l = [tex(W, H), tex(W, H), tex(W, H)], r = [tex(W, H), tex(W, H, gl.LINEAR)], b = [tex(w2, h2, gl.LINEAR), tex(w2, h2, gl.LINEAR)];
-    B = { W, H, w2, h2, g, l, r, b, ts: [...g, ...l, ...r, ...b] };
-    B.fg = fbo(g); B.fl = fbo(l); B.fr = fbo(r); B.fb = b.map((t) => fbo([t])); B.fs = [B.fg, B.fl, B.fr, ...B.fb];
+    const w8 = Math.max(1, W >> 3), h8 = Math.max(1, H >> 3), b2 = [tex(w8, h8, gl.LINEAR), tex(w8, h8, gl.LINEAR)], gi = tex(w2, h2), ls = tex(W, H);
+    B = { W, H, w2, h2, w8, h8, g, l, r, b, b2, gi, ls, ts: [...g, ...l, ...r, ...b, ...b2, gi, ls] };
+    B.fg = fbo(g); B.fl = fbo(l); B.fr = fbo(r); B.fb = b.map((t) => fbo([t])); B.fb2 = b2.map((t) => fbo([t])); B.fgi = fbo([gi]); B.fls = fbo([ls]); B.fs = [B.fg, B.fl, B.fr, ...B.fb, ...B.fb2, B.fgi, B.fls];
     return B;
+  };
+  // (Fase 126) Los materiales escaneados (se suben una vez, cuando ya bajaron) y un cuadrito gris por si algo no trae tono.
+  let reales = null, vReal = -1; const nada = tex(1, 1, gl.NEAREST, new Uint8Array([128, 128, 128, 255]));
+  const subirReales = () => {
+    if (vReal === materiales.v || !materiales.tono) return;
+    vReal = materiales.v; if (reales) reales.forEach((t) => gl.deleteTexture(t));
+    reales = [materiales.tono, materiales.relieve].map((d) => tex(TAM, TAM, gl.NEAREST, new Uint8Array(d.buffer, d.byteOffset, d.length)));
   };
   const alb = tex(0, 0, gl.NEAREST); let albW = 0, albH = 0;
   // Los mapas de cada cosa se suben una vez (y los que ya no se usan se sueltan).
   const MAPAS = new Map(); let turno = 0;
   const mapas = (m) => {
     let t = MAPAS.get(m);
-    if (!t) { t = { a: tex(m.W, m.H, gl.NEAREST, m.a), b: tex(m.W, m.H, gl.NEAREST, m.b), u: 0 }; MAPAS.set(m, t); }
+    if (!t) { t = { a: tex(m.W, m.H, gl.NEAREST, m.a), b: tex(m.W, m.H, gl.NEAREST, m.b), c: null, u: 0 }; if (m.t) { t.c = tex(0, 0); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, m.W, m.H, 0, gl.RED, gl.UNSIGNED_BYTE, m.t); } MAPAS.set(m, t); }
     t.u = turno;
     return t;
   };
-  const podar = () => { if (MAPAS.size < 420) return; for (const [m, t] of MAPAS) if (turno - t.u > 240) { gl.deleteTexture(t.a); gl.deleteTexture(t.b); MAPAS.delete(m); } };
+  const podar = () => { if (MAPAS.size < 420) return; for (const [m, t] of MAPAS) if (turno - t.u > 240) { gl.deleteTexture(t.a); gl.deleteTexture(t.b); if (t.c) gl.deleteTexture(t.c); MAPAS.delete(m); } };
   const en = (u, t, pr, n) => { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(pr.u(n), u); };
   const usa = (pr) => { gl.useProgram(pr.p); return pr; };
   const todo = () => gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -350,7 +460,7 @@ export function crearMotor3d() {
    */
   M.cuadro = (e) => {
     if (M.perdido || gl.isContextLost()) return false;
-    turno++;
+    turno++; subirReales();
     const W = cv.width, H = cv.height, q = M.calidad;
     // La rejilla de la luz: los cuadritos del dibujo (2 del mundo), fijos al cuarto aunque la cámara se mueva.
     let S = 2;
@@ -375,6 +485,8 @@ export function crearMotor3d() {
       const p = mapas(C.piso), t = mapas(C.tapiz), l = mapas(paso ? C.fachada : C.lambrin || C.tapiz);
       en(0, p.a, pc, "pa"); en(1, p.b, pc, "pb"); en(2, t.a, pc, "wa"); en(3, t.b, pc, "wb"); en(4, l.a, pc, "la"); en(5, l.b, pc, "lb");
       gl.uniform4f(pc.u("esc"), C.sPiso, 4, C.sLambrin || 4, C.fachadaDy || 0);
+      const rl = (n, q) => gl.uniform4f(pc.u(n), reales && q ? q[0] : -1, q?.[1] || 0, 0, q?.[3] || 0);
+      rl("mP", C.mPiso); rl("mW", C.mTapiz); rl("mL", C.mLambrin); gl.uniform1f(pc.u("tablas"), C.mPiso?.[4] || 0); en(6, reales?.[0] || nada, pc, "mt"); en(7, reales?.[1] || nada, pc, "mr");
       HU.fill(1e6); (C.huecos || []).slice(0, 4).forEach((x, i) => { HU[i * 4] = x[0]; HU[i * 4 + 1] = x[1]; }); gl.uniform4fv(pc.u("huecos"), HU);
       todo();
     };
@@ -384,9 +496,9 @@ export function crearMotor3d() {
       const po = usa(P.cosa); rejilla(po); gl.uniform2f(po.u("tam"), w, h); gl.uniform4f(po.u("giro"), C.co, C.si, 0, 0);
       for (const x of lista) {
         const t = mapas(x.m), m = x.t, kk = e.k;
-        en(0, t.a, po, "ma"); en(1, t.b, po, "mb");
+        en(0, t.a, po, "ma"); en(1, t.b, po, "mb"); en(2, t.c || nada, po, "mc");
         gl.uniform4f(po.u("mt"), m.a / kk, m.b / kk, m.c / kk, m.d / kk); gl.uniform4f(po.u("org"), (m.e - e.ox) / kk, (m.f - e.oy) / kk, 0, 0); gl.uniform4f(po.u("re"), x.x, x.y, x.w, x.h);
-        gl.uniform4f(po.u("cosa"), x.D, x.zk ?? 1, x.piso ? 1 : 0, x.on ? 1 : 0); gl.uniform4f(po.u("cosa2"), m.a * m.d < 0 && !x.piso ? -1 : 1, x.grueso ?? 24, x.brilla || 0, 0);
+        gl.uniform4f(po.u("cosa"), x.D, x.zk ?? 1, x.piso ? 1 : 0, x.on ? 1 : 0); gl.uniform4f(po.u("cosa2"), m.a * m.d < 0 && !x.piso ? -1 : 1, x.grueso ?? 24, x.brilla || 0, (t.c ? 1 : 0) + (x.espejo ? 2 : 0));
         todo();
       }
     };
@@ -394,38 +506,64 @@ export function crearMotor3d() {
     if (C.cerca > 0) cuarto(1);
     cosas(e.cosas.filter((x) => x.fuera));
 
+    ULT = { e, W, H, w, h, S, i0, j0, b, C, q };
+    iluminar(e);
+    podar();
+    M.rej = [w, h, S];
+    return true;
+  };
+  let ULT = null;
+  /** Las pasadas de la luz (2 a 5) con la geometría ya apuntada. */
+  const iluminar = (e) => {
+    const { W, H, w, h, S, i0, j0, b, C, q } = ULT, A = e.hora, quieto = !e.mueve;
+    const rejilla = (pr) => gl.uniform4f(pr.u("rej"), i0, j0, S, 0), org = (pr) => { gl.uniform4f(pr.u("org"), e.ox, e.oy, e.k, 0); gl.uniform2f(pr.u("res"), W, H); };
     // 2. La luz.
+    gl.viewport(0, 0, w, h);
     gl.bindFramebuffer(gl.FRAMEBUFFER, b.fl);
     const pl = usa(P.luz); rejilla(pl);
     en(0, b.g[0], pl, "t0"); en(1, b.g[1], pl, "t1"); en(2, b.g[2], pl, "t2");
     gl.uniform4f(pl.u("caja"), C.X0, C.X1, C.D0, C.D1);
-    const A = e.hora; for (const k of ["cielo", "suelo", "rebote", "sol", "claro"]) gl.uniform3fv(pl.u(k), A[k]);
-    gl.uniform4f(pl.u("solDir"), A.baja, A.ladea, q > 0 ? A.rayos : 0, A.oclusion);
+    for (const k of ["cielo", "suelo", "rebote", "sol", "claro"]) gl.uniform3fv(pl.u(k), A[k]);
+    gl.uniform4f(pl.u("solDir"), A.baja * 0.74, A.ladea, q > 0 ? A.rayos : 0, A.oclusion);
     LP.fill(0); LC.fill(0); VP.fill(0); VQ.fill(0);
     const ls = e.luces.slice(0, q ? NL : 5), vs = e.ventanas.slice(0, q ? NV : 2);
     ls.forEach((l, i) => { LP.set([l.X, -l.h, l.D, l.r], i * 4); LC.set([...l.c, l.i], i * 4); }); vs.forEach((v, i) => { VP.set([v.pared, v.c, v.m, v.abierta], i * 4); VQ.set([v.h0, v.h1, 0, 0], i * 4); });
     gl.uniform4fv(pl.u("lp"), LP); gl.uniform4fv(pl.u("lc"), LC); gl.uniform4fv(pl.u("vp"), VP); gl.uniform4fv(pl.u("vq"), VQ);
-    gl.uniform1i(pl.u("nl"), ls.length); gl.uniform1i(pl.u("nv"), vs.length); gl.uniform1i(pl.u("calidad"), q);
+    gl.uniform1i(pl.u("nl"), ls.length); gl.uniform1i(pl.u("nv"), vs.length); gl.uniform1i(pl.u("calidad"), q); gl.uniform1f(pl.u("quieto"), quieto ? 1 : 0); gl.uniform1f(pl.u("rebota"), q > 0 ? 0.55 : 1);
     todo();
+    // 2b. El rebote (a media medida) y 2c. lo suave.
+    if (q > 0) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, b.fgi); gl.viewport(0, 0, b.w2, b.h2);
+      const pg = usa(P.rebote); rejilla(pg); org(pg); en(0, b.g[0], pg, "t0"); en(1, b.g[1], pg, "t1"); en(2, b.g[2], pg, "t2"); en(3, b.l[0], pg, "l0"); en(4, alb, pg, "alb");
+      gl.uniform1i(pg.u("pasos"), (q > 1 ? 26 : 14) - (quieto ? 0 : 4)); todo(); gl.viewport(0, 0, w, h);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, b.fls);
+    const ps = usa(P.suave); rejilla(ps); en(0, b.g[0], ps, "t0"); en(1, b.g[1], ps, "t1"); en(2, b.g[2], ps, "t2"); en(3, b.l[0], ps, "l0"); en(4, b.gi, ps, "gi"); gl.uniform1i(ps.u("calidad"), q); gl.uniform1i(ps.u("conGi"), q > 0 ? 1 : 0); todo();
 
     // 3. Los reflejos y lo que brilla.
     gl.bindFramebuffer(gl.FRAMEBUFFER, b.fr);
     const pr = usa(P.refl); rejilla(pr); org(pr);
-    en(0, b.g[0], pr, "t0"); en(1, b.g[1], pr, "t1"); en(2, b.g[2], pr, "t2"); en(3, b.l[0], pr, "l0"); en(4, alb, pr, "alb");
+    en(0, b.g[0], pr, "t0"); en(1, b.g[1], pr, "t1"); en(2, b.g[2], pr, "t2"); en(3, b.ls, pr, "l0"); en(4, alb, pr, "alb");
     gl.uniform3fv(pr.u("fondo"), A.cielo); gl.uniform1i(pr.u("calidad"), q); todo();
-    // 4. El resplandor.
-    const pb = usa(P.borra); gl.viewport(0, 0, b.w2, b.h2);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, b.fb[0]); en(0, b.r[1], pb, "t"); gl.uniform2f(pb.u("dir"), 2, 0); todo();
-    gl.bindFramebuffer(gl.FRAMEBUFFER, b.fb[1]); en(0, b.b[0], pb, "t"); gl.uniform2f(pb.u("dir"), 1, 1); todo();
-    // 5. El color final.
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.clear(gl.COLOR_BUFFER_BIT);
-    const pf = usa(P.fin); rejilla(pf); org(pf);
-    en(0, alb, pf, "alb"); en(1, b.g[0], pf, "t0"); en(2, b.g[1], pf, "t1"); en(3, b.l[0], pf, "l0"); en(4, b.l[1], pf, "l1"); en(5, b.l[2], pf, "l2"); en(6, b.r[0], pf, "rf"); en(7, b.b[1], pf, "br");
-    gl.uniform3fv(pf.u("sube"), A.sube); gl.uniform3fv(pf.u("gana"), A.gana); gl.uniform4f(pf.u("tono"), A.saturacion, A.contraste, A.resplandor, A.exposicion);
-    todo(); podar();
-    M.rej = [w, h, S];
-    return true;
+    // 4. El resplandor: el chiquito y, de él, el ancho.
+    const pb = usa(P.borra), borra = (a, f, x, y) => { gl.bindFramebuffer(gl.FRAMEBUFFER, f); en(0, a, pb, "t"); gl.uniform2f(pb.u("dir"), x, y); todo(); };
+    gl.viewport(0, 0, b.w2, b.h2); borra(b.r[1], b.fb[0], 2, 0); borra(b.b[0], b.fb[1], 1, 1);
+    gl.viewport(0, 0, b.w8, b.h8); borra(b.b[1], b.fb2[0], 4, 0); borra(b.b2[0], b.fb2[1], 1, 1);
+    final(e);
   };
+  // 5. El color final.
+  const final = (e) => {
+    const { W, H, S, i0, j0, b } = ULT, A = e.hora;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    const pf = usa(P.fin); gl.uniform4f(pf.u("rej"), i0, j0, S, 0); gl.uniform4f(pf.u("org"), e.ox, e.oy, e.k, 0); gl.uniform2f(pf.u("res"), W, H);
+    en(0, alb, pf, "alb"); en(1, b.g[0], pf, "t0"); en(2, b.g[1], pf, "t1"); en(3, b.ls, pf, "l0"); en(4, b.l[1], pf, "l1"); en(5, b.l[2], pf, "l2"); en(6, b.r[0], pf, "rf"); en(7, b.b[1], pf, "br"); en(8, b.b2[1], pf, "br2");
+    gl.uniform3fv(pf.u("sube"), A.sube); gl.uniform3fv(pf.u("gana"), A.gana); gl.uniform4f(pf.u("tono"), A.saturacion, A.contraste, A.resplandor, A.exposicion);
+    gl.uniform1f(pf.u("seg"), e.seg || 0); gl.uniform1f(pf.u("polvo"), e.polvo ? 1 : 0);
+    todo();
+  };
+  const sirve = () => ULT && !M.perdido && !gl.isContextLost() && ULT.W === cv.width && ULT.H === cv.height;
+  /** (Fase 126) Sólo se mueve el aire (el polvo): se repinta la última pasada. */
+  M.aire = (seg) => { if (!sirve()) return false; ULT.e.seg = seg; final(ULT.e); return true; };
   M.gl = gl;
   M.destruir = () => { M.perdido = true; M.alPerder = null; try { gl.getExtension("WEBGL_lose_context")?.loseContext(); } catch (e) { /* nada */ } cv.remove(); };
   return M;

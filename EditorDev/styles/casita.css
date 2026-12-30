@@ -2815,3 +2815,16 @@ html.ca-abierta .jt-capa, html.ca-abierta .jt-capa > .jt-secpanel { background: 
 .ca .ca-hud-cuarto { min-width: 0; }
 .ca .ca-hud .ca-hud-cuarto { font-size: var(--hud-letra, 21px) !important; }
 @media (max-width: 350px) { .ca .ca-hud .ca-hud-mapa { display: none; } }
+
+/* ═══════════ Fase 126: el cuarto horneado (horno.js) ═══════════ */
+.ca-horno { position: absolute; left: 0; top: 0; width: 100%; height: 760px; z-index: 1; pointer-events: none; image-rendering: crisp-edges; image-rendering: pixelated; }
+.ca-horno.entra { animation: caHornoEntra .55s ease-out both; }
+@keyframes caHornoEntra { from { opacity: 0; } to { opacity: 1; } }
+.ca:not(.horno) .ca-horno, .ca:not(.pixel) .ca-horno { display: none; }
+/* (El rayo y las sombras dibujadas de antes: ahora son de verdad y van en el piso y las paredes.) */
+.ca.horno .ca-obj.horneada .ca-rayo, .ca.horno .ca-obj.horneada.capa-piso::after { display: none !important; }
+.ca.horno .ca-penumbra { opacity: .4 !important; }
+.ca.horno.gl .ca-mota { display: none; }   /* (el polvo ahora flota adentro del rayo de luz: graficos.js) */
+/* (Con el velo de noche más ligero, lo de enfrente —el corte de la casita— se oscurece aparte.) */
+.ca.horno .ca-mundo.noche :is(.ca-frente-muro, .ca-techo-corte, .ca-tabique) { filter: brightness(.66) saturate(.9) hue-rotate(-8deg); }
+.ca.horno .ca-mundo.tarde :is(.ca-frente-muro, .ca-techo-corte, .ca-tabique) { filter: brightness(.94) sepia(.08); }

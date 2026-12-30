@@ -12,6 +12,7 @@
  */
 import { CUARTOS, inicioDe, cuarto, altoDe } from "./cuartos.js";
 import { lucesCocina } from "./cocina.js";
+import { vidaLuz } from "./vivas.js";
 
 const RES = 6, ARRIBA = -330, ALTO = 1130;          // un cuadrito del mapa = 6 del mundo
 const OSCURO = [18, 12, 42];
@@ -49,14 +50,14 @@ export class Luces {
       const x = v.x - x0 + ((r.o.f ? r.d.w - b.x : b.x) - r.d.w / 2) * s, y = v.y - (r.d.h - b.y) * s;
       // (Fase 72) Un foco del techo es LA luz del cuarto: su brillito junto al foco y un charco grande, cálido, que
       // llena todo el cuarto (paredes, muebles y piso), más fuerte debajo de él.
-      if (b.cuarto) { lista.push({ x, y, r: 230, k: rgb(b.c), i: 0.9 }, { x, y: Math.max(y + 260, 360), r: 1050, k: rgb(b.c), i: 1 }); continue; }
-      lista.push({ x, y, r: Math.max(150, b.r * 2.1) * s, k: rgb(b.c), i: 1 });
+      if (b.cuarto) { lista.push({ id: r.o.id, x, y, r: 230, k: rgb(b.c), i: 0.9 }, { id: r.o.id + "+", x, y: Math.max(y + 260, 360), r: 1050, k: rgb(b.c), i: 1 }); continue; }
+      lista.push({ id: r.o.id, vivo: vidaLuz(r.d), x, y, r: Math.max(150, b.r * 2.1) * s, k: rgb(b.c), i: 1 });
     }
     // (Fase 71) Ya no hay foco pintado: la luz del cuarto la dan sus focos del techo (catalogo/techo.js), cada uno
     // con su charco de luz grande. Sin focos prendidos, de noche el cuarto queda oscurito (sólo sus lámparas).
     void cfg;
     // (Fase 73) La lumbre de lo que se está cocinando (más grande al doble).
-    try { lista.push(...lucesCocina(j, c, x0)); } catch (e) { /* nada */ }
+    try { lista.push(...lucesCocina(j, c, x0).map((l, i) => ({ ...l, id: "coc" + i, vivo: "fuego" }))); } catch (e) { /* nada */ }
     // (Fase 64) Los faroles de la fachada del patio.
     if (cu.mapa && j.patio) lista.push(...j.patio.luces());
     return lista;
