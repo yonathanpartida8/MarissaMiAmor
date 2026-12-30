@@ -77,6 +77,8 @@ export class Viento {
     // Los árboles y arbustos del patio que se ven.
     if (cu.mapa && j.patio) {
       const monos = [j.yo, j.suyo].filter((m) => m && !m.n.hidden);
+      // (Fase 127) Tampoco se pierde detrás de una copa la pelota (ni lo que vaya volando).
+      if (cuadro % 6 === 0) for (const r of j.objs.values()) if (r.o.c === c && (r._vuelo || /pelota|balon/.test(r.d.k))) { const q = j.fisica?.donde(r); monos.push(q ? { gx: q.x, y: q.y } : { gx: r.gx, y: r.o.y }); }
       for (const { e, n } of j.patio.esc.values()) {
         const peso = PESO[e.k];
         if (!peso || e.x < L || e.x > R || e.y < T || e.y > B) continue;

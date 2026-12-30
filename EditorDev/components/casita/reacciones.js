@@ -186,6 +186,7 @@ export class Reacciones {
       const [gx, y] = j.nav.libre(c, m.gx + dx, m.y + dy); m.gx = gx; m.y = y;
       m.n.style.transitionDuration = ".5s"; j._ponerMono(m); m.n.style.zIndex = Math.round(y) + 2;
     } else if (ev === "cae") { suena("tok", 0.7); suena("sentar", 0.7); j.particulas("polvo", { gx: m.gx, y: m.y }, 0, 0, 4); m._rumbo = lado < 0 ? "SW" : "SE"; if (m === j.yo) { try { navigator.vibrate?.(18); } catch (e) { /* nada */ } } }
+    else if (ev === "patea") { const f = m._pega; m._pega = null; f?.(); }
     else if (ev === "estrellas") this.marea(m);
     else if (ev === "vidrio") { if (S) j.particulas("vapor", { gx: m.gx, y: m.y - 96 }, 0, 0, 1); }
   }

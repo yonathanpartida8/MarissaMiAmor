@@ -38,6 +38,7 @@ import { modeloBulto } from "./munecos.js";
 import { colorDe } from "./catalogo/index.js";
 import { texParedR, texPisoR, texLambrin, texPuerta, texTierra3d, texPasto3d, TIERRA3D_PX, texFachadaR } from "./texturas.js";
 import { Espacio3d } from "./espacio3d.js";
+import { friccionDe } from "./fisica.js";
 import { hondoPuerta } from "./puertas.js";
 import { crearMotor3d } from "./motor3d.js";
 import { mapasDeVista, mapasDeImagen, mapasDeVentana, mapasSuperficie } from "./pbr.js";
@@ -636,6 +637,7 @@ export class Vista3D {
   _posDe(r) {
     const M = this.mueve, G = r._gatoPos; if (G) return { gx: G[0], x: G[0] - inicioDe(r.o.c), y: G[1], lleva: false, noCabe: false };   // (Fase 126: el gatito anda por el cuarto)
     if (M && M.id === r.o.id) return { gx: M.gx, x: M.gx - inicioDe(r.o.c), y: M.y, lleva: true, noCabe: M.noCabe };
+    const V = r._vuelo && this.j.fisica?.donde(r); if (V) return { gx: V.x, x: V.x - inicioDe(r.o.c), y: V.y, h: V.z, rot: V.rot, lleva: true, vuela: true, noCabe: false };   // (Fase 127: volando, en su punto del vuelo)
     return { gx: r.gx, x: r.o.x, y: r.o.y, lleva: false, noCabe: false };
   }
   /** El aro de lo elegido, en el piso (rosa; rojo si ahí no cabe), latiendo. */
@@ -769,7 +771,7 @@ export class Vista3D {
     const mueve = this._avanzar(ahora, dt);
     if (this.espacio && ahora - (this._tEsp || 0) > (this.espacio.bajo ? 66 : 33)) { this._tEsp = ahora; this.espacio.pintar(ahora, this.th, this.foco?.[0] || 0); }
     // (Fase 114) Mientras alguien se sienta o se para (su pista), también a ~30 cuadros por segundo.
-    const cada = this._caminan || this.j.reacciones?.moviendo || j.yo?._3dAnima || j.suyo?._3dAnima ? 33 : 120;
+    const cada = this._caminan || this.j.fisica?.volando || this.j.reacciones?.moviendo || j.yo?._3dAnima || j.suyo?._3dAnima ? 33 : 120;
     if (mueve || this.sucio || ahora - (this._ultimo || 0) > cada) {
       this.sucio = false; this._ultimo = ahora; this._pintoAnt = true;
       try { this._dibujar(ahora); } catch (e) { try { console.debug("DBG 3d", e?.message); } catch (e2) { /* nada */ } }
@@ -1337,7 +1339,7 @@ export class Vista3D {
     for (const m of [j.yo, j.suyo]) if (m?._3d?.r && m._3dUlt && !m.n?.hidden) { const id = m._3d.r.o.id; if (!sentados.has(id)) sentados.set(id, []); sentados.get(id).push(m); }
     for (const r of j.objs.values()) {
       // (Fase 96) Lo que llevas con el dedo se pinta donde va (un poquito levantado).
-      const q = this._posDe(r), o = q.lleva ? { ...r.o, x: q.x, y: q.y } : r.o, d = r.d, e = o.e || {};
+      const q = this._posDe(r), d = r.d; let o = q.lleva ? { ...r.o, x: q.x, y: q.y } : r.o; const e = o.e || {};
       if (o.c !== c || r.n?.hidden || d.capa === "alfombra") continue;
       if (d.capa === "pared" && !e.tirado) {
         if (!d.techo) continue;
@@ -1350,12 +1352,14 @@ export class Vista3D {
       let h = 0, zc, zOrden = null;
       const a = !q.lleva && puedeSubirse(d) ? j._encima(r.gx, o.y, o.id) : null;
       if (a) {
-        const s = a.r;
-        h = Math.max(0, s.o.y - a.y);
-        zc = hondo(s.o.y) + lim((a.y - o.y) / E, 0, Math.max(0, hondura(s.d) - 8)) + 6;
-        zOrden = P(s.o.x, hondo(s.o.y) + hondura(s.d) / 2)[2] - 0.5 - (a.y - o.y) * 0.001;
+        // (Fase 127) Si llevas el mueble con el dedo, lo de encima va con él.
+        const s = a.r, S = this._posDe(s), dy = S.y - s.o.y;
+        h = Math.max(0, s.o.y - a.y) + (S.lleva ? 10 : 0);
+        zc = hondo(S.y) + lim((a.y - o.y) / E, 0, Math.max(0, hondura(s.d) - 8)) + 6;
+        zOrden = P(S.x, hondo(S.y) + hondura(s.d) / 2)[2] - 0.5 - (a.y - o.y) * 0.001;
+        if (S.lleva) o = { ...o, x: o.x + S.x - s.o.x, y: o.y + dy };
       } else zc = hondo(r._gatoPos ? r._gatoPos[1] : o.y) + hondura(d) / 2;
-      if (q.lleva) h += 10;
+      if (q.vuela) h = q.h || 0; else if (q.lleva) h += 10;
       const p = P(o.x, zc, h), z = zOrden ?? p[2], monos = sentados.get(o.id) || [];
       if (!a && this._conVolumen(r)) {
         const g0 = j._giro(d, o), f = !!o.f, gq = norm(f ? g0 - TQ : g0 + TQ);
@@ -1431,6 +1435,8 @@ export class Vista3D {
   }
   /** (Fase 126) La cosa que se acaba de tocar responde también aquí (se hunde, se mece, da un golpecito): reacciones.js. */
   _empuje(ctx, r, y0) {
+    if (r._vuelo && r._bola) return;
+    if (r._vuelo) { const V = this.j.fisica?.donde(r), a = V && friccionRedonda(r.d) ? r.d.h * 0.5 : 0; if (V) { ctx.translate(0, y0 - a); ctx.rotate((V.rot * Math.PI) / 180); ctx.translate(0, a - y0); } return; }
     const I = this.j.reacciones?.moviendo && this.j.reacciones.impulso(r.o.id, performance.now()); if (!I) return;
     ctx.translate(0, y0); ctx.rotate(I[2]); ctx.scale(I[0], I[1]); ctx.translate(0, -y0);
   }
@@ -1479,7 +1485,7 @@ export class Vista3D {
     // queda adentro (la cadera hundida), como en la cajita.
     const volDe = (m) => (m._3d.v?.zb && gCam === m._3d.g ? m._3d.v : m._3d.v?.H ? { H: m._3d.v.H } : null);
     if (atras) for (const m of codSent) this._sentado(ctx, m, volDe(m), gCam, { x: -d.w / 2, y: -ay + (h - d.h) });
-    ctx.drawImage(img, -ax, -ay, w, h);
+    ctx.drawImage((r._vuelo && r._bola?.cv) || img, -ax, -ay, w, h);   // (Fase 127: la pelota, rodando)
     this._hit("obj", r, -ax, -ay, w, h, img);
     if (this._est) this._luzDe(ctx, d.propio ? this._mapasCod(r, gCam, img, w, h) : this._mapas(v, img, d, w, h), -ax, -ay, w, h, p[2] - (v?.pbr && v.zb ? 0 : Math.min(18, bajo / E * 0.6)), { grueso: hondura(d) * 0.8, on: this._prendida(r), espejo: /espejo|tocador/.test(d.k) });
     this._zSent = p[2];
@@ -1808,3 +1814,4 @@ export class Vista3D {
 }
 /** Lo que se puede poner encima de un mueble (lo mismo que en index.js). */
 const puedeSubirse = (d) => d.capa === "piso" && d.h <= 120 && d.tope == null && !d.topes && !d.superficie;
+const friccionRedonda = (d) => !!friccionDe(d).redondo;

@@ -160,6 +160,8 @@ export const ACCIONES = {
     if (noche) { j.particulas("estrella", { gx: o.gx + 40, y: o.y - 200 }, 0, 0, 5); j.decir("¡Una estrella fugaz! Pide un deseo", false); }
     else j.decir("De día sólo se ven nubes… vuelvan de noche", false);
   },
+  /** (Fase 127) Va por la pelota, le da la vuelta para quedar atrás de ella y la patea hacia donde hay más espacio. */
+  async patear(j, o) { await j.fisica?.patearla(o.id); },
   gira(j, o, n) { rebote(n, "gira"); j.sonar("whoosh"); },
   neon(j, o) { const ap = !o.e?.apagado; j.estado(o, { apagado: ap }); j.sonar(ap ? "interruptor" : "neon"); },
   karaoke(j, o, n) { rebote(n, "baila"); j.probarMusica("musica-fiesta", 4200); j.emote("baila"); j.particulas("nota", o, 0, -120, 5); j.decir("¡A cantar!", false); },

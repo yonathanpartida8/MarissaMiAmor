@@ -35,7 +35,8 @@ import { Suciedad } from "./suciedad.js";
 import { Viento } from "./viento.js";
 import { Recolectar, FORRAJE, imagenForraje } from "./recolectar.js";
 import { Vida } from "./vida.js";
-import { Fisica, trayecto, cuadrosDe, firme, sanar } from "./fisica.js";
+import { Fisica, trayecto, cuadrosDe, firme, sanar, girarCon } from "./fisica.js";
+import { cargaDe, llevar, soltarCarga, tambalea, cae, pesoDe } from "./carga.js";
 import { LINEAL, perfilPaso, qPaso, ARRANQUE, FRENADA } from "./paso.js";
 /** (Fase 68) El paso de los monitos (del mundo por segundo): caminando, trotando (viajes de más de TROTE_DESDE). */
 const VEL_PASO = 168, VEL_TROTE = 246, TROTE_DESDE = 640;
@@ -107,6 +108,7 @@ const puedeSubir = (d) => d.capa === "piso" && d.h <= 120 && d.tope == null && !
 // (Fase 64) Lo que no se rompe al caer (es suavecito o está vivo) y qué tanto se daña según de qué tan alto cayó.
 /** (Fase 97) Lo que tiene vidrio (y dónde está su vidrio en el dibujo: arriba, a los lados, abajo). */
 const VIDRIOS = { ventana: "27% 30% 32%", espejo: "10% 14% 16%", espejo_redondo: "16%", espejo_sol: "26%", tele: "12% 10% 36%", pecera: "20% 10% 14%" };
+const d0Mascota = (d) => !!d.mascota || /gatito|vecina/.test(d.k);
 const blando = (d) => !!d.mascota || d.capa === "alfombra" || /cojin|peluche|puff|osito|almohada|globo|cobija|fuerte|flores|arbusto|arbol|tapete|hamaca|cama|pasto/.test(d.k);
 const danoPor = (alto) => (alto > 400 ? 3 : alto > 210 ? 2 : alto > 90 ? 1 : 0);
 const enPared = (o, d) => d.capa === "pared" && !o.e?.tirado;
@@ -941,6 +943,8 @@ export class Casita {
   }
   /** Un punto del mundo en la pantalla. */
   /** (Fase 61) Dónde se ve un punto del mundo: adentro, con la perspectiva de la cajita (prof = qué tan hondo está en el piso). */
+  /** De lo que se ve (X) al mundo, a la hondura `y`. */
+  desdeVista(X, y) { return desproyectar(X, y); }
   _vista(gx, y, prof = y) { const P = proyectar(gx, prof); return { x: P.x, y: prof - (prof - y) * P.s, s: P.s }; }
   /** (Fase 61) Qué tan hondo está un punto que no está en el piso: si cae sobre un monito o un mueble, a la hondura de su base. */
   _profDe(gx, y) {
@@ -1262,6 +1266,7 @@ export class Casita {
       if (!r) { r = this._crearObj(o, d); this.objs.set(o.id, r); }
       else if ((r.o.e?.col | 0) !== (o.e?.col | 0) || giroDe(r.o) !== giroDe(o) || (r.o.e?.dano | 0) !== (o.e?.dano | 0) || r.d.redibuja?.some((k) => r.o.e?.[k] !== o.e?.[k])) this._dibujarObj(r, o);
       const movio = !nuevo && (r.o.x !== o.x || r.o.y !== o.y || r.o.c !== o.c);
+      if (movio) r._antes = { gx: r.gx, y: r.o.y, c: r.o.c, t: performance.now() };   // (Fase 127: de dónde venía, para verlo volar)
       r.o = JSON.parse(JSON.stringify(o));
       if (o.id === this.arrastrandoId) continue;
       if (movio && !reducido()) { r.n.classList.add("se-mueve"); r.fr?.classList.add("se-mueve"); clearTimeout(r.tm); r.tm = setTimeout(() => { r.n.classList.remove("se-mueve"); r.fr?.classList.remove("se-mueve"); }, 520); }
@@ -1547,10 +1552,10 @@ export class Casita {
     // (Fase 64) Al pegar en el piso: si se dañó, tiembla, suena y suelta astillitas.
     if (golpe) setTimeout(() => { if (!this.vivo) return; r.n.classList.remove("crac"); void r.n.offsetWidth; r.n.classList.add("crac"); setTimeout(() => r.n.classList.remove("crac"), 420); this.particulas("migaja", { gx: r.gx, y: r.o.y - 8 }, 0, 0, 3 + golpe * 2); this.sonar(golpe >= 2 ? "poof" : "nop", { volumen: 0.8 }); vibrar(golpe * 12); if (golpe === 1) aviso("Se despostilló un poquito", 1800); else if (golpe === 2) aviso("Se rompió: se queda de adorno (lo puedes arreglar)", 2600); }, t1);
     if (luego) setTimeout(() => this.vivo && luego(), t1 + 12);
-    const K = cuadrosDe(tr, { y0: 0, redondo });
+    const K = cuadrosDe(tr, { y0: 0, redondo, s: r.v?.s || 1 });
     try {
       r.n.animate(K.mov, { duration: dur, easing: "linear" });
-      r.n.querySelector(":scope > .ca-obj-arte")?.animate(K.giro, { duration: dur, easing: "linear", composite: "add" });
+      girarCon(r.n.querySelector(":scope > .ca-obj-arte"), K.giro, dur, redondo ? "50% 50%" : "50% 100%");
     } catch (e) { /* sin animación: ya quedó en su lugar */ }
     // Cada rebote suena (más quedito cada vez); el primero levanta polvito (y lo pesado retumba).
     tr.golpes.forEach((g, i) => setTimeout(() => {
@@ -3461,9 +3466,13 @@ export class Casita {
   _guardarObj(r, cambios, sonido = "pop") {
     const antes = JSON.parse(JSON.stringify(r.o));
     const o = { ...antes, ...cambios };
-    this.pila.push([{ o: "pon", obj: antes }]);
+    // (Fase 127) Lo que tiene encima se va con el mueble.
+    const dx = o.x - antes.x, dy = o.y - antes.y, L = (dx || dy) && o.c === antes.c ? cargaDe(this, r) : [];
+    this.pila.push([{ o: "pon", obj: antes }, ...L.map((q) => ({ o: "pon", obj: JSON.parse(JSON.stringify(q.o)) }))]);
     this.sync.op({ o: "pon", obj: o });
+    for (const q of L) this.sync.op({ o: "pon", obj: { ...JSON.parse(JSON.stringify(q.o)), x: q.o.x + dx, y: q.o.y + dy } });
     this._pintarCasa(this.sync.casa());
+    if (L.length) tambalea(this, L.map((q) => q.o.id), lim(Math.hypot(dx, dy) / 160, 0.45, 1.2));
     if (sonido) this.sonar(sonido);
     this.deshacerB.disabled = false;
   }
@@ -3513,12 +3522,14 @@ export class Casita {
     this.deshacerB.disabled = false;
   }
   _borrar(r) {
-    this.pila.push([{ o: "pon", obj: JSON.parse(JSON.stringify(r.o)) }]);
+    const cayo = cae(this, r, cargaDe(this, r));   // (Fase 127: lo que tenía encima se cae)
+    this.pila.push([{ o: "pon", obj: JSON.parse(JSON.stringify(r.o)) }, ...cayo.antes]);
     this._seleccionar(null);
     this.sonar("poof"); vibrar(14);
     this.particulas("polvo", { gx: r.gx, y: r.o.y - r.d.h / 2 }, 0, 0, 6);
     this.sync.op({ o: "quita", id: r.o.id });
     this._pintarCasa(this.sync.casa());
+    cayo.luego();
     this.deshacerB.disabled = false;
   }
   /** Vaciar este cuarto (o toda la casa, aunque quede vacía de verdad): se puede deshacer con «Deshacer». */
@@ -3554,7 +3565,9 @@ export class Casita {
       if (!g.jugando) { this._seleccionar(null); this.basuraN.classList.add("ver"); }
       r.n.classList.add("levantado"); r.fr?.classList.add("levantado");
       if (r.glow) r.glow.hidden = true;
-      this.sonar("levantar"); vibrar(10);
+      // (Fase 127) Lo pesado se levanta menos, casi no se ladea y suena más grave.
+      g.peso = pesoDe(d); for (const n of [r.n, r.fr]) n?.style.setProperty("--sube", (-14 / Math.sqrt(g.peso)).toFixed(1) + "px");
+      this.sonar("levantar", { volumen: 0.8, tono: 1.1 / Math.sqrt(g.peso) }); vibrar(Math.round(8 * g.peso));
       g.vx = 0;
     }
     let y = p.y + g.off.dy;
@@ -3577,6 +3590,8 @@ export class Casita {
     const gx = lim(desproyectar(p.X + g.off.dx, enAire ? PISO : lim(y, PISO, H)), x0 + d.w * 0.3, x1 - d.w * 0.3);
     g.vx = 0.7 * g.vx + 0.3 * (gx - (g.gx ?? gx));
     g.gx = gx; g.y = y;
+    // (Fase 127) La velocidad de tu dedo, en px por segundo (de los últimos instantes): con esa sale volando.
+    { const t = performance.now(), L = (g.rastro ||= []); L.push([t, p.X, y]); while (L.length > 2 && t - L[0][0] > 110) L.shift(); }
     // (Fase 75) LO QUE VES ES DONDE QUEDA: si encima de otro mueble no cabe, se recorre poquito (lo más cerca libre) y
     // así se ve mientras lo arrastras; si cerca no hay lugar, se pinta en rojo y al soltarlo regresa a donde estaba.
     let px = gx, py = y, pf = enAire ? PISO : py, pos = null;
@@ -3592,7 +3607,8 @@ export class Casita {
     this._ponerObj(r, px, py, pf);
     // (Al pasar por donde no se puede acomodar, se nota.)
     if (!g.jugando) r.n.classList.toggle("no-cabe", g.dest === null || !this._sePuede(r, px, py));
-    for (const n of [r.n, r.fr]) n?.style.setProperty("--incl", lim(g.vx * 1.4, -9, 9).toFixed(1) + "deg");
+    for (const n of [r.n, r.fr]) n?.style.setProperty("--incl", lim((g.vx * 1.4) / g.peso ** 1.6, -9 / g.peso, 9 / g.peso).toFixed(1) + "deg");
+    llevar(this, g, px, py, g.vx);
     r.n.style.zIndex = 9000; if (r.fr) r.fr.style.zIndex = 9001;
     if (!g.jugando) {
       const B = this.basuraN.getBoundingClientRect();
@@ -3688,10 +3704,10 @@ export class Casita {
     this.basuraN.classList.remove("ver", "encima");
     for (const n of [r.n, r.fr]) { if (!n) continue; n.classList.remove("levantado", "a-la-basura", "posado", "no-cabe"); n.style.removeProperty("--incl"); }
     if (r.glow) r.glow.hidden = false;
-    this._colocar(r);
+    this._colocar(r); soltarCarga(this, g);
   }
   _soltarObj(g) {
-    const r = g.obj;
+    const r = g.obj; soltarCarga(this, g);
     this.arrastrandoId = null;
     this.raiz.classList.remove("arrastrando");
     this.basuraN.classList.remove("ver", "encima");
@@ -3714,6 +3730,11 @@ export class Casita {
     { const q = this._guardaEn(r, g.gx, g.y); if (q) { this._guardar(q, r); return; } }
     // Física: si lo aventaste, vuela según qué tan fuerte (y lo redondo rueda más); si quedó en el aire, cae al mueble
     // de abajo o al piso. (Fase 71: con vuelo en arco, rebote y rodada; antes sólo se resbalaba un poquito.)
+    if (g.jugando && !d0Mascota(r.d) && g.rastro?.length > 1) {
+      const L = g.rastro, a = L[0], b = L[L.length - 1], T = (b[0] - a[0]) / 1000;
+      r.n.classList.remove("no-cabe");
+      if (performance.now() - b[0] < 90 && T > 0.012 && this.fisica?.aventar(r, [(b[1] - a[1]) / T, (b[2] - a[2]) / T])) return;
+    }
     const desde = g.jugando && r.v ? { x: r.v.x, y: r.v.y } : null, vx0 = g.vx || 0, redondo = !!r.d.torno || /pelota|bola|naranja|globo|dona|rueda|manzana|balon/.test(r.d.k);
     if (g.jugando) g.gx = lim(g.gx + lim(vx0 * (redondo ? 14 : 9), redondo ? -260 : -170, redondo ? 260 : 170), x0Cuarto(g.gx) + r.d.w * 0.3, x0Cuarto(g.gx) + cuarto(enCuarto(g.gx).c).w - r.d.w * 0.3);
     r.n.classList.remove("no-cabe");
@@ -3785,10 +3806,10 @@ export class Casita {
     // (lo blandito se aplasta), y lo redondo rueda girando hasta quedarse donde ya quedó guardado.
     const dx = desde.x - v.x, dy = desde.y - v.y, d = r.d;
     const tr = trayecto({ vx: (dx > 0 ? -1 : 1) * (260 + Math.min(520, Math.abs(vx) * 34)), toss: 360 + Math.min(440, Math.abs(vx) * 22), material: suave ? "blando" : d.fragil === "vidrio" ? "vidrio" : "normal", redondo, ancho: d.w });
-    const K = cuadrosDe(tr, { x0: dx, y0: dy, redondo }), dur = tr.dur * 1000;
+    const K = cuadrosDe(tr, { x0: dx, y0: dy, redondo, s: v.s || 1 }), dur = tr.dur * 1000;
     try {
       r.n.animate(K.mov, { duration: dur, easing: "linear" });
-      r.n.querySelector(":scope > .ca-obj-arte")?.animate(K.giro, { duration: dur, easing: "linear", composite: "add" });
+      girarCon(r.n.querySelector(":scope > .ca-obj-arte"), K.giro, dur, redondo ? "50% 50%" : "50% 100%");
     } catch (e) { /* sin animación: ya quedó en su lugar */ }
     tr.golpes.forEach((g, i) => setTimeout(() => {
       if (!this.vivo) return;
@@ -4158,6 +4179,7 @@ export class Casita {
     const m = this.suyo, yo = this.yo, espera = Math.max(0, Math.max(m.llega || 0, m.llegaFin || 0) - performance.now()) + 40;
     if (ev.k === "comemesa") laPareja(this, ev, espera);
     else if (ev.k === "rompe") { if (enCuarto(m.gx).c === this.vistaCuarto) this.sonar("vidrio", { volumen: 0.7 }); }
+    else if (ev.k === "vuela") this.fisica?.vueloDe(ev.t);
     else if (ev.k === "choca") setTimeout(() => this.vivo && this.fisica?.chocar(m), espera);
     else if (ev.k === "sirve" && RECETAS[ev.t]) { aviso(`${this.pareja} sirvió ${RECETAS[ev.t].n.toLowerCase()} en la mesa`, 2800); this.sonar("mesa", { volumen: 0.7 }); }
     else if (ev.k === "cocina" && RECETAS[ev.t]) { if (this._visible(m)) this._globo(m, `Cocinando ${RECETAS[ev.t].n.toLowerCase()}…`, 2600); }

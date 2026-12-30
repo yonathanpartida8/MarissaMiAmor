@@ -196,7 +196,7 @@ body.ca-en-completa { overflow: hidden; }
 .ca.editando .ca-obj::before { content: ""; position: absolute; inset: -4px; border-radius: 14px; border: 2px dashed rgba(229, 103, 154, .0); transition: border-color .2s; pointer-events: none; }
 @media (hover: hover) { .ca.editando .ca-obj:hover::before { border-color: rgba(229, 103, 154, .45); } }
 .ca.editando .ca-obj.sel::before { border-color: #e5679a; box-shadow: 0 0 0 4px rgba(255, 255, 255, .7), 0 0 18px rgba(229, 103, 154, .35); animation: caSel 1.6s ease-in-out infinite; }
-.ca-obj.levantado, .ca-obj-frente.levantado { cursor: grabbing; transform: translateY(-14px) scale(1.06) rotate(var(--incl, 0deg)); transition: transform .12s; filter: drop-shadow(0 14px 10px rgba(80, 40, 60, .22)); }
+.ca-obj.levantado, .ca-obj-frente.levantado { cursor: grabbing; transform: translateY(var(--sube, -14px)) scale(1.06) rotate(var(--incl, 0deg)); transition: transform .12s; filter: drop-shadow(0 14px 10px rgba(80, 40, 60, .22)); }
 .ca-obj.a-la-basura { transform: translateY(-6px) scale(.72) rotate(-8deg); opacity: .6; }
 .ca.editando .ca-monito { pointer-events: none; opacity: .55; }
 
@@ -2860,3 +2860,6 @@ html.ca-abierta .jt-capa, html.ca-abierta .jt-capa > .jt-secpanel { background: 
   box-shadow: 4px 0, 4px 2px, 0 4px, 2px 4px, 4px 4px #fff3b8, 6px 4px, 8px 4px, 4px 6px, 2px 8px #f0a93a, 6px 8px #f0a93a; }
 .ca-mareo b:nth-child(2) { animation-delay: -.317s; color: #ff9cbf; } .ca-mareo b:nth-child(3) { animation-delay: -.634s; color: #bfe6ff; }
 @keyframes caMareo { 0% { transform: translate(30px, 0) scale(1); } 12.5% { transform: translate(21px, 6px) scale(1.15); } 25% { transform: translate(0, 9px) scale(1.25); } 37.5% { transform: translate(-21px, 6px) scale(1.15); } 50% { transform: translate(-30px, 0) scale(1); } 62.5% { transform: translate(-21px, -6px) scale(.8); opacity: .7; } 75% { transform: translate(0, -9px) scale(.7); opacity: .55; } 87.5% { transform: translate(21px, -6px) scale(.8); opacity: .7; } 100% { transform: translate(30px, 0) scale(1); } }
+.ca-obj.rueda-bola > .ca-obj-arte > :is(.ca-plana, .ca-pbr, svg) { visibility: hidden; }
+.ca-bola { position: absolute; image-rendering: pixelated; pointer-events: none; }
+.ca-obj.cargado { transform: translateY(var(--sube, -8px)) rotate(var(--incl, 0deg)); transform-origin: 50% 100%; transition: transform .16s; }

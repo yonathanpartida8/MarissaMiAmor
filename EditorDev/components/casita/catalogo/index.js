@@ -28,6 +28,7 @@ import { ITEMS as JARDIN2 } from "./jardin2.js";
 import { ITEMS as COCINITA } from "./cocinita.js";
 import { ITEMS as FACHADA } from "./fachada.js";
 import { ITEMS as COLGAR120 } from "./colgar120.js";
+import { ITEMS as COSAS127 } from "./cosas127.js";
 import { colgadoY, usarAltos } from "../cuartos.js";
 import { REDIBUJOS } from "./redibujos.js";
 import { COCINA75 } from "./cocina75.js";
@@ -47,7 +48,7 @@ import { RECETAS, arteReceta } from "./recetas.js";
 export { COSAS_MANO };
 export { RECETAS, recetasDe, arteReceta, baseDe } from "./recetas.js";
 
-export const CATALOGO = { ...SALA, ...COCINA, ...RECAMARA, ...BANO, ...JARDIN, ...DECO, ...MASCOTAS, ...ESTUDIO, ...TERRAZA, ...COSITAS, ...LINDAS, ...LIMPIEZA, ...FINOS, ...FINOS2, ...TECHO, ...JARDIN2, ...COCINITA, ...FACHADA, ...COLGAR120, ...MUEBLES100, ...MUEBLES101 };
+export const CATALOGO = { ...SALA, ...COCINA, ...RECAMARA, ...BANO, ...JARDIN, ...DECO, ...MASCOTAS, ...ESTUDIO, ...TERRAZA, ...COSITAS, ...LINDAS, ...LIMPIEZA, ...FINOS, ...FINOS2, ...TECHO, ...JARDIN2, ...COCINITA, ...FACHADA, ...COLGAR120, ...MUEBLES100, ...MUEBLES101, ...COSAS127 };
 // (Fase 64) Las herramientas de limpieza y la naranja también se traen en la mano; el árbol del columpio suelta hojitas.
 Object.assign(COSAS_MANO, MANO_LIMPIEZA);
 CATALOGO.arbol.hojas = "#7fd29b";
@@ -87,7 +88,7 @@ for (const [k, { enElSuelo, ...m }] of Object.entries(ASIENTOS)) if (CATALOGO[k]
 for (const [k, p] of Object.entries(PIELES)) if (CATALOGO[k] && p.pon) Object.assign(CATALOGO[k], p.pon);
 for (const [k, d] of Object.entries(CATALOGO)) {
   d.k = k;
-  if (MUEBLES101[k]) d.nuevo = true;   // (Fase 101: lo más nuevo lleva su etiqueta)
+  if (MUEBLES101[k] || COSAS127[k]) d.nuevo = true;   // (Fase 101: lo más nuevo lleva su etiqueta)
   // (Fase 70) Lo redondo por todos lados (botes, cubetas, jaulitas, canastas, la lámpara de pie): girado sigue redondo.
   if (d.torno == null && d.forma == null && /^(bote|cubeta|pajarito|canasta|barril|tambor|cesto|olla|paraguero|lampara)(_|$)/.test(k) && !/arco|colgante|pared|mesa|nube|lava/.test(k)) d.torno = true;
   d.capa ||= "piso";

@@ -364,6 +364,29 @@ export class Gatitos {
       else this._poner(g, "sit", dir, t, azar(2.5, 4));
     }
   }
+  /** (Fase 127) ¡Una pelota rodando! Sale corriendo tras ella y, al alcanzarla, le pega con la patita y vuelve a salir tras
+   *  ella (hasta tres veces); si quedó arriba de algo, se sienta a verla. Sólo la mueve la casita de quien la aventó
+   *  (`mia`): en la otra se ve lo mismo sin moverla dos veces. */
+  tras(r, sim, mia) {
+    const t = performance.now(), v = (r._patitas ||= { n: 0, t: 0 }); if (t - v.t > 14000) v.n = 0; v.t = t;
+    for (const [id, g] of this.g) {
+      const q = this.j.objs.get(id); if (!q || q === r || q.o.c !== r.o.c || g.gx == null || g.acc === "sleep" || g.uno || q.o.id === this.j.arrastrandoId) continue;
+      const mira = () => { const b = this.j.objs.get(r.o.id); return b ? dirDe(b.gx - g.gx, b.o.y - g.y) : g.dir; };
+      if (sinMovimiento() || sim.sobre || v.n >= 3) { this._poner(g, "sit", dirDe(sim.x - g.gx, sim.y - g.y), t, azar(3, 5)); continue; }
+      const l = sim.x > g.gx ? -1 : 1, [x, y] = this._lugar(r.o.c, sim.x + l * 30, sim.y + 4);
+      this._ir(q, g, t, x, y, true, () => {
+        const b = this.j.objs.get(r.o.id); if (!b || Math.hypot(b.gx - g.gx, (b.o.y - g.y) * 1.5) > 90) { this._poner(g, "sit", mira(), performance.now(), azar(2, 4)); return; }
+        this._poner(g, "swipe", mira(), performance.now());
+        g.luego = () => this._poner(g, "sit", mira(), performance.now(), azar(2.5, 5));
+        if (mia) setTimeout(() => {
+          const c = this.j.objs.get(r.o.id); if (!this.j.vivo || !c || c._vuelo || c.o.id === this.j.arrastrandoId || this.j._esEncima(c)) return;
+          v.n++; g.luego = null; g.uno = false;
+          this.j.fisica?.volarObj(c, { x: c.gx, y: c.o.y, vx: -l * azar(170, 330), vy: azar(-50, 40), vz: azar(60, 190) });
+        }, 240);
+      });
+      return;
+    }
+  }
   /** (Fase 126) Se abrazaron: va y se sienta junto a ellos. */
   acompana(c, gx, y) {
     const t = performance.now(); if (sinMovimiento()) return;
