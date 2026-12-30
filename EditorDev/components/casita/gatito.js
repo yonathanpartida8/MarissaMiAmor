@@ -17,6 +17,7 @@
  * del cuarto como todo. Se puede pintar del color que elijas (el pelaje y las manchas cambian; el contorno, la nariz
  * y las patitas rositas se quedan). Mientras acomodas, lo cargas o el cuarto está en 3D, se queda tranquilo.
  */
+import { hondura } from "./girar.js";
 import { CLIPS, QUIETOS } from "./gatito-datos.js";
 import { cuarto, inicioDe, FONDO, frenteDe, enCuarto, global } from "./cuartos.js";
 import { sinMovimiento } from "../transiciones.js";
@@ -167,7 +168,7 @@ export class Gatitos {
       j._ponerObj(r, g.gx, g.y);
       r.gx = g.gx;
       // (Fase 128) Arriba de la cama (o brincando para subir o bajar): a la altura de la cobija.
-      const meta = g.cama && !(g.acc === "pounce" && g.fi < 2) ? j.cama.altoEn(j.objs.get(g.cama), g.camaX) : 0; g.alto = (g.alto || 0) + Math.max(-dt * 330, Math.min(dt * 330, meta - (g.alto || 0)));
+      const meta = g.cama && !(g.acc === "pounce" && g.fi < 2) ? j.cama.altoEn(j.objs.get(g.cama), g.camaX) + (g.camaZ || 0) : 0; if (g.cama && g.camaGx != null && g.gx !== g.camaGx) { const q = (g.camaGx - g.gx) * Math.min(1, dt * 7); g.gx = Math.abs(q) < 0.2 ? g.camaGx : g.gx + q; } g.alto = (g.alto || 0) + Math.max(-dt * 330, Math.min(dt * 330, meta - (g.alto || 0)));
       if (g.alto > 0.5) r.n.style.top = (parseFloat(r.n.style.top) - g.alto * (r.v?.s || 1)).toFixed(1) + "px";
       const z = Math.round(g.y) + (g.cama || g.alto > 0.5 ? 4 : 1);
       if (r.n.style.zIndex !== String(z)) r.n.style.zIndex = z;
@@ -321,22 +322,23 @@ export class Gatitos {
   }
   _cerca(c, f) { let mejor = null; for (const q of this.j.objs.values()) if (q.o.c === c && f(q)) { mejor = q; break; } return mejor; }
   /** (Fase 128) La cama donde alguien está acostado (de frente o volteada): ahí se sube a dormir con ustedes. */
-  _camaCon(c) { const j = this.j; return this._cerca(c, (q) => j.cama?.es(q) && j._giro(q.d, q.o) % 180 === 0 && [j.yo, j.suyo].some((m) => m && !m.n.hidden && m.accion === "dormido" && m._3d?.r.o.id === q.o.id && !m._3dOcupado)); }
-  _suCama(r, g) { const j = this.j, q = j.objs.get(g.cama); return q && q.o.c === r.o.c && j.cama?.es(q) && !q.n.classList.contains("levantado") && q.o.x === g.camaO && j._giro(q.d, q.o) % 180 === 0 ? q : null; }
+  _camaCon(c) { const j = this.j; return this._cerca(c, (q) => j.cama?.es(q) && [j.yo, j.suyo].some((m) => m && !m.n.hidden && m.accion === "dormido" && m._3d?.r.o.id === q.o.id && !m._3dOcupado)); }
+  _suCama(r, g) { const j = this.j, q = j.objs.get(g.cama); return q && q.o.c === r.o.c && j.cama?.es(q) && !q.n.classList.contains("levantado") && q.o.x === g.camaO ? q : null; }
   /** (Fase 128) Se asoma, brinca a la cama y se hace bolita a sus pies. Cuando se despierta, se baja (o se vuelve a dormir). */
   _subirCama(r, g, t, q) {
-    const j = this.j, l = (q.o.f ? -1 : 1) * (j._giro(q.d, q.o) === 180 ? -1 : 1), gx = q.gx + l * 82, [x, y] = this._lugar(r.o.c, gx, q.o.y + 18);
+    // (Fase 129) También en la cama volteada a lo largo: con los pies hacia acá brinca por enfrente; con la cabecera hacia acá, por un lado.
+    const j = this.j, gi = j._giro(q.d, q.o), largo = gi % 180 !== 0, l = largo ? (g.gx < q.gx ? -1 : 1) : (q.o.f ? -1 : 1) * (gi === 180 ? -1 : 1), gx = largo ? q.gx + l * (gi === 90 ? 78 : 12) : q.gx + l * 82, yy = gi === 90 ? q.o.y - 14 : q.o.y + 18, [x, y] = this._lugar(r.o.c, gx, yy);
     this._ir(r, g, t, x, y, false, () => {
-      const b = j.objs.get(q.o.id), ya = performance.now(); if (!b || b !== q || Math.hypot(g.gx - gx, g.y - q.o.y - 18) > 70) { this._poner(g, "sit", "S", ya, 1.4); g.dormira = true; return; }
+      const b = j.objs.get(q.o.id), ya = performance.now(); if (!b || b !== q || Math.hypot(g.gx - gx, g.y - yy) > 70) { this._poner(g, "sit", "S", ya, 1.4); g.dormira = true; return; }
       this._poner(g, "sniff", l < 0 ? "NE" : "NW", ya);
       g.luego = () => {
-        if (j.objs.get(q.o.id) !== q) return; g.cama = q.o.id; g.camaO = q.o.x; g.camaX = l * 82; g.gx = gx; g.y = q.o.y; this._poner(g, "pounce", l < 0 ? "NE" : "NW", performance.now());
+        if (j.objs.get(q.o.id) !== q) return; g.cama = q.o.id; g.camaO = q.o.x; g.camaX = largo ? 82 : l * 82; g.camaZ = gi === 90 ? 42 : largo ? -26 : 0; g.camaH = largo ? hondura(q.d) / 2 + (gi === 90 ? 1 : -1) * (q.d.w / 2 - 40) : 20; g.camaGx = largo ? q.gx + l * 12 : gx; if (!largo) g.gx = gx; g.y = q.o.y; this._poner(g, "pounce", l < 0 ? "NE" : "NW", performance.now());
         g.luego = () => { this._poner(g, "sit", l < 0 ? "SE" : "SW", performance.now(), azar(1.2, 2.2)); g.dormira = true; if (j.vistaCuarto === r.o.c) j.sonar?.("cobija", { volumen: 0.25 }); };
       };
     });
   }
   /** Lo alto y lo hondo, para el cuarto en 3D: { alto, r: su cama }. */
-  sube3d(r) { const g = this.g.get(r.o.id); return g && (g.cama || g.alto > 0.5) ? { alto: g.alto || 0, r: this.j.objs.get(g.cama) || null } : null; }
+  sube3d(r) { const g = this.g.get(r.o.id); return g && (g.cama || g.alto > 0.5) ? { alto: Math.max(0, (g.alto || 0) - (g.cama ? g.camaZ || 0 : 0)), hondo: g.camaH || 20, r: this.j.objs.get(g.cama) || null } : null; }
   /** (Fase 128) Alguien estornudó junto a él: da un brinquito; y si hay polvo, a veces también le toca a él. */
   achis(c, gx, y, polvo) {
     const t = performance.now(), j = this.j;

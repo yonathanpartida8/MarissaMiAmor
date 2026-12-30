@@ -8,7 +8,8 @@
  *     los frutales dan fruta.
  */
 import { svg, OL, OL2, tono, brillo, corazon, MADERA, MADERA_O } from "./arte.js";
-import { spriteEsc, MEDIDAS } from "../exterior.js";
+import { MEDIDAS } from "../exterior.js";
+import { copaDe, troncoDe } from "../copas.js";
 import { mano, MANO as BOC } from "./bocaditos.js";
 
 const s40 = (c) => svg(40, 40, c);
@@ -27,7 +28,7 @@ export const MANO = {
 
 /** Los árboles pixel del catálogo: el dibujo del patio dentro de un svg (la copa se mece sola). */
 const arbolPx = (k, v = 0) => () => {
-  const m = { w: Math.round(MEDIDAS[k].w * K_ARBOL), h: Math.round(MEDIDAS[k].h * K_ARBOL) }, sp = spriteEsc(k, v);
+  const m = { w: Math.round(MEDIDAS[k].w * K_ARBOL), h: Math.round(MEDIDAS[k].h * K_ARBOL) }, sp = { tronco: troncoDe(k, v), copa: copaDe(k, v, v) };
   return svg(m.w, m.h, `<image href="${sp.tronco}" width="${m.w}" height="${m.h}" preserveAspectRatio="none" style="image-rendering:pixelated"/><g class="copa"><image href="${sp.copa}" width="${m.w}" height="${m.h}" preserveAspectRatio="none" style="image-rendering:pixelated"/></g>`);
 };
 // (Fase 65) Los del catálogo son un poco más chicos que los del patio (para que quepan también en la terraza),

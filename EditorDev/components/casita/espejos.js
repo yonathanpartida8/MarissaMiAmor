@@ -3,8 +3,7 @@
  *
  * Un espejo refleja a quien se le pone enfrente: su otro lado (si te ve de frente, en el espejo se ve su espalda; si lo ve
  * a él, su carita), del mismo lado en que está y tan lejos detrás del vidrio como está de él, con la misma perspectiva
- * del cuarto. Sirve igual para el monito clásico (con su mismo cuadro, su cara, su pelo y su luz) y para Muñeca, Muñeco y
- * Florecita (con su propio dibujo de espaldas). De noche, las ventanas con las cortinas abiertas lo reflejan clarito.
+ * del cuarto. Usa su mismo cuadro, su cara, su pelo y su luz. De noche, las ventanas con las cortinas abiertas lo reflejan clarito.
  *
  * El vidrio sale de los mapas PBR del mueble (las celdas de VIDRIO), así que sirve para cualquier espejo del catálogo. Sólo
  * trabaja cuando hay alguien enfrente: si no, no hay lienzo.
@@ -62,7 +61,7 @@ export class Espejos {
   en3d(ctx, r, v, img, x, y, w, h, volteado, gente) {
     const mp = mapasDeVista(v, img), vidrio = mp && this._mascara(mp); if (!vidrio) return;
     const quien = [];
-    for (const g of gente) { const D = g.m._mun ? this.j.munecos?.cuadroEspejo(g.m, g.psi) : this.j.animador?.cuadroEspejo(g.m, g.psi); if (D) quien.push({ ...g, D, k: g.m.alto || 1 }); }
+    for (const g of gente) { const D = this.j.animador?.cuadroEspejo(g.m, g.psi); if (D) quien.push({ ...g, D, k: g.m.alto || 1 }); }
     if (!quien.length) return;
     const W = mp.W * FINO, HH = mp.H * FINO, cv = (this.lz3 ||= document.createElement("canvas")), sv = volteado ? -1 : 1; if (cv.width !== W || cv.height !== HH) { cv.width = W; cv.height = HH; }
     this._componer(cv.getContext("2d"), W, HH, (w / W) * sv, h / HH, x * sv, y, quien, vidrio);
@@ -79,7 +78,7 @@ export class Espejos {
       const q = j.luz2d?._donde(m) || m; if (q.gx < inicioDe(r.o.c) || q.y < base || q.y > base + 260) continue;
       const a = j._vista(q.gx, base, base), b = j._vista(q.gx, q.y, q.y), k = Math.max(0.3, 2 * a.s - b.s), x = 2 * a.x - b.x, y = 2 * a.y - b.y;
       if (Math.abs(x - r.v.x) > mitad + 34 * k) continue;
-      const D = m._mun ? j.munecos?.cuadroEspejo(m) : j.animador?.cuadroEspejo(m);
+      const D = j.animador?.cuadroEspejo(m);
       if (D) quien.push({ m, D, x, y, k: k * (m.alto || 1), z: q.y });
     }
     if (!quien.length) return this._quitar(r);

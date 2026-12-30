@@ -38,13 +38,12 @@
 import { clips127 } from "./clips127.js";
 import { capaDe, conCapa, haceFrio, haceCalor } from "./capas.js";
 import { resolver, emparejar } from "./utiles3d.js";
-import { suaviza, arrastre, conArrastre, entre } from "./inercia.js";
+import { suaviza, arrastre, conArrastre, entre, conViento } from "./inercia.js";
 import { modelo, pintar, carasExtra, CEL, mezclaPose, huesosEn } from "./monito3d.js";
 import { cicloMarcha, frenar } from "./andar.js";
 import { qPaso } from "./paso.js";
 import { mismosOjos } from "./carita.js";
 import { ELEV_GIRO } from "./girar.js";
-import { esMuneco } from "./munecos.js";
 import { enCuarto } from "./cuartos.js";
 import { nivel } from "./graficos.js";
 import { sinMovimiento as reducido } from "../transiciones.js";
@@ -233,7 +232,6 @@ export class Animador {
   apagar() { cancelAnimationFrame(this.raf); if (this.idle) (window.cancelIdleCallback || clearTimeout)(this.idle); }
   /** Se llama cada vez que se viste un monito (o cambia su ropa): prepara su modelo y su lienzo. */
   vestir(m) {
-    if (esMuneco(m.ropa)) { this._quitar(m); return; }
     const clave = JSON.stringify(m.ropa);
     // El lienzo va adentro del cuerpo (así su reflejo y el cuarto en 3D lo copian) y se des-voltea hacia la izquierda.
     if (!m.cuerpo.querySelector(":scope > .ca-px")) m.cuerpo.insertAdjacentHTML("beforeend", `<div class="ca-px" aria-hidden="true"><canvas width="${LW}" height="${LH}"></canvas><i class="ca-px-cosa" hidden></i></div>`);
@@ -252,10 +250,10 @@ export class Animador {
     }, 0);
   }
   _quitar(m) { m._px = null; m.n.classList.remove("px"); m.cuerpo.querySelector(":scope > .ca-px")?.remove(); }
-  /** ¿Puede ir de pixel ahorita? (no si es muñeco, si hace algo que sigue con el dibujo, o en máximo rendimiento). */
+  /** ¿Puede ir de pixel ahorita? (no si hace algo que sigue con el dibujo, o en máximo rendimiento). */
   _activo(m) {
     const S = m._px;
-    return !!(S?.M && !esMuneco(m.ropa) && nivel(this.j.gfx) >= 1 && !CON_DIBUJO.test(m.n.className));
+    return !!(S?.M && nivel(this.j.gfx) >= 1 && !CON_DIBUJO.test(m.n.className));
   }
   /* ── Qué toca ── */
   _base(m) {
@@ -397,7 +395,7 @@ export class Animador {
       }
       const fr = this._enMarcha(S, G);
       // Los pasos suenan cuando un pie toca el piso.
-      if (!quieto && (m.quien === "yo" || this.j._visible?.(m))) for (const k of [0, 1]) if (fr.pies[k] && !G.pies[k]) { try { this.j.sonar(k ? "paso2" : "paso", { volumen: (m.quien === "yo" ? 0.9 : 0.5) * (G.e > 0.6 ? 1.1 : 1) }); } catch (e) { /* sin sonido */ } }
+      if (!quieto && (m.quien === "yo" || this.j._visible?.(m))) for (const k of [0, 1]) if (fr.pies[k] && !G.pies[k]) { try { this.j.sonar(m._piso === "pasto" ? "pasto" : k ? "paso2" : "paso", { tono: m._piso === "pasto" ? 0.9 + Math.random() * 0.25 : 1, volumen: (m.quien === "yo" ? 0.9 : 0.5) * (G.e > 0.6 ? 1.1 : 1) }); } catch (e) { /* sin sonido */ } }
       G.pies = fr.pies;
       S.ultimoMarcha = fr;
       const caraM = this._carita(S, caraEstado(m.n.classList) || this._emo(S, ahora), ahora, quieto);
@@ -547,6 +545,8 @@ export class Animador {
     let pose = fr.pelo ? { ...fr.p, peloX: Math.round(-Math.sin((YAW[dir] * Math.PI) / 180) * fr.pelo) } : fr.p;
     // (Las piernas giradas hacia donde avanza, sólo en la dirección para la que se calculó: en el 3D se ve desde otro lado.)
     if (fr.giro && fr.dirGiro === dir) pose = { ...pose, pelvis: (pose.pelvis || 0) + fr.giro, torsion: (pose.torsion || 0) + Math.round(fr.giro * 0.3) };
+    // (Fase 129) Afuera, el viento le mueve el pelo y la falda (viento.js dice cuánto le toca a cada quien).
+    if (m._aire && !gb) pose = conViento(pose, m._aire, dir);
     const k = (gb ? "3|" : "") + dir + "|" + cara + "|" + (fr.suelo != null ? fr.suelo.toFixed(1) + "|" : "") + JSON.stringify(pose);
     let c = S.cache.get(k);
     if (c) return c;
@@ -564,7 +564,7 @@ export class Animador {
     if (S.cache.size > (gb ? 360 : 700)) S.cache.delete(S.cache.keys().next().value);
     return c;
   }
-  /** (Fase 125) ¿El 3D puede usar su malla ahorita? (no si es muñeco o hace algo que sigue con el dibujo) */
+  /** (Fase 125) ¿El 3D puede usar su malla ahorita? (no si hace algo que sigue con el dibujo) */
   puede3d(m) { return !!(m._px?.M && m._px.ahora && m._px.base && this._activo(m)); }
   /** (Fase 125) El cuadro de ahorita visto desde la cámara del 3D (`psi`, grados), con sus mapas para la luz PBR. */
   cuadro3d(m, psi) {
@@ -647,9 +647,9 @@ export class Animador {
     // De la posición de su manita (en el dibujo de bulto) a la caja del monito.
     const hx = c.manoD ? 44 + c.manoD[0] : 0, hy = c.manoD ? Y0 + (ty + (c.manoD[1] - c.y) / CP) * CP : 0;
     for (const n of ns) {
-      if (!html || !c.manoD) { n.hidden = true; continue; }
+      if (!html || !c.manoD) { if (!n.hidden) n.hidden = true; continue; }
       if (n._html !== html) { n.innerHTML = html; n._html = html; const sv = n.querySelector("svg"); if (sv) { sv.removeAttribute("x"); sv.removeAttribute("y"); sv.setAttribute("width", "100%"); sv.setAttribute("height", "100%"); } }
-      n.hidden = false;
+      if (n.hidden) n.hidden = false;
       n.style.left = (hx - 12).toFixed(1) + "px"; n.style.top = (hy - 14).toFixed(1) + "px";
     }
   }

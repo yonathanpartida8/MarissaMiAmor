@@ -210,8 +210,8 @@ export class Luz2D {
     if (P && P.ms > 0) { const t = (performance.now() - P.t0) / P.ms; if (t < 1) { const q = qPaso(P, t); gx = P.gx0 + (P.gx1 - P.gx0) * q; y = P.y0 + (P.y1 - P.y0) * q; } }
     return { gx, y };
   }
-  /** (Fase 126) La luz de ese lugar como filtro, para lo que va con su dibujo de siempre (Muñeca, Muñeco, Florecita y el
-   *  gatito): cuánta luz le llega y qué tan cálida o fría es. */
+  /** (Fase 126) La luz de ese lugar como filtro, para lo que va con su dibujo de siempre (el
+   *  gatito y Lupita): cuánta luz le llega y qué tan cálida o fría es. */
   filtro(m) {
     const q = m.n ? this._donde(m) : m, c = this.j.vistaCuarto, v = this.j._vista(q.gx, q.y), L = this._para(this._ambiente(c), v.x, v.y - 50 * v.s, q.y, ""), l = L.lugar;
     if (!l) return "";

@@ -166,10 +166,10 @@ const PAL = {
   agua: P("#3b86c6", "#4b9bd6", "#5fb0e3", "#7cc6ef", "#b9e6fa", "#eefaff"),
   orilla: P("#d9c28d", "#e6d3a2", "#c8ad78"),
   puente: P("#b47a4b", "#c98f5c", "#daa572", "#7a4f33", "#e8bb8a"),
-  espinas: P("#2c5236", "#386442", "#477a4d", "#5f945d", "#6b4630", "#e45d80", "#c23251"),
+  espinas: P("#1c3829", "#27493a", "#335c40", "#437548", "#5f9558", "#6b4630", "#8d6244", "#e45d80", "#5a2f63"),
   roca: P("#9c8e84", "#b3a598", "#cbbfb2", "#7e7068", "#e0d6cb"),
-  barranco: P("#6e5f6d", "#5a4d5f", "#463c55", "#352e48", "#272138", "#7d7088"),
-  seto: P("#2f6b3c", "#3f8a4d", "#4f9e5a", "#69b86f", "#ffc2d6"),
+  barranco: P("#8d7c84", "#75656f", "#5d5060", "#463c55", "#332c46", "#262038", "#a99aa0", "#c3b6b6"),
+  seto: P("#215033", "#2f6b3c", "#3f8a4d", "#54a45b", "#74bf70", "#a4dd8c", "#ffc2d6", "#fff4f8"),
   porche: P("#d3a77b", "#e3b98f", "#a87a55", "#f0cfa6"),
   surcos: P("#8a5c3c", "#a37250", "#6a442c", "#6cc36a", "#9be08a"),
   flores: P("#ffffff", "#ffb3cf", "#ffe27a", "#c9a7ff", "#ff8fa8"),
@@ -178,6 +178,12 @@ function lienzo(cv, w, h) { cv.width = w; cv.height = h; const ctx = cv.getConte
 function pon(L, i, j, c, a = 255) { if (i < 0 || j < 0 || i >= L.w || j >= L.h) return; const o = (j * L.w + i) * 4; L.d[o] = c[0]; L.d[o + 1] = c[1]; L.d[o + 2] = c[2]; L.d[o + 3] = a; }
 function oscurece(L, i, j, k) { if (i < 0 || j < 0 || i >= L.w || j >= L.h) return; const o = (j * L.w + i) * 4; L.d[o] *= k; L.d[o + 1] *= k; L.d[o + 2] *= k; }
 
+/** (Fase 129) Follaje por manojitos: de cada cuadrito, su luz (0…1) dentro del manojo más de encima, y cuál manojo es. */
+function manojo(i, j, r, sem) {
+  const ci = Math.floor(i / r), cj = Math.floor(j / r); let luz = -1, id = 0, arr = -1e9;
+  for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const h = hash(ci + a, cj + b, sem), x = (ci + a + 0.5 + (h - 0.5) * 0.8) * r, y = (cj + b + 0.5 + (hash(ci + a, cj + b, sem + 1) - 0.5) * 0.8) * r, R = r * (0.72 + h * 0.3), dx = (i - x) / R, dy = (j - y) / R; if (dx * dx + dy * dy < 1 && y > arr) { arr = y; luz = Math.max(0, Math.min(1, 0.52 - dx * 0.26 - dy * 0.5)); id = h; } }
+  return [luz, id];
+}
 /** El piso del patio (de y0 a alto). Devuelve la cuadrícula de tipos (para la máscara de lo que no se acomoda). */
 /** (Se dibuja en pedacitos para no trabar la pantalla: `pausa` deja respirar entre uno y otro.) */
 export async function pintarTerreno(cv, y0 = MAPA.fondo - 12, pausa = () => new Promise((r) => setTimeout(r, 0))) {
@@ -198,9 +204,7 @@ export async function pintarTerreno(cv, y0 = MAPA.fondo - 12, pausa = () => new 
         if (hm < 0.16 && (i & 3) === 1 && (j & 3) === 2) c = PAL.mata[0];
         else if (hm < 0.16 && (i & 3) === 1 && (j & 3) === 1) c = PAL.mata[1];
         else {
-          const hf = hash(i, j, 5), prado = y > 1270 ? 0.012 : y < 1130 && x < 900 ? 0.008 : 0.003;
-          if (hf < prado) c = PAL.flores[Math.floor(hash(i, j, 6) * 5)];
-          else c = PAL.pasto[q];
+          c = PAL.pasto[Math.max(0, q - (b > 0.4 ? 1 : 0))];
         }
         // Orillita oscura donde empieza otra cosa (el pasto se asoma sobre la tierra).
         if (arriba >= 0 && arriba !== T.PASTO && arriba !== T.SURCOS) c = PAL.pasto[0];
@@ -243,31 +247,30 @@ export async function pintarTerreno(cv, y0 = MAPA.fondo - 12, pausa = () => new 
       }
       case T.PIEDRAS: { c = arriba !== T.PIEDRAS ? PAL.piedra[4] : abajo !== T.PIEDRAS ? PAL.piedra[3] : PAL.piedra[hash(i, j, 12) < 0.5 ? 1 : 0]; break; }
       case T.ESPINAS: {
-        const v = ruido(x, y, 12, 8), h = hash(i, j, 17);
-        c = PAL.espinas[v < 0.35 ? 0 : v < 0.6 ? 1 : 2];
-        if (h < 0.08) c = PAL.espinas[4];                          // ramitas
-        if (h > 0.985) c = PAL.espinas[5]; else if (h > 0.975) c = PAL.espinas[6];   // espinitas y moritas
-        if (arriba >= 0 && arriba !== T.ESPINAS) c = PAL.espinas[3];
+        // Las zarzas: manojos de hojitas, las varas que se arquean con sus espinas, y una que otra mora.
+        const [l, id] = manojo(i, j, 7, 81), pro = ruido(x, y, 34, 8), e = PAL.espinas; let z = l < 0 ? 0 : l * 4.2 + (id - 0.5) * 1.2 + (b - 0.5) * 0.9 - (pro < 0.4 ? 0.9 : 0); c = e[Math.max(0, Math.min(4, Math.round(z)))];
+        const vara = Math.abs(((j + Math.sin(i * 0.13 + Math.floor(j / 23) * 2.1) * 6) % 23 + 23) % 23 - 11); if (vara < 0.7 && l < 0.62) c = e[(i + j) & 1 ? 5 : 6]; else if (vara < 1.6 && i % 6 === 0 && l < 0.5) c = e[6];
+        const mi = i >> 1, mj = j >> 1; if (hash(mi, mj, 83) < 0.007 && l > 0.25) c = (i & 1) || (j & 1) ? e[hash(mi, mj, 84) < 0.5 ? 7 : 8] : hex("#ffd0de");
+        if (arriba >= 0 && arriba !== T.ESPINAS) c = e[4]; if (abajo >= 0 && abajo !== T.ESPINAS) c = e[0];
         break;
       }
       case T.ROCA: { const v = ruido(x, y, 9, 4); c = PAL.roca[v < 0.3 ? 0 : v < 0.65 ? 1 : 2]; if (hash(i, j, 13) < 0.05) c = PAL.roca[3]; if (izq === T.PASTO || arriba === T.PASTO) c = PAL.roca[4]; break; }
       case T.BARRANCO: {
-        // La caída: la cara de la roca con sus vetas y, más allá, lo hondo que se pierde en la neblina.
-        const xr = bordeBarranco(y) + 26, dx = x - xr;
-        if (dx < 34) c = (Math.floor(y / 9) % 2 ? PAL.barranco[0] : PAL.barranco[1]);
-        else { const q = Math.min(4, 2 + Math.floor((dx - 34) / 40 + b * 0.8)); c = PAL.barranco[q]; if (hash(i >> 2, j >> 1, 19) < 0.06) c = PAL.barranco[5]; }
+        // La caída: repisas de roca con sus grietas y matitas colgando; luego, lo hondo que se pierde en la neblina.
+        const xr = bordeBarranco(y) + 26, dx = x - xr, B = PAL.barranco, on = ruido(x, y, 26, 61) * 26, capa = Math.floor((dx + on) / 15), den = ((dx + on) % 15 + 15) % 15;
+        if (dx < 88) { let z = capa * 0.62 + (den < 3 ? -1.2 : den > 11 ? 1.1 : 0) + (hash(i >> 1, j >> 2, 62) - 0.5) * 0.9; if (ruido(x, y, 7, 63) > 0.74) z += 1.2; c = z < -0.6 ? B[7] : z < 0.1 ? B[6] : B[Math.max(0, Math.min(5, Math.round(z)))]; if (den < 3 && hash(i, j >> 1, 64) < 0.22 && dx < 60) c = PAL.pasto[hash(i, j, 65) < 0.5 ? 0 : 1]; }
+        else { const n = ruido(x - y * 0.4, y, 60, 66), q = Math.min(5, 3.6 + (dx - 88) / 60 + (b - 0.5) - (n > 0.6 ? 1 : 0)); c = B[Math.round(Math.max(3, q))]; }
         break;
       }
       case T.SETO: {
-        const v = ruido(x, y, 7, 6), h = hash(i, j, 23);
-        c = PAL.seto[v < 0.3 ? 0 : v < 0.55 ? 1 : v < 0.8 ? 2 : 3];
-        if (h > 0.992) c = PAL.seto[4];
-        if (arriba >= 0 && arriba !== T.SETO && arriba !== T.CASA) c = PAL.seto[3];
-        if (abajo >= 0 && abajo !== T.SETO) c = PAL.seto[0];
+        // El seto recortado: manojos con su luz arriba, hojitas claras en la orilla y florecitas de a cuatro pétalos.
+        const [l, id] = manojo(i, j, 6, 71), e = PAL.seto; let z = l < 0 ? 0 : l * 4.6 + (id - 0.5) * 1.1 + (b - 0.5) * 0.9; if (hash(i, j, 72) < 0.1) z += 1; c = e[Math.max(0, Math.min(5, Math.round(z)))];
+        const fi = Math.round(i / 11), fj = Math.round(j / 9), fh = hash(fi, fj, 73); if (fh < 0.16) { const fx = fi * 11 + ((fh * 60) | 0) % 3 - 1, fy = fj * 9, d = Math.abs(i - fx) + Math.abs(j - fy); if (d === 1) c = e[fh < 0.08 ? 6 : 7]; else if (d === 0) c = hex("#ffd76a"); }
+        if (arriba >= 0 && arriba !== T.SETO && arriba !== T.CASA) c = e[hash(i, 0, 74) < 0.5 ? 5 : 4]; if (abajo >= 0 && abajo !== T.SETO) c = e[0];
         break;
       }
       case T.PORCHE: { c = j % 4 === 0 ? PAL.porche[2] : PAL.porche[hash(i >> 4, j >> 2, 3) < 0.5 ? 0 : 1]; if (j % 4 === 1) c = PAL.porche[3]; if (abajo >= 0 && abajo !== T.PORCHE) c = PAL.porche[2]; break; }
-      case T.SURCOS: { const r = j % 5; c = r < 2 ? PAL.surcos[1] : r < 4 ? PAL.surcos[0] : PAL.surcos[2]; if (r === 1 && i % 5 === 2) c = PAL.surcos[3]; if (r === 0 && i % 5 === 2) c = PAL.surcos[4]; break; }
+      case T.SURCOS: { const r = j % 5; c = r < 2 ? PAL.surcos[1] : r < 4 ? PAL.surcos[0] : PAL.surcos[2]; if (hash(i, j, 45) < 0.08) c = PAL.surcos[r < 2 ? 0 : 1]; break; }
       default: { c = hex("#cbbcc9"); }
     }
     pon(L, i, j, c);
@@ -282,6 +285,8 @@ export async function pintarTerreno(cv, y0 = MAPA.fondo - 12, pausa = () => new 
       if (dd < 1 && (dd < 0.6 || bayer(i, j) > 0.5)) oscurece(L, i, j, 0.8);
     }
   }
+  // (Fase 129) El tapete de pétalos bajo los cerezos y las hojitas bajo los demás.
+  for (const e of ESCENARIO) if (ES_ARBOL.has(e.k) && e.k !== "pino") { const m = MEDIDAS[e.k], C = e.k === "cerezo" ? P("#ffc2d6", "#ffe1ea", "#f59dbb") : e.k === "abedul" ? P("#d7ec8f", "#f0c95c") : P("#8fb552", "#b99a48", "#5f9a4c"), n = e.k === "cerezo" ? 74 : 20; for (let q = 0; q < n; q++) { const a = hash(q, e.x, 91) * 6.283, r = Math.sqrt(hash(q, e.y, 92)), i = Math.round((e.x + Math.cos(a) * r * m.w * 0.56) / S), j = Math.round((e.y + 6 + Math.sin(a) * r * 44 - y0) / S), ty = t(i, j); if (ty === T.PASTO || ty === T.TIERRA || ty === T.PIEDRA) { pon(L, i, j, C[q % C.length]); if (q % 3 === 0 && t(i + 1, j) === ty) pon(L, i + 1, j, C[(q + 1) % C.length]); } } }
   // Nenúfares en el estanque (con su florecita).
   for (const [nx, ny, fl] of [[372, 690, 1], [468, 716, 0], [520, 684, 1], [344, 724, 0], [430, 668, 0]]) {
     const ci = Math.round(nx / S), cj = Math.round((ny - y0) / S);
@@ -388,7 +393,7 @@ export function pintarFachada(cv, hora = "dia", acabado = null) {
   const cx = (FACHADA.x0 + FACHADA.x1) / 2;
   for (let j = Y(FACHADA.techo + 70); j < Y(FACHADA.pared + 6); j++) {
     const y = y0 + j * S, f = (y - (FACHADA.techo + 70)) / (FACHADA.pared + 6 - FACHADA.techo - 70), ext = 4 + f * 20;
-    for (let i = X(FACHADA.x0 - ext); i < X(FACHADA.x1 + ext); i++) { const fila = Math.floor(j / 3), ii = (i + (fila % 2) * 2) % 4; pon(L, i, j, j % 3 === 2 ? TEJA[3] : ii === 0 ? TEJA[0] : j % 3 === 0 ? TEJA[2] : TEJA[1]); }
+    for (let i = X(FACHADA.x0 - ext); i < X(FACHADA.x1 + ext); i++) { const fila = Math.floor(j / 3), ii = (i + (fila % 2) * 2) % 4; const v = hash(Math.floor((i + (fila % 2) * 2) / 4), fila, 47); pon(L, i, j, j === Y(FACHADA.techo + 70) ? TEJA[2] : j % 3 === 2 ? TEJA[3] : ii === 0 ? (j % 3 ? TEJA[3] : TEJA[0]) : j % 3 === 0 ? (v < 0.16 ? TEJA[1] : TEJA[2]) : v < 0.16 ? TEJA[0] : v > 0.9 ? TEJA[2] : TEJA[1]); }
   }
   for (let j = Y(FACHADA.techo); j < Y(FACHADA.techo + 92); j++) {
     const y = y0 + j * S, half = ((y - FACHADA.techo) / 92) * 210;
@@ -401,30 +406,62 @@ export function pintarFachada(cv, hora = "dia", acabado = null) {
   rect(1440, FACHADA.techo + 40, 1488, FACHADA.techo + 110, (i, j) => ((j % 3 === 0) || ((i + (Math.floor(j / 3) % 2) * 2) % 5 === 0) ? hex("#a85a5a") : hex("#d27a72")));
   rect(1434, FACHADA.techo + 34, 1494, FACHADA.techo + 44, hex("#8c4a4a"));
   // Las ventanas (dos de cada lado), con postigos menta y su jardinera de flores.
+  // (Fase 129) La sombra del alero en la pared, y la de las esquinas: la casa deja de verse plana.
+  for (let i = X(FACHADA.x0); i < X(FACHADA.x1); i++) for (let j = Y(FACHADA.pared + 6), q = 0; q < 7; j++, q++) if (q < 4 || (q < 6 && bayer(i, j) < 0.5) || bayer(i, j) < 0.25) oscurece(L, i, j, q < 2 ? 0.76 : 0.87);
+  for (let j = Y(FACHADA.pared + 6); j < Y(FACHADA.base - 18); j++) { oscurece(L, X(FACHADA.x0 + 15), j, 0.86); oscurece(L, X(FACHADA.x1 - 15) - 1, j, 0.93); oscurece(L, X(FACHADA.x1) - 1, j, 0.88); }
+  const TELA = P("#fff6ee", "#f0dccf", "#d9bdb4"), HOJA = P("#2f6b45", "#458a50", "#67ac5e", "#98cd74"), JAR = P("#5e3a25", "#7d4e30", "#a56c42", "#c58c5a", "#dfae78"), SOMB = (x0, y0, x1, y1, k) => { for (let j = Y(y0); j < Y(y1); j++) for (let i = X(x0); i < X(x1); i++) oscurece(L, i, j, k); };
   for (const vx of [928, 1056, 1344, 1472]) {
-    const a = vx - 36, b = vx + 36, t = 262, u = 352;
-    rect(a - 14, t, a, u, (i, j) => (j % 3 === 0 ? MENTA[1] : MENTA[0])); rect(b, t, b + 14, u, (i, j) => (j % 3 === 0 ? MENTA[1] : MENTA[0]));
-    rect(a, t, b, u, MARCO[0]);
-    rect(a + 6, t + 6, b - 6, u - 6, (i, j) => { const d = (i - X(a)) - (j - Y(t)); return d > 2 && d < 6 ? VIDRIO[1] : (Math.abs(i - X(vx)) < 1 || j === Y((t + u) / 2)) ? MARCO[1] : j > Y(u - 14) ? VIDRIO[2] : VIDRIO[0]; });
-    rect(a - 6, u, b + 6, u + 20, (i, j) => (j === Y(u) ? JARD[1] : JARD[0]));
-    for (let k = 0; k < 9; k++) { const fi = X(a - 2) + k * 3 + (k % 2), fj = Y(u) - 1 - (k % 3 === 0 ? 1 : 0); pon(L, fi, fj, PAL.flores[(k + vx) % 5]); pon(L, fi + 1, fj + 1, hex("#5fb36a")); pon(L, fi - 1, fj + 1, hex("#5fb36a")); }
+    const a = vx - 36, b = vx + 36, t = 262, u = 352, ia = X(a), ib = X(b), jt = Y(t), ju = Y(u);
+    SOMB(b + 14, t + 3, b + 17, u + 3, 0.86); SOMB(a - 14, u, a - 6, u + 3, 0.86); SOMB(b + 6, u, b + 17, u + 3, 0.86);
+    // Los postigos: su marco, las tablillas con luz arriba y sombra abajo, y sus bisagras.
+    for (const [p, q] of [[a - 14, a], [b, b + 14]]) rect(p, t, q, u, (i, j) => { const o = i === X(p) || i === X(q) - 1, y = j - jt; return y === 0 ? hex("#c4efdd") : j === ju - 1 ? hex("#58947e") : o ? (i === X(p) ? hex("#b4e6d2") : MENTA[1]) : y % 15 === 14 ? MENTA[0] : y % 3 === 0 ? hex("#b4e6d2") : y % 3 === 1 ? MENTA[0] : hex("#68ad94"); });
+    for (const y of [t + 12, u - 15]) { pon(L, ia - 1, Y(y), hex("#5a556e")); pon(L, ib, Y(y), hex("#5a556e")); }
+    // El marco blanco, con su canto y su repisa.
+    rect(a, t, b, u, (i, j) => (i === ib - 1 || j === ju - 1 ? MARCO[2] : MARCO[0]));
+    const ga = X(a + 6), gb = X(b - 6), gt = Y(t + 6), gu = Y(u - 6), mx = X(vx), my = Y((t + u) / 2);
+    for (let j = gt; j < gu; j++) for (let i = ga; i < gb; i++) {
+      const d = (i - ga) - (j - gt), lado = Math.min(i - ga, gb - 1 - i), y = j - gt, abre = 3.2 + 3.4 * Math.pow(y / (gu - gt), 1.7) - (y > (gu - gt) * 0.62 ? 2.2 : 0);
+      let c = j > gu - 4 ? VIDRIO[2] : d > 2 && d < 6 ? VIDRIO[1] : d === 8 ? VIDRIO[1] : VIDRIO[0];
+      // Las cortinas, recogidas a los lados, con sus pliegues y su olán arriba.
+      if (y < 3) c = TELA[y === 2 ? 2 : (i + (y > 0 ? 1 : 0)) % 4 === 0 ? 1 : 0]; else if (lado < abre) c = TELA[lado % 3 === 2 ? 1 : lado + 1 > abre ? 2 : 0];
+      if (i === mx || j === my) c = MARCO[i === mx && j !== my ? 0 : 1]; else if (i === mx + 1 || j === my + 1) c = c.map((q) => q * 0.86);
+      if (j === gt || i === ga) c = c.map((q) => q * 0.78);
+      pon(L, i, j, c);
+    }
+    if (noche) for (let j = gt; j < gu; j++) for (let i = ga; i < gb; i++) { const o = (j * L.w + i) * 4; L.d[o] = Math.min(255, L.d[o] * 1.02); L.d[o + 2] *= 0.82; }
+    // La jardinera: su labio, las tablas con veta, las ménsulas y la sombra que deja en la pared.
+    SOMB(a - 3, u + 20, b + 9, u + 26, 0.82);
+    rect(a - 6, u, b + 6, u + 21, (i, j) => { const y = j - ju, x = i - X(a - 6); return y === 0 ? JAR[4] : y === 1 ? JAR[3] : y === 2 ? JAR[0] : y === 6 ? JAR[0] : i === X(b + 6) - 1 ? JAR[1] : x === 0 ? JAR[3] : hash(i >> 2, j, 33) < 0.2 ? JAR[1] : y === 3 ? JAR[3] : JAR[2]; });
+    for (const x of [a + 6, b - 9]) { rect(x, u + 21, x + 3, u + 30, JAR[1]); rect(x, u + 21, x + 3, u + 24, JAR[0]); }
+    // Las flores: un macizo que asoma, y ramitas que cuelgan por enfrente.
+    const f0 = X(a - 5), f1 = X(b + 5), F = [P("#ff9fc0", "#ffd3e2", "#d9668f"), P("#ffffff", "#ffffff", "#d8cfe0"), P("#b39be6", "#dccffa", "#7f66bd"), P("#ff7f8e", "#ffb9bd", "#c44a5e")];
+    for (let i = f0; i < f1; i++) { const al = 2 + Math.round(2.2 * hash(i >> 1, vx, 41) + 1.4 * Math.sin((i - f0) * 0.55 + vx)); for (let q = 0; q <= al; q++) { const [l] = manojo(i, ju - q, 4, 91); pon(L, i, ju - q, HOJA[l < 0 ? 0 : Math.max(q === 0 ? 0 : 1, Math.min(3, Math.round(l * 3.4)))]); } const cu = hash(i, vx, 42) < 0.4 ? 2 + Math.floor(hash(i, vx, 43) * 5) : hash(i, vx, 42) < 0.6 ? 1 : 0; for (let q = 1; q <= cu; q++) pon(L, i, ju + q, HOJA[q === cu ? 3 : (q + i) % 2 ? 2 : 1]); }
+    for (let k = 0; k < 9; k++) { const c = F[Math.floor(hash(k, vx, 44) * 4)], fi = f0 + 1 + Math.round(k * (f1 - f0 - 3) / 8), fj = ju - 2 - Math.round(hash(k, vx, 45) * 2) + (k % 4 === 2 ? 4 : 0); for (const [x, y, z] of [[0, -1, 1], [-1, 0, 0], [1, 0, 2], [0, 1, 2]]) pon(L, fi + x, fj + y, c[z]); pon(L, fi, fj, hex("#ffd75e")); }
   }
   // El marco de la puerta, su toldito de olanes, el numerito y los faroles de los lados.
   const px0 = FACHADA.puerta - 60, px1 = FACHADA.puerta + 60;
   rect(px0, 246, px1, FACHADA.base, MARCO[0]); rect(px0 + 6, 252, px1 - 6, FACHADA.base, hex("#7b4d5f"));
-  for (let j = Y(222); j < Y(248); j++) for (let i = X(px0 - 16); i < X(px1 + 16); i++) { const ii = (i - X(px0 - 16)) % 5; if (j > Y(240) && ii > 2) continue; pon(L, i, j, Math.floor((i - X(px0 - 16)) / 5) % 2 ? hex("#ffffff") : TEJA[2]); }
+  // El quicio, con su sombra por dentro.
+  for (let j = Y(252); j < Y(FACHADA.base); j++) { oscurece(L, X(px0 + 6), j, 0.72); oscurece(L, X(px0 + 6) + 1, j, 0.86); oscurece(L, X(px1 - 6), j, 0.84); } for (let i = X(px0 + 6); i < X(px1 - 6); i++) for (let q = 0; q < 5; q++) oscurece(L, i, Y(252) + q, 0.66 + q * 0.07);
+  // El toldito de rayas: cada gajo con su luz, su olán redondito y la sombra que echa.
+  for (let i = X(px0 - 16); i < X(px1 + 16); i++) for (let q = 0; q < 3; q++) if (i < X(px0) || i >= X(px1)) oscurece(L, i + 1, Y(248) + q, 0.84);
+  const jt = Y(222), jo = Y(240), CR = P("#ffffff", "#f3e6ec", "#d9c4cf"), RO = [TEJA[2], TEJA[1], TEJA[0]];
+  for (let j = jt; j < Y(248) + 1; j++) for (let i = X(px0 - 16); i < X(px1 + 16); i++) { const q = i - X(px0 - 16), ii = q % 5, y = j - jt, C = Math.floor(q / 5) % 2 ? CR : RO, bajo = [1, 2, 3, 2, 1][ii]; if (j > jo - 1 + bajo) continue; pon(L, i, j, y === 0 ? CR[0] : j === jo - 1 ? C[2] : j >= jo ? (j === jo - 1 + bajo ? C[2] : C[1]) : y < 3 ? C[0] : ii === 4 || y > 4 ? C[1] : C[0]); }
+  // Los faroles: su gancho de hierro, el techito, el vidrio con su armazón y la velita.
+  const HI = P("#2c2430", "#51455a", "#8a7d94");
   for (const lx of [px0 - 26, px1 + 12]) {
-    rect(lx, 300, lx + 14, 304, hex("#3d2f3a")); rect(lx + 2, 304, lx + 12, 330, noche || tarde ? hex("#ffd36e") : hex("#f6e7b0")); rect(lx, 330, lx + 14, 336, hex("#3d2f3a"));
-    if (noche) for (let j = Y(290); j < Y(346); j++) for (let i = X(lx - 16); i < X(lx + 30); i++) { const d = Math.hypot(i - X(lx + 7), (j - Y(318)) * 0.9); if (d < 6 && d > 3 && bayer(i, j) < 0.35) pon(L, i, j, hex("#ffe7a8")); }
+    const c = X(lx + 7), y0f = Y(294), prende = noche || tarde, V = prende ? P("#ffe9a0", "#ffd36e", "#f2ab4a") : P("#fdf6dc", "#efe2b4", "#d3c08c"), p = (x, y, k) => pon(L, c + x, y0f + y, k);
+    for (let y = 1; y < 16; y++) for (let x = 4; x < 6; x++) oscurece(L, c + x, y0f + y, 0.86);
+    p(0, 0, HI[1]); p(-1, 1, HI[1]); p(0, 1, HI[2]); p(1, 1, HI[0]); for (let x = -2; x <= 2; x++) p(x, 2, x < 0 ? HI[2] : HI[1]); for (let x = -3; x <= 3; x++) p(x, 3, x === 3 ? HI[0] : HI[1]);
+    for (let y = 4; y < 13; y++) for (let x = -2; x <= 2; x++) p(x, y, Math.abs(x) === 2 ? HI[x < 0 ? 1 : 0] : y === 8 && !prende ? V[1] : x === -1 ? V[0] : x === 1 ? V[2] : y > 6 && y < 10 ? (prende ? hex("#fffbe6") : V[0]) : V[1]); p(0, 10, hex("#f7efe2")); p(0, 11, hex("#e5d6c2")); p(0, 12, hex("#e5d6c2"));
+    for (let x = -3; x <= 3; x++) p(x, 13, x < 0 ? HI[1] : HI[0]); for (let x = -1; x <= 1; x++) p(x, 14, HI[0]); p(0, 15, HI[1]);
+    if (noche) for (let j = Y(286); j < Y(350); j++) for (let i = X(lx - 18); i < X(lx + 32); i++) { const d = Math.hypot(i - c, (j - Y(318)) * 0.85); if (d < 8 && d > 5 && bayer(i, j) < 0.3) pon(L, i, j, hex("#ffe7a8")); }
   }
-  // Matas de hortensias al pie de la casa (a los lados del porche).
+  // Matas de hortensias al pie de la casa (a los lados del porche): hojas grandes y sus bolas de florecitas.
   for (let k = 0; k < 10; k++) {
-    const bx = k < 5 ? 870 + k * 50 : 1330 + (k - 5) * 50, by = FACHADA.base - 6, r = 20 + (k % 3) * 3, azul = k % 2;
-    const C = azul ? P("#8fb8f0", "#b5d1fa", "#6d93d2") : P("#ff9fc0", "#ffc7da", "#e27aa0");
-    for (let j = Y(by - r * 1.2); j < Y(by + 6); j++) for (let i = X(bx - r); i < X(bx + r); i++) {
-      const d = Math.hypot((i - X(bx)) * S, (j - Y(by - r * 0.4)) * S * 1.2);
-      if (d < r) { const h = hash(i, j, 81); pon(L, i, j, h < 0.25 ? hex("#4f9a5a") : d < r * 0.5 && (i - X(bx)) < 0 ? C[1] : h > 0.9 ? C[2] : C[0]); }
-    }
+    const bx = k < 5 ? 870 + k * 50 : 1330 + (k - 5) * 50, by = FACHADA.base - 6, r = 20 + (k % 3) * 3, C = k % 2 ? P("#5f83c4", "#7fa6e4", "#a3c4f6", "#d3e4ff") : P("#c65a86", "#ee87ad", "#ffafca", "#ffdbe7"), VE = P("#285c3d", "#3f824c", "#5fa65b", "#8cc673");
+    for (let j = Y(by - r * 1.2); j < Y(by + 9); j++) for (let i = X(bx - r - 4); i < X(bx + r + 4); i++) { const dx = ((i - X(bx)) * S) / (r + 3), dy = ((j - Y(by - r * 0.3)) * S) / (r * 0.95), d = Math.hypot(dx, dy) + (hash(i, j, 82) - 0.5) * 0.16; if (d > 1) continue; const [l, id] = manojo(i, j, 4, 83 + k); pon(L, i, j, VE[l < 0 ? 0 : Math.max(0, Math.min(3, Math.round(l * 3.2 + (id - 0.5) - dy * 0.7)))]); }
+    for (let q = 0; q < 5; q++) { const an = -2.75 + q * 0.58 + (hash(q, k, 84) - 0.5) * 0.3, R = q % 2 ? 0.42 : 0.68, ci = X(bx) + (Math.cos(an) * r * R) / S, cj = Y(by - r * 0.4) + (Math.sin(an) * r * R) / S, rr = 2.7 + hash(q, k, 85) * 0.7; for (let j = Math.floor(cj - rr); j <= cj + rr; j++) for (let i = Math.floor(ci - rr); i <= ci + rr; i++) { const x = (i - ci) / rr, y = (j - cj) / rr; if (x * x + y * y > 1) continue; const l = 1.7 - x * 0.9 - y * 1.3 + ((i + j) % 2 ? 0.45 : -0.35); pon(L, i, j, C[Math.max(0, Math.min(3, Math.round(l)))]); } }
   }
   // Contorno oscurito de la silueta (pixel art: una rayita alrededor de todo).
   const a = new Uint8Array(W * H);
@@ -445,125 +482,52 @@ function silueta(L, mask, W, H, C, contorno) {
     if ((i > 0 && mask[j * W + i - 1]) || (i < W - 1 && mask[j * W + i + 1]) || (j > 0 && mask[(j - 1) * W + i]) || (j < H - 1 && mask[(j + 1) * W + i])) pon(L, i, j, contorno);
   }
 }
-/** Una copa de árbol hecha de bolitas, sombreada por pixel (luz de arriba a la izquierda), con su textura de hojitas. */
-function copa(L, W, H, bolas, pal, semilla, extra) {
-  const mask = new Uint8Array(W * H);
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-    let mejor = -9;
-    for (const [bx, by, r] of bolas) {
-      const dx = (i - bx) / r, dy = (j - by) / r, d = dx * dx + dy * dy;
-      if (d < 1) { const luz = (dx * -0.62 + dy * -0.78) * 0.9 + (1 - d) * 0.35; if (luz > mejor) mejor = luz; }
-    }
-    if (mejor === -9) continue;
-    mask[j * W + i] = 1;
-    const h = hash(i >> 1, j >> 1, semilla), v = mejor + (h - 0.5) * 0.5 + (bayer(i, j) - 0.5) * 0.25;
-    let q = v < -0.35 ? 0 : v < 0.05 ? 1 : v < 0.45 ? 2 : 3;
-    let c = pal[q];
-    if (extra) c = extra(i, j, q) || c;
-    pon(L, i, j, c);
-  }
-  return mask;
-}
-function tronco(L, W, H, cx, top, base, ancho, pal, blanco = false) {
-  const mask = new Uint8Array(W * H);
-  for (let j = top; j < base; j++) {
-    const f = (j - top) / Math.max(1, base - top), a = ancho * (0.8 + f * 0.25) + (j > base - 3 ? 2 : 0);
-    for (let i = Math.floor(cx - a / 2); i < cx + a / 2; i++) {
-      const u = (i - (cx - a / 2)) / a;
-      let c = u < 0.3 ? pal[2] : u > 0.72 ? pal[0] : pal[1];
-      if (blanco && hash(i, j >> 1, 5) < 0.12) c = hex("#3d3540");
-      else if (!blanco && hash(i, j, 3) < 0.1) c = pal[0];
-      pon(L, i, j, c); mask[j * W + i] = 1;
-    }
-  }
-  return mask;
-}
-/** El dibujo de una cosa del escenario: { tronco, copa } como url de imagen (los árboles se mecen sólo de la copa). */
+/** El dibujo de una piedra, la fuente o un letrero (los árboles y arbustos: copas.js). */
 export function spriteEsc(k, v = 0) {
   const clave = k + v;
   if (SPRITES.has(clave)) return SPRITES.get(clave);
-  const m = MEDIDAS[k], S = MAPA.px, W = Math.ceil(m.w / S), H = Math.ceil(m.h / S), out = {};
-  const hacer = (fn) => { const cv = document.createElement("canvas"), L = lienzo(cv, W, H); fn(L); L.ctx.putImageData(L.img, 0, 0); return cv.toDataURL(); };
-  const CORTEZA = P("#5e3b27", "#8a5a3c", "#a8714b"), OUT = hex("#2a3b2e");
-  const cx = W / 2;
-  if (ES_ARBOL.has(k)) {
-    const PALS = {
-      roble: P("#3f8a4a", "#58a85a", "#72c26a", "#93d983"), cerezo: P("#e07aa0", "#f59dbb", "#ffc2d6", "#ffe1ea"),
-      frutal: P("#3f8a4a", "#55a659", "#6fc068", "#8fd77f"), abedul: P("#7aa84a", "#99c25a", "#b8d86e", "#d7ec8f"),
-      sauce: P("#5c9a4c", "#79b45c", "#97cc6c", "#b6e08a"), pino: P("#24583c", "#2f6d48", "#3f8656", "#56a067"),
-    };
-    const pal = PALS[k], base = H - 1, sem = 90 + v;
-    out.tronco = hacer((L) => {
-      const top = k === "pino" ? Math.floor(H * 0.55) : Math.floor(H * 0.42), ancho = { pino: 7, abedul: 6, roble: 12, sauce: 11, cerezo: 9, frutal: 8 }[k] || 8;
-      const mk = tronco(L, W, H, cx, top, base, ancho, k === "abedul" ? P("#cfc6c0", "#ece6e1", "#ffffff") : CORTEZA, k === "abedul");
-      // Raíces que se abren en la base.
-      for (const s of [-1, 1]) for (let q = 0; q < 4; q++) { pon(L, Math.floor(cx + s * (ancho / 2 + q)), base, CORTEZA[0]); mk[(base) * W + Math.floor(cx + s * (ancho / 2 + q))] = 1; }
-      if (k !== "pino" && k !== "abedul") for (const [dx, dy] of [[-1, -0.7], [1, -0.55]]) for (let q = 0; q < 9; q++) { const i = Math.floor(cx + dx * (3 + q)), j = Math.floor(top + 8 + dy * q * 1.6); pon(L, i, j, CORTEZA[1]); pon(L, i, j + 1, CORTEZA[0]); mk[j * W + i] = 1; mk[(j + 1) * W + i] = 1; }
-      silueta(L, mk, W, H, null, hex("#3a2418"));
-    });
-    out.copa = hacer((L) => {
-      let mk;
-      if (k === "pino") {
-        // (Fase 65) El pino: punta en pico y cinco pisos de ramas que se abren hacia abajo, cada uno con su orilla de
-        // agujitas (dientes) y la sombrita que le hace el de arriba.
-        mk = new Uint8Array(W * H);
-        for (let piso = 0; piso < 5; piso++) {
-          const t = Math.floor(H * (0.005 + piso * 0.118)), b = Math.floor(H * (0.17 + piso * 0.128)), half0 = piso === 0 ? 0.6 : W * (0.06 + piso * 0.035), half1 = W * (0.15 + piso * 0.072);
-          for (let j = t; j < b; j++) {
-            const f = (j - t) / (b - t), half = half0 + (half1 - half0) * Math.pow(f, 0.85) + (hash(j, piso, sem) - 0.5) * 1.6;
-            for (let i = Math.floor(cx - half); i < cx + half; i++) {
-              // Abajo de cada piso, dientes de agujitas (no una orilla recta).
-              if (j > b - 4 && hash(i >> 1, piso * 7 + (b - j), sem) < 0.3 + (j - (b - 4)) * 0.18) continue;
-              const u = (i - (cx - half)) / (2 * half);
-              let q = u < 0.3 ? 3 : u < 0.55 ? 2 : u < 0.8 ? 1 : 0;
-              if (f < 0.16 && piso > 0) q = Math.max(0, q - 2);
-              pon(L, i, j, hash(i, j, sem) < 0.14 ? pal[Math.max(0, q - 1)] : pal[q]); mk[j * W + i] = 1;
-            }
-          }
-        }
-      } else {
-        const r = W * 0.27, top = H * 0.1, cy = k === "sauce" ? H * 0.32 : H * 0.3;
-        const bolas = [[cx, cy, r * 1.15], [cx - r * 0.95, cy + r * 0.42, r * 0.85], [cx + r * 0.95, cy + r * 0.45, r * 0.85], [cx - r * 0.3, top + r * 0.6, r * 0.8], [cx + r * 0.45, cy + r * 0.75, r * 0.8], [cx - r * 0.55, cy + r * 0.85, r * 0.7]];
-        const frutas = k === "frutal" ? (v ? P("#ff9a3c", "#ffd08a") : P("#ff4f5e", "#ffb0b6")) : null;
-        mk = copa(L, W, H, bolas, pal, sem, (i, j, q) => {
-          if (frutas && hash(i >> 1, j >> 1, sem + 7) < 0.035 && (i & 1) === 0) return (j & 1) ? frutas[0] : frutas[1];
-          if (k === "cerezo" && hash(i, j, sem + 3) < 0.04) return hex("#ffffff");
-          if (k === "roble" && hash(i, j, sem + 4) < 0.012) return hex("#ff8fb0");
-          return null;
-        });
-        // El sauce: ramitas que cuelgan.
-        if (k === "sauce") for (let s = 0; s < 22; s++) { const i0 = Math.floor(cx - r * 1.6 + s * (r * 3.2 / 22)), l = Math.floor(H * (0.25 + hash(s, 1, sem) * 0.32)); for (let j = Math.floor(cy + r * 0.4); j < cy + r * 0.4 + l && j < H - 4; j++) { const i = i0 + (j % 7 === 0 ? 1 : 0); pon(L, i, j, j % 4 ? pal[2] : pal[3]); mk[j * W + i] = 1; } }
-      }
-      silueta(L, mk, W, H, null, OUT);
-    });
-    SPRITES.set(clave, out);
-    return out;
-  }
-  out.copa = "";
-  out.tronco = hacer((L) => {
-    const mk = new Uint8Array(W * H);
-    const bolita = (bx, by, r, pal, fl) => { for (let j = Math.floor(by - r); j <= by + r; j++) for (let i = Math.floor(bx - r); i <= bx + r; i++) { const dx = (i - bx) / r, dy = (j - by) / r, d = dx * dx + dy * dy; if (d >= 1 || j >= H) continue; const luz = (dx * -0.6 + dy * -0.8) + (bayer(i, j) - 0.5) * 0.4; let c = pal[luz < -0.3 ? 0 : luz < 0.3 ? 1 : 2]; if (fl && hash(i, j, 5 + v) < 0.07) c = fl[(i + j) % fl.length]; pon(L, i, j, c); mk[j * W + i] = 1; } };
-    if (k === "arbusto") { const pal = P("#3f8a4a", "#5aa95c", "#7ec776"), fl = v % 2 ? P("#ffffff", "#ffe27a") : P("#ff9fc0", "#ffffff"); bolita(cx - W * 0.22, H * 0.62, W * 0.26, pal, fl); bolita(cx + W * 0.22, H * 0.62, W * 0.26, pal, fl); bolita(cx, H * 0.45, W * 0.3, pal, fl); }
-    else if (k === "roca") { const pal = P("#8c8088", "#aaa0a6", "#cfc7cb"); bolita(cx - W * 0.12, H * 0.62, W * 0.3, pal); bolita(cx + W * 0.18, H * 0.7, W * 0.22, pal); for (let i = 0; i < W; i++) for (let j = 0; j < H * 0.5; j++) if (mk[j * W + i] && hash(i, j, 9) < 0.18 && j < H * 0.45) pon(L, i, j, hex("#7cb86a")); }
-    else if (k === "fuente") {
-      // El tazón de piedra, el agüita y la columnita con su platito arriba.
-      const pal = P("#a99fb6", "#cfc7da", "#ece6f2"), agua = P("#5fb0e3", "#9fd8f6", "#e8f8ff");
-      for (let j = Math.floor(H * 0.55); j < H; j++) for (let i = 0; i < W; i++) { const dx = (i - cx) / (W * 0.48), dy = (j - H * 0.75) / (H * 0.24); if (dx * dx + dy * dy < 1) { const borde = dx * dx + dy * dy > 0.62; pon(L, i, j, borde ? (dy < 0 ? pal[2] : pal[0]) : agua[hash(i >> 1, j, 3) < 0.15 ? 1 : 0]); mk[j * W + i] = 1; } }
-      for (let j = Math.floor(H * 0.2); j < H * 0.7; j++) for (let i = Math.floor(cx - 4); i < cx + 4; i++) { pon(L, i, j, i < cx - 1 ? pal[2] : pal[1]); mk[j * W + i] = 1; }
-      for (let j = Math.floor(H * 0.16); j < H * 0.26; j++) for (let i = Math.floor(cx - W * 0.2); i < cx + W * 0.2; i++) { const dy = (j - H * 0.21) / (H * 0.05), dx = (i - cx) / (W * 0.2); if (dx * dx + dy * dy < 1) { pon(L, i, j, dy < 0 ? agua[1] : pal[1]); mk[j * W + i] = 1; } }
+  const m = MEDIDAS[k], S = MAPA.px, W = Math.ceil(m.w / S), H = Math.ceil(m.h / S), cx = W / 2, cv = document.createElement("canvas"), L = lienzo(cv, W, H);
+  {
+    const mk = new Uint8Array(W * H), pinta = (i, j, c) => { i = Math.round(i); j = Math.round(j); if (i < 0 || j < 0 || i >= W || j >= H) return; pon(L, i, j, c); mk[j * W + i] = 1; };
+    if (k === "roca") {
+      // (Fase 129) Dos piedras con sus caras planas (la luz de arriba a la izquierda), sus grietas, liquen y musgo arriba.
+      const pal = P("#5d535c", "#7a6f78", "#988d95", "#b6acb0", "#d6cfd0", "#efeae8"), musgo = P("#4b7f45", "#6aa656", "#98cd74");
+      const piedra = (bx, by, rx, ry, s) => { for (let j = Math.floor(by - ry); j <= Math.min(H - 1, by + ry * 0.8); j++) for (let i = Math.floor(bx - rx); i <= bx + rx; i++) {
+        const dx = (i - bx) / rx, dy = (j - by) / ry, an = Math.atan2(dy, dx), borde = 1 + 0.1 * Math.sin(an * 3 + s) + 0.07 * Math.sin(an * 7 + s * 2), d = Math.hypot(dx, dy) / borde; if (d > 1) continue;
+        const cara = Math.floor((an + Math.PI + s) / 1.05), l = -Math.cos((cara + 0.5) * 1.05 - Math.PI - s) * 0.42 - Math.sin((cara + 0.5) * 1.05 - Math.PI - s) * 0.62; let z = d < 0.46 ? 3.4 - dy * 2.2 - dx * 1.2 : 2.5 + l * 2.6; z += (hash(i >> 1, j, 9 + s) - 0.5) * 0.9 + (bayer(i, j) - 0.5) * 0.6;
+        if (Math.abs(dx * 0.8 + dy * 0.5 - 0.22 + Math.sin(j * 0.9) * 0.06) < 0.035 && dy > -0.35) z = 0; const verde = dy < -0.32 + ruido(i, j, 5, s) * 0.55 - 0.18 && j < by; pinta(i, j, verde ? musgo[z > 3.6 ? 2 : z > 2 ? 1 : 0] : pal[Math.max(0, Math.min(5, Math.round(z)))]);
+      } };
+      piedra(cx + W * 0.2, H * 0.68, W * 0.25, H * 0.32, 3); piedra(cx - W * 0.13, H * 0.58, W * 0.31, H * 0.46, 1);
+      for (let q = 0; q < 5; q++) { const i = Math.round(cx - W * 0.3 + hash(q, 1, 77) * W * 0.55), j = Math.round(H * (0.5 + hash(q, 2, 77) * 0.3)); if (mk[j * W + i]) { pinta(i, j, hex("#d9c66a")); if (mk[j * W + i + 1]) pinta(i + 1, j, hex("#b9a24c")); } }
+    } else if (k === "fuente") {
+      // (Fase 129) De cantera labrada: el pilón con su labio y sus gajos, la columna torneada, el plato y su remate (el agua
+      // que cae es de verdad: bichos.js).
+      const pal = P("#6f6480", "#8f849f", "#b0a6bd", "#cfc7da", "#e6e0ee", "#fbf8fd"), agua = P("#2f7fbd", "#4a9bd4", "#6fb9e6", "#a4dbf6", "#e3f7ff"), M2 = P("#5c9150", "#7fb765");
+      const luz = (u) => 4.3 - Math.abs(u + 0.42) * 3.1, tono = (z) => pal[Math.max(0, Math.min(5, Math.round(z)))], cy = H * 0.74, rx = W * 0.475, ry = H * 0.17, hon = H * 0.17;
+      for (let j = Math.floor(cy); j <= Math.min(H - 1, cy + ry + hon); j++) for (let i = Math.floor(cx - rx); i <= cx + rx; i++) { const u = (i + 0.5 - cx) / rx; if (Math.abs(u) > 0.985) continue; const y0 = cy + ry * Math.sqrt(1 - u * u); if (j < y0 - 1 || j > y0 + hon) continue; const v = (j - y0) / hon, gajo = Math.abs(((Math.asin(u) / Math.PI + 0.5) * 13) % 1 - 0.5); let z = luz(u) - (v < 0.2 ? -0.8 : v > 0.82 ? 0.2 : 0.4 + (gajo > 0.4 ? 1.6 : gajo < 0.14 ? -0.5 : 0)) + (hash(i, j, 21) - 0.5) * 0.7; if (v > 0.24 && v < 0.32) z -= 1.5; pinta(i, j, v > 0.7 && hash(i >> 1, j, 22) < 0.3 ? M2[z > 2.4 ? 1 : 0] : tono(z)); }
+      for (let j = Math.floor(cy - ry); j <= cy + ry; j++) for (let i = Math.floor(cx - rx); i <= cx + rx; i++) { const u = (i + 0.5 - cx) / rx, v = (j + 0.5 - cy) / ry, d = u * u + v * v; if (d > 1) continue; if (d > 0.72) { pinta(i, j, tono((v < 0 ? 3.1 : 4.6) - u * 1.1 + (d > 0.93 ? (v < 0 ? 0.9 : -0.6) : 0) + (d < 0.78 ? (v < 0 ? -1.6 : 0.7) : 0) + (hash(i, j, 23) - 0.5) * 0.6)); continue; }
+        const o = Math.sin(d * 26 + u * 2) * 0.5 + (hash(i >> 2, j, 24) - 0.5) * 0.9; pinta(i, j, agua[Math.max(0, Math.min(4, Math.round(1.6 + o - v * 1.2 - (v < -0.45 ? 1 : 0))))]); }
+      const col = [[0.7, 0.115], [0.655, 0.13], [0.63, 0.075], [0.56, 0.06], [0.5, 0.085], [0.46, 0.095], [0.42, 0.075], [0.36, 0.052], [0.3, 0.06], [0.27, 0.1]];
+      for (let j = Math.floor(H * 0.24); j < H * 0.74; j++) { const f = j / H; let a = 0.06; for (let q = 1; q < col.length; q++) if (f <= col[q - 1][0] && f >= col[q][0]) a = col[q][1] + (col[q - 1][1] - col[q][1]) * ((f - col[q][0]) / (col[q - 1][0] - col[q][0])); if (f > 0.7) a = 0.135; const r = W * a; for (let i = Math.floor(cx - r); i < cx + r; i++) { const u = (i + 0.5 - cx) / r; pinta(i, j, tono(luz(u) + (hash(i, j, 25) - 0.5) * 0.5 - (f < 0.33 ? 1 : 0) - ([0.63, 0.46, 0.3].some((q) => Math.abs(f - q) < 0.008) ? 1.6 : 0))); } }
+      const py = H * 0.225, pr = W * 0.2, pq = H * 0.048;
+      for (let j = Math.floor(py - pq); j <= py + pq * 2.4; j++) for (let i = Math.floor(cx - pr); i < cx + pr; i++) { const u = (i + 0.5 - cx) / pr, v = (j + 0.5 - py) / pq; if (u * u + v * v < 1) pinta(i, j, u * u + v * v > 0.6 ? tono(v < 0 ? 3.4 : 4.8 - u) : agua[v < 0 ? 2 : 3]); else if (v > 0 && v < 2.4 * Math.sqrt(Math.max(0, 1 - u * u)) && Math.abs(u) < 1) pinta(i, j, tono(luz(u) - v * 0.8)); }
+      for (let j = Math.floor(H * 0.15); j < py; j++) { const r = 1.4 + Math.abs(Math.sin((j / H) * 40)) * 1.2; for (let i = Math.floor(cx - r); i < cx + r; i++) pinta(i, j, tono(luz((i + 0.5 - cx) / r))); }
     } else if (k === "letrero") {
-      const madera = P("#8a5a3c", "#b47a4b", "#d49b68");
-      for (let j = Math.floor(H * 0.2); j < H; j++) for (let i = Math.floor(cx - 2); i < cx + 2; i++) { pon(L, i, j, i < cx ? madera[1] : madera[0]); mk[j * W + i] = 1; }
-      const tablas = [[0.12, 1, "#ff9fc0"], [0.3, -1, "#9fd6ff"], [0.48, 1, "#ffe27a"]];
-      for (const [f, dir, col] of tablas) {
-        const j0 = Math.floor(H * f), j1 = j0 + 7, a = dir > 0 ? cx - 3 : 2, b = dir > 0 ? W - 3 : cx + 3;
-        for (let j = j0; j < j1; j++) for (let i = Math.floor(a); i < b; i++) { const punta = dir > 0 ? i > b - 4 && Math.abs(j - (j0 + 3)) > b - 1 - i : i < a + 3 && Math.abs(j - (j0 + 3)) > i - a; if (punta) continue; pon(L, i, j, j === j0 ? madera[2] : j === j1 - 1 ? madera[0] : madera[1]); mk[j * W + i] = 1; }
-        for (let q = 0; q < 3; q++) pon(L, Math.floor((a + b) / 2) - 1 + q, j0 + 3, hex(col));
-        pon(L, Math.floor((a + b) / 2), j0 + 2, hex(col)); pon(L, Math.floor((a + b) / 2), j0 + 4, hex(col));
+      // (Fase 129) Poste de rama con su corteza, y tres tablas con veta, clavos y su dibujito; hiedra abajo.
+      const mad = P("#4a2f22", "#6e4630", "#94623f", "#b98453", "#d8a870", "#efcb98");
+      for (let j = Math.floor(H * 0.08); j < H; j++) { const o = Math.round(Math.sin(j * 0.17) * 0.7); for (let i = -3; i < 3; i++) pinta(cx + i + o, j, mad[Math.max(0, [2, 4, 3, 2, 1, 0][i + 3] - (hash(i, j >> 2, 41) < 0.25 ? 1 : 0))]); }
+      const dib = { flor: ["#ff9fc0", "#ffe27a"], fruta: ["#ff5f5f", "#7fc26a"], agua: ["#8fd0ff", "#e8f8ff"] };
+      for (const [f, dir, cual, inc] of [[0.12, 1, "fruta", 0.05], [0.31, -1, "flor", -0.04], [0.5, 1, "agua", -0.03]]) {
+        const j0 = Math.floor(H * f), a = dir > 0 ? cx - 6 : 1, b = dir > 0 ? W - 1 : cx + 6;
+        for (let i = Math.floor(a); i < b; i++) for (let q = 0; q < 8; q++) { const e = dir > 0 ? b - 1 - i : i - a; if (e < 4 && Math.abs(q - 3.5) > e + 0.6) continue; const j = j0 + q + Math.round((i - cx) * inc), veta = hash(i >> 3, q, 42 + j0) < 0.3; pinta(i, j, mad[q === 0 ? 5 : q === 7 ? 1 : veta ? 2 : q < 3 ? 4 : 3]); }
+        for (const x of [cx - 2, cx + 1]) pinta(x, j0 + 2, hex("#3a3440")); const mx = Math.round(dir > 0 ? cx + W * 0.24 : cx - W * 0.24), my = j0 + 3 + Math.round((mx - cx) * inc), [A, B] = dib[cual].map(hex);
+        if (cual === "flor") { for (const [x, y] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) pinta(mx + x, my + y, A); pinta(mx, my, B); } else if (cual === "fruta") { for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]]) pinta(mx + x, my + y, A); pinta(mx + 1, my - 1, B); } else for (const [x, y] of [[-2, 0], [-1, 1], [0, 0], [1, 1], [2, 0]]) pinta(mx + x, my + y, A);
       }
+      for (let q = 0; q < 26; q++) { const j = H - 1 - Math.floor(hash(q, 1, 43) ** 1.5 * H * 0.42), i = cx - 1 + Math.sin(j * 0.5) * 3 + (hash(q, 2, 43) - 0.5) * 2; pinta(i, j, hex(["#4f9a4c", "#6fb85f", "#93d57c"][q % 3])); }
     }
     silueta(L, mk, W, H, null, hex("#3a2c38"));
-  });
+  }
+  L.ctx.putImageData(L.img, 0, 0); const out = cv.toDataURL();
   SPRITES.set(clave, out);
   return out;
 }

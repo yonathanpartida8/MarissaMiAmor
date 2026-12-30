@@ -155,7 +155,7 @@ export class Platicas {
   /** Empieza la plática número `n` (los dos teléfonos sacan la misma). `quien`: quién la empieza (si la pidió alguien). */
   async empezar(n, quien = null, cual = -1, avisa = false) {
     const j = this.j, P = quien ? [quien, quien === j.yo ? j.suyo : j.yo] : this._orden(n), S = this.senas(enCuarto(P[0].gx).c, P[0], P[1]);
-    const es = (m) => (m.ropa?.estilo === "muneco" ? "el" : m.ropa?.estilo === "muneca" || m.ropa?.estilo === "florecita" ? "ella" : ""), L = PLATICAS.map((p) => (p[2] && (es(P[0]) !== p[2] || !es(P[1]) || es(P[1]) === p[2]) ? ["no-hay"] : p));
+    const es = (m) => (m.genero === "Hombre" ? "el" : m.genero === "Mujer" ? "ella" : ""), L = PLATICAS.map((p) => (p[2] && (es(P[0]) !== p[2] || !es(P[1]) || es(P[1]) === p[2]) ? ["no-hay"] : p));
     let i = cual; if (!(i >= 0 && i < PLATICAS.length)) { i = this._escoge(L, S, hash(n, 3, 58), !!quien); if (i < 0) i = this._escoge(L, S, hash(n, 4, 58), false); } if (i < 0) return;
     this.recientes = [i, ...this.recientes].slice(0, 14); if (avisa) j._mandarYo({ ev: { k: "platica", t: n + "." + i } });
     const tk = ++this.activa, sigue = () => j.vivo && this.activa === tk && !j.editando && !j.mensajes?.abierto?.() && P.every((m) => !m.n.classList.contains("cargado")) && Math.abs(P[0].gx - P[1].gx) < 460;

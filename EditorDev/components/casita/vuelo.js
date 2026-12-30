@@ -18,7 +18,7 @@ const lim = (v, a, b) => Math.max(a, Math.min(b, v));
 /** Con cuánto rebota y cuánto se aplasta cada material. */
 const BOTE = { pelota: 0.72, blando: 0.46, vidrio: 0.24, normal: 0.34, pesado: 0.1 }, BLANDURA = { pelota: 0.85, blando: 1, vidrio: 0.25, normal: 0.55, pesado: 0.3 };
 
-export function volar({ x, y, z = 0, vx = 0, vy = 0, vz = 0, radio = 14, alto = 40, mu = 0.45, e = 0.35, redondo = false, material = "normal", caja, techo = 1e9, muebles = [], otros = [], gente = [], sube = true, rompe = 0, max = 5 }) {
+export function volar({ x, y, z = 0, vx = 0, vy = 0, vz = 0, radio = 14, alto = 40, mu = 0.45, e = 0.35, redondo = false, material = "normal", caja, techo = 1e9, muebles = [], otros = [], gente = [], sube = true, rompe = 0, max = 5, terreno = null }) {
   const dt = 1 / 240, bote = BOTE[material] ?? 0.34, blandura = BLANDURA[material] ?? 0.55;
   let X = x, Y = y * K_HONDO, Z = Math.max(0, z), VX = vx, VY = vy * K_HONDO, VZ = vz, t = 0, sig = 1 / 40;
   let rot = 0, vr = redondo ? 0 : lim(vx * 0.35, -240, 240), sy = 1, vsy = 0, enPiso = Z <= 0 && vz <= 0, suelo = 0, sobre = null, toco = false, roto = null;
@@ -40,12 +40,14 @@ export function volar({ x, y, z = 0, vx = 0, vy = 0, vz = 0, radio = 14, alto = 
         if (imp > 40) { golpe(imp, sobre ? sobre.id : "piso"); toco = true; vsy -= Math.min(7.5, imp / 170) * blandura; }
         VX *= redondo ? 0.94 : 0.62; VY *= redondo ? 0.94 : 0.62;
         if (!redondo) vr = vr * -0.5 - rot * 6;
-        VZ = imp * bote;
+        // (Fase 129) En el jardín: el pasto amortigua el bote y el agua casi se lo come.
+        const te = terreno && !sobre ? terreno(X, Y / K_HONDO) : 1; if (te < 0.5) { VX *= te; VY *= te; }
+        VZ = imp * bote * te;
         if (VZ < 62) { VZ = 0; enPiso = true; }
       } else VZ = 0;
     }
     if (enPiso) {
-      const v = Math.hypot(VX, VY), baja = mu * G * dt, f = baja >= v ? 0 : (v - baja) / v; VX *= f; VY *= f;
+      const v = Math.hypot(VX, VY), baja = mu * G * dt * (terreno && !sobre ? 1 / terreno(X, Y / K_HONDO) : 1), f = baja >= v ? 0 : (v - baja) / v; VX *= f; VY *= f;
       // Encima de algo donde no se puede quedar (el respaldo de un sillón): se resbala por enfrente.
       if (sobre && (!sube || !sobre.apoya)) { VY += 1500 * dt + mu * G * dt; VX += (X > (sobre.x0 + sobre.x1) / 2 ? 1 : -1) * 90 * dt; }
     }

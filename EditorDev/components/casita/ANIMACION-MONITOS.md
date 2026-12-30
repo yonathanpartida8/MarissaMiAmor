@@ -2,7 +2,7 @@
 
 Auditoría, reconstrucción y resultados del sistema de animación de **los personajes principales**: los dos monitos
 clásicos (tu monito y el de tu amorcito, estilo «clásico», con cualquier ropa, peinado y colores). No se tocaron la
-muñeca, el muñeco, Florecita, Lupita ni el gatito. No se tocó el editor (ni sus herramientas, su interfaz o su sistema
+muñeca, el muñeco, Florecita (los tres se quitaron en la Fase 129), Lupita ni el gatito. No se tocó el editor (ni sus herramientas, su interfaz o su sistema
 de crear animaciones).
 
 ## 1. Auditoría: cómo estaba

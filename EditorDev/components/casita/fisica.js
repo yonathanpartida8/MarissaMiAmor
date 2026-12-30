@@ -426,10 +426,10 @@ export class Fisica {
   volarObj(r, { x, y, z = 0, vx = 0, vy = 0, vz = 0, dedo = false, quien = null, ver = false }) {
     const j = this.j, d = r.d, id = r.o.id, c = r.o.c, X0 = inicioDe(c), cu = cuarto(c), F = friccionDe(d), pelota = /pelota|balon/.test(d.k);
     const blandito = F.mu > 0.8, material = pelota ? "pelota" : blandito ? "blando" : d.fragil === "vidrio" ? "vidrio" : d.pesado ? "pesado" : "normal";
-    const muebles = cu.mapa ? [] : this._cajas(c, r), radio = Math.max(8, Math.min(30, d.w * 0.36));
+    const muebles = cu.mapa ? [...this._cajas(c, r).filter((q) => Math.abs(q.x0 - x) < 1100), ...(j.patio?.cajas(x) || [])] : this._cajas(c, r), radio = Math.max(8, Math.min(30, d.w * 0.36));
     const otros = [...j.objs.values()].filter((q) => q !== r && q.o.c === c && ligero(q.d) && q.o.id !== j.arrastrandoId && !j._esEncima(q)).map((q) => ({ id: q.o.id, x: q.gx, y: q.o.y, radio: Math.max(8, q.d.w * 0.36) }));
     const gente = [j.yo, j.suyo].filter((m) => m && !m.n.hidden && !m.mueble && enCuarto(m.gx).c === c).map((m) => ({ id: m === j.yo ? "yo" : "suyo", x: m.gx, y: m.y, alto: 128 * (m.alto || 1), desde: m === quien ? 0.6 : dedo ? 0.1 : 0 }));
-    const sim = volar({ x, y, z, vx, vy, vz, radio, alto: d.h, mu: F.mu, e: F.e, redondo: !!F.redondo, material, muebles, otros, gente, sube: d.h <= 120 && d.tope == null && !d.topes && !d.superficie,
+    const sim = volar({ x, y, z, vx, vy, vz, radio, alto: d.h, mu: F.mu, e: F.e, redondo: !!F.redondo, material, muebles, otros, gente, terreno: cu.mapa ? (X, Y) => j.patio?.blando(X, Y) ?? 1 : null, sube: d.h <= 120 && d.tope == null && !d.topes && !d.superficie,
       caja: { x0: X0 + 6, x1: X0 + cu.w - 6, y0: FONDO + 4, y1: frenteDe(c) - 26 }, techo: cu.afuera ? 1e9 : 470, rompe: d.fragil && !firme(d) ? (d.fragil === "vidrio" ? 390 : 620) : 0 });
     // (Lo aventó tu amorcito: aquí sólo se ve; dónde quedó ya llegó guardado.)
     if (ver) { if (!sinMov()) { this._quieto(r); this._animaVuelo(r, sim, !!F.redondo); } this._suenaVuelo(r, { ...sim, choques: [] }, material, c, true); if (F.redondo) j.gatitos?.tras(r, sim, false); return; }
@@ -503,7 +503,8 @@ export class Fisica {
       const f = Math.min(1, g.fuerza / 900); if (f < 0.09 || n++ > 12) continue;
       luego(g.t, () => {
         j.sonar(material === "pelota" && f < 0.5 ? "tok" : son, { volumen: Math.max(0.1, 0.5 * f) });
-        if (g.en === "piso") { if (f > 0.25) j.particulas("polvo", { gx: g.x, y: g.y }, 0, 0, f > 0.6 ? 3 : 1); }
+        if (g.en.startsWith?.("esc:")) j.patio?.golpe(g.en.slice(4), f, g.z);
+        else if (g.en === "piso") { if (cuarto(c).mapa && j.patio?.cae(g.x, g.y, f, r.d.w * 0.6)) return; if (f > 0.25) j.particulas("polvo", { gx: g.x, y: g.y }, 0, 0, f > 0.6 ? 3 : 1); }
         else if (g.en === "atras") this._golpePared(g, c, f, ver);
         else if (g.en !== "izq" && g.en !== "der" && g.en !== "frente" && g.en !== "techo") {
           const q = j.objs.get(g.en); if (!q) return;

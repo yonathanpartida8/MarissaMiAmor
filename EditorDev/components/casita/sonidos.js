@@ -38,6 +38,7 @@ export const SONIDOS = [
   ["hielera", "Los hielitos de la hielera"], ["neon", "El zumbido del letrero de neón"], ["laptop", "Prender la compu"], ["auch", "¡Auch! (el cactus)"], ["fruta", "Agarrar fruta"],
   ["libro", "Hojear un libro"], ["hojas", "Las hojitas de las plantas"], ["regar", "Regar con la regadera"], ["frasco", "El frasco de galletas (tapa de vidrio)"], ["charco", "Brincar en un charquito"], ["vidrio", "Algo de vidrio que se rompe"], ["pum", "Chocar contra la pared"], ["tok", "Patear algo chiquito"], ["paso2", "El otro pasito (se turnan)"], ["bebida", "Tomar algo"], ["bostezo", "Bostezar con sueño"], ["panza", "La pancita que suena (hambre)"], ["suspiro", "Suspirar de aburrido"], ["traes", "¡Te atrapé! (las traes)"], ["necesidad", "Cuando algo ya se llenó"],
   ["voz", "La vocecita de los monitos al hablar (una sílaba: se afina con la voz de cada quien)"], ["toser", "Toser por el polvo"], ["cobija", "Jalar la cobija y acomodarse en la cama"], ["almohada", "Esponjar la almohada"], ["ronquido", "Dormir profundo (un ronquidito suave)"],
+  ["pasto", "Los pasitos sobre el pasto"], ["aleteo", "Pajaritos que salen volando"], ["campanitas", "Las campanitas del viento"], ["brisa", "El viento entre las hojas del jardín (se repite)"], ["arroyo", "El río y la fuente de cerca (se repite)"],
   ["musica-baile", "Canción del tocadiscos (se repite)"], ["musica-cuna", "Canción de la cajita musical (se repite)"], ["musica-fiesta", "Canción de la bocina (se repite)"],
 ];
 
@@ -142,6 +143,9 @@ const SON = {
   auch: [["triangle", 920, 520, 0.16, 0.12], ["sine", 700, 420, 0.2, 0.1, 0.06]],
   fruta: [["ruido", 2600, 1900, 0.05, 0.12], ["sine", 520, 700, 0.06, 0.1, 0.02], ["ruido", 1800, 1400, 0.04, 0.06, 0.08]],
   libro: [["ruido", 4200, 2200, 0.09, 0.09], ["ruido", 3600, 1900, 0.09, 0.07, 0.11], ["ruido", 3000, 1700, 0.11, 0.06, 0.22]],
+  pasto: [["ruido", 4600, 2900, 0.07, 0.05], ["ruido", 1500, 900, 0.04, 0.035, 0.01], ["ruido", 6200, 4400, 0.06, 0.022, 0.05]],
+  aleteo: [0, 0.055, 0.11, 0.17, 0.235, 0.31, 0.4].flatMap((r, n) => [["ruido", 2300 + n * 90, 1200, 0.045, 0.16 - n * 0.018, r]]).concat([["sine", 3300, 4300, 0.05, 0.05, 0.03], ["sine", 3500, 4500, 0.05, 0.04, 0.12]]),
+  campanitas: [["sine", 1760, 1757, 1.5, 0.1], ["sine", 4712, 4700, 0.7, 0.03, 0.002], ["sine", 2637, 2633, 1.2, 0.05, 0.09], ["triangle", 9100, 9000, 0.05, 0.012]],
   hojas: [["ruido", 5200, 3600, 0.3, 0.05], ["ruido", 4400, 3100, 0.26, 0.045, 0.12], ["ruido", 6000, 4200, 0.18, 0.03, 0.26]],
   regar: [["ruido", 2400, 2000, 0.9, 0.07], ["sine", 1400, 1800, 0.04, 0.04, 0.2], ["sine", 1300, 1700, 0.04, 0.04, 0.5], ["sine", 1500, 1900, 0.04, 0.03, 0.72]],
   charco: [["ruido", 2600, 700, 0.28, 0.26], ["sine", 320, 110, 0.16, 0.16, 0.02], ["ruido", 3400, 1500, 0.14, 0.12, 0.13], ["sine", 1400, 2200, 0.05, 0.05, 0.2]],
@@ -360,6 +364,22 @@ export function crearSonidos(app) {
       parar() { vivo = false; cortar(); },
     };
   }
+  /** (Fase 129) EL AIRE DEL JARDÍN: un soplido hondo, las hojas que se tallan y el agua de cerca, siempre andando y siguiendo
+   *  lo que se ve: `nivel(viento, follaje, agua)`, de 0 a 1. Con tus archivos en «brisa» y «arroyo», suenan los tuyos. */
+  function aire() {
+    let vivo = true, V = null; const ult = [0, 0, 0];
+    if (callado()) return { nivel() {}, parar() {}, mudo: true };
+    listo(() => {
+      if (!vivo) return; const c = ac(), b = bufRuido(), n = [], capa = (filtros, vel) => { const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.loop = true; s.playbackRate.value = vel; let u = s; for (const [t, f, q] of filtros) { const x = c.createBiquadFilter(); x.type = t; x.frequency.value = f; x.Q.value = q; u.connect(x); u = x; } g.gain.value = 0.0001; u.connect(g).connect(salida()); s.start(0, Math.random()); n.push(s); return { g, f: filtros.length ? u : null }; };
+      V = { n, soplo: capa([["lowpass", 520, 0.6], ["bandpass", 260, 0.7]], 0.5), hojas: capa([["highpass", 2600, 0.5], ["lowpass", 7200, 0.4]], 0.9), agua: capa([["highpass", 420, 0.5], ["bandpass", 1250, 0.8]], 0.72), m: {} };
+      for (const [k, d] of [["brisa", "hojas"], ["arroyo", "agua"]]) { const f = deCarpeta(k); if (f) tocarArchivo(f, { lazo: true, volumen: 0 }).then((r) => { if (!r || !V) return; if (!vivo) { r.s.stop(); return; } V.m[d] = r.g; V.n.push(r.s); }); }
+      if (!vivo) cortar(); else poner(...ult);
+    });
+    function a(g, v, s) { try { g.gain.setTargetAtTime(Math.max(0.0001, v * vol()), ac().currentTime, s); } catch (e) { /* nada */ } }
+    function poner(w, h, q) { if (!V) return; a(V.soplo.g, w * w * 0.62, 0.35); a(V.hojas.g, V.m.hojas ? 0 : h * w * 0.085, 0.22); a(V.agua.g, V.m.agua ? 0 : q * 0.11, 0.5); if (V.m.hojas) a(V.m.hojas, w * 0.9, 0.3); if (V.m.agua) a(V.m.agua, q * 0.8, 0.5); try { V.soplo.f.frequency.setTargetAtTime(200 + w * 380, ac().currentTime, 0.4); } catch (e) { /* nada */ } }
+    function cortar() { if (!V) return; const c = ac(), q = V; V = null; for (const g of [q.soplo.g, q.hojas.g, q.agua.g, ...Object.values(q.m)]) try { g.gain.setTargetAtTime(0.0001, c.currentTime, 0.35); } catch (e) { /* nada */ } for (const s of q.n) try { s.stop(c.currentTime + 1.5); } catch (e) { /* nada */ } }
+    return { nivel(w, h, q) { ult[0] = w; ult[1] = h; ult[2] = q; if (callado() || document.hidden) poner(0, 0, 0); else poner(w, h, q); }, parar() { vivo = false; cortar(); } };
+  }
   /** (Pantalla de carga) Deja listos tus archivos y el ruido base, para que el primer sonido no tarde. */
   function precargar() {
     return indice.then(() => {
@@ -369,7 +389,7 @@ export function crearSonidos(app) {
     });
   }
   return {
-    lluvia, precargar,
+    lluvia, aire, precargar,
     sonar, musica, silaba,
     get pref() { return pref; },
     ponerPref(c) { pref = { ...pref, ...c }; try { localStorage.setItem(PREF, JSON.stringify(pref)); } catch (e) { /* nada */ } },

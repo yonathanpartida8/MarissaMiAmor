@@ -2027,6 +2027,7 @@ se ven en la casita, girados y en el 3D), y cada una sirve para algo:
   commit `b38ab75`), una imagen de cómo se ven (`originales.png`: ella, él y el neutral, de frente, de lado y de
   espaldas) y su LÉEME con cómo regresar a ellos. El juego no usa esa carpeta: el monito de siempre sigue en
   `components/casita/` como estilo «Clásico» y es el que sale si no eliges otro.
+- *(Estos estilos y Florecita se quitaron en la Fase 129; lo que sigue queda como historia.)*
 - **El muñeco y la muñeca** (`assets/munecos/muneca.png` y `muneco.png`, 416 cuadros de 64 × 100 cada uno; cada pixel
   mide lo mismo que uno del monito): tus monitos de siempre hechos como Lupita pero con más detalle. Ella con su cola
   alta que se mece, sus dos moñitos rosas, el fleco de lado, pestañitas, el corazoncito en la blusa de tirantes, su
@@ -2052,6 +2053,8 @@ se ven en la casita, girados y en el 3D), y cada una sirve para algo:
   `herramientas/pixel3d.mjs`, también para Lupita (sus sprites salen idénticos).
 
 ### Fase 110: Florecita (el personaje de la hoja que subiste) como estilo de tu monito
+
+*(Se quitó en la Fase 129; queda como historia.)*
 
 - **Su hoja** (`assets/munecos/fuente/florecita-hoja.png`, la que subiste: 1536 × 1024, 175 cuadros): la niña de pelo
   largo con su florecita, su uniforme y sus botas. `node herramientas/sprites-florecita.mjs` la separa en cuadros (lo
@@ -2083,6 +2086,8 @@ se ven en la casita, girados y en el 3D), y cada una sirve para algo:
   sed…). Se guarda como siempre.
 
 ### Fase 112: Florecita con su hoja nueva (cada renglón, su animación)
+
+*(Se quitó en la Fase 129; queda como historia.)*
 
 - **La hoja** (`assets/munecos/fuente/florecita-caminar.png`, la que subiste: 4 renglones de 7 pasos y su sentadita al
   final): de frente, de lado hacia la derecha, de espaldas y de lado hacia la izquierda. Venía con fondo oscuro (sin
@@ -2543,6 +2548,59 @@ procesador 4 veces más lento, la cama ocupa unos 27 ms por segundo contra 23 a 
 - Falta probarlo en teléfonos reales y con dos teléfonos a la vez.
 - La cobija de tela es sólo de la cama del catálogo; en camas de código o subidas por ustedes se acuestan como antes.
 - El gatito se sube si la cama está a lo ancho del cuarto; si está girada de lado, duerme en el piso. Cada teléfono mueve a su gatito.
+
+### Fase 129: los monitos originales y un jardín con viento de verdad
+
+**Sólo los monitos originales**
+
+- Muñeca, Muñeco y Florecita ya no están: ni en el Vestidor, ni su código, sus imágenes o sus generadores. Quien traía uno
+  vuelve a su monito de siempre con su ropa y su peinado. (Siguen en el historial de git por si algún día los quieren.)
+
+**El viento** (`viento.js`)
+
+- Es un campo que viaja: cada ráfaga entra por un lado y va llegando a cada cosa a su tiempo. Cambia con el clima (brisa con
+  sol, más con lluvia, fuerte en tormenta) y los dos teléfonos ven las mismas ráfagas.
+- **Pasto simulado** (`pasto.js`): matas que se doblan con un resorte, se abren cuando alguien pasa y se vuelven a parar;
+  espigas, tréboles, lavanda, amapolas, girasoles y espadañas en el río.
+- **Copas hoja por hoja** (`copas.js`): cerezo, roble, frutales, pino, abedul y sauce ya no son bolas; se inclinan con la
+  ráfaga y las hojas se voltean. Hay tres variantes de cada uno, y también los usan los árboles que ponen ustedes.
+- **Lo de afuera se mece** (`aire.js`): macetas, árboles, hamaca, sombrilla, lucecitas, tendedero, alberca, columpio.
+
+**Hojas, animales y ambiente**
+
+- **Hojas con física** (`hojas.js`): caen planeando, ruedan con la ráfaga, flotan en el agua y vuelan si les pasas encima.
+  También semillas de diente de león, polen, humo de la chimenea y neblina.
+- **Animales** (`bichos.js`): pajaritos que bajan a picotear y se van si te acercas, mariposas que se posan en las flores,
+  polillas en los faroles, libélulas y peces koi que a veces brincan. El chorro de la fuente son gotas que el viento avienta.
+- Sombras de nubes sobre el pasto, rayos de sol entre las copas, luciérnagas que alumbran y dos ventanas prendidas de noche.
+- Sonidos nuevos: brisa, pasto, arroyo, aleteo y campanitas.
+
+**Objetos**
+
+- **Nuevos**: tendedero, campanitas de viento, veleta de corazón y montón de hojas (para brincar, solos o juntos).
+- La fachada tiene persianas, cortinas, jardineras con flores, toldo, faroles y hortensias. La fuente, las piedras, la
+  huerta, los letreros, el seto y los arbustos se redibujaron con los mismos colores.
+- **Físicas**: una pelota choca con los troncos (caen hojas), la fuente y las piedras; se frena en el pasto y salpica en el agua.
+- El gatito sube a la cama aunque esté girada de lado, y afuera el polen a veces hace estornudar.
+
+**Corregido**
+
+- En la parte de abajo del jardín, el monito se alejaba de lo que ibas a usar: se usaba el límite de los cuartos.
+- En el cajón de «Acomodar» muchas cositas salían incompletas o vacías: el árbol sin copa, las flores sin flores, la guirnalda,
+  las estrellas, el neón, el reloj sin manecillas, el refri y el ropero sin puertas, los ventiladores sin aspas.
+- La barra de «Acomodando» se transparentaba demasiado y la palomita de «Listo» casi no se veía.
+- Al abrir la casita con alguien dormido en el 3D ya no se asoma un instante el monito plano.
+
+**Probado** en Chromium, en compu y con medidas de celular: los siete cuartos (los de adentro también en 3D), los cuatro climas,
+de día y de noche, acomodando, los perfiles de gráficos, menos movimiento y sin WebGL 2, sin errores. Los 291 dibujos del
+catálogo se revisaron uno por uno. El jardín va a unos 50 cuadros por segundo contra 52 de la Fase 128; con el procesador 4
+veces más lento, entre 5 y 6 contra 5.6 a 7.2 (en esta computadora de prueba, sin tarjeta gráfica).
+
+**Pendiente**
+
+- Falta probarlo en teléfonos reales y con dos teléfonos a la vez.
+- Con «Máximo rendimiento» o menos movimiento, el pasto y las copas se ven, pero quietos.
+- El jardín no tiene vista en 3D. Cada teléfono mueve a sus animales y a sus hojas sueltas: no son los mismos en los dos.
 
 ## Cómo está hecho
 

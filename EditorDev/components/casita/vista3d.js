@@ -34,7 +34,6 @@ import { H, PISO, FONDO, FONDO_3D, FRENTE_3D, cuarto, inicioDe, enCuarto, frente
 import { vistaGirada, vistaFrenteYa, hondura, ELEV_GIRO as E } from "./girar.js";
 import { modelo, pintar, POSES, CEL } from "./monito3d.js";
 import { qPaso } from "./paso.js";
-import { modeloBulto } from "./munecos.js";
 import { colorDe } from "./catalogo/index.js";
 import { texParedR, texPisoR, texLambrin, texPuerta, texTierra3d, texPasto3d, TIERRA3D_PX, texFachadaR } from "./texturas.js";
 import { Espacio3d } from "./espacio3d.js";
@@ -1383,7 +1382,7 @@ export class Vista3D {
       } else zc = hondo(r._gatoPos ? r._gatoPos[1] : o.y) + hondura(d) / 2;
       // (Fase 128) El gatito, arriba de la cama con ustedes.
       const enC = d.mascota && !q.lleva ? j.gatitos?.sube3d(r) : null;
-      if (enC) { const s = enC.r; h = Math.max(0, enC.alto - (s ? 20 * E : 0)); if (s) { const cz = hondo(s.o.y) + hondura(s.d) / 2; zc = hondo(s.o.y) + 20; zOrden = P(o.x, cz)[2] - hondura(s.d) / 2 - 0.5; } }
+      if (enC) { const s = enC.r; h = Math.max(0, enC.alto - (s ? 20 * E : 0)); if (s) { const cz = hondo(s.o.y) + hondura(s.d) / 2; zc = hondo(s.o.y) + enC.hondo; zOrden = P(o.x, cz)[2] - hondura(s.d) / 2 - 0.5; } }
       if (q.vuela) h = q.h || 0; else if (q.lleva) h += 10;
       const p = P(o.x, zc, h), z = zOrden ?? p[2], monos = sentados.get(o.id) || [];
       if (!a && this._conVolumen(r)) {
@@ -1743,13 +1742,13 @@ export class Vista3D {
     const k = JSON.stringify(m.ropa || {});
     const ya = this.modelos.get(k);
     if (ya && ya !== "…") return ya;
-    if (!ya) { this.modelos.set(k, "…"); modeloBulto(m.ropa).then((M) => { this.modelos.set(k, M); this.sucio = true; }, () => this.modelos.delete(k)); }
+    if (!ya) { this.modelos.set(k, "…"); modelo(m.ropa).then((M) => { this.modelos.set(k, M); this.sucio = true; }, () => this.modelos.delete(k)); }
     return null;
   }
   /** Hacia dónde ve un monito de pie, visto desde la cámara (grados). */
   _psi(m, pos, TQ) {
     // (Fase 126) Con su malla: la dirección del animador (ocho, y voltea pasando por las de en medio).
-    const dA = !m._mun && this.j.animador?.puede3d?.(m) ? this.j.animador.rumbo(m) : null; if (dA != null) return norm(dA + TQ);
+    const dA = this.j.animador?.puede3d?.(m) ? this.j.animador.rumbo(m) : null; if (dA != null) return norm(dA + TQ);
     let yaw;
     if (pos.mov && Math.hypot(pos.dx, pos.dz) > 1) yaw = (Math.atan2(pos.dx, -pos.dz) * 180) / Math.PI;
     else if (m.n?.classList.contains("atras")) yaw = 180;

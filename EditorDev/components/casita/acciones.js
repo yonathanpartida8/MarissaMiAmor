@@ -162,7 +162,26 @@ export const ACCIONES = {
   },
   /** (Fase 127) Va por la pelota, le da la vuelta para quedar atrás de ella y la patea hacia donde hay más espacio. */
   async patear(j, o) { await j.fisica?.patearla(o.id); },
-  gira(j, o, n) { rebote(n, "gira"); j.sonar("whoosh"); },
+  gira(j, o, n) { if (!j.aire?.empuja(o.id, 1.4)) rebote(n, "gira"); j.sonar("whoosh"); },
+  /* (Fase 129) Lo que vive del viento: tocarlo es soplarle. */
+  campanitas(j, o, n) { if (!j.aire?.empuja(o.id, 1.1)) mecerColgado(n, (Math.random() < 0.5 ? -1 : 1) * 6); [0, 130, 250, 420, 640].forEach((ms, i) => setTimeout(() => j.vivo && j.sonar("campanitas", { volumen: 0.5 - i * 0.07, tono: azar([0.84, 1, 1.12, 1.26, 1.5]) }), ms)); },
+  veleta(j, o, n) { if (!j.aire?.empuja(o.id, 1.2)) rebote(n); j.sonar("interruptor", { volumen: 0.4 }); const f = cuarto(o.c).afuera ? j.viento?.f || 0 : 0; j.decir(!cuarto(o.c).afuera ? "Aquí adentro no hay viento que la mueva" : f > 0.6 ? "Sopla fuerte, viene del oeste" : f > 0.25 ? "Hay brisa del oeste" : "Está casi en calma", false); },
+  /** El montón de hojas: agarra vuelo, brinca y salen volando. (Si el otro anda cerca, se ríe con él.) */
+  async hojarasca(j, o, n) {
+    if (!(await j.irJunto(o))) return; const m = j.yo, r = j.objs.get(o.id); if (!r) return;
+    j.gesto(m, "brinca"); await j.esperar(330); if (!j.vivo) return; const p = j.patio, x = r.gx - (p?.x0 || 0), cu = cuarto(o.c);
+    n.animate?.([{ scale: "1 1", transformOrigin: "50% 100%" }, { scale: "1.16 .55", transformOrigin: "50% 100%", offset: 0.25 }, { scale: ".95 1.08", transformOrigin: "50% 100%", offset: 0.6 }, { scale: "1 1", transformOrigin: "50% 100%" }], { duration: 620, easing: "ease-out" });
+    j.sonar("hojas", { volumen: 1 }); if (cu.mapa && j.viento?.activo && p?.hojas) { p.hojas.revienta(x, r.o.y + 4, 46); p.hojas.avienta(x, r.o.y, 90, 1); p.pasto?.soplo(x, r.o.y, 90, 0.8); } else j.suciedad?.sacudir?.(r.gx, r.o.y, 60, "#dc9a3a", 8);
+    j.necesidades?.sumar("diversion", 5); await j.esperar(500); if (!j.vivo) return;
+    j._globo?.(m, azar(["¡Otra vez!", "Traigo hojas hasta en el pelo", "Me sentí de diez años", "Ven, brinca conmigo"]), 2400, { como: "feliz" });
+  },
+  async tender(j, o, n) {
+    if (!(await j.irJunto(o))) return;
+    if (!j.aire?.empuja(o.id, 0.7)) rebote(n);
+    j.sonar("cobija", { volumen: 0.7 }); const cl = j.climaActual(), fuera = cuarto(o.c).afuera;
+    const l = !fuera ? ["Aquí adentro va a tardar en secarse"] : cl !== "sol" ? ["¡La ropa! Se está mojando", "Ay, no, y ya estaba seca"] : j.esNoche() ? ["Mañana la recogemos", "Huele a limpio"] : (j.viento?.f || 0) > 0.45 ? ["Con este viento se seca luego luego", "Agárrala, que se vuela"] : ["Ya casi está seca", "Huele a sol", "Me encanta cómo huele la ropa limpia"];
+    j._globo?.(j.yo, azar(l), 2600);
+  },
   neon(j, o) { const ap = !o.e?.apagado; j.estado(o, { apagado: ap }); j.sonar(ap ? "interruptor" : "neon"); },
   karaoke(j, o, n) { rebote(n, "baila"); j.probarMusica("musica-fiesta", 4200); j.emote("baila"); j.particulas("nota", o, 0, -120, 5); j.decir("¡A cantar!", false); },
   // El baño y la recámara.

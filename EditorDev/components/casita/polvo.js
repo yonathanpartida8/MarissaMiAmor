@@ -30,6 +30,10 @@ export class Polvo {
     const c = j.vistaCuarto, q = this.nivel(c), ahora = performance.now();
     // La luz con polvo flotando (más mientras más sucio).
     j.escena?.style.setProperty("--polvo", q.toFixed(2)); this._motas(q);
+    // (Fase 129) Afuera no hay polvo, pero sí polen: con sol y viento, cerca de las flores, de repente pica la nariz.
+    if (cuarto(c).mapa && ahora - this.global > 30000 && (j.climaActual?.() || "sol") === "sol" && !j.esNoche?.() && (j.viento?.f || 0) > 0.3) {
+      const m = j.yo; if (m && enCuarto(m.gx).c === c && this._libre(m) && ahora - (this.ult.get(m) || -1e9) > 150000 && Math.random() < 0.035) this.estornudar(m, 0.35, true); return;
+    }
     if (q < 0.3 || ahora - this.global < 16000) return;
     for (const m of [j.yo, j.suyo]) {
       // (Del monito de tu amorcito, sólo cuando anda solito en tu pantalla: si está conectado, estornuda desde su teléfono.)
@@ -39,7 +43,7 @@ export class Polvo {
     }
   }
   /** Le pica la nariz y estornuda (uno, o dos si hay mucho polvo). */
-  async estornudar(m, q = this.nivel(enCuarto(m.gx).c)) {
+  async estornudar(m, q = this.nivel(enCuarto(m.gx).c), polen = false) {
     const j = this.j, ahora = performance.now(); this.ult.set(m, ahora); this.global = ahora;
     const sigue = () => j.vivo && !m.n.hidden && !m.n.classList.contains("camina") && !m.n.classList.contains("cargado");
     if (m.accion !== "dormido") {
@@ -51,7 +55,7 @@ export class Polvo {
     if (q > 0.7 && Math.random() < 0.4 && sigue()) { this._achu(m); await j.esperar(2000); }
     if (sigue() && m.accion !== "dormido" && performance.now() - this.queja > 90000) {
       this.queja = performance.now(); await j.esperar(1100); if (!sigue()) return;
-      await j._globo(m, elige(q > 0.6 ? ["Cuánto polvo… hay que barrer", "Ya le toca su barrida a este cuarto", "Hay polvo hasta en el aire"] : ["Es el polvito… hay que barrer", "Ay, este polvo"]), 2800);
+      await j._globo(m, elige(polen ? ["Es el polen… pero qué bonito está", "Tantas flores me hacen cosquillas en la nariz"] : q > 0.6 ? ["Cuánto polvo… hay que barrer", "Ya le toca su barrida a este cuarto", "Hay polvo hasta en el aire"] : ["Es el polvito… hay que barrer", "Ay, este polvo"]), 2800);
     }
   }
   /** El estornudo: de pie es su gesto; sentado o acostado, con su monito de bulto. */

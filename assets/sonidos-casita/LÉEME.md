@@ -119,6 +119,11 @@ La lista de qué hay en cada carpeta (`indice.json`) se rehace sola en GitHub al
 | `cobija/` | Jalar la cobija y acomodarse en la cama | de fábrica |
 | `almohada/` | Esponjar la almohada | de fábrica |
 | `ronquido/` | Dormir profundo (un ronquidito suave) | de fábrica |
+| `pasto/` | Los pasitos sobre el pasto | de fábrica |
+| `aleteo/` | Pajaritos que salen volando | de fábrica |
+| `campanitas/` | Las campanitas del viento | de fábrica |
+| `brisa/` | El viento entre las hojas del jardín (se repite) | de fábrica |
+| `arroyo/` | El río y la fuente de cerca (se repite) | de fábrica |
 | `musica-baile/` | Canción del tocadiscos (se repite) | de fábrica |
 | `musica-cuna/` | Canción de la cajita musical (se repite) | de fábrica |
 | `musica-fiesta/` | Canción de la bocina (se repite) | de fábrica |

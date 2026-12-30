@@ -2,7 +2,7 @@
  * LOS DIÁLOGOS (Fase 128): lo que dicen los monitos se ESCRIBE en su globito mientras lo dicen, con su propia voz.
  *
  *   · LA VOZ. Cada sílaba del texto suena (sonidos.js → silaba): su vocal con la forma de la boca de esa vocal y su
- *     consonante antes. Cada monito tiene la suya (grave, suave o agudita, más la de cada muñeco), se escoge en el
+ *     consonante antes. Cada monito tiene la suya (grave, suave o agudita), se escoge en el
  *     Vestidor y la oyen los dos. Las preguntas suben al final, lo que se grita sube y va fuerte, lo triste baja, «te
  *     amo» va despacito, y en la cama (o si el otro está dormido) susurran: puro aire.
  *   · EL GLOBITO. Las letras salen al paso de la voz (se detiene en las comas y los puntos), sin que el globito cambie
@@ -23,7 +23,7 @@ const lim = (v, a, b) => Math.max(a, Math.min(b, v)), elige = (l) => l[Math.floo
 /** Las voces que se pueden escoger (Vestidor → Voz). */
 export const VOCES = [["auto", "La suya"], ["grave", "Grave"], ["suave", "Suave"], ["aguda", "Agudita"], ["calla", "Sin voz"]];
 const TONO = { grave: [148, 0.94], suave: [208, 1.06], aguda: [272, 1.16] };
-const DE_ESTILO = { muneco: [152, 0.95], muneca: [250, 1.14], florecita: [286, 1.2] };
+const DE_GENERO = { Hombre: [152, 0.95], Mujer: [250, 1.14] };
 
 /** Otras formas de decir lo de siempre (la primera es la original). */
 const VARIAS = {
@@ -78,8 +78,8 @@ export class Dialogo {
     const j = this.j, k = j.vozDe?.(m === j.yo ? j.yoUsuario : j.parejaUsuario) || "auto";
     if (k === "calla") return null;
     if (TONO[k]) return TONO[k];
-    const e = m.ropa?.estilo;
-    if (DE_ESTILO[e]) { const [hz, t] = DE_ESTILO[e], otro = m === j.yo ? j.suyo : j.yo; return otro?.ropa?.estilo === e && m === j.suyo ? [hz * 1.1, t * 1.03] : [hz, t]; }
+    const e = m.genero;   // (Fase 129: la suya, según su perfil)
+    if (DE_GENERO[e]) { const [hz, t] = DE_GENERO[e], otro = m === j.yo ? j.suyo : j.yo; return otro?.genero === e && m === j.suyo ? [hz * 1.1, t * 1.03] : [hz, t]; }
     return m === j.yo ? [206, 1.05] : [236, 1.1];
   }
   /** ¿Se oye? (en el cuarto que se ve) y de qué lado de la pantalla. */

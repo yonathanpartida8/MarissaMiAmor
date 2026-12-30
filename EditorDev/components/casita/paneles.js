@@ -5,7 +5,6 @@
  */
 import { el, aviso, jalarParaCerrar } from "../ui.js";
 import { ICO } from "./iconos.js";
-import { ESTILOS, esMuneco, conColores, munecoSVG } from "./munecos.js";
 import { monitoSVG, PIELES, COLOR_PELO, COLOR_OJOS, COLOR_ROPA, PEINADOS, ARRIBAS, ABAJOS, ACCESORIOS, CALZADOS, OJOS, PECAS } from "./monito.js";
 import { CATALOGO, CATEGORIAS, deCategoria, colorDe, recetasDe, arteReceta } from "./catalogo/index.js";
 import { CUARTOS, PAREDES, PATRONES, PISOS, LAMBRINES, MOLDURAS, FACHADAS, COLORES_FUERA, MUROS, clavesMuro, paredDe, cuarto } from "./cuartos.js";
@@ -41,24 +40,18 @@ const sec = (t, ...h) => el("section.ca-sec", {}, [el("b", { text: t }), ...h]);
 const ESTATURAS = [["0.88", "Más bajito"], ["0.94", "Bajito"], ["1", "Normal"], ["1.06", "Alto"], ["1.12", "Más alto"]];
 export function vestidor(j) {
   const r = { ...j.yo.ropa };
-  // (Fase 109) El estilo: el monito clásico, la muñeca o el muñeco (de pixel, con tus colores). Con muñeco sólo se
-  // escogen colores (su peinado y su ropa son los suyos); lo del clásico se queda guardado para cuando regreses.
-  const dibujo = () => (esMuneco(r) ? munecoSVG(r) : monitoSVG(r));
+  const dibujo = () => monitoSVG(r);
   const vista = el("div.ca-vest-vista", { html: dibujo() }), ops = el("div.ca-vest-ops");
   const poner = (c) => { Object.assign(r, c); vista.innerHTML = dibujo(); j.vestir(r); j.sonar("pop", { volumen: 0.6 }); };
   const armar = () => {
-    const mun = esMuneco(r), si = (x) => (mun ? [] : [x]), fija = mun && !conColores(r);
     ops.replaceChildren(...[
-      sec("Estilo", chips(ESTILOS, mun ? r.estilo : "clasico", (k) => { poner({ estilo: k }); armar(); }), ...(mun ? [el("small.ca-vest-nota", { text: fija ? "Florecita viene con sus colores. Tu peinado y tu ropa del clásico se quedan guardados." : "Tu peinado y tu ropa del clásico se quedan guardados." })] : [])),
-      ...(fija ? [] : [
-      sec("Peinado", ...si(chips(PEINADOS, r.pelo, (k) => poner({ pelo: k }))), colores(COLOR_PELO, r.peloColor, (c) => poner({ peloColor: c }))),
-      sec("Ojitos", ...si(chips(OJOS, r.ojos || "redondos", (k) => poner({ ojos: k }))), colores(COLOR_OJOS, r.ojosColor || COLOR_OJOS[0], (c) => poner({ ojosColor: c })), ...si(chips(PECAS, r.pecas || "no", (k) => poner({ pecas: k })))),
-      sec("Arriba", ...si(chips(ARRIBAS, r.arriba, (k) => poner({ arriba: k }))), colores(COLOR_ROPA, r.arribaColor, (c) => poner({ arribaColor: c }))),
-      sec("Abajo", ...si(chips(ABAJOS, r.abajo, (k) => poner({ abajo: k }))), colores(COLOR_ROPA, r.abajoColor, (c) => poner({ abajoColor: c }))),
-      sec("Zapatitos", ...si(chips(CALZADOS, r.calzado || "tenis", (k) => poner({ calzado: k }))), colores(COLOR_ROPA, r.zapatos, (c) => poner({ zapatos: c }))),
-      ...si(sec("Accesorio", chips(ACCESORIOS, r.accesorio, (k) => poner({ accesorio: k })))),
+      sec("Peinado", chips(PEINADOS, r.pelo, (k) => poner({ pelo: k })), colores(COLOR_PELO, r.peloColor, (c) => poner({ peloColor: c }))),
+      sec("Ojitos", chips(OJOS, r.ojos || "redondos", (k) => poner({ ojos: k })), colores(COLOR_OJOS, r.ojosColor || COLOR_OJOS[0], (c) => poner({ ojosColor: c })), chips(PECAS, r.pecas || "no", (k) => poner({ pecas: k }))),
+      sec("Arriba", chips(ARRIBAS, r.arriba, (k) => poner({ arriba: k })), colores(COLOR_ROPA, r.arribaColor, (c) => poner({ arribaColor: c }))),
+      sec("Abajo", chips(ABAJOS, r.abajo, (k) => poner({ abajo: k })), colores(COLOR_ROPA, r.abajoColor, (c) => poner({ abajoColor: c }))),
+      sec("Zapatitos", chips(CALZADOS, r.calzado || "tenis", (k) => poner({ calzado: k })), colores(COLOR_ROPA, r.zapatos, (c) => poner({ zapatos: c }))),
+      sec("Accesorio", chips(ACCESORIOS, r.accesorio, (k) => poner({ accesorio: k }))),
       sec("Piel", colores(PIELES, r.piel, (c) => poner({ piel: c }))),
-      ]),
       // (Fase 65) La estatura de los dos monitos (se guarda para los dos).
       sec("Estatura", ...[["Tú", j.yoUsuario], ...(j.solo ? [] : [[j.pareja, j.parejaUsuario]])].map(([n, u]) => el("div.ca-estatura", {}, [el("small", { text: n }), chips(ESTATURAS, String(j.estaturaDe(u)), (k) => j.ponerEstatura(u, +k))]))),
       // (Fase 128) La voz con que hablan (al escogerla, dice algo para que la oigas).
@@ -236,11 +229,11 @@ function miniPixel(d, caja, max = 5) {
   if (ya) { i.append(imgMini(ya)); return i; }
   // (Fase 75) Si su imagen ya está hecha (o guardada en el teléfono), sale al instante, sin aparecer de a poquito.
   const desde = (v) => { const [w, h] = tamMini(v.w / 4, v.h / 4, caja, max), m = { url: v.url, w, h }; MINIS.set(clave, m); return m; };
-  const ya2 = d.propio ? d.vista() : G0?.vistaFrenteYa(d, {}, colorDe(d, {}));
+  const ya2 = d.propio ? d.vista() : G0 && !G0.conVivo(d) ? G0.vistaFrenteYa(d, {}, colorDe(d, {})) : null;
   if (ya2) { i.append(imgMini(desde(ya2))); return i; }
   i._cargar = () => {
     if (i._ya) return; i._ya = true;
-    import("./girar.js").then((G) => G.vistaFrente(d, {}, colorDe(d, {}))).then((v) => {
+    import("./girar.js").then((G) => G.vistaMini(d, {}, colorDe(d, {}))).then((v) => {
       if (!v) { i.classList.remove("px"); i.innerHTML = d.arte({}, colorDe(d, {})); return; }
       i.replaceChildren(imgMini(desde(v)));
     }).catch(() => {});
@@ -252,7 +245,7 @@ function prepararMinis(ds, caja, max = 5) {
   const faltan = ds.filter((d) => !MINIS.has(`${d.k}|${caja}|${max}`));
   const uno = () => {
     const d = faltan.shift(); if (!d) return;
-    import("./girar.js").then((G) => G.vistaFrente(d, {}, colorDe(d, {}))).then((v) => {
+    import("./girar.js").then((G) => G.vistaMini(d, {}, colorDe(d, {}))).then((v) => {
       if (!v) return;
       const [w, h] = tamMini(v.w / 4, v.h / 4, caja, max); MINIS.set(`${d.k}|${caja}|${max}`, { url: v.url, w, h });
     }).catch(() => {}).finally(() => (window.requestIdleCallback ? requestIdleCallback(uno, { timeout: 400 }) : setTimeout(uno, 40)));

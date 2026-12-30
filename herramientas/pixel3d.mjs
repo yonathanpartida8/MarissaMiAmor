@@ -1,6 +1,6 @@
 /**
  * (Fase 109) EL MOTOR DE PIXEL DE BULTO: lo que comparten los generadores de sprites (sprites-vecina.mjs, Lupita, y
- * sprites-munecos.mjs, el muñeco y la muñeca). Un personaje se arma con volúmenes (elipsoides y tubos de esferas)
+ * antes también para otros personajes). Un personaje se arma con volúmenes (elipsoides y tubos de esferas)
  * sobre un esqueleto con pose; aquí están las cuentas (vectores, giros), los volúmenes, el trazo de rayos (qué
  * volumen se ve en cada pixel, a qué distancia y con qué normal) y el PNG (sin dependencias).
  */

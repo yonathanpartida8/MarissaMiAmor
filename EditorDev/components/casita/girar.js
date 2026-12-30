@@ -849,6 +849,30 @@ export function vivoPx(d, e, C) {
   PEND.set(clave, pr);
   return pr;
 }
+/** Lo que se ve siempre pero en el cuarto se mueve aparte (puertas, manecillas, foquitos, aspas, tapas, el columpio): también va en la miniatura. */
+const SIEMPRE_SE_VE = ["columpio", "hilo", "foco", "tubo", "hora", "min", "aspa-a", "puerta-i", "puerta-d", "puerta-b", "tapa", "lava-b", "px-off", "patito-a", "tambor", "banderita", "cono"].map((c) => "." + c).join(",");
+/** ¿Trae partes vivas (hojas, copa, flores) que en su miniatura hay que ponerle encima? */
+export const conVivo = (d) => { if (d._cv == null) { try { d._cv = /class="[^"]*\b(vx|hojas|copa|flota|tilin|rehilete-aspas|pez1|pez2|rueda|columpio|hilo|foco|tubo|hora|min|aspa-a|puerta-[idb]|tapa|lava-b|px-off|patito-a|tambor|banderita|cono)\b/.test(d.arte({}, d.colores?.[0])); } catch (e) { d._cv = false; } } return d._cv; };
+/** (Fase 129) Para las miniaturas: su imagen de frente CON lo vivo encima (la copa del árbol, el columpio, las flores, las aspas),
+ *  que en el cuarto va aparte porque se mueve, y en el cajón se quedaba afuera. Devuelve { url, w, h } como vistaFrente. */
+export async function vistaMini(d, e, C) {
+  const v = await vistaFrente(d, e, C); if (!v || d.propio || d.mascota || d.codigo) return v;
+  try {
+    const arte = d.arte(e || {}, C), sel = selDe(d), extra = SIEMPRE_SE_VE; if (!arte.includes("class=")) return v;
+    const raiz = new DOMParser().parseFromString(svgConMedida(arte, 10, 10), "image/svg+xml").documentElement, junto = extra ? `${sel},${extra}` : sel, todas = vivosPx(raiz, junto); if (!todas.length) return v;
+    const px = await vivoPx(d, e, C), fx = v.fx || 0, fy = v.fy || 0, partes = []; let i = 0;
+    for (const n of todas) {
+      if (n.matches(sel)) { const p = px[i++]; if (p) partes.push(p); continue; }
+      const copia = raiz.cloneNode(true), meta = vivosPx(copia, junto)[todas.indexOf(n)]; const podar = (nodo) => { for (const h of [...nodo.children]) { if (h === meta) continue; if (h.contains(meta)) podar(h); else if (!["defs", "linearGradient", "radialGradient", "clipPath", "mask", "pattern", "filter"].includes(h.nodeName)) h.remove(); } }; podar(copia);
+      copia.setAttribute("width", d.w / 2); copia.setAttribute("height", d.h / 2); partes.push({ url: "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(copia)), x: 0, y: 0, w: d.w, h: d.h });
+    }
+    if (!partes.length) return v;
+    const x0 = Math.min(-fx, ...partes.map((p) => p.x)), y0 = Math.min(-fy, ...partes.map((p) => p.y)), x1 = Math.max(v.w - fx, ...partes.map((p) => p.x + p.w)), y1 = Math.max(v.h - fy, ...partes.map((p) => p.y + p.h));
+    const cv = document.createElement("canvas"); cv.width = Math.round((x1 - x0) / 2); cv.height = Math.round((y1 - y0) / 2); const c = cv.getContext("2d"); c.imageSmoothingEnabled = false;
+    for (const p of [{ url: v.url, x: -fx, y: -fy, w: v.w, h: v.h }, ...partes]) { const im = new Image(); im.src = p.url; await im.decode(); c.drawImage(im, Math.round((p.x - x0) / 2), Math.round((p.y - y0) / 2), Math.round(p.w / 2), Math.round(p.h / 2)); }
+    return { url: cv.toDataURL(), w: x1 - x0, h: y1 - y0 };
+  } catch (er) { return v; }
+}
 /** Pone las partes vivas en pixel dentro del dibujo (el `<svg>` de la cosa en la página). */
 export function ponerVivoPx(svg, lista) {
   if (!svg || !lista?.length) return false;

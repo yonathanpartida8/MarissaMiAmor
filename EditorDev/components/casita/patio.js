@@ -8,8 +8,12 @@
  */
 import { el, aviso } from "../ui.js";
 import { inicioDe } from "./cuartos.js";
-import { MAPA, FACHADA, ESCENARIO, MEDIDAS, ES_ARBOL, hash, spriteEsc, pintarTerreno, pintarPanorama, pintarFachada, pintarNoEditable, huellaEsc } from "./exterior.js";
+import { MAPA, FACHADA, ESCENARIO, MEDIDAS, ES_ARBOL, T, tipoEn, hash, spriteEsc, pintarTerreno, pintarPanorama, pintarFachada, pintarNoEditable, huellaEsc } from "./exterior.js";
 import { Agua } from "./agua.js";
+import { Pasto } from "./pasto.js";
+import { Copas, troncoDe } from "./copas.js";
+import { Hojas } from "./hojas.js";
+import { Bichos } from "./bichos.js";
 import { paredDe } from "./cuartos.js";
 import { texFachadaR } from "./texturas.js";
 
@@ -20,7 +24,7 @@ export class Patio {
   /** Los lienzos del fondo, dentro del cuarto (que ya está hasta atrás). */
   armar(n) {
     this.n = n;
-    const x0 = inicioDe("jardin"), yT = MAPA.fondo - 12;
+    const x0 = (this.x0 = inicioDe("jardin")), yT = MAPA.fondo - 12;
     const cv = (cls, top, alto, z, left = 0, ancho = MAPA.w) => el("canvas." + cls, { "aria-hidden": "true", style: { left: left + "px", top: top + "px", width: ancho + "px", height: alto + "px", zIndex: z } });
     this.pan = cv("ca-panorama", -MAPA.arriba, MAPA.fondo + 6 + MAPA.arriba, 0);
     this.ter = cv("ca-terreno", yT, MAPA.alto - yT, 1);
@@ -36,15 +40,19 @@ export class Patio {
     this._mascaraLista = false;
     // El escenario, en el mundo (para que tenga hondura con los muebles y los monitos).
     for (const e of ESCENARIO) {
-      const m = MEDIDAS[e.k], s = spriteEsc(e.k, e.v), arbol = ES_ARBOL.has(e.k);
+      const m = MEDIDAS[e.k], arbol = ES_ARBOL.has(e.k), copa = arbol || e.k === "arbusto";
       const nodo = el("div.ca-esc." + e.k, { dataset: { esc: e.id }, role: "button", "aria-label": this._nombre(e), style: { left: (x0 + e.x - m.w / 2) + "px", top: (e.y - m.h) + "px", width: m.w + "px", height: m.h + "px", zIndex: Math.round(e.y), "--d": -(hash(e.x, e.y, 2) * 5).toFixed(2) + "s", "--p": (4 + hash(e.x, e.y, 6) * 3).toFixed(2) + "s" } }, [
-        el("i.esc-toque"), el("i.esc-tronco", { style: { backgroundImage: `url(${s.tronco})` } }),
-        arbol ? el("i.esc-copa", { style: { backgroundImage: `url(${s.copa})` } }) : null,
-        e.k === "fuente" ? el("i.esc-chorro") : null,
+        el("i.esc-toque"),
+        // (Fase 129) El tronco con su corteza y sus ramas (o la piedra, la fuente, el letrero), y la copa viva en su lienzo.
+        e.k === "arbusto" ? null : el("i.esc-tronco", { style: { backgroundImage: `url(${arbol ? troncoDe(e.k, Math.floor(hash(e.x, e.y, 14) * 3)) : spriteEsc(e.k, e.v)})` } }),
+        copa ? el("canvas.esc-copa", { "aria-hidden": "true", style: Copas.medida(e.k) }) : null,
       ].filter(Boolean));
       this.j.mundo.append(nodo);
       this.esc.set(e.id, { e, n: nodo });
     }
+    // (Fase 129) Lo vivo del jardín; todo lo mueve el ciclo del viento (viento.js).
+    this.pasto = new Pasto(this, n); this.copas = new Copas(this); this.hojas = new Hojas(this, n); this.bichos = new Bichos(this);
+    this.pasto.semillas = (x, y, z) => { this.hojas.mota("semilla", x, y, z, 5); };
   }
   pintarTerreno() {
     clearTimeout(this._tTer);
@@ -81,6 +89,30 @@ export class Patio {
   }
   lejos(on) { for (const { n } of this.esc.values()) n.classList.toggle("lejos", on); }
   /** Lo que estorba en el piso (para la navegación). */
+  /** (Fase 129) Para lo que vuela (vuelo.js): los troncos, arbustos, rocas y la fuente de por ahí, como cajas. */
+  cajas(gx, lejos = 1100) {
+    const x0 = inicioDe("jardin"), L = [];
+    for (const [id, { e }] of this.esc) { if (Math.abs(x0 + e.x - gx) > lejos) continue; const h = huellaEsc(e), m = MEDIDAS[e.k]; L.push({ id: "esc:" + id, x0: x0 + h.x0, x1: x0 + h.x1, y0: h.y0, y1: h.y1, alto: ES_ARBOL.has(e.k) ? 1e5 : e.k === "fuente" ? 62 : m.h * 0.82, apoya: false, zi: Math.round(e.y) + 1 }); }
+    return L;
+  }
+  /** Cuánto deja botar y rodar el suelo ahí: la piedra y la tierra todo; el pasto, menos; el agua, casi nada. */
+  blando(gx, y) { const k = tipoEn(gx - inicioDe("jardin"), y); return k === T.AGUA ? 0.22 : k === T.PASTO || k === T.ESPINAS ? 0.72 : k === T.SURCOS ? 0.55 : 1; }
+  /** Algo le pegó a un árbol, un arbusto, una roca o la fuente: cada quien responde a su modo. */
+  golpe(id, f, z = 0) {
+    const j = this.j, it = this.esc.get(id); if (!it) return; const { e } = it, m = MEDIDAS[e.k], x0 = inicioDe("jardin");
+    if (ES_ARBOL.has(e.k)) { this.copas?.sacude(id, 0.35 + f); j.sonar("tok", { volumen: 0.2 + 0.4 * f }); j.sonar("hojas", { volumen: 0.2 + 0.5 * f }); if (!sinMov()) { this.hojas?.suelta(e.k, e.x, e.y, m.h, Math.round(2 + f * (e.k === "cerezo" ? 18 : 9)), m.w * 0.6); this.bichos?.espanta?.(e.x, e.y, 260); } }
+    else if (e.k === "arbusto") { this.copas?.sacude(id, 0.4 + f); j.sonar("hojas", { volumen: 0.2 + 0.4 * f }); this.hojas?.mota("brizna", e.x, e.y, 34, Math.round(2 + f * 5), { c: 0xff63a85a }); }
+    else if (e.k === "fuente" && z > 40) { j.sonar("charco", { volumen: 0.3 + 0.4 * f }); j.particulas("agua", { gx: x0 + e.x, y: e.y - 52 }, 0, 0, 4 + Math.round(f * 6)); }
+    else j.sonar("tok", { volumen: 0.25 + 0.4 * f });
+  }
+  /** Algo cayó en el jardín: en el agua salpica y hace ondas; en el pasto, abre las matitas y levanta las hojas. */
+  cae(gx, y, f, r = 40) {
+    const j = this.j, x = gx - inicioDe("jardin"), k = tipoEn(x, y);
+    if (k === T.AGUA) { j.sonar("charco", { volumen: 0.3 + 0.6 * f }); j.particulas("agua", { gx, y }, 0, 0, 4 + Math.round(f * 8)); if (!sinMov()) { this.hojas?.onda(x, y, 14 + f * 22, 1); this.hojas?.onda(x, y, 8 + f * 12, 1); } return true; }
+    if (!sinMov()) { this.pasto?.soplo(x, y, r + f * 60, 0.35 + f); this.hojas?.avienta(x, y, r + f * 40, 0.5 + f); if (k === T.PASTO && f > 0.3) this.hojas?.mota("brizna", x, y, 4, Math.round(f * 6)); }
+    if (k === T.PASTO) j.sonar("pasto", { volumen: 0.2 + 0.5 * f });
+    return k === T.PASTO;
+  }
   huellas() { return [...this.esc.values()].map(({ e }) => huellaEsc(e)); }
   /** Tocar algo del escenario: tu monito va y lo usa. */
   tocar(id) {
@@ -98,9 +130,9 @@ export class Patio {
       if (h === "regar") { j.sonar("regar"); j.particulas("agua", { gx: x0 + e.x, y: e.y - 30 }, 0, 0, 6); yo.n.classList.add("limpiando", "l-regar"); setTimeout(() => yo.n.classList.remove("limpiando", "l-regar"), 1200); j._globo(yo, "Le di su agüita", 1800); return; }
       if (ES_ARBOL.has(e.k)) {
         // Sacudir el árbol: se mueve la copa y caen hojitas (o pétalos). Los frutales te dan una fruta.
-        if (!sinMov()) n.animate([{ transform: "rotate(0)" }, { transform: "rotate(-2.4deg)" }, { transform: "rotate(2deg)" }, { transform: "rotate(-1deg)" }, { transform: "rotate(0)" }], { duration: 620, easing: "ease-out" });
-        j.sonar("whoosh", { volumen: 0.5 });
-        j.suciedad?.sacudir(x0 + e.x, e.y, m.h * 0.7, m.hojas, e.k === "cerezo" ? 7 : 4);
+        if (!sinMov()) n.querySelector(".esc-tronco")?.animate([{ transform: "rotate(0)" }, { transform: "rotate(-1.4deg)" }, { transform: "rotate(1.1deg)" }, { transform: "rotate(-.5deg)" }, { transform: "rotate(0)" }], { duration: 620, easing: "ease-out" });
+        j.sonar("hojas", { volumen: 0.8 }); this.copas?.sacude(id); this.pasto?.soplo(e.x, e.y + 8, 90, 0.5);
+        if (!sinMov() && j.viento?.activo) this.hojas?.suelta(e.k, e.x, e.y, m.h, e.k === "cerezo" ? 26 : e.k === "pino" ? 8 : 14, m.w * 0.7); else j.suciedad?.sacudir(x0 + e.x, e.y, m.h * 0.7, m.hojas, e.k === "cerezo" ? 7 : 4);
         if (e.k === "frutal") setTimeout(() => j.vivo && j.dar(e.v ? "naranja" : "manzana", { gx: x0 + e.x, y: e.y, def: { h: m.h } }), 380);
         j.necesidades?.sumar("diversion", 2);
       } else if (e.k === "fuente") {
@@ -111,10 +143,11 @@ export class Patio {
       } else if (e.k === "letrero") {
         aviso("Izquierda: jardín de flores y estanque · Derecha: huerto · Abajo: el río y el prado", 4200);
         j.sonar("pop");
-      } else { n.animate([{ transform: "scale(1)" }, { transform: "scale(1.06, .94)" }, { transform: "scale(1)" }], { duration: 300 }); j.sonar("pop", { volumen: 0.6 }); }
+      } else if (e.k === "arbusto") { j.sonar("hojas", { volumen: 0.6 }); this.copas?.sacude(id, 0.8); this.hojas?.mota("brizna", e.x, e.y, 40, 5, { c: 0xff63a85a }); }
+      else { n.animate([{ transform: "scale(1)" }, { transform: "scale(1.06, .94)" }, { transform: "scale(1)" }], { duration: 300 }); j.sonar("pop", { volumen: 0.6 }); }
     });
     j._mandarYo({ accion: "", mueble: "" });
   }
   /** La fachada con sus faroles: dos luces cálidas a los lados de la puerta (para la luz de noche). */
-  luces() { const x0 = inicioDe("jardin"); return [[FACHADA.puerta - 79, 318], [FACHADA.puerta + 79, 318]].map(([x, y]) => ({ x, y, r: 170, k: [255, 214, 150], i: 0.9 })); }
+  luces() { const x0 = inicioDe("jardin"); return [...[[FACHADA.puerta - 79, 318], [FACHADA.puerta + 79, 318]].map(([x, y]) => ({ x, y, r: 170, k: [255, 214, 150], i: 0.9 })), ...[992, 1408].map((x) => ({ x, y: 310, r: 150, k: [255, 200, 120], i: 0.6 }))]; }
 }

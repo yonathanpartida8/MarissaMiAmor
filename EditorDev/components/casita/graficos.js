@@ -58,7 +58,7 @@ uniform int n; uniform vec4 luz[16]; uniform vec3 tono[16];
 uniform vec4 sala, ventana[4], rincon; uniform int nv; uniform vec3 solc; uniform float halo;
 // (Fase 126) Los rayos que entran por las ventanas (de dónde: x, y, medio ancho, medio alto; y dónde caen), su color y su
 // fuerza, cuánto mide aquí un paso del mundo, y si una luz es una pantalla (alumbra ancho).
-uniform vec4 hz0[4], hz1[4], solh; uniform int nh; uniform float esc; uniform float ancha[16];
+uniform vec4 campo; uniform vec4 hz0[4], hz1[4], solh; uniform int nh; uniform float esc; uniform float ancha[16];
 float haz(vec2 p) {
   float s = 0.0;
   for (int i = 0; i < 4; i++) { if (i >= nh) break;
@@ -66,6 +66,7 @@ float haz(vec2 p) {
   return s / 4.5;
 }
 float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y); }
 float bayer(vec2 p) { vec2 q = mod(floor(p), 4.0); float a = mod(q.x + q.y * 2.0, 4.0); return (a * 4.0 + mod(q.x * 3.0 + q.y, 4.0)) / 16.0; }
 void main() {
   vec2 px = vec2(uv.x, 1.0 - uv.y) * res;
@@ -114,8 +115,25 @@ void main() {
       }
     }
   }
-  // Luciérnagas chiquitas (afuera, de noche, sin lluvia).
-  if (efectos > 0.5 && afuera > 0.5 && noche > 0.5 && lluvia < 0.1) {
+  // (Fase 129) El jardín: en sus mismos cuadritos (3 del mundo), la sombra de las nubes que cruza el pasto, los rayos del sol
+  // entre las copas y la neblina que se queda sobre el agua. campo = (dónde empieza el mundo: x, y; cuánto sol; cuánta neblina).
+  if (campo.z + campo.w > 0.0 && efectos > 0.5) {
+    vec2 g = floor((px - campo.xy) / (esc * 3.0)), w = g * 3.0; float b = bayer(g + 0.5), suelo = smoothstep(452.0, 540.0, w.y);
+    if (campo.z > 0.0) {
+      vec2 q = vec2(w.x * 0.0021 - t * 0.021, w.y * 0.0038 - t * 0.004); float nu = vn(q) * 0.62 + vn(q * 2.3 + 7.1) * 0.28 + vn(q * 5.7 + 3.0) * 0.1;
+      float so = floor(smoothstep(0.5, 0.66, nu) * 5.0 + b * 0.9) / 5.0 * 0.2 * campo.z * suelo; c = c * (1.0 - so) + vec3(0.07, 0.1, 0.26) * so; a = 1.0 - (1.0 - a) * (1.0 - so);
+      float cl = 1.0 - smoothstep(0.42, 0.56, nu), u = (w.x + w.y * 0.62) * 0.0062, ra = smoothstep(0.52, 0.86, vn(vec2(u, t * 0.05)) * 0.7 + vn(vec2(u * 3.1 + 5.0, t * 0.08)) * 0.3);
+      c += mix(vec3(1.0, 0.9, 0.62), vec3(1.0, 0.68, 0.38), step(0.05, noche)) * floor(ra * cl * 6.0 + b * 0.9) / 6.0 * 0.075 * campo.z * smoothstep(300.0, 620.0, w.y);
+    }
+    if (campo.w > 0.0) {
+      float yr = 1205.0 + 28.0 * sin(w.x / 210.0), rio = exp(-abs(w.y - yr + 16.0) / 74.0) * step(w.x, 2290.0), poza = exp(-length((w - vec2(430.0, 690.0)) / vec2(150.0, 66.0)) * 1.1), hondo = smoothstep(2230.0, 2330.0, w.x) * 0.9;
+      vec2 q = vec2(w.x * 0.0052 - t * 0.05, w.y * 0.016 + sin(t * 0.09) * 0.4); float ne = vn(q) * 0.6 + vn(q * 2.1 + 4.0) * 0.4;
+      float m = floor(clamp((rio + poza + hondo + lluvia * 0.35 * suelo) * smoothstep(0.28, 0.78, ne), 0.0, 1.0) * 7.0 + b * 0.9) / 7.0 * campo.w * 0.3;
+      vec3 cn = noche > 0.9 ? vec3(0.42, 0.5, 0.78) : noche > 0.1 ? vec3(1.0, 0.82, 0.72) : vec3(0.93, 0.97, 1.0); c = c * (1.0 - m) + cn * m; a = 1.0 - (1.0 - a) * (1.0 - m);
+    }
+  }
+  // Luciérnagas chiquitas (afuera, de noche, sin lluvia; las del jardín son de verdad: hojas.js).
+  if (campo.w <= 0.0 && efectos > 0.5 && afuera > 0.5 && noche > 0.5 && lluvia < 0.1) {
     for (int i = 0; i < 7; i++) {
       float fi = float(i);
       vec2 q = vec2(fract(h(vec2(fi, 1.0)) + sin(t * 0.13 + fi) * 0.08), 0.45 + 0.4 * fract(h(vec2(fi, 7.0)) + cos(t * 0.11 + fi * 2.0) * 0.06)) * res;
@@ -156,7 +174,7 @@ export function crearCapaGL(j, nv = 4) {
   gl.enableVertexAttribArray(ap); gl.vertexAttribPointer(ap, 2, gl.FLOAT, false, 0, 0);
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   const U = {};
-  for (const k of ["res", "t", "noche", "lluvia", "viento", "flash", "afuera", "ambiente", "n", "luz", "tono", "oscuro", "efectos", "sala", "ventana", "nv", "solc", "rincon", "halo", "hz0", "hz1", "solh", "nh", "esc", "ancha"]) U[k] = gl.getUniformLocation(pr, k);
+  for (const k of ["res", "t", "noche", "lluvia", "viento", "flash", "afuera", "ambiente", "campo", "n", "luz", "tono", "oscuro", "efectos", "sala", "ventana", "nv", "solc", "rincon", "halo", "hz0", "hz1", "solh", "nh", "esc", "ancha"]) U[k] = gl.getUniformLocation(pr, k);
   const luces = new Float32Array(64), tonos = new Float32Array(48), vents = new Float32Array(16), hz0 = new Float32Array(16), hz1 = new Float32Array(16), anchas = new Float32Array(16);
   // (Fase 126) Cada luz se prende y se apaga con su transición, y las que están vivas (la vela, la tele…) se mueven.
   const vivas = new Map(); let cuartoAnt = "", soloAire = false;
@@ -219,7 +237,7 @@ export function crearCapaGL(j, nv = 4) {
     // (Fase 125) El cuarto y sus ventanas.
     const S = e.sala, nve = Math.min(4, e.ventanas?.length || 0);
     for (let i = 0; i < nve; i++) { const v = e.ventanas[i]; vents.set([v.x * s, v.y * s, v.r * s, v.i], i * 4); }
-    const anima = efectos && e.afuera && e.noche > 0.5 && e.lluvia < 0.1 || e.flash > 0 || mueve || late || (efectos && !!S && e.aire);
+    const anima = efectos && e.afuera && e.noche > 0.5 && e.lluvia < 0.1 || e.flash > 0 || mueve || late || (efectos && !!S && e.aire) || (efectos && !!e.campo);
     soloAire = anima && !mueve && !e.flash;
     const firma = anima ? "" : `${W}x${H}|${e.oscuro}|${n}|${luces.subarray(0, n * 4).join(",")}|${S ? S.join(",") : ""}|${nve}|${vents.subarray(0, nve * 4).join(",")}|${e.solc}|${e.rincon}`;
     if (firma && firma === ultFirma) { quietos++; return; }
@@ -231,7 +249,7 @@ export function crearCapaGL(j, nv = 4) {
     gl.uniform1f(U.noche, e.noche); gl.uniform1f(U.lluvia, e.lluvia); gl.uniform1f(U.viento, e.viento);
     gl.uniform1f(U.flash, e.flash); gl.uniform1f(U.afuera, e.afuera ? 1 : 0);
     gl.uniform1f(U.oscuro, e.oscuro); gl.uniform1f(U.efectos, efectos);
-    gl.uniform3fv(U.ambiente, e.ambiente);
+    gl.uniform3fv(U.ambiente, e.ambiente); if (e.campo) gl.uniform4f(U.campo, e.campo[0] * s, e.campo[1] * s, e.campo[2], e.campo[3]); else gl.uniform4f(U.campo, 0, 0, 0, 0);
     gl.uniform1i(U.n, n);
     if (S) gl.uniform4f(U.sala, S[0] * s, S[1] * s, S[2] * s, S[3] * s); else gl.uniform4f(U.sala, 0, 0, 0, 0);
     gl.uniform1i(U.nv, nve); gl.uniform4fv(U.ventana, vents); gl.uniform3fv(U.solc, e.solc || [0, 0, 0]); gl.uniform4fv(U.rincon, e.rincon || [0, 0, 0, 0]);

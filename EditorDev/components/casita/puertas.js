@@ -8,7 +8,7 @@
  *   · Para ir a un cuarto lejano se busca el camino por las puertas (de cuarto en cuarto); tu amorcito ve lo mismo.
  */
 import { el } from "../ui.js";
-import { CUARTOS, PUERTAS, COLOR_PUERTA, cuarto, inicioDe, PISO, H, FONDO, FRENTE, FONDO_3D, FRENTE_3D, proyectar } from "./cuartos.js";
+import { CUARTOS, PUERTAS, COLOR_PUERTA, cuarto, inicioDe, PISO, H, FONDO, frenteDe, enCuarto, FONDO_3D, FRENTE_3D, proyectar } from "./cuartos.js";
 import { ICO } from "./iconos.js";
 import { texPuerta } from "./texturas.js";
 import * as P from "./paneles.js";
@@ -47,7 +47,7 @@ export class Puertas {
     const cu = cuarto(p.c), x0 = inicioDe(p.c), yp = hondoPuerta();
     if (p.pared === "izq") return { gx: x0 + 26, y: yp, hx: x0 + 2, hy: yp, sx: 70, sy: 10, lado: -1 };
     if (p.pared === "der") return { gx: x0 + cu.w - 26, y: yp, hx: x0 + cu.w - 2, hy: yp, sx: -70, sy: 10, lado: 1 };
-    if (p.pared === "obj") return { gx: p.r.gx, y: Math.min(FRENTE, p.r.o.y + 18), hx: p.r.gx, hy: p.r.o.y - 4, sx: 0, sy: 46, lado: 0 };
+    if (p.pared === "obj") return { gx: p.r.gx, y: Math.min(frenteDe(p.r.o.c), p.r.o.y + 18), hx: p.r.gx, hy: p.r.o.y - 4, sx: 0, sy: 46, lado: 0 };
     return { gx: x0 + p.x, y: FONDO + 6, hx: x0 + p.x, hy: PISO + 4, sx: 0, sy: 48, lado: 0 };
   }
   /** La puerta de `desde` por la que se empieza el camino más corto hacia `hasta` (de puerta en puerta). */
@@ -144,7 +144,7 @@ export class Puertas {
     this.abrir(p, false);
     m.n.style.transitionDuration = "0s";
     m.n.classList.add("entra");
-    m.gx = pl.hx; m.y = Math.max(FONDO, Math.min(FRENTE, pl.hy));
+    m.gx = pl.hx; m.y = Math.max(FONDO, Math.min(frenteDe(enCuarto(pl.hx).c), pl.hy));
     j._ponerMono(m, pl.hx, pl.hy, Math.max(PISO, pl.hy));
     if (yo) j._mostrarCuarto(dest, pl.gx, pl.y);
     const seVe = yo || j.vistaCuarto === dest;
@@ -155,7 +155,7 @@ export class Puertas {
     m.n.classList.remove("entra");
     m._cruzando = false;
     if (!vigente()) { if (ll) setTimeout(() => this.abrir(ll, false), 300); return; }
-    j._caminar(m, pl.gx + pl.sx * 0.4, Math.max(FONDO, Math.min(FRENTE, pl.y + pl.sy * 0.5)), () => {
+    j._caminar(m, pl.gx + pl.sx * 0.4, Math.max(FONDO, Math.min(frenteDe(enCuarto(pl.gx).c), pl.y + pl.sy * 0.5)), () => {
       if (ll) setTimeout(() => this.abrir(ll, false), 200);
       luego?.();
     }, !seVe, true);

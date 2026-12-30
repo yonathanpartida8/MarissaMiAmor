@@ -45,29 +45,19 @@ export function imagenForraje(t, k = 4) {
   CACHE.set(clave, url);
   return url;
 }
-/** La zarza (pixel, 16 × 12): hojitas y, si ya salieron, sus bayas. */
+/** (Fase 129) La zarza (pixel, 24 × 17): manojitos de hojas con su luz, varas que se arquean y, si ya salieron, sus bayas de granitos. */
 function imagenZarza(tipo, conBayas, sem) {
   const clave = "z" + tipo + conBayas + sem;
   if (CACHE.has(clave)) return CACHE.get(clave);
-  const W = 16, H = 12, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
-  const c = cv.getContext("2d"), hojas = ["#3f8a4a", "#57a85f", "#72c26a", "#93d983"], P = PAL[tipo];
-  const lleno = [];
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-    const dx = (i + 0.5 - W / 2) / (W / 2), dy = (j + 0.5 - H * 0.6) / (H * 0.6), d = dx * dx + dy * dy * 1.1 + (hash(i, j, sem) - 0.5) * 0.18;
-    if (d > 1 || j >= H - 1) continue;
-    lleno.push([i, j]);
-    const q = j < H * 0.3 ? 3 : dx > 0.3 ? 2 : dy > 0.4 ? 0 : 1;
-    c.fillStyle = hojas[Math.max(0, Math.min(3, q - (hash(i, j, sem + 1) < 0.2 ? 1 : 0)))]; c.fillRect(i, j, 1, 1);
-  }
-  // Su contorno oscuro.
-  const hay = new Set(lleno.map(([i, j]) => i + "," + j));
-  c.fillStyle = "#24402b";
-  for (const [i, j] of lleno) for (const [a, b] of [[i - 1, j], [i + 1, j], [i, j - 1], [i, j + 1]]) if (!hay.has(a + "," + b) && a >= 0 && b >= 0 && a < W && b < H) c.fillRect(a, b, 1, 1);
-  if (conBayas) for (let q = 0; q < 7; q++) {
-    const [i, j] = lleno[Math.floor(hash(q, 3, sem) * lleno.length)];
-    if (j > H - 3) continue;
-    c.fillStyle = P.r; c.fillRect(i, j, 1, 1); c.fillStyle = P.R; c.fillRect(i, Math.max(0, j - 1), 1, 1); c.fillStyle = P.l; c.fillRect(i, Math.max(0, j - 1), 1, 1);
-  }
+  const W = 24, H = 17, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const c = cv.getContext("2d"), hojas = ["#1f4a31", "#2f6b3c", "#43864a", "#5ea75a", "#83c86f", "#b3e594"], P = PAL[tipo], g = new Int8Array(W * H).fill(-1), px = (i, j, k) => { c.fillStyle = k; c.fillRect(i, j, 1, 1); };
+  // Las varas, por detrás.
+  for (const [x0, a, l, k] of [[8, -1, 9, 0.12], [15, 1, 8, 0.14], [12, 1, 6, 0.05]]) for (let q = 0; q < l; q++) { const i = Math.round(x0 + a * q * 0.95), j = Math.round(H - 7 - q * 1.15 + q * q * k); px(i, j, q % 3 === 2 ? "#a97b55" : "#6e4632"); if (q % 3 === 1) px(i, j - 1, "#8d6244"); }
+  const bolas = [[5, 11, 4.4], [18.5, 11, 4.6], [12, 11.5, 5], [8.5, 7.5, 4], [15.5, 7.3, 4.2], [12, 5.6, 3.6], [3.6, 13.6, 2.8], [20.4, 13.6, 2.8]].map(([x, y, r], n) => [x + (hash(n, 1, sem) - 0.5) * 1.6, y + (hash(n, 2, sem) - 0.5), r]).sort((a, b) => a[1] - b[1]);
+  for (const [x, y, r] of bolas) for (let j = Math.floor(y - r); j <= Math.min(H - 2, y + r); j++) for (let i = Math.max(1, Math.floor(x - r)); i <= Math.min(W - 2, x + r); i++) { const dx = (i + 0.5 - x) / r, dy = (j + 0.5 - y) / r, d = dx * dx + dy * dy + (hash(i, j, sem) - 0.5) * 0.3; if (d < 1) g[j * W + i] = Math.max(0, Math.min(5, Math.round(2.5 - dx * 1.3 - dy * 2.1 + (hash(i, j, sem + 1) - 0.5) * 1.5 - (d > 0.8 && dy > 0 ? 1 : 0)))); }
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { if (g[j * W + i] >= 0) px(i, j, hojas[g[j * W + i]]); else if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => i + a >= 0 && i + a < W && g[(j + b) * W + i + a] >= 0)) px(i, j, "#173524"); }
+  if (conBayas) for (let q = 0; q < 8; q++) { const i = 3 + Math.floor(hash(q, 3, sem) * (W - 7)), j = 4 + Math.floor(hash(q, 4, sem) * (H - 8)); if (g[j * W + i] < 0 || g[(j + 1) * W + i + 1] < 0) continue; px(i, j, P.l); px(i + 1, j, P.r); px(i, j + 1, P.r); px(i + 1, j + 1, P.R); px(i, j + 2, P.R); px(i, j - 1, "#3f8a4a"); }
+  else for (let q = 0; q < 5; q++) { const i = 3 + Math.floor(hash(q, 5, sem) * (W - 6)), j = 4 + Math.floor(hash(q, 6, sem) * (H - 9)); if (g[j * W + i] >= 0) { px(i, j, "#ffffff"); px(i + 1, j, "#ffe3ec"); } }
   const url = cv.toDataURL();
   CACHE.set(clave, url);
   return url;
@@ -109,7 +99,7 @@ export class Recolectar {
   armar() {
     const x0 = inicioDe("jardin");
     for (const l of LUGARES) {
-      const w = l.zarza ? 48 : 30, h = l.zarza ? 36 : 30;
+      const w = l.zarza ? 72 : 30, h = l.zarza ? 51 : 30;
       const n = el("div.ca-forraje." + (l.zarza ? "zarza" : "suelo"), { dataset: { forraje: l.id }, role: "button", "aria-label": FORRAJE[l.t].n, style: { left: (x0 + l.x - w / 2) + "px", top: (l.y - h) + "px", width: w + "px", height: h + "px", zIndex: Math.round(l.y) } });
       this.j.mundo.append(n);
       this.nodos.set(l.id, { l, n });
