@@ -37,7 +37,7 @@
 .mu-globo.raro { background: rgba(18, 16, 26, .82); color: #d8dcec; letter-spacing: .04em; }
 .mu-aviso { position: absolute; left: 50%; top: 17%; display: flex; flex-direction: column; align-items: center; gap: 4px; width: max-content; max-width: 84vw; transform: translateX(-50%); text-align: center; text-shadow: 0 2px 10px rgba(0, 0, 0, .55), 0 0 2px rgba(0, 0, 0, .5); animation: mu-aviso .9s cubic-bezier(.2, .8, .2, 1); transition: opacity .6s; }
 .mu-aviso + .mu-aviso { top: 32%; }
-.mu-aviso b { font: 700 clamp(22px, 5.5vw, 34px)/1.15 Georgia, "Times New Roman", serif; }
+.mu-aviso b { font: 700 clamp(22px, 5.5vw, 34px)/1.15 "Cormorant Garamond", Georgia, serif; }
 .mu-aviso small { font: 700 13px/1.3 "Nunito", sans-serif; opacity: .92; }
 .mu-aviso.secreto b { color: #ffe2a8; }
 .mu-aviso.raro b { color: #cfd6ee; font-style: italic; }
@@ -60,11 +60,11 @@
 .mu-mapa { position: relative; flex: 1 1 54%; min-width: 0; display: grid; place-items: center; background: #e4d5b7; }
 .mu-mapa canvas { display: block; width: 100%; height: auto; max-height: 100%; object-fit: contain; }
 .mu-panel.mu-carta { left: 50%; top: 50%; right: auto; bottom: auto; transform: translate(-50%, -50%) rotate(-.7deg); width: min(440px, calc(100% - 36px)); max-height: calc(100% - 40px); overflow-y: auto; padding: 26px 28px 22px; border-radius: 5px; animation: none; background: radial-gradient(120% 90% at 20% 0, #f8edd2, #ecdab3 72%, #d9c193); box-shadow: 0 18px 50px rgba(0, 0, 0, .5), inset 0 0 40px rgba(130, 90, 40, .22); color: #45301f; }
-.mu-carta small { display: block; margin: 0 44px 10px 0; font: italic 600 13.5px/1.3 Georgia, "Times New Roman", serif; color: #8d6a45; }
-.mu-carta p { margin: 0 0 14px; font: italic 500 18px/1.62 Georgia, "Times New Roman", serif; }
+.mu-carta small { display: block; margin: 0 44px 10px 0; font: italic 600 13.5px/1.3 "Cormorant Garamond", Georgia, serif; color: #8d6a45; }
+.mu-carta p { margin: 0 0 14px; font: italic 500 18px/1.62 "Cormorant Garamond", Georgia, serif; }
 .mu-carta i { display: block; padding-top: 10px; border-top: 1px dashed rgba(120, 85, 50, .4); font: 700 12.5px/1.4 "Nunito", sans-serif; color: #8a6547; }
 .mu-hojas { flex: 1 1 46%; min-width: 0; display: flex; flex-direction: column; padding: 16px 18px 18px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
-.mu-hojas h2 { margin: 0 44px 2px 0; font: 700 23px/1.2 Georgia, "Times New Roman", serif; color: #533527; }
+.mu-hojas h2 { margin: 0 44px 2px 0; font: 700 23px/1.2 "Cormorant Garamond", Georgia, serif; color: #533527; }
 .mu-hojas h3 { margin: 16px 0 6px; font: 800 13.5px/1.2 "Nunito", sans-serif; color: #8a5f43; }
 .mu-hojas p { margin: 0 0 6px; font: 600 14px/1.45 "Nunito", sans-serif; color: #67503f; }
 .mu-hojas ul { list-style: none; margin: 0; padding: 0; }
@@ -75,7 +75,7 @@
 .mu-hojas summary { cursor: pointer; font-weight: 800; }
 .mu-carga { position: absolute; inset: 0; z-index: 39; display: grid; place-items: center; align-content: center; gap: 14px; background: #101623; color: #f4e9db; opacity: 0; transition: opacity .35s; pointer-events: none; text-align: center; }
 .mu-carga.va { opacity: 1; }
-.mu-carga b { font: 700 22px/1.3 Georgia, "Times New Roman", serif; }
+.mu-carga b { font: 700 22px/1.3 "Cormorant Garamond", Georgia, serif; }
 .mu-carga i { display: block; width: 180px; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .16); overflow: hidden; }
 .mu-carga i::before { content: ""; display: block; height: 100%; width: calc(var(--va, 0) * 100%); border-radius: 4px; background: #f0b469; transition: width .3s; }
 .mu.flash::after { content: ""; position: absolute; inset: 0; background: #fff; animation: mu-flash .38s ease-out forwards; pointer-events: none; }
@@ -93,3 +93,4 @@
 .mu-hojita { flex-direction: column; align-items: flex-start !important; } .mu-hojita p { margin: 4px 0 6px; white-space: pre-line; }
 /* El portón del jardín, y el aviso de que por ahí se sale. */
 .ca-esc.porton { cursor: pointer; } .ca-esc.porton .esc-tronco { transform-origin: 50% 100%; }
+.mu:has(.mu-panel) .mu-brinca { visibility: hidden; }

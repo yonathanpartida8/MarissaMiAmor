@@ -27,7 +27,7 @@ export class SonidoMundo {
     return [Math.min(1, (1 - d / al) ** 1.4 * 1.6 / (1 + d * 0.05)), d < 1 ? 0 : lim((l / d) * Math.min(1, d / 5), -1, 1) * 0.85, lim((d - 7) / al, 0, 1)];
   }
   en(n, x, y, z, { volumen = 1, tono = 1, lejos = null, eco = 1 } = {}) {
-    const e = ES[n] || [n, 1]; if (!e[0]) return; const g = /campana|vals|claxon|chirrido|lobo/.test(n), q = lejos ? [0.55, 0, 0.75] : this._de(x, y, z, g ? 190 : /gaviota|cuervo|aleteo|frenoaire|molino|golpes|tarareo|procesion|rama/.test(n) ? 80 : 38); if (q[0] < 0.015) return;
+    const e = ES[n] || [n, 1]; if (!e[0]) return; const g = /campana|vals|claxon|chirrido|lobo/.test(n), q = lejos ? [0.55, 0, 0.75] : this._de(x, y, z, g ? 190 : /gaviota|cuervo|aleteo|frenoaire|molino|golpes|tarareo|procesion|rama|lamento/.test(n) ? 80 : 38); if (q[0] < 0.015) return;
     this.toca(e[0], { volumen: volumen * e[1] * q[0], tono: tono * (e[2] || 1), pan: q[1], lejos: q[2], eco: eco * (this.w?.prof > 0.3 ? 2.4 : 1) });
   }
 

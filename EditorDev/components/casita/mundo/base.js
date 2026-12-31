@@ -72,7 +72,7 @@ vec3 iluminar(vec3 alb, vec3 N, float ao, float copa, float trans, float dentro)
    z+=getPointShadow(pointShadowMap[0],P.shadowMapSize,1.,P.shadowBias,P.shadowRadius,c-vec4(T*e*.5-B*e*.86,0.),P.shadowCameraNear,P.shadowCameraFar);
    z+=getPointShadow(pointShadowMap[0],P.shadowMapSize,1.,P.shadowBias,P.shadowRadius,c-vec4(T*e*.5+B*e*.86,0.),P.shadowCameraNear,P.shadowCameraFar); z/=3.; }
 #endif
-  luz+=uAntC*(a*a/(1.+q*.045))*max(dot(N,d/l)*.85+.15,0.)*z*mix(1.,ao,.6); luz+=uAntC*.05*a*a*ao; } }
+  luz+=uAntC*(a*a/(1.+q*.045))*max(dot(N,d/l)*.85+.15,0.)*z*mix(1.,ao,.6); luz+=uAntC*(.05+.035*uDentro)*a*a*ao; } }
  return alb*luz; }
 vec3 acabar(vec3 c, vec3 p){ c=niebla(c,p); float g=dot(c,vec3(.3,.59,.11)); return mix(c,vec3(g)*vec3(.92,.97,1.12),max(uGris,uNoche*.42*(1.-gDen)*smoothstep(.22,.02,g))); }
 `;

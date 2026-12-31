@@ -34,8 +34,10 @@ export class Mensajes {
   }
   _llega(m) {
     const j = this.j;
-    if (m.tipo === "carta") { j.sonar("carta-llega"); aviso(`${j.pareja} te dejó una cartita en el buzón del jardín`, 3600); return; }
+    if (m.tipo === "carta") { if (this.callado) return; j.sonar("carta-llega"); aviso(`${j.pareja} te dejó una cartita en el buzón del jardín`, 3600); return; }
     this._anotar(m);
+    // (Fase 131) Si andas caminando afuera, el mensaje ya salió allá (afuera.js): aquí sólo se anota y se marca como leído.
+    if (this.callado) { SRV.casitaLeer({ hasta: +m.id }).catch(() => {}); return; }
     j._globo(j.suyo, m.texto, DURA);
     j.sonar("mensaje-llega");
     SRV.casitaLeer({ hasta: +m.id }).catch(() => {});

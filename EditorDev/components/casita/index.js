@@ -1769,6 +1769,7 @@ export class Casita {
   /** (Fase 131) Al volver de afuera, el ambiente de la casita otra vez. */
   reviveAmbiente() { this.ambiente?.apagar(); this.ambiente = new Ambiente(this); }
   _ambienteTic(soloLluvia = false) {
+    if (this.vistaCuarto === "jardin" && this.yo?.y > 1050) this.afuera?.prepara(); // (Fase 131) Cerca del portón se va trayendo el mundo.
     if (this.afuera?.ab) return;
     if (!this.vivo || document.hidden) return;
     const cl = this.climaActual();

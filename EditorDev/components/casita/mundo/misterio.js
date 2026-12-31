@@ -47,6 +47,7 @@ export async function armar(m) {
     columpio: [1.6, (w) => { if (!m.columpio || w.lejosDe(m.columpio.x, m.columpio.z) > 34) return; col = 18; return 1; }],
     coches: [1.8, (w) => { if (!m.faroViejo || w.noche < 0.3 || w.lejosDe(-150, -60) > 60) return; coche = 7; w.suena("mundo-radio", -150, Y(-150, -60) + 1, -60, { volumen: 0.6 }); return 1; }],
     campana: [2.2, (w) => { w.suena("mundo-campana", -430, 60, -408, { volumen: 0.9, tono: 0.72, lejos: 1 }); return 1; }],
+    lamento: [2.4, (w) => { const s = sitio(w, 30, 46, 0.4, 2.4); if (!s) return; w.suena(Math.random() < 0.6 ? "mundo-lamento" : "mundo-lobo", s[0], w.yo.y + 3, s[1], { volumen: 0.8 }); setTimeout(() => w.vivo && siente(w, az(["miraD", "miraI"])), 900); return 1; }],
     golpes: [2.7, (w) => { const s = sitio(w, 7, 13, 0.5, 2.6); if (!s) return; for (let i = 0; i < 3; i++) setTimeout(() => w.vivo && w.suena("mundo-golpes", s[0], w.yo.y + 1.3, s[1], { volumen: 0.8 }), i * 620); setTimeout(() => w.vivo && siente(w), 1400); return 1; }],
     antorcha: [2.6, (w) => { if (!w.antorcha || w.prof > 0.1) return; apaga = 2.6; w.prendeAntorcha(false); w.suena("mundo-apaga", w.yo.x, w.yo.y + 1.4, w.yo.z, { volumen: 0.8 }); return 1; }],
     espalda: [2.9, (w) => { const f = Q._lucia; if (!f) return void trae("lucia", LUCIA, "luz"); if (f.on || guia) return; const s = sitio(w, 13, 19, 0.02, 0.3); if (!s) return; pon(f, s[0], s[1], Math.atan2(s[0] - w.yo.x, s[1] - w.yo.z)); f.modo = "espalda"; f.flota = 1; w.suena("mundo-tarareo", s[0], f.y + 1.4, s[1], { volumen: 0.8 }); return 1; }],
