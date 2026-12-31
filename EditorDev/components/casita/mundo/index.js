@@ -19,7 +19,7 @@ import { modelo } from "../monito3d.js";
 /** Las regiones: qué archivo, desde dónde conviene traerla. (Se traen solas, en orden de lo cerca que estén.) */
 const REGIONES = [
   ["patio", () => import("./patio3.js"), 0, 10], ["bosque", () => import("./bosque.js"), -200, -220], ["camino", () => import("./camino.js"), 60, 74], ["campo", () => import("./campo.js"), 172, -150], ["pueblo", () => import("./pueblo.js"), 340, 0], ["cueva", () => import("./cueva.js"), -60, -420], ["costa", () => import("./costa.js"), 60, 420],
-  ["gente", () => import("./gente.js"), 340, 10], ["trafico", () => import("./trafico.js"), 60, 80], ["fauna", () => import("./fauna.js"), -120, -160], ["misterio", () => import("./misterio.js"), -260, -300],
+  ["gente", () => import("./gente.js"), 340, 10, "pueblo"], ["trafico", () => import("./trafico.js"), 60, 80, "camino"], ["fauna", () => import("./fauna.js"), -120, -160, "bosque"], ["misterio", () => import("./misterio.js"), -260, -300, "cueva"],
 ];
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), _a = V3(), _b = V3(), _f = new THREE.Frustum(), _m = new THREE.Matrix4();
 
@@ -43,7 +43,7 @@ export class Mundo {
   }
   /** Se traen las regiones que faltan, de la más cerca a la más lejos, sin atorar el cuadro. */
   async _sigue() {
-    if (this._tray) return; this._tray = true; try { for (;;) { if (this.muerto) return; const F = REGIONES.filter(([k]) => !this.listas.has(k)).sort((a, b) => Math.hypot(a[2] - this.yo.x, a[3] - this.yo.z) - Math.hypot(b[2] - this.yo.x, b[3] - this.yo.z)); if (!F.length) break; const [k, trae] = F[0]; this.listas.add(k); try { const q = await trae(); if (this.muerto) return; this.reg[k] = (await q.armar(this)) || {}; this._sombraYa = 3; } catch (e) { console.warn("región", k, e); this.p.fallo?.(k, e); } await new Promise((r) => setTimeout(r, 60)); } this.completo = true; } finally { this._tray = false; }
+    if (this._tray) return; this._tray = true; try { for (;;) { if (this.muerto) return; const F = REGIONES.filter(([k, , , , antes]) => !this.listas.has(k) && (!antes || this.listas.has(antes))).sort((a, b) => Math.hypot(a[2] - this.yo.x, a[3] - this.yo.z) - Math.hypot(b[2] - this.yo.x, b[3] - this.yo.z)); if (!F.length) break; const [k, trae] = F[0]; this.listas.add(k); try { const q = await trae(); if (this.muerto) return; this.reg[k] = (await q.armar(this)) || {}; this._sombraYa = 3; } catch (e) { console.warn("región", k, e); this.p.fallo?.(k, e); } await new Promise((r) => setTimeout(r, 60)); } this.completo = true; } finally { this._tray = false; }
   }
   /** Entra al mundo: desde el portón (o donde se diga). */
   async entrar({ x = 0, z = 26.4, rumbo = 0, hora = null } = {}) {

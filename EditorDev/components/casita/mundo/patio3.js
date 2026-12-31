@@ -5,7 +5,7 @@
 import { THREE, lim, hacia, mix, U } from "./base.js";
 import { Obra, M, matObra, letrero } from "./obra.js";
 import { levanta, TINTE, tejado } from "./casa.js";
-import { juego, Utiles } from "./utileria.js";
+import { juego, Utiles, banca } from "./utileria.js";
 import { azar } from "./trazo.js";
 import { ESCENARIO } from "../exterior.js";
 const aM = (x, y) => [(x - 1200) / 80, (y - 452) / 45];
@@ -26,7 +26,7 @@ export async function armar(m) {
   // El jardín: sus árboles, el seto, los arriates y la fuente.
   const QUE = { sauce: ["fresno", 0.55], cerezo: ["jacaranda", 0.36], roble: ["viejo2", 0.3], frutal: ["fresno", 0.27], pino: ["pino1", 0.4], abedul: ["fresno", 0.38] }; for (const e of ESCENARIO) { const [x, z] = aM(e.x, e.y), q = QUE[e.k]; if (q) m.P.planta(q[0], x, z, e.x, q[1] * (0.9 + 0.2 * azar(e.x, e.y))); else if (e.k === "arbusto") m.P.mata("arbusto1", x, z, 1.1); }
   for (const [x0, z0, x1, z1] of [[-14.6, 24.5, -2.3, 24.5], [2.3, 24.5, 14.6, 24.5], [-14.5, -9.5, -14.5, 24.5], [14.5, -9.5, 14.5, 24.5], [-14.5, -9.5, 14.5, -9.5]]) { const l = Math.hypot(x1 - x0, z1 - z0), n = Math.round(l / 0.62); for (let i = 0; i <= n; i++) m.P.mata(azar(i, x0, z0) < 0.7 ? "arbusto1" : "arbusto3", mix(x0, x1, i / n) + (azar(i, 1, x0) - 0.5) * 0.3, mix(z0, z1, i / n), 1.05 + 0.35 * azar(i, 2, z0)); } for (let i = 0; i < 70; i++) { const s = i & 1 ? 1 : -1, z = 3.4 + (i / 70) * 20.5; m.P.mata(["gazania1", "teresita1", "celi1", "azul1", "ursinia1"][i % 5], s * (1.35 + 0.5 * azar(i, 5)), z, 0.42 + 0.2 * azar(i, 6)); }
-  let U2 = null; juego("pueblo").then((j) => { if (m.muerto) return; const u = new Utiles(m, j, { ama: 10 }); const [fx, fz] = aM(1200, 880); u.pon("fuente", fx, Y, fz, 0, 0.42); u.pon("banca", -4.2, Y, 13, 1.2, 1); u.pon("maceta", -1.1, Y + 0.14, 0.6, 0, 1); u.pon("maceta", 1.1, Y + 0.14, 0.6, 2, 1); u.pon("planta", 2.6, Y + 0.14, 0.9, 1, 1); u.pon("regadera", 5.2, Y, 5, 0.4, 1); u.pon("cubeta", 5.7, Y, 5.4, 0, 1); u.listo(); U2 = u; }).catch(() => {});
+  let U2 = null; juego("pueblo").then((j) => { if (m.muerto) return; const u = new Utiles(m, j, { ama: 10 }); const [fx, fz] = aM(1200, 880); u.pon("fuente", fx, Y, fz, 0, 0.42); banca(m, u, -4.2, Y, 13, 1.2); u.pon("maceta", -1.1, Y + 0.14, 0.6, 0, 1); u.pon("maceta", 1.1, Y + 0.14, 0.6, 2, 1); u.pon("planta", 2.6, Y + 0.14, 0.9, 1, 1); u.pon("regadera", 5.2, Y, 5, 0.4, 1); u.pon("cubeta", 5.7, Y, 5.4, 0, 1); u.listo(); U2 = u; }).catch(() => {});
   let ab = 0, hu = 0; return {
     paso(dt, w) { const d = Math.hypot(w.yo.x, w.yo.z - 25); ab = hacia(ab, d < 4.5 ? 1 : 0, 3, dt); for (const [h, s] of hojas) h.rotation.y = -s * ab * 1.5; if (d < 4.5 && !this._r) { this._r = 1; w.suena("mundo-porton", 0, Y + 1, 25, { volumen: 0.5 }); } else if (d > 7) this._r = 0; if (Math.abs(w.yo.x) < 1.7 && w.yo.z < 24.4 && w.yo.z > 18 && w.vivo && !this._ya) { this._ya = true; w.p.salir?.(); } else if (w.yo.z > 25) this._ya = false; if ((hu -= dt) < 0 && w.lejosDe(0, -5) < 160) { hu = 0.5; w.nub.suelta("humo", 3.3, Y + 6.9, -7.2, 1, { k: 0.7 }); } },
     ver(cam, cal, af) { const v = af && Math.hypot(cam.position.x, cam.position.z - 8) < 420; casa.G.visible = f.visible = v; for (const [h] of hojas) h.visible = v; if (U2) { U2.muestra(af); U2.ver(cam, cal); } },

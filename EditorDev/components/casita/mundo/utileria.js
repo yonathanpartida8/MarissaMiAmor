@@ -26,6 +26,8 @@ export class Utiles {
   ver(cam, cal, f) { this.R.ver(cam, cal, f); }
   muestra(v) { if (this.R.visible !== v) { this.R.visible = v; this.R.ult.set(1e9, 0, 0); } }
 }
+/** Una banca a la medida de los monitos (el asiento a 47 cm). */
+export function banca(m, u, x, y, z, g) { u.pon("banca", x, y, z, g, 1.2, new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, g, 0)), new THREE.Vector3(1.25, 0.72, 1.1))); m.F.caja(x, z, g, 1.4, 0.5, y - 1, y + 0.6); }
 /** Una pieza suelta (para lo que se mueve). */
 export function pieza(j, k, o = {}) { const g = new THREE.Group(); const l = new THREE.LOD(); l.addLevel(malla(j.g[k + "@0"], matDe(j, o)), 0); if (j.g[k + "@1"]) l.addLevel(malla(j.g[k + "@1"], matDe(j, o)), 22); g.add(l); return g; }
 
