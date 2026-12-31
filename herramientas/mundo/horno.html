@@ -1,0 +1,29 @@
+<!doctype html><meta charset="utf-8"><body><script type="importmap">{"imports":{"three":"/nm/three/build/three.module.js","three/addons/":"/nm/three/examples/jsm/"}}</script>
+<script type="module">
+// EL HORNO (Fase 131): pinta un modelo (o un pedazo) de frente, sin luz, con su transparencia; y también sus normales.
+import * as T from "three"; import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"; import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+const r = new T.WebGLRenderer({ alpha: true, antialias: false, premultipliedAlpha: false, preserveDrawingBuffer: true }); r.setClearColor(0, 0); r.outputColorSpace = T.LinearSRGBColorSpace;
+const L = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), C = new Map();
+window.hornea = async ({ u, nodos, ang = 0, el = 0, w = 256, h = 256, modo = "color", ss = 3, quita, caja, margen = 1.02, negro = 0.11, solido = '', mira, arriba, esfera, estira }) => {
+  if (!C.has(u)) { C.clear(); C.set(u, (await L.loadAsync(u)).scene); }
+  const g = C.get(u), re = nodos && new RegExp(nodos), no = quita && new RegExp(quita), s = new T.Scene(); s.add(g); g.updateMatrixWorld(true);
+  const b = new T.Box3(), pl = caja ? [new T.Plane(new T.Vector3(1, 0, 0), -caja[0]), new T.Plane(new T.Vector3(-1, 0, 0), caja[3]), new T.Plane(new T.Vector3(0, 1, 0), -caja[1]), new T.Plane(new T.Vector3(0, -1, 0), caja[4]), new T.Plane(new T.Vector3(0, 0, 1), -caja[2]), new T.Plane(new T.Vector3(0, 0, -1), caja[5])] : [];
+  g.traverse((o) => { if (!o.isMesh) return; const n = o.name; o.visible = (!re || re.test(n)) && !(no && no.test(n + " " + (o.userData.m0 || o.material).name)); if (!o.visible) return; const m0 = (o.userData.m0 ||= o.material);
+    if (m0.map) m0.map.colorSpace = T.NoColorSpace;
+    // (Las hojas de Poly Haven traen fondo negro en vez de transparencia: lo casi negro no se pinta. La madera sí.)
+    o.material = new T.ShaderMaterial({ clipping: true, clippingPlanes: pl, side: T.DoubleSide, uniforms: { map: { value: m0.map }, hay: { value: m0.map ? 1 : 0 }, col: { value: m0.color }, negro: { value: solido && new RegExp(solido).test(m0.name) ? -1 : negro }, nm: { value: modo === "normal" ? 1 : 0 }, esf: { value: new T.Vector4(...(esfera || [0, 0, 0, 1e6])) } },
+      vertexShader: "#include <clipping_planes_pars_vertex>\nvarying vec3 n,q; varying vec2 u; void main(){ n=normalMatrix*normal; u=uv; q=(modelMatrix*vec4(position,1.)).xyz; vec4 mvPosition=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*mvPosition;\n#include <clipping_planes_vertex>\n}",
+      fragmentShader: "#include <clipping_planes_pars_fragment>\nvarying vec3 n,q; varying vec2 u; uniform vec4 esf; uniform sampler2D map; uniform vec3 col; uniform float hay,negro,nm; void main(){\n#include <clipping_planes_fragment>\nvec3 dq=q-esf.xyz; float a1=atan(dq.z,dq.x),a2=dq.y/max(length(dq),.001); if(length(dq)>esf.w*(.84+.16*sin(a1*5.+a2*7.)*sin(a2*9.+a1*3.))) discard; vec4 c=hay>.5?texture2D(map,u):vec4(col,1.); if(c.a<.4||max(c.r,max(c.g,c.b))<negro) discard; vec3 k=normalize(n); if(!gl_FrontFacing) k=-k; gl_FragColor=nm>.5?vec4(k*.5+.5,1.):vec4(c.rgb,1.); }" });
+    b.expandByObject(o, true); });
+  r.localClippingEnabled = true; if (caja) b.set(new T.Vector3(...caja.slice(0, 3)), new T.Vector3(...caja.slice(3)));
+  const ce = b.getCenter(new T.Vector3()), d = mira ? new T.Vector3(...mira).normalize() : new T.Vector3(Math.sin(ang) * Math.cos(el), Math.sin(el), Math.cos(ang) * Math.cos(el)), cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); cam.position.copy(ce).addScaledVector(d, 50); if (Math.abs(d.y) > 0.99) cam.up.set(0, 0, -1); if (arriba) cam.up.set(...arriba); cam.lookAt(ce); cam.updateMatrixWorld(true);
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; const inv = cam.matrixWorldInverse; for (let i = 0; i < 8; i++) { const p = new T.Vector3(i & 1 ? b.min.x : b.max.x, i & 2 ? b.min.y : b.max.y, i & 4 ? b.min.z : b.max.z).applyMatrix4(inv); x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
+  // (abajo queda justo en el piso; a lo ancho, centrado)
+  let an = (x1 - x0) * margen, al = (y1 - y0) * margen; if (estira) { /* llena el cuadro aunque cambie su proporción */ } else if (an / al > w / h) al = (an * h) / w; else an = (al * w) / h; const cx = (x0 + x1) / 2;
+  cam.left = cx - an / 2; cam.right = cx + an / 2; if (caja) { const cy = (y0 + y1) / 2; cam.bottom = cy - al / 2; cam.top = cy + al / 2; } else { cam.bottom = y0; cam.top = y0 + al; } cam.near = 1; cam.far = 100; cam.updateProjectionMatrix();
+  r.setSize(w * ss, h * ss, false); r.render(s, cam); s.remove(g);
+  return { url: r.domElement.toDataURL("image/png"), an: +an.toFixed(3), al: +al.toFixed(3) };
+};
+window.nombres = async (u) => { const g = (await L.loadAsync(u)).scene, R = []; g.traverse((o) => { if (o.isMesh) { const b = new T.Box3().setFromObject(o), s = b.getSize(new T.Vector3()); R.push([o.name, o.material.name, ...[s.x, s.y, s.z].map((v) => +v.toFixed(2)), Math.round((o.geometry.index?.count || o.geometry.attributes.position.count) / 3)].join(" ")); } }); return R; };
+window.listo = true;
+</script>
