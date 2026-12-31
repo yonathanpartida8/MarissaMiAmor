@@ -43,6 +43,11 @@ export const SONIDOS = [
   ["aspirar", "La aspiradora"], ["barrer", "Barrer con la escoba o el rastrillo"], ["trapear", "Trapear el piso"], ["sacudir", "Sacudir con el plumero"], ["soplar", "Apagar las velitas"], ["teclado", "Escribir en la compu"], ["ronroneo", "El gatito contento"],
   ["perro-lejos", "Un perrito que ladra a lo lejos"], ["campana-lejos", "La campana de la iglesia, a lo lejos"], ["avion", "Un avión que pasa muy alto"], ["tren-lejos", "Un tren a lo lejos, de noche"], ["buho", "Un búho en la noche"], ["auto-mojado", "Un carro que pasa con la calle mojada"],
   ["ciudad", "La ciudad de día, a lo lejos (se repite)"], ["ciudad-noche", "La ciudad de noche (se repite)"], ["barrio", "El jardín de día con sus pajaritos (se repite)"], ["noche", "Los grillitos de la noche (se repite)"], ["lluvia-ventana", "La lluvia oída desde adentro (se repite)"], ["ventarron", "El viento fuerte de la tormenta (se repite)"], ["fuente", "El agüita de la fuente (se repite)"], ["fogata", "La leña que truena en la chimenea (se repite)"],
+  // (Fase 131) El mundo de afuera (lo que se repite dice «se repite»).
+  ["mundo-olas", "Las olas en la orilla (se repite)"], ["mundo-mar", "El mar, desde lejos (se repite)"], ["mundo-bosque", "El bosque de día (se repite)"], ["mundo-insectos", "Los insectos del bosque (se repite)"], ["mundo-ranas", "Las ranas del lago (se repite)"], ["mundo-cueva", "Adentro de la cueva (se repite)"], ["mundo-cascada", "La cascada (se repite)"], ["mundo-pueblo", "La gente del pueblo (se repite)"], ["mundo-motor", "El motor de un coche (se repite)"], ["mundo-antorcha", "La antorcha encendida (se repite)"], ["mundo-vals", "El vals de Lucía (se repite)"],
+  ["mundo-gaviota", "Las gaviotas"], ["mundo-cuervo", "Los cuervos"], ["mundo-gallina", "Las gallinas"], ["mundo-cabra", "Las cabras"], ["mundo-venado", "El resoplido del venado"], ["mundo-lobo", "Un aullido muy lejos"], ["mundo-aleteo", "Pájaros grandes que salen volando"],
+  ["mundo-gota", "Una gota en la cueva"], ["mundo-campana", "La campana de Santa Lucía"], ["mundo-chirrido", "Un coche que frena de golpe"], ["mundo-frenoaire", "El aire de los frenos del camión"], ["mundo-porton", "El portón del jardín"], ["mundo-reja", "Una reja vieja"], ["mundo-cofre", "Abrir un cofre"], ["mundo-molino", "El molino que rechina"], ["mundo-rama", "Una rama que truena"], ["mundo-golpes", "Alguien toca la puerta"], ["mundo-susurro", "Susurros entre los árboles"], ["mundo-tarareo", "Alguien tararea"], ["mundo-lamento", "Un canto que nadie canta"], ["mundo-procesion", "Voces en el camino"], ["mundo-suspiro", "Un suspiro al oído"], ["mundo-radio", "Un radio sin señal"], ["mundo-papel", "Una hoja vieja"], ["mundo-chapuzon", "Echarse al agua"], ["mundo-cerillo", "Encender la llama"], ["mundo-concha", "Levantar una concha"], ["mundo-piedra", "Una piedra que suena"],
+  ["paso-grava", "Los pasos en la grava"], ["paso-hojas", "Los pasos en las hojas secas"], ["paso-arena", "Los pasos en la arena"], ["paso-agua", "Los pasos en el agua"],
   ["musica-baile", "Canción del tocadiscos (se repite)"], ["musica-cuna", "Canción de la cajita musical (se repite)"], ["musica-fiesta", "Canción de la bocina (se repite)"],
 ];
 
@@ -78,7 +83,7 @@ const cargarFabrica = () => (fabrica ||= fetch(rutaAUrl(FABRICA + "indice.json")
 const lim = (x, a, b) => Math.max(a, Math.min(b, x)), azar = (a, b) => a + Math.random() * (b - a);
 
 /* ── LOS LUGARES ── Cómo rebota el sonido en cada uno: [segundos de eco, qué tan brillante (0 a 1), cuánto se oye]. */
-const LUGARES = { sala: [0.42, 0.34, 0.16], cocina: [0.5, 0.62, 0.2], recamara: [0.3, 0.22, 0.12], bano: [0.95, 0.86, 0.36], estudio: [0.36, 0.3, 0.14], terraza: [0.5, 0.3, 0.05], jardin: [0.7, 0.25, 0.04] };
+const LUGARES = { sala: [0.42, 0.34, 0.16], cocina: [0.5, 0.62, 0.2], recamara: [0.3, 0.22, 0.12], bano: [0.95, 0.86, 0.36], estudio: [0.36, 0.3, 0.14], terraza: [0.5, 0.3, 0.05], jardin: [0.7, 0.25, 0.04], cueva: [2.6, 0.3, 0.42] };
 
 export function crearSonidos(app) {
   let pref = leerPref(), archivos = {}, F = {}, B = null, lugarK = "";
@@ -196,6 +201,8 @@ export function crearSonidos(app) {
     if (v > 0.003) arranca();
     return {
       nivel(a, b = br, seg = 0.6) { v = a; br = b; if (!sal) { if (v > 0.003) arranca(); return; } try { const t = ac().currentTime; sal.gain.setTargetAtTime(v * gan, t, seg); fil.frequency.setTargetAtTime(Math.min(hz(br), ac().sampleRate * 0.45), t, seg); bajo.frequency.setTargetAtTime(piso(br), t, seg); } catch (e) { /* nada */ } },
+      /** (Fase 131) Más agudo o más grave (un motor que acelera). */
+      tono(k, seg = 0.2) { try { s?.playbackRate.setTargetAtTime(lim(k, 0.3, 3), ac().currentTime, seg); } catch (e) { /* nada */ } },
       pan(p) { try { pn?.pan.setTargetAtTime(lim(p, -0.9, 0.9), ac().currentTime, 0.2); } catch (e) { /* nada */ } },
       parar(seg = 0.5) { vivo = false; if (!sal) return; const t = ac().currentTime, u = pn || sal; try { sal.gain.cancelScheduledValues(t); sal.gain.setTargetAtTime(0, t, seg / 3); s.stop(t + seg * 1.6); } catch (e) { /* nada */ } setTimeout(() => { try { u.disconnect(); } catch (e) { /* nada */ } }, seg * 1600 + 200); sal = null; },
     };

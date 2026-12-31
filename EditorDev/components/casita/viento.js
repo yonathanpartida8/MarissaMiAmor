@@ -48,7 +48,7 @@ export class Viento {
   /** El viento en (x, y) del cuarto que se ve. */
   en(x, y) { return vientoEn(x, y, this.t, this.brisa, this.rs); }
   prender() {
-    if (this.raf) return;   // (Fase 77: ya anda)
+    if (this.raf || this.j.afuera?.ab) return;   // (Fase 77: ya anda; Fase 131: afuera, la casita descansa)
     const paso = (ms) => { this.raf = 0; let sigue = true; try { sigue = this._cuadro(ms); } catch (e) { if (!this._fallo) { this._fallo = true; console.error("[viento]", e); } } if (sigue) this.raf = requestAnimationFrame(paso); };   // (un detallito que falle no detiene el viento)
     this.raf = requestAnimationFrame(paso);
   }
@@ -135,7 +135,7 @@ export class Viento {
     // Detrás de la copa no se pierde nadie: se hace transparente. (Fase 127: tampoco la pelota ni lo que vaya volando.)
     if (cuadro % 5 === 0) {
       const monos = gente.map((g) => [g.x, g.y]); for (const m of [j.yo, j.suyo]) if (m && !m.n.hidden && m.mueble && enCuarto(m.gx).c === c) monos.push([m.gx - x0, m.prof ?? m.y]);
-      for (const { e, n } of p.esc.values()) { if (!MEDIDAS[e.k].hojas) continue; const m = MEDIDAS[e.k], tapa = monos.some(([x, y]) => y < e.y - 2 && y > e.y - m.h * 0.92 && Math.abs(x - e.x) < m.w * 0.4); if (n.classList.contains("tapa") !== tapa) n.classList.toggle("tapa", tapa); }
+      for (const { e, n } of p.esc.values()) { if (!MEDIDAS[e.k].hojas && e.k !== "porton") continue; const m = MEDIDAS[e.k], tapa = monos.some(([x, y]) => y < e.y - 2 && y > e.y - m.h * 0.92 && Math.abs(x - e.x) < m.w * 0.4); if (n.classList.contains("tapa") !== tapa) n.classList.toggle("tapa", tapa); }
     }
     // El agua (más despacito: ~12 cuadros por segundo).
     if (cuadro % 2 === 0) p.agua?.cuadro(t, Math.min(1, f));

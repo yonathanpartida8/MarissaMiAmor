@@ -90,6 +90,7 @@ import { pedirMateriales } from "./materiales.js";
 import { Puertas, hondoPuerta } from "./puertas.js";
 import { Navegacion } from "./ruta.js";
 import { Vista3D, DZ as DZ3D, yDeHondo } from "./vista3d.js";
+import { Afuera } from "./afuera.js";   // (Fase 131) el mundo del otro lado del portón
 
 const lim = (v, a, b) => Math.max(a, Math.min(b, v));
 const MAX_OBJETOS = 300;
@@ -183,7 +184,7 @@ export class Casita {
     // (Fase 63) Las puertas de verdad, la navegación que rodea los muebles y el cuarto que se ve (uno a la vez).
     this.puertasN = new Puertas(this); this.nav = new Navegacion(this); this.vistaCuarto = "sala";
     // (Fase 64) El patio grande (su terreno, la fachada y el escenario) y las hojitas y el polvito.
-    this.patio = new Patio(this); this.patio.armar(this.cuartosN.get("jardin"));
+    this.patio = new Patio(this); this.patio.armar(this.cuartosN.get("jardin")); this.afuera = new Afuera(this);
     this.suciedad = new Suciedad(this); this.suciedad.prender();
     this.aire = new Aire(this); this.viento = new Viento(this); this.viento.prender();
     // (Fase 67) Lo que se recoge en el patio (bayas, hongos, flores, piñas) y la canasta de los dos.
@@ -312,11 +313,11 @@ export class Casita {
     document.addEventListener("fullscreenchange", this._fs);
     document.addEventListener("webkitfullscreenchange", this._fs);
     // (Fase 72) En la compu, Esc hace lo mismo que el botón de atrás del teléfono (dos veces: salir del juego).
-    this._esc = (e) => { if (e.key === "Escape" && this.vivo && !e.target?.closest?.("input, textarea, [contenteditable]")) { e.preventDefault(); try { history.back(); } catch (er) { /* nada */ } } };
+    this._esc = (e) => { if (e.key === "Escape" && this.vivo && !this.afuera?.ab && !e.target?.closest?.("input, textarea, [contenteditable]")) { e.preventDefault(); try { history.back(); } catch (er) { /* nada */ } } };
     addEventListener("keydown", this._esc);
     this._gira = () => this._reparar();
     window.addEventListener("orientationchange", this._gira);
-    this._vis = () => { if (document.hidden) { this.capa?.parar(); clearTimeout(this._tRayo); return; } this._reparar(); this.capa?.prender(); if (cuarto(this.vistaCuarto || "sala").afuera) this.viento?.prender(); this._programarRayo(); if (this.raiz.classList.contains("lluvia-cv")) this.lluviaF?.prender(); };
+    this._vis = () => { if (this.afuera?.ab) return; if (document.hidden) { this.capa?.parar(); clearTimeout(this._tRayo); return; } this._reparar(); this.capa?.prender(); if (cuarto(this.vistaCuarto || "sala").afuera) this.viento?.prender(); this._programarRayo(); if (this.raiz.classList.contains("lluvia-cv")) this.lluviaF?.prender(); };
     document.addEventListener("visibilitychange", this._vis);
     this._toque = (e) => this._alToque(e.detail || {});
     addEventListener("ed-toque-llega", this._toque);
@@ -324,7 +325,7 @@ export class Casita {
     this._tiempo();
     this._reloj = setInterval(() => this._tiempo(), 30000);
     this._amb = setInterval(() => this._ambienteTic(), 3500); this.ambiente = new Ambiente(this);
-    this._tNec = setInterval(() => { if (this.vivo && !document.hidden) this.necesidades.tic(1); }, 1000);
+    this._tNec = setInterval(() => { if (this.vivo && !document.hidden && !this.afuera?.ab) this.necesidades.tic(1); }, 1000);
     this.sync = new Sincro({ alRecibir: (r, p) => { this._yaLlego?.(); return r ? this._recibir(r, p) : this._pintarCasa(this.sync.casa()); }, alEstado: (t, k) => this._guardado(t, k) });
     this.sync.iniciar();
   }
@@ -336,6 +337,7 @@ export class Casita {
     clearInterval(this._tReco); clearInterval(this._tEspacio); this.detalles?.apagar(); this.platicas?.apagar(); this.polvo?.apagar(); this.luz2d?.destruir(); this.horno?.destruir(); this.recolectar?.limpiar(); this.vida?.apagar(); this.gatitos?.apagar(); this.reacciones?.apagar(); this.espejos?.apagar(); this.vecinas?.apagar(); this.animador?.apagar(); this.fisica?.apagar(); this.cocina?.limpiar();
     this.vivo = false;
     this.vista3d?.destruir();   // (Fase 80)
+    this.afuera?.soltar();   // (Fase 131)
     this.codigo?.apagarTodo();   // (Fase 90)
     this.sync?.parar();
     this._ro?.disconnect();
@@ -398,6 +400,7 @@ export class Casita {
   _protegido() { return performance.now() < (this._sinSalirHasta || 0) || !!this._congelado; }
   /** Atrás: primero lo que esté abierto (menú, hojita, selección, Acomodar, pantalla completa). */
   atras() {
+    if (this.afuera?.ab) return this.afuera.atras();   // (Fase 131)
     if (this._protegido()) { if (this.mensajes.abierto()) this.mensajes.barra(false); return true; }
     if (this.cerrarMenu()) return true;
     if (this.cerrarHoja()) return true;
@@ -903,7 +906,7 @@ export class Casita {
   /** (Fase 86) El espacio de atrás y la tierra de abajo (siguen al cuarto, también mientras lo acercas o alejas). */
   _pintarEspacio() {
     const E = this.espacio;
-    if (!E || !this.vivo || document.hidden || this.raiz?.classList.contains("vista3d-quieta") || !this.escena?.isConnected) return;
+    if (!E || !this.vivo || document.hidden || this.afuera?.ab || this.raiz?.classList.contains("vista3d-quieta") || !this.escena?.isConnected) return;
     const R = this.escena.getBoundingClientRect(), L = this.lienzo.getBoundingClientRect();
     if (!R.width || !R.height) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1) * (nivel(this.gfx) < 1 ? 0.75 : 1);
@@ -1208,6 +1211,7 @@ export class Casita {
     if (!this.estadoN) return;
     if (this.solo) { this.estadoN.textContent = "Tu casita"; return; }
     const c = enCuarto(this.suyo?.gx || 0).c;
+    if (this._parejaAqui && this.suyo?.fuera) { this.estadoN.textContent = `${this.pareja} anda afuera, caminando`; return; }
     this.estadoN.textContent = !this._parejaAqui ? `${this.pareja} no está ahorita` : c === this.vistaCuarto ? `${this.pareja} está aquí` : `${this.pareja} está en ${this.nombreCuarto(c)}`;
   }
   /** Ver un punto del mundo (cambia al cuarto donde está). */
@@ -1762,7 +1766,10 @@ export class Casita {
     setTimeout(() => { if (!this.vivo) return; this.sonar(dist < 0.33 ? "trueno" : "trueno-lejos", { volumen: (afuera ? 1 : 0.62) * (1.1 - dist * 0.55), lejos: (afuera ? 0 : 0.4) + dist * 0.3, pan: Math.random() * 1.2 - 0.6, canal: "ambiente" }); if (dist < 0.3) vibrar(20); }, 120 + dist * 2600);
   }
   /** El clima de afuera: los relámpagos sueltos y quién se moja. (Lo que se oye lo lleva ambiente.js.) */
+  /** (Fase 131) Al volver de afuera, el ambiente de la casita otra vez. */
+  reviveAmbiente() { this.ambiente?.apagar(); this.ambiente = new Ambiente(this); }
   _ambienteTic(soloLluvia = false) {
+    if (this.afuera?.ab) return;
     if (!this.vivo || document.hidden) return;
     const cl = this.climaActual();
     // (Para los reflejos de Ultra en el piso mojado: quién anda afuera.)
@@ -2563,11 +2570,12 @@ export class Casita {
     for (const m of [this.yo, this.suyo]) if (m?._3d?.r === r || (m?._3d && m._3d.r.o.id === r.o.id)) { m._3d.r = r; this._sentar3d(m, r, m._3d.jx, true); }
   }
   _posYo() { const m = this.yo, gx = m._enRuta ? m.meta.gx : m.gx, y = m._enRuta ? m.meta.y : m.y, { c, x } = enCuarto(gx); return { c, x: Math.round(x), y: Math.round(y), mira: m.mira }; }
-  _mandarYo(d = {}) { this.sync?.yo({ ...this._posYo(), accion: this.yo.accion, mueble: this.yo.mueble, postura: this.yo.mueble && this.yo._posturaElegida ? this.yo._postura : "normal", ...d }); }
+  _mandarYo(d = {}) { if (this.afuera?.ab) return this.afuera.manda(d); this.sync?.yo({ ...this._posYo(), accion: this.yo.accion, mueble: this.yo.mueble, postura: this.yo.mueble && this.yo._posturaElegida ? this.yo._postura : "normal", ...d }); }
 
   // ── Lo que usan las acciones (acciones.js) ──
   /** Suena de donde pasa: con `gx` (dónde está) se oye de ese lado de la pantalla; sin él, de donde está lo que acabas de tocar o de tu monito. */
   sonar(n, op = {}) {
+    if (this.afuera?.ab) return;   // (Fase 131: lo de la casita no se oye desde allá)
     if (op.pan == null && !DE_LA_PANTALLA.has(n)) { const f = this._foco, gx = op.gx ?? (f && performance.now() - f.t < 1600 ? f.gx : this.yo?.gx), p = gx == null ? 0 : this.panDe(gx); if (p == null) op = { ...op, lejos: 0.7, volumen: (op.volumen ?? 1) * 0.35 }; else if (p) op = { ...op, pan: p }; }
     this.son.sonar(n, op);
   }
@@ -3251,6 +3259,7 @@ export class Casita {
   irAlPiso(gx, y) {
     const c = this.vistaCuarto, x0 = inicioDe(c);
     this.cerrarMenu();
+    if (c === "jardin" && this.afuera?.enPorton(gx - x0, y)) { this.afuera.ir(); return [gx, y]; }   // (Fase 131)
     const [ax, ay] = this.nav.libre(c, lim(gx, x0 + 20, x0 + cuarto(c).w - 20), lim(y, FONDO, frenteDe(c)));
     this.yo._trote = this.yo._embiste = false;
     this._flecha(ax, ay);
@@ -4179,6 +4188,7 @@ export class Casita {
 
   /* ═════════════ En tiempo real ═════════════ */
   _recibir(r, primera) {
+    if (this.afuera?.ab) return this.afuera.recibir(r);   // (Fase 131)
     if (r.voz?.length) this.voz.recibir(r.voz);
     // La casa: la primera vez (o si era la de antes), se arma la de entrada.
     if (!r.casa?.objetos?.length && !r.casa?.cuartos?.jardin?.vacia && !this._iniciada) { this._iniciada = true; this.sync.op({ o: "iniciar", casa: casaInicial(r.casa) }); }
@@ -4221,6 +4231,7 @@ export class Casita {
     if (!p) return;
     const ropa = JSON.stringify(p.ropa || null);
     if (p.ropa && ropa !== m._ropaVista) { m._ropaVista = ropa; this._vestirMono(m, p.ropa); }
+    if (this.afuera?.pareja(p, primera)) return;   // (Fase 131: anda del otro lado del portón)
     if (p.t !== m.t && p.c && CUARTOS.some((c) => c.k === p.c)) {
       m.t = p.t;
       m.destino = String(p.mueble || "");

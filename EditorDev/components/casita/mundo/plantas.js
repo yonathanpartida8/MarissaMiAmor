@@ -13,7 +13,7 @@ export class Plantas {
   }
   armar(escena, T, render) {
     this.T = T; this.escena = escena;
-    const mat = (this.mat = tela({ nombre: "arbol", mapa: this.ta, alfa: 0.42, col: true, doble: true, hoja: true, vmun: "w.xyz=mecer(w.xyz,O,vC.r,vC.g,1.15);", falb: "float ho=smoothstep(.02,.16,vC.r)*smoothstep(-.01,.05,alb.g-alb.r*.92); alb=mix(alb,alb*vec3(.92,1.12,.80),ho); ao=mix(.42,1.,vC.b); trans=ho*.55; copa*=1.-smoothstep(2.5,10.,vAlto); alb*=1.12; { float lc=length(vP-cameraPosition); if(lc<3.2&&azar21(floor(gl_FragCoord.xy))>smoothstep(.9,3.2,lc)) discard; }" }));
+    const mat = (this.mat = tela({ nombre: "arbol", mapa: this.ta, alfa: 0.42, col: true, doble: true, hoja: true, vmun: "w.xyz=mecer(w.xyz,O,vC.r,vC.g,1.15);", falb: "float ho=smoothstep(.02,.16,vC.r)*smoothstep(-.01,.05,alb.g-alb.r*.92); alb.g=mix(alb.g,min(alb.g,max(alb.r,alb.b)*1.42+.012),ho); alb=mix(alb,alb*vec3(.92,1.12,.80),ho); ao=mix(.42,1.,vC.b); trans=ho*.55; copa*=1.-smoothstep(2.5,10.,vAlto); alb*=1.12; { float lc=length(vP-cameraPosition); if(lc<3.2&&azar21(floor(gl_FragCoord.xy))>smoothstep(.9,3.2,lc)) discard; }" }));
     const tipos = {}; for (const k of ARBOLES) tipos[k] = { geos: [this.ga[k + "@0"], this.ga[k + "@1"]], lejos: [30, 74], radio: this.info[k].rad, alto: this.info[k].alto };
     this.bosque = new Reparto(escena, mat, tipos, { ama: 22 }); this.piedras = []; const L = []; this.choques = [];
     for (const [x, z, t, g, e] of this.siembra) { const k = SIEMBRA[t], y = T.alto(x, z); if (t < ARBOLES.length) { this.bosque.pon(k, x, y - 0.12, z, g, e); L.push([x, y - 0.12, z, g, e, t]); this.choques.push([x, z, (/palma|seco/.test(k) ? 0.22 : /viejo/.test(k) ? 0.6 : 0.36) * e]); } else this.piedras.push([k, x, y, z, g, e]); }

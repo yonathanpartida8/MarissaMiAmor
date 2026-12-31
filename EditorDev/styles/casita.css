@@ -1442,6 +1442,7 @@ body.ca-escribiendo .jt-nav { display: none; }
 .ca-esc .esc-copa, .ca-esc .esc-tronco { transition: opacity .35s; }
 .ca-esc.tapa .esc-copa { opacity: .42; }
 .ca-esc.tapa .esc-tronco { opacity: .7; }
+.ca-esc.porton.tapa .esc-tronco { opacity: .5; transition: opacity .35s; }
 .ca-esc.arbusto .esc-tronco { transform-origin: 50% 100%; }
 /* (Fase 65) El agua viva: una capa pixel encima del agua pintada (sólo pinta el agua; la mueve el viento). */
 .ca-agua { position: absolute; z-index: 1; pointer-events: none; image-rendering: crisp-edges; image-rendering: pixelated; }

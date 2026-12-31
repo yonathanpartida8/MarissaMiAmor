@@ -3,7 +3,7 @@
  * pueblo, las carreteras y el mar — sin pantallas de por medio. Aquí vive el corazón: tu monito, la cámara, la hora, el clima, qué
  * se dibuja y qué se trae según por dónde andas. Cada región está en su archivo.
  */
-import { THREE, U, LUCES, ponFina, ponEscala, lim, mix, suave, hacia, giroCorto, respira, bin, json } from "./base.js";
+import { THREE, U, LUCES, ponFina, ponEscala, lim, mix, suave, hacia, giroCorto, respira, bin, json, url } from "./base.js";
 import { SITIOS, PLANTADOS, orilla } from "./trazo.js";
 import { Terreno } from "./terreno.js";
 import { Cielo } from "./cielo.js";
@@ -22,6 +22,9 @@ const REGIONES = [
   ["gente", () => import("./gente.js"), 340, 10, "pueblo"], ["trafico", () => import("./trafico.js"), 60, 80, "camino"], ["fauna", () => import("./fauna.js"), -120, -160, "bosque"], ["misterio", () => import("./misterio.js"), -260, -300, "cueva"],
 ];
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), _a = V3(), _b = V3(), _f = new THREE.Frustum(), _m = new THREE.Matrix4();
+
+/** Trae al teléfono lo que hará falta (sin armar nada): mientras andas en el jardín. */
+export function adelanta() { for (const n of ["relieve.bin", "piso1.webp", "piso2.webp", "copa.bin", "suelo.webp", "sueloN.webp", "arboles.glb", "arboles.webp", "matas.webp", "matas.json", "siembra.bin", "cueva.json", "cueva.bin"]) fetch(url(n), { priority: "low" }).then((r) => r.arrayBuffer()).catch(() => { /* ya vendrá */ }); return true; }
 
 export class Mundo {
   /** p: el puente con la casita { raiz, nivel, ropa, ropaPareja, clima, manda, guarda, lee, salir, son, nombre, nombrePareja, reducido } */
@@ -69,6 +72,8 @@ export class Mundo {
   /** Algo que se descubre (se guarda para los dos). */
   descubre(k, nombre, secreto = false) { if (this.descubierto[k]) return false; this.descubierto[k] = Math.floor(Date.now() / 1000); this.p.guarda?.(k, this.descubierto[k]); this.aviso(nombre, secreto ? "Encontraste un secreto" : "Lugar nuevo en su cuaderno", secreto ? "secreto" : ""); this.p.son?.descubre?.(secreto); this._lib?.classList.add("nuevo"); return true; }
   sabe(k) { return !!this.descubierto[k]; }
+  /** Por dónde anda alguien (para contarlo con palabras). */
+  sitioDe(x, z) { let s = null; for (const [, n, sx, sz, r, sec] of SITIOS) if (!sec && Math.hypot(sx - x, sz - z) < r + 24 && (!s || r < s[1])) s = [n, r]; return s ? s[0].replace(/^(El|La|Los|Las) /, (a) => a.toLowerCase()) : this.T?.pinta(x, z).bosque > 0.4 ? "el bosque" : "el campo"; }
 
   /* ═══════════ La pantalla ═══════════ */
   _hud() {
@@ -76,7 +81,7 @@ export class Mundo {
     this._lib = boton("libro", "Cuaderno", () => this.cuaderno()); this.btG = boton("gesto", "Gestos", () => this._gestos()); this.btD = boton("habla", "Decir", () => this._decir()); this.btF = boton("foto", "Foto", () => this.foto()); this.btL = boton("luz", "Antorcha", () => this.prendeAntorcha(), "mu-luz"); this.btL.hidden = !this.descubierto.antorcha;
     this.lugarT = el("div.mu-lugar", [el("b", ""), el("small", "")]); this.hud.append(this.lugarT, el("div.mu-arriba", [this._lib, this.btG, this.btD, this.btF, this.btL]), el("div.mu-abajo", [this.btH, this.btB]));
   }
-  _tecla(k) { if (k === "c" || k === "m") this.cuaderno(); else if (k === "g") this._gestos(); else if (k === "t") { setTimeout(() => this._decir(), 0); } else if (k === "f") this.prendeAntorcha(); else if (k === "Escape") this._cierra?.(); }
+  _tecla(k) { if (k === "c" || k === "m") this.cuaderno(); else if (k === "g") this._gestos(); else if (k === "t") { setTimeout(() => this._decir(), 0); } else if (k === "f") this.prendeAntorcha(); else if (k === "Escape") { if (this._cierra) this._cierra(); else this.p.atras?.(); } }
   _panel(cl, h) { this._cierra?.(); const e = el("div.mu-panel." + cl, h); const c = () => { e.remove(); this._cierra = null; this.mando.pausa(false); this.cv.focus?.(); }; e.append(boton("x", "Cerrar", c, "mu-x")); this.raiz.append(e); this._cierra = c; this.mando.pausa(true); return e; }
   async cuaderno() { const { abrir } = await import("./cuaderno.js"); this._lib.classList.remove("nuevo"); abrir(this); }
   _gestos() { if (this._cierra) return this._cierra(); const L = [["saluda", "Saludar"], ["baila", "Bailar"], ["volado", "Beso volado"], ["corazon", "Corazón"], ["abrazo", "Abrazar"], ["beso", "Besito"], ["aplaude", "Aplaudir"], ["rie", "Reír"], ["piensa", "Pensar"], ["estira", "Estirarse"], ["selfie", "Selfie"], ["sienta", "Sentarse"]]; const e = this._panel("mu-gestos", [el("div.mu-fila", L.map(([k, t]) => el("button.mu-chip", t, { type: "button", on: { click: () => { this._cierra?.(); this.gesto(k); } } })))]); return e; }
@@ -97,7 +102,7 @@ export class Mundo {
   _ritmo(dt) { if (dt > 0.5 || this.p.fijo) return; this._su = (this._su || 0) + dt; this._nu = (this._nu || 0) + 1; if (this._su < 1.6) return; const ms = (this._su / this._nu) * 1000; this._su = this._nu = 0; this.ms = ms; const min = this.nivel > 1 ? 1 : 0.72; let p = this.pr; if (ms > 24 && p > min) p = Math.max(min, p * (ms > 34 ? 0.82 : 0.9)); else if (ms < 17.6 && p < this.prMax) { if (++this._bien > 3) { p = Math.min(this.prMax, p * 1.08); this._bien = 0; } } else this._bien = 0; if (Math.abs(p - this.pr) > 0.01) { this.pr = p; this.R.setPixelRatio(p); this.R.setSize(this.w, this.hh, false); } this.cal = hacia(this.cal ?? 1, ms > 30 && this.pr <= min + 0.01 ? 0.72 : 1, 0.5, 1); }
   _clima() { const c = this.p.clima?.() || "sol"; if (this.climaFijo) return this.climaFijo; if (c === "lluvia") return "lluvia"; if (c === "tormenta" || c === "extra") return "tormenta"; const k = Math.floor(Date.now() / 1000 / 540), q = Math.abs(Math.sin(k * 127.1) * 43758.5) % 1; return q < 0.52 ? "sol" : q < 0.68 ? "nublado" : q < 0.82 ? "viento" : q < 0.91 ? "niebla" : "llovizna"; }
   _cuadro0(dt) {
-    U.uT.value += dt; this.h = (this.h + dt * this.velH) % 24; if ((this._tc = (this._tc || 0) - dt) <= 0) { this._tc = 5; this.C.clima = this._clima(); } const q = this.mando.vivo ? this.mando.leer(dt) : { x: 0, y: 0, f: 0, cx: 0, cy: 0, zoom: 0 }; if (this.noche == null) this.noche = 0; this.noche = U.uNoche.value;
+    U.uT.value += dt; this.h = (this.h + dt * this.velH) % 24; if (this.horaMeta != null) { const d = ((this.horaMeta - this.h + 36) % 24) - 12; if (d < 0.02) this.horaMeta = null; else this.h = (this.h + Math.min(d, dt * 1.1)) % 24; } if ((this._tc = (this._tc || 0) - dt) <= 0) { this._tc = 5; this.C.clima = this._clima(); } const q = this.mando.vivo ? this.mando.leer(dt) : { x: 0, y: 0, f: 0, cx: 0, cy: 0, zoom: 0 }; if (this.noche == null) this.noche = 0; this.noche = U.uNoche.value;
     this._mueve(dt, q); this._camara(dt, q); const y = this.yo; U.uYo.value.copy(y); this._zona(dt); this.C.techo = !!this.dentroDe || this.prof > 0.3; this.C.paso(dt, this.h, y, this.cam, this.zona);
     if (this.pareja) this._pareja(dt); this.halos.empieza(); for (const k in this.reg) { const r = this.reg[k]; if (r?.paso) r.paso(dt, this); } this._luces(dt); this.halos.acaba(); this.nub.paso(dt); this.aire.paso(dt, this.zona, this.noche, this.C.lluvia, Math.max(this.prof, this.dentroDe ? 1 : 0)); this._cosas(dt, q); this._globos(dt); this.p.son?.paso?.(dt, this); this._manda(dt);
   }
@@ -129,7 +134,7 @@ export class Mundo {
   _zona(dt) {
     const y = this.yo, z = this.zona, b = this.T.sombraCopa(y.x, y.z), p = this.T.pinta(y.x, y.z), en = this.c.piso?.t === "cueva" && !this.sentado?.libre; let pr = 0; if (this.c.piso?.t === "cueva") pr = Math.min(suave(-403, -424, y.z) || 0, y.x < -170 ? suave(-207, -190, y.x) : 1); this.prof = hacia(this.prof, pr, 4, dt); if (this.prof < 0.002) this.prof = 0; U.uDentro.value = this.prof > 0.93 ? this.prof : 0;
     z.bosque = hacia(z.bosque, Math.max(p.bosque, b * 0.8), 0.7, dt); z.campo = hacia(z.campo, 1 - p.bosque, 0.7, dt); // (Qué tan adentro del bosque: mientras más lejos de los caminos del sur, más hondo.)
-    const ho = z.bosque * suave(-30, -330, y.z + Math.max(0, y.x + 60) * 0.8) ; z.hondura = hacia(z.hondura, this.prof > 0.2 ? 0 : ho, 0.4, dt); z.bruma = Math.max(z.extra || 0, z.bosque * (0.1 + 0.42 * z.hondura) + (y.x < -230 && y.x > -420 && y.z < -60 && y.z > -210 ? 0.16 : 0)); z.tono = z.hondura > 0.4 ? [mix(1, 0.8, z.hondura), mix(1, 0.94, z.hondura), 1] : null; this.exp = hacia(this.exp, 0.8 + this.prof * 0.34 + (this.dentroDe ? 0.1 : 0) + this.noche * 0.1, 1.2, dt); this.R.toneMappingExposure = this.exp;
+    const ho = z.bosque * suave(-30, -330, y.z + Math.max(0, y.x + 60) * 0.8) ; z.hondura = hacia(z.hondura, this.prof > 0.2 ? 0 : ho, 0.4, dt); z.bruma = Math.max(z.extra || 0, z.bosque * (0.1 + 0.42 * z.hondura) + (y.x < -230 && y.x > -420 && y.z < -60 && y.z > -210 ? 0.16 : 0)); z.tono = z.hondura > 0.4 ? [mix(1, 0.8, z.hondura), mix(1, 0.94, z.hondura), 1] : null; this.exp = hacia(this.exp, 0.8 + this.prof * 0.34 + (this.dentroDe ? 0.1 : 0) + this.noche * (0.12 + 0.5 * z.bosque), 1.2, dt); this.R.toneMappingExposure = this.exp;
     if ((this._ts = (this._ts || 0) - dt) < 0) { this._ts = 0.4; let s = null; for (const [k, n, sx, sz, r, sec] of SITIOS) { const d = Math.hypot(sx - y.x, sz - y.z); if (d < r && !(k === "bosque" && z.bosque < 0.3)) { this.descubre(k, n, !!sec); if (!s || r < s[1]) s = [n, r]; } } const t = this.dentroDe ? this.dentroDe.nombre : this.prof > 0.3 ? this.reg.cueva?.cuarto?.(y) || "La cueva" : s ? s[0] : z.hondura > 0.55 ? "Bosque profundo" : z.bosque > 0.4 ? "El bosque" : y.z > 372 ? "La costa" : Math.hypot(y.x - 340, y.z + 6) < 95 ? "Pueblo Luciérnaga" : "Campo abierto"; const h = Math.floor(this.h), mi = Math.floor((this.h % 1) * 60), ho2 = `${((h + 11) % 12) + 1}:${String(Math.floor(mi / 5) * 5).padStart(2, "0")} ${h < 12 ? "a. m." : "p. m."}`; if (this.lugarT.firstChild.textContent !== t) this.lugarT.firstChild.textContent = t; if (this.lugarT.lastChild.textContent !== ho2) this.lugarT.lastChild.textContent = ho2; }
   }
   _luces(dt) {

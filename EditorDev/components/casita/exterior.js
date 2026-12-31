@@ -14,6 +14,8 @@
  * Todo se dibuja una sola vez en lienzos chiquitos (3 del mundo = 1 pixel) que se agrandan sin suavizar.
  */
 export const MAPA = { w: 2400, fondo: 452, frente: 1580, alto: 1640, arriba: 130, px: 3 };
+/** (Fase 131) El portón del fondo: por ahí se sale caminando al mundo. */
+export const PORTON = { x: 1200, y: 1584, medio: 58 };
 export const FACHADA = { x0: 840, x1: 1560, puerta: 1200, techo: 58, pared: 206, base: 452 };
 
 /* ── Tipos de terreno ── */
@@ -41,6 +43,7 @@ const CAMINOS = [
   [[1830, 860], [1830, 632], [2210, 632]],
   [[1200, 975], [1200, 1150]],
   [[1200, 1258], [1200, 1340], [1500, 1380], [1850, 1362], [2200, 1334]],
+  [[1200, 1340], [1194, 1440], [1200, 1640]],   // (Fase 131: el camino al portón)
 ];
 const CAJAS = CAMINOS.map((l) => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const [x, y] of l) { a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y); } return [a - 60, b - 60, c + 60, d + 60]; });
 function distSeg(px, py, ax, ay, bx, by) {
@@ -69,6 +72,7 @@ export function terreno(x, y) {
   const n = ruido(x, y, 26) - 0.5;
   if (y < MAPA.fondo) return x >= FACHADA.x0 && x <= FACHADA.x1 ? T.CASA : T.SETO;
   if (x < 64 + 16 * Math.sin(y / 70) + n * 16) return T.ESPINAS;
+  if (y > 1500 && Math.abs(x - PORTON.x) < PORTON.medio + n * 10) return T.TIERRA;   // (Fase 131: por aquí se sale)
   if (y > 1552 + 16 * Math.sin(x / 90) + 9 * Math.sin(x / 31) + n * 14) return T.ESPINAS;
   const xr = bordeBarranco(y, n);
   if (x > xr + 26) return T.BARRANCO;
@@ -134,6 +138,8 @@ export const ESCENARIO = [
   ["abedul", 900, 1090], ["abedul", 1560, 1122], ["sauce", 660, 1294], ["roble", 900, 1466], ["roble", 1620, 1480], ["pino", 2150, 1470],
   ["pino", 330, 1476], ["arbusto", 1360, 1500], ["cerezo", 1000, 1284], ["roca", 1930, 1306], ["roca", 2040, 1508], ["letrero", 1252, 1316],
   ["abedul", 1640, 1300], ["arbusto", 560, 1500], ["roble", 170, 1400],
+  // (Fase 131) El portón que da al camino.
+  ["porton", PORTON.x, 1612],
 ].map(([k, x, y, v = 0], i) => ({ id: "e" + i, k, x, y, v }));
 /** Lo que mide cada cosa del escenario y su «huella» en el piso (lo que no se pisa). */
 // (Fase 65) Los árboles de verdad grandes: dos a tres veces lo alto de los monitos (el pino y el roble, más).
@@ -142,7 +148,7 @@ export const MEDIDAS = {
   frutal: { w: 232, h: 296, hw: 20, hd: 11, hojas: "#7ccf6f" }, pino: { w: 236, h: 520, hw: 24, hd: 12, hojas: "#4f9a62" },
   abedul: { w: 220, h: 450, hw: 18, hd: 10, hojas: "#c9e36a" }, sauce: { w: 390, h: 420, hw: 28, hd: 14, hojas: "#9ed36f" },
   arbusto: { w: 96, h: 64, hw: 40, hd: 16 }, roca: { w: 90, h: 54, hw: 38, hd: 16 }, fuente: { w: 190, h: 170, hw: 80, hd: 34 },
-  letrero: { w: 84, h: 120, hw: 8, hd: 6 },
+  letrero: { w: 84, h: 120, hw: 8, hd: 6 }, porton: { w: 264, h: 282, hw: 0, hd: -4 },
 };
 export const ES_ARBOL = new Set(["roble", "cerezo", "frutal", "pino", "abedul", "sauce"]);
 export function huellaEsc(e) { const m = MEDIDAS[e.k]; return { x0: e.x - m.hw, x1: e.x + m.hw, y0: e.y - m.hd, y1: e.y + 4 }; }
@@ -524,6 +530,25 @@ export function spriteEsc(k, v = 0) {
         if (cual === "flor") { for (const [x, y] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) pinta(mx + x, my + y, A); pinta(mx, my, B); } else if (cual === "fruta") { for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]]) pinta(mx + x, my + y, A); pinta(mx + 1, my - 1, B); } else for (const [x, y] of [[-2, 0], [-1, 1], [0, 0], [1, 1], [2, 0]]) pinta(mx + x, my + y, A);
       }
       for (let q = 0; q < 26; q++) { const j = H - 1 - Math.floor(hash(q, 1, 43) ** 1.5 * H * 0.42), i = cx - 1 + Math.sin(j * 0.5) * 3 + (hash(q, 2, 43) - 0.5) * 2; pinta(i, j, hex(["#4f9a4c", "#6fb85f", "#93d57c"][q % 3])); }
+    }
+    else if (k === "porton") {
+      // (Fase 131) Dos pilares de cantera con su farolito, un arco de madera con tejas y las dos hojas abiertas hacia afuera;
+      // una bugambilia se trepó por un lado.
+      const pie = P("#4c4350", "#6b6070", "#8b8090", "#aba0ac", "#c9c0c6", "#e6dfe0"), mad = P("#3d2619", "#5d3a26", "#7f5235", "#a26e47", "#c48e60", "#e2b685"), teja = P("#6d2f22", "#94432d", "#b85c3c", "#d57c54", "#efa679"), a0 = 9, a1 = 20, b0 = W - 21, b1 = W - 10;
+      // Las hojas del portón (tablas con su Z), en escorzo.
+      for (const [x0, x1, d] of [[a1 + 1, a1 + 12, 1], [b0 - 12, b0 - 1, -1]]) for (let i = x0; i <= x1; i++) { const f = d > 0 ? (i - x0) / (x1 - x0) : (x1 - i) / (x1 - x0), y0 = Math.round(H * 0.46 + f * 5 - Math.sin(f * 3.1) * 3), y1 = Math.round(H * 0.93 + f * 4), tabla = Math.floor(f * 4), orilla = (f * 4) % 1 < 0.2; for (let j = y0; j <= y1; j++) { const v = (j - y0) / (y1 - y0), tr = Math.abs(v - 0.14) < 0.045 || Math.abs(v - 0.84) < 0.045, z = Math.abs(v - (0.2 + f * 0.6)) < 0.05; pinta(i, j, tr || z ? mad[4 - (hash(i, j >> 1, 61) < 0.3 ? 1 : 0)] : orilla ? mad[0] : mad[(tabla + (hash(i, j >> 2, 62) < 0.3 ? 1 : 0)) % 2 + 1]); } pinta(i, y0 - 1, mad[4]); if (f < 0.35) for (const v of [0.14, 0.84]) pinta(i, Math.round(y0 + v * (y1 - y0)), hex("#2c2630")); }
+      // Los pilares, piedra por piedra.
+      for (const [x0, x1, s] of [[a0, a1, 1], [b0, b1, 2]]) { for (let j = Math.floor(H * 0.3); j < H; j++) for (let i = x0; i <= x1; i++) { const fila = Math.floor(j / 6), corre = (fila & 1) * 4, col = Math.floor((i - x0 + corre) / 7), junta = j % 6 === 0 || (i - x0 + corre) % 7 === 0, lado = (i - x0) / (x1 - x0), q = hash(col, fila, 63 + s); let z = junta ? 1 : 3.2 + (q - 0.5) * 1.8 - lado * 1.5 + (j % 6 === 1 ? 0.8 : 0) + (bayer(i, j) - 0.5) * 0.7; if (!junta && j > H * 0.86 && hash(i, j, 64) < 0.35) { pinta(i, j, hex(q > 0.5 ? "#5f8f4c" : "#7dad5e")); continue; } pinta(i, j, pie[Math.max(0, Math.min(5, Math.round(z)))]); }
+        for (let i = x0 - 2; i <= x1 + 2; i++) for (let j = 0; j < 4; j++) pinta(i, Math.floor(H * 0.3) - 1 - j, pie[j === 3 ? 5 : j === 0 ? 1 : 4 - (i > (x0 + x1) / 2 ? 1 : 0)]); }
+      // El arco: viga, canecillos y su tejadito.
+      const yv = Math.floor(H * 0.215); for (let i = a0 - 3; i <= b1 + 3; i++) { for (let j = 0; j < 5; j++) pinta(i, yv + j, mad[j === 0 ? 5 : j === 4 ? 1 : hash(i >> 2, j, 65) < 0.3 ? 2 : 3]); if ((i - a0) % 7 === 0) for (let j = 5; j < 8; j++) { pinta(i, yv + j, mad[2]); pinta(i + 1, yv + j, mad[1]); } }
+      for (let r = 0; r < 4; r++) for (let i = a0 - 7 + r; i <= b1 + 7 - r; i++) { const u = (i + r * 2) % 5, y = yv - 1 - r * 3; for (let j = 0; j < 3; j++) pinta(i, y - j, teja[Math.max(0, Math.min(4, (u === 0 ? 0 : u === 1 ? 3 : u === 2 ? 4 : u === 3 ? 2 : 1) - (j === 0 ? 1 : 0) - (hash(i / 5, r, 66) < 0.25 ? 1 : 0)))]); }
+      for (let i = a0 - 3; i <= b1 + 3; i++) { pinta(i, yv - 13, teja[i % 6 < 2 ? 4 : 3]); pinta(i, yv - 12, teja[1]); }
+      // Los farolitos.
+      for (const x of [a1 + 5, b0 - 5]) { for (let j = 0; j < 4; j++) pinta(x, yv + 5 + j, hex("#2c2630")); for (let j = 0; j < 8; j++) for (let i = -3; i <= 3; i++) { const o = j === 0 || j === 7 || Math.abs(i) === 3; if (j === 0 && Math.abs(i) > 2) continue; pinta(x + i, yv + 9 + j, o ? hex("#2c2630") : hex(Math.abs(i) < 2 && j > 2 && j < 6 ? "#fff3c4" : "#ffc765")); } }
+      // La bugambilia (y la hiedra del otro lado).
+      for (let q = 0; q < 230; q++) { const t = hash(q, 1, 67), en = hash(q, 2, 67), x = t < 0.55 ? b1 + 1 - en * 9 : b1 - 2 - (t - 0.55) * 62, y = t < 0.55 ? H * (0.98 - t * 1.45) + (en - 0.5) * 6 : yv + 2 + Math.sin(t * 40) * 3 + (en - 0.5) * 8, f = hash(q, 3, 67); if (x < a1 + 14) continue; const c = f < 0.42 ? ["#3f7a3d", "#5a9a4c", "#83bd62"][q % 3] : ["#b52a72", "#d9458d", "#f277ae", "#ffb3d2"][q % 4]; pinta(x, y, hex(c)); if (f > 0.3) pinta(x + 1, y, hex(c)); if (f > 0.6) pinta(x, y + 1, hex(c)); }
+      for (let q = 0; q < 70; q++) { const t = hash(q, 1, 68), x = a0 - 1 + hash(q, 2, 68) * 7 + Math.sin(t * 20) * 2, y = H * (0.99 - t * 0.5); pinta(x, y, hex(["#3f7a3d", "#5a9a4c", "#83bd62"][q % 3])); pinta(x + 1, y, hex(["#5a9a4c", "#3f7a3d", "#6fae57"][q % 3])); }
     }
     silueta(L, mk, W, H, null, hex("#3a2c38"));
   }

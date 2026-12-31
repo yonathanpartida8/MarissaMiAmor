@@ -144,7 +144,7 @@ export class Platicas {
       this.empezar(turno); return;
     }
     // A solas, muy de vez en cuando.
-    const solita = j.solo || !el2 || el2.n.hidden || enCuarto(el2.gx).c !== enCuarto(yo.gx).c;
+    const solita = j.solo || !el2 || el2.fuera || el2.n.hidden || enCuarto(el2.gx).c !== enCuarto(yo.gx).c;
     if (solita && ahora - this.sola > 95000 && ahora - j.dialogo.ultimo > 25000 && this._puede(yo, null)) {
       this.sola = ahora; if (Math.random() < 0.45) return;
       const S = this.senas(enCuarto(yo.gx).c, yo, null), i = this._escoge(A_SOLAS, S, Math.random()); if (i >= 0) j._globo(yo, elige(A_SOLAS[i][1]), 3600, { como: "piensa" });

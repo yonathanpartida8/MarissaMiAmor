@@ -177,3 +177,18 @@ class Orquesta:
         e += [(t, x, v * .42, p) for t, x, v, p in s._tira("trompeta", "-:3 C5:.5 E5:.5 | G5:1 -:3 | -:3 A4:.5 C5:.5 | D5:.5 D5:.5 G5:1 -:2", 16, neg, .7, -.3, 0, .7)]
         e += [(t, x, v * .55, p) for t, x, v, p in s._tira("flauta", b, 32, neg, .85, -.05, 0, .95)] + [(t, x, v * .55, p) for t, x, v, p in s._tira("marimba", b, 32, neg, .85, .15, -12, 1.3)]
         return mezcla(e, 64 * neg, .16, 1.1, .4, True)
+
+    def vals(s):
+        """(Fase 131) El vals de Lucía y Mateo: el arpa y el chelo llevan el compás; canta la flauta y le contesta la viola."""
+        neg = 60 / 126; ac = [(45, [57, 60, 64]), (45, [57, 60, 64]), (50, [57, 62, 65]), (50, [57, 62, 65]), (43, [55, 59, 65]), (43, [55, 59, 65]), (48, [55, 60, 64]), (48, [55, 60, 64]), (41, [57, 60, 65]), (41, [57, 60, 65]), (47, [57, 62, 65]), (47, [57, 62, 65]), (40, [56, 59, 62]), (40, [56, 59, 62]), (45, [57, 60, 64]), (40, [56, 59, 64])]
+        ac = ac + ac[:12] + [(40, [56, 59, 62]), (40, [56, 59, 62]), (45, [57, 60, 64]), (45, [57, 60, 64])]; e = []
+        for c, (b, x) in enumerate(ac):
+            T = c * 3; e.append((T * neg, s.cello.toca(b if b >= 36 else b + 12, 2.6 * neg, .55, .4), .5, -.15)); e.append((T * neg, s.arpa.toca(b, 2, .8), .8, -.3))
+            for t in (1, 2):
+                for k, n in enumerate(x): e.append(((T + t) * neg + k * .012, s.arpa.toca(n, 1.2, .5), .5, -.25 + .15 * k))
+            e.append((T * neg, s.viola.toca(x[1], 2.9 * neg, .35, .5), .15, .4))
+        a = "E5:2 A5:1 | C6:2 B5:1 | A5:2 F5:1 | D5:3 | D5:2 G5:1 | B5:2 A5:1 | G5:2 E5:1 | C5:3 | C5:2 F5:1 | A5:2 G5:1 | F5:2 D5:1 | B4:3 | B4:1 D5:1 F5:1 | E5:2 G#5:1 | A5:3 | -:3"
+        b = "E5:1 A5:1 C6:1 | E6:2 D6:1 | D6:1 C6:1 A5:1 | F5:3 | D5:1 G5:1 B5:1 | D6:2 C6:1 | C6:1 B5:1 G5:1 | E5:3 | F5:1 A5:1 C6:1 | C6:2 A5:1 | B5:1 A5:1 F5:1 | D5:3 | E5:1 F5:1 G#5:1 | B5:2 G#5:1 | A5:3 | -:3"
+        e += [(t, x, v * .5, p) for t, x, v, p in s._tira("flauta", a, 0, neg, .7, .08, 0, .98)] + [(t, x, v * .22, p) for t, x, v, p in s._tira("celesta", a, 0, neg, .6, .25, 0, 1.6)]
+        e += [(t, x, v * .46, p) for t, x, v, p in s._tira("celesta", b, 48, neg, .8, .15, 0, 1.6)] + [(t, x, v * .34, p) for t, x, v, p in s._tira("viola", b, 48, neg, .6, -.2, -12, .98)] + [(t, x, v * .26, p) for t, x, v, p in s._tira("flauta", b, 48, neg, .6, .05, 0, .98)]
+        return mezcla(e, 96 * neg, .36, 2.4, .28, True)

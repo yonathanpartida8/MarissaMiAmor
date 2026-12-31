@@ -26,7 +26,7 @@ export class LluviaFisica {
     this.rq = 0; this.ult = 0; this.limpio = true;
   }
   /** ¿Debe estar prendida? (llueve, el perfil la permite y la casita está viva). */
-  prender() { if (!this.rq) { this.ult = 0; this.rq = requestAnimationFrame((t) => this._cuadro(t)); } }
+  prender() { if (!this.rq && !this.j?.afuera?.ab) { this.ult = 0; this.rq = requestAnimationFrame((t) => this._cuadro(t)); } }
   apagar() { cancelAnimationFrame(this.rq); this.rq = 0; this._limpiar(); this.gotas.length = 0; this.salpicas.length = 0; this.ondas.length = 0; }
   destruir() { this.apagar(); this.cv.remove(); }
   _limpiar() { if (!this.limpio) { this.c.clearRect(0, 0, this.cv.width, this.cv.height); this.limpio = true; } }

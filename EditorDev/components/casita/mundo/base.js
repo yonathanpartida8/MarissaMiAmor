@@ -174,7 +174,7 @@ export function malla(geo, mat, { sombra = true, recibe = true, n = 0 } = {}) {
 
 /* ═══════════ Traer cosas ═══════════ */
 export const DIR = "EditorDev/assets/mundo/";
-const url = (n) => rutaAUrl(DIR + n);
+export const url = (n) => rutaAUrl(DIR + n);
 export async function bin(n) { const r = await fetch(url(n)); if (!r.ok) throw new Error(`${n}: ${r.status}`); return r.arrayBuffer(); }
 export async function json(n) { const r = await fetch(url(n)); if (!r.ok) throw new Error(`${n}: ${r.status}`); return r.json(); }
 const bajo = { v: 1 }; export const ponEscala = (v) => { bajo.v = v; };

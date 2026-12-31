@@ -60,7 +60,7 @@ export class Patio {
     this._ter = pintarTerreno(this.ter).then(() => { this.ter.style.background = ""; }).catch(() => { /* nada: se queda el pasto liso */ });
     return this._ter;
   }
-  _nombre(e) { return { roble: "Roble", cerezo: "Cerezo en flor", frutal: e.v ? "Naranjo" : "Manzano", pino: "Pino", abedul: "Abedul", sauce: "Sauce", arbusto: "Arbusto", roca: "Roca", fuente: "Fuente de los deseos", letrero: "Letrero" }[e.k] || "Escenario"; }
+  _nombre(e) { return { roble: "Roble", cerezo: "Cerezo en flor", frutal: e.v ? "Naranjo" : "Manzano", pino: "Pino", abedul: "Abedul", sauce: "Sauce", arbusto: "Arbusto", roca: "Roca", fuente: "Fuente de los deseos", letrero: "Letrero", porton: "El portón: salir a caminar" }[e.k] || "Escenario"; }
   /** El paisaje y la fachada cambian con la hora (las ventanas se prenden de noche). */
   pintarHora(hora, clima) {
     // (Fase 119) La fachada con el acabado de afuera que escogiste en el jardín (si no, sus tablitas rosas de siempre).
@@ -92,7 +92,7 @@ export class Patio {
   /** (Fase 129) Para lo que vuela (vuelo.js): los troncos, arbustos, rocas y la fuente de por ahí, como cajas. */
   cajas(gx, lejos = 1100) {
     const x0 = inicioDe("jardin"), L = [];
-    for (const [id, { e }] of this.esc) { if (Math.abs(x0 + e.x - gx) > lejos) continue; const h = huellaEsc(e), m = MEDIDAS[e.k]; L.push({ id: "esc:" + id, x0: x0 + h.x0, x1: x0 + h.x1, y0: h.y0, y1: h.y1, alto: ES_ARBOL.has(e.k) ? 1e5 : e.k === "fuente" ? 62 : m.h * 0.82, apoya: false, zi: Math.round(e.y) + 1 }); }
+    for (const [id, { e }] of this.esc) { if (Math.abs(x0 + e.x - gx) > lejos || e.k === "porton") continue; const h = huellaEsc(e), m = MEDIDAS[e.k]; L.push({ id: "esc:" + id, x0: x0 + h.x0, x1: x0 + h.x1, y0: h.y0, y1: h.y1, alto: ES_ARBOL.has(e.k) ? 1e5 : e.k === "fuente" ? 62 : m.h * 0.82, apoya: false, zi: Math.round(e.y) + 1 }); }
     return L;
   }
   /** Cuánto deja botar y rodar el suelo ahí: la piedra y la tierra todo; el pasto, menos; el agua, casi nada. */
@@ -113,11 +113,12 @@ export class Patio {
     if (k === T.PASTO) j.sonar("pasto", { volumen: 0.2 + 0.5 * f });
     return k === T.PASTO;
   }
-  huellas() { return [...this.esc.values()].map(({ e }) => huellaEsc(e)); }
+  huellas() { return [...this.esc.values()].filter(({ e }) => e.k !== "porton").map(({ e }) => huellaEsc(e)); }
   /** Tocar algo del escenario: tu monito va y lo usa. */
   tocar(id) {
     const j = this.j, it = this.esc.get(id);
     if (!it) return;
+    if (it.e.k === "porton") return j.afuera.ir();   // (Fase 131)
     const { e, n } = it, x0 = inicioDe("jardin"), m = MEDIDAS[e.k], yo = j.yo, orden = ++yo.orden;
     const lado = yo.gx < x0 + e.x ? -1 : 1, [gx, y] = j.nav.libre("jardin", x0 + e.x + lado * (m.hw + 30), e.y + 12);
     j._flecha(gx, y);
@@ -141,7 +142,7 @@ export class Patio {
         j._globo(yo, "Pedí un deseo para los dos", 3400);
         j.necesidades?.sumar("diversion", 3);
       } else if (e.k === "letrero") {
-        aviso("Izquierda: jardín de flores y estanque · Derecha: huerto · Abajo: el río y el prado", 4200);
+        aviso("Izquierda: jardín de flores y estanque · Derecha: huerto · Abajo: el río, el prado y el portón al camino", 4200);
         j.sonar("pop");
       } else if (e.k === "arbusto") { j.sonar("hojas", { volumen: 0.6 }); this.copas?.sacude(id, 0.8); this.hojas?.mota("brizna", e.x, e.y, 40, 5, { c: 0xff63a85a }); }
       else { n.animate([{ transform: "scale(1)" }, { transform: "scale(1.06, .94)" }, { transform: "scale(1)" }], { duration: 300 }); j.sonar("pop", { volumen: 0.6 }); }

@@ -75,7 +75,7 @@ export const FORRAJE = {
 for (const [k, f] of Object.entries(FORRAJE)) if (!COSAS_MANO[k]) COSAS_MANO[k] = { n: f.n, comible: !!f.come, arte: `<svg class="ca-px" data-cel="4" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">${DIBUJO[k].map((fila, j) => [...fila].map((ch, i) => (PAL[k][ch] ? `<rect x="${i * 4}" y="${j * 4}" width="4" height="4" fill="${PAL[k][ch]}"/>` : "")).join("")).join("")}</svg>` };
 
 /* ── Dónde hay (en el patio; x desde su orilla izquierda) ── */
-const ZARZAS = [[520, 860], [770, 650], [300, 1010], [990, 1380], [1430, 1420], [1840, 850], [2080, 1390], [1230, 1520]];
+const ZARZAS = [[520, 860], [770, 650], [300, 1010], [990, 1380], [1430, 1420], [1840, 850], [2080, 1390], [1086, 1520]];
 const SUELO = [["hongo", 690, 1100], ["hongo", 950, 1505], ["hongo", 215, 1445], ["hongo", 1660, 1110], ["hongo", 1590, 1520], ["pina", 2275, 1025], ["pina", 1745, 1105], ["pina", 2195, 1505], ["pina", 375, 1510],
   ["flor", 600, 1450], ["flor", 1150, 1470], ["flor", 1800, 1340], ["flor", 455, 600], ["flor", 1505, 640], ["flor", 1080, 640], ["flor", 860, 1240]];
 /** Un lugarcito que sí se puede (en el pasto, sin caminos ni agua ni escenario): si no, busca junto. */

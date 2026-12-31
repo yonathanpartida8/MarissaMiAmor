@@ -152,6 +152,49 @@ La lista de qué hay en cada carpeta (`indice.json`) se rehace sola en GitHub al
 | `ventarron/` | El viento fuerte de la tormenta (se repite) | de fábrica |
 | `fuente/` | El agüita de la fuente (se repite) | de fábrica |
 | `fogata/` | La leña que truena en la chimenea (se repite) | de fábrica |
+| `mundo-olas/` | Las olas en la orilla (se repite) | de fábrica |
+| `mundo-mar/` | El mar, desde lejos (se repite) | de fábrica |
+| `mundo-bosque/` | El bosque de día (se repite) | de fábrica |
+| `mundo-insectos/` | Los insectos del bosque (se repite) | de fábrica |
+| `mundo-ranas/` | Las ranas del lago (se repite) | de fábrica |
+| `mundo-cueva/` | Adentro de la cueva (se repite) | de fábrica |
+| `mundo-cascada/` | La cascada (se repite) | de fábrica |
+| `mundo-pueblo/` | La gente del pueblo (se repite) | de fábrica |
+| `mundo-motor/` | El motor de un coche (se repite) | de fábrica |
+| `mundo-antorcha/` | La antorcha encendida (se repite) | de fábrica |
+| `mundo-vals/` | El vals de Lucía (se repite) | de fábrica |
+| `mundo-gaviota/` | Las gaviotas | de fábrica |
+| `mundo-cuervo/` | Los cuervos | de fábrica |
+| `mundo-gallina/` | Las gallinas | de fábrica |
+| `mundo-cabra/` | Las cabras | de fábrica |
+| `mundo-venado/` | El resoplido del venado | de fábrica |
+| `mundo-lobo/` | Un aullido muy lejos | de fábrica |
+| `mundo-aleteo/` | Pájaros grandes que salen volando | de fábrica |
+| `mundo-gota/` | Una gota en la cueva | de fábrica |
+| `mundo-campana/` | La campana de Santa Lucía | de fábrica |
+| `mundo-chirrido/` | Un coche que frena de golpe | de fábrica |
+| `mundo-frenoaire/` | El aire de los frenos del camión | de fábrica |
+| `mundo-porton/` | El portón del jardín | de fábrica |
+| `mundo-reja/` | Una reja vieja | de fábrica |
+| `mundo-cofre/` | Abrir un cofre | de fábrica |
+| `mundo-molino/` | El molino que rechina | de fábrica |
+| `mundo-rama/` | Una rama que truena | de fábrica |
+| `mundo-golpes/` | Alguien toca la puerta | de fábrica |
+| `mundo-susurro/` | Susurros entre los árboles | de fábrica |
+| `mundo-tarareo/` | Alguien tararea | de fábrica |
+| `mundo-lamento/` | Un canto que nadie canta | de fábrica |
+| `mundo-procesion/` | Voces en el camino | de fábrica |
+| `mundo-suspiro/` | Un suspiro al oído | de fábrica |
+| `mundo-radio/` | Un radio sin señal | de fábrica |
+| `mundo-papel/` | Una hoja vieja | de fábrica |
+| `mundo-chapuzon/` | Echarse al agua | de fábrica |
+| `mundo-cerillo/` | Encender la llama | de fábrica |
+| `mundo-concha/` | Levantar una concha | de fábrica |
+| `mundo-piedra/` | Una piedra que suena | de fábrica |
+| `paso-grava/` | Los pasos en la grava | de fábrica |
+| `paso-hojas/` | Los pasos en las hojas secas | de fábrica |
+| `paso-arena/` | Los pasos en la arena | de fábrica |
+| `paso-agua/` | Los pasos en el agua | de fábrica |
 | `musica-baile/` | Canción del tocadiscos (se repite) | de fábrica |
 | `musica-cuna/` | Canción de la cajita musical (se repite) | de fábrica |
 | `musica-fiesta/` | Canción de la bocina (se repite) | de fábrica |

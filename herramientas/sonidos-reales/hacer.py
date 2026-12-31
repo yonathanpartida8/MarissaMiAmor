@@ -109,7 +109,7 @@ def ambiente(r):
         if k.get("lp"): x = filtro(x, "low", k["lp"])
         for f, g in k.get("eq", []): x = campana(x, f, g)
         x = plana(x, 1.5 if k.get("plano") else 3); xs.append(x / np.sqrt(np.mean(x ** 2)) * .1)
-    c = int(SR * 3); N = int(SR * dura); y = cama(xs, dura + 3); n = min(N, len(y) - c); f = np.linspace(0, np.pi / 2, c)[:, None]; o = y[:n].copy(); o[:c] = o[:c] * np.sin(f) + y[n: n + c] * np.cos(f); return o
+    c = int(SR * k.get("cruce", 3)); N = int(SR * dura); y = cama(xs, dura + 3); n = min(N, len(y) - c); f = np.linspace(0, np.pi / 2, c)[:, None]; o = y[:n].copy(); o[:c] = o[:c] * np.sin(f) + y[n: n + c] * np.cos(f); return o
 
 
 def guarda(nombre, partes, lufs, ex, lazo=False):

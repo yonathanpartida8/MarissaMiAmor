@@ -9,13 +9,20 @@ Grabaciones reales de **dominio público (CC0 1.0)**, reunidas en el conjunto FS
 | [SQUEAK6.WAV](https://freesound.org/s/24734/) | propthis | chillido |
 | [CAR PASS, Volkswagen Golf,  Medium speed, left to right, on gritty country road.wav](https://freesound.org/s/39120/) | Uganda | auto |
 | [snarebrush1.wav](https://freesound.org/s/44865/) | stomachache | instrumentos |
+| [big_waterfall.wav](https://freesound.org/s/44880/) | A.Deathy | mundo-cascada |
+| [gate_1.wav](https://freesound.org/s/54269/) | jaava73 | mundo-reja |
 | [distant_dog.wav](https://freesound.org/s/54545/) | Heigh-hoo | perro-lejos |
-| [sorana bells_sette_casa.wav](https://freesound.org/s/56926/) | dADDoiT | campana-lejos |
+| [sorana bells_sette_casa.wav](https://freesound.org/s/56926/) | dADDoiT | campana-lejos, mundo-campana |
 | [swosh-30.flac](https://freesound.org/s/60017/) | qubodup | saludo, whoosh |
 | [flys unzip 001.WAV](https://freesound.org/s/60389/) | uwesoundboiz | cobija, cortina |
+| [Arch Leaf.wav](https://freesound.org/s/62591/) | bsumusictech | paso-hojas |
 | [meow1.wav](https://freesound.org/s/66510/) | freemaster2 | miau |
 | [meow6.wav](https://freesound.org/s/66515/) | freemaster2 | miau |
+| [Raven.mp3](https://freesound.org/s/66763/) | Bidone | mundo-cuervo |
+| [Raven 2.mp3](https://freesound.org/s/67356/) | Bidone | mundo-cuervo |
 | [cupboard_open_closing.wav](https://freesound.org/s/72619/) | j1987 | ropero |
+| [Gull.wav](https://freesound.org/s/73497/) | nigelcoop | mundo-gaviota |
+| [Seagull trill and whine.wav](https://freesound.org/s/75195/) | nigelcoop | mundo-gaviota |
 | [i.wav](https://freesound.org/s/87682/) | flogman | voz-el, voz-ella |
 | [o.wav](https://freesound.org/s/87683/) | flogman | voz-el, voz-ella |
 | [a.wav](https://freesound.org/s/87712/) | pierosacco | voz-el, voz-ella |
@@ -25,8 +32,12 @@ Grabaciones reales de **dominio público (CC0 1.0)**, reunidas en el conjunto FS
 | [ThunderRoll02.wav](https://freesound.org/s/96078/) | higginsdj | trueno, trueno-lejos |
 | [ThunderRoll04.wav](https://freesound.org/s/96080/) | higginsdj | trueno, trueno-lejos |
 | [rain, sm57.wav](https://freesound.org/s/101676/) | nialldoran | lluvia |
+| [record static 2.wav](https://freesound.org/s/102697/) | Cambra | mundo-radio |
+| [record static.wav](https://freesound.org/s/102698/) | Cambra | mundo-radio |
+| [Tires Squeaking.aif](https://freesound.org/s/104026/) | RutgerMuller | mundo-chirrido |
 | [Water Drops.wav](https://freesound.org/s/108456/) | Swoboman87 | pez |
 | [carhorn.wav](https://freesound.org/s/118070/) | ipears1 | claxon |
+| [Chickens.wav](https://freesound.org/s/118960/) | esperri | mundo-gallina |
 | [Microwave start; droning_1-2.aif](https://freesound.org/s/119093/) | domrodrig | micro |
 | [Footsteps on Hardwood.wav](https://freesound.org/s/119132/) | esperri | brinco, paso2 |
 | [Footsteps on Wooden Floor and Carpet.aif](https://freesound.org/s/119913/) | ftpalad | paso-alfombra |
@@ -43,61 +54,88 @@ Grabaciones reales de **dominio público (CC0 1.0)**, reunidas en el conjunto FS
 | [119132__esperri__footsteps-on-hardwood-Denoised.wav](https://freesound.org/s/148853/) | hubyduby | brinco, correr, paso |
 | [Female Sneeze](https://freesound.org/s/150231/) | domvoice | achis |
 | [Vacuum Turning On and Running.wav](https://freesound.org/s/154783/) | jpkweli | aspirar |
-| [traffic ambience.wav](https://freesound.org/s/154858/) | pawsound | ciudad |
+| [traffic ambience.wav](https://freesound.org/s/154858/) | pawsound | ciudad, mundo-pueblo |
+| [chicken-clucking-shortened.mp3](https://freesound.org/s/155145/) | sampa.sp.br | mundo-gallina |
 | [Eating Crisps](https://freesound.org/s/155640/) | poorenglishjuggler | comer |
 | [fountain](https://freesound.org/s/156969/) | martats | fuente |
 | [Water splash 6.wav](https://freesound.org/s/164595/) | Adam_N | charco |
 | [Cars passing sample.mp3](https://freesound.org/s/164948/) | DinoKid | auto |
 | [light wind blowing.WAV](https://freesound.org/s/165345/) | TaySwiftie13 | ventarron, viento |
+| [seagull 2.wav](https://freesound.org/s/166707/) | Snapper4298 | mundo-gaviota |
 | [Groan_male_normalised.wav](https://freesound.org/s/171758/) | Adam_N | auch |
 | [Paper, crumple, rip, unwrap gift.mp3](https://freesound.org/s/173939/) | JohnsonBrandEditing | tirar |
 | [snoring.wav](https://freesound.org/s/180148/) | justinstroud | ronquido |
 | [living room clap 17.wav](https://freesound.org/s/180789/) | toiletrolltube | aplauso |
+| [woman humming ](https://freesound.org/s/183565/) | PSsoundproject | mundo-tarareo |
 | [toilet chain and flushing](https://freesound.org/s/185777/) | txirimiri | descarga |
 | [bacon-frying.flac](https://freesound.org/s/188234/) | wjoojoo | sarten |
 | [Drink Glass Bottle.wav](https://freesound.org/s/193416/) | JLCWoodhead | bebida |
 | [Water fountain](https://freesound.org/s/193784/) | jhumbucker | fuente |
+| [Four_Voices_Whispering_5.wav](https://freesound.org/s/193808/) | geoneo0 | mundo-susurro |
+| [Four_Voices_Whispering_2.wav](https://freesound.org/s/193811/) | geoneo0 | mundo-susurro |
+| [Four_Voices_Whispering_6.wav](https://freesound.org/s/193812/) | geoneo0 | mundo-susurro |
+| [Chickens & Hens](https://freesound.org/s/197103/) | musicradiocreative | mundo-gallina |
 | [Paper Crumpled 001](https://freesound.org/s/197179/) | razrox | carta |
+| [Baby goat bleating](https://freesound.org/s/200333/) | jsbarrett | mundo-cabra |
 | [pan hit6.wav](https://freesound.org/s/202010/) | ryancacophony | golpe-metal |
 | [laundry.mp3](https://freesound.org/s/205694/) | peteloe | lavadora |
 | [CrunchingThroughLeaves.wav](https://freesound.org/s/207125/) | ahill86 | pasto |
 | [Wardrobe_Sliding_Door_close_Slow_metal_004.aif](https://freesound.org/s/208718/) | tompallant | tapa |
 | [fridge door.wav](https://freesound.org/s/209533/) | jackjames_tomknevitt | refri |
 | [20131210_Large bike bell_ZoomH2nXY.wav](https://freesound.org/s/210262/) | Soundscape_Leuphana | bici |
-| [Fire.MP3](https://freesound.org/s/213887/) | tamogapo | fogata |
+| [SPLASH (by blaukreuz)](https://freesound.org/s/212143/) | qubodup | mundo-chapuzon |
+| [Fire.MP3](https://freesound.org/s/213887/) | tamogapo | fogata, mundo-antorcha |
 | [ceramicCups7.wav](https://freesound.org/s/214193/) | kikuchiyo | golpe-vidrio |
 | [coffeeCupAndSpoon_02.wav](https://freesound.org/s/214849/) | kikuchiyo | cuchara |
 | [service bell ring](https://freesound.org/s/221515/) | AlaskaRobotics | horno-listo |
+| [Ocean waves Kauai .wav](https://freesound.org/s/222638/) | tec studios | mundo-mar |
 | [Bugs at night Kauai.wav](https://freesound.org/s/222640/) | tec studios | noche |
 | [general birdsong.wav](https://freesound.org/s/223127/) | keweldog | barrio |
 | [Duck - Chatter 1 - 96kHz.wav](https://freesound.org/s/233103/) | JarredGibb | cuac |
 | [Footsteps_Carpet.wav](https://freesound.org/s/234855/) | mlsulli | paso-alfombra |
 | [A Bird Chirping](https://freesound.org/s/235175/) | StormKat32 | pio |
+| [Paper Crumpling](https://freesound.org/s/235617/) | vmgraw | mundo-papel |
 | [!rm_tree_wind.wav](https://freesound.org/s/238040/) | raremess | brisa |
+| [Female Ghost Singing](https://freesound.org/s/238498/) | MadamVicious | mundo-lamento |
+| [Female Ghost Singing](https://freesound.org/s/238499/) | MadamVicious | mundo-lamento |
+| [rain.wav](https://freesound.org/s/240079/) | squashy555 | mundo-gota |
 | [cough (2).mp3](https://freesound.org/s/240373/) | mariiao2 | toser |
 | [Thunder Long 2](https://freesound.org/s/242014/) | Samulis | trueno |
 | [Thunder Long (chill)](https://freesound.org/s/242016/) | Samulis | trueno-lejos |
 | [long sigh.wav](https://freesound.org/s/242690/) | Reitanna | dormir, suspiro |
 | [click.wav](https://freesound.org/s/242866/) | Reitanna | clic, interruptor, tele |
+| [evening cicadas.MP3](https://freesound.org/s/243044/) | Phinster | mundo-insectos |
+| [People  02.wav](https://freesound.org/s/244947/) | VKProduktion | mundo-pueblo |
 | [breaking glass.wav](https://freesound.org/s/245410/) | Spankous | vidrio |
 | [Birdsong 02 (Carmarthen).aif](https://freesound.org/s/245703/) | TicAshfield | barrio |
 | [water drop.wav](https://freesound.org/s/249324/) | blukotek | pez |
+| [footsteps in a water puddle](https://freesound.org/s/249911/) | hintringer | paso-agua |
+| [running through a puddle](https://freesound.org/s/249930/) | hintringer | paso-agua |
 | [Jet Plane 8](https://freesound.org/s/251966/) | cliftonmcarlson | avion |
 | [small giggle.wav](https://freesound.org/s/252234/) | Reitanna | risa |
+| [C4 G lgf goat singl.melo.wav](https://freesound.org/s/253871/) | beagle007 | mundo-cabra |
+| [small water drops](https://freesound.org/s/257349/) | arseniiv | mundo-concha, mundo-gota |
 | [Tin Pan Hit.wav](https://freesound.org/s/257938/) | Kane53126 | golpe-metal |
 | [Pan Hit 2.wav](https://freesound.org/s/257947/) | Kane53126 | golpe-metal |
+| [Frogs.aif](https://freesound.org/s/262001/) | olliehahn12 | mundo-ranas |
 | [Night Birds 1.wav](https://freesound.org/s/262214/) | Zajjman | pajaritos |
 | [Cat Meow1.wav](https://freesound.org/s/262312/) | steffcaffrey | miau |
+| [crow wings flutter.wav](https://freesound.org/s/263483/) | lwdickens | mundo-aleteo |
 | [creak10.wav](https://freesound.org/s/264135/) | Reitanna | columpio, hamaca |
 | [creak8.wav](https://freesound.org/s/264154/) | Reitanna | hamaca |
-| [Fire Place.aif](https://freesound.org/s/264312/) | olliehahn12 | fogata |
+| [Fire Place.aif](https://freesound.org/s/264312/) | olliehahn12 | fogata, mundo-antorcha |
 | [Rain-Atmo.WAV](https://freesound.org/s/265627/) | director89 | lluvia |
+| [Cicada Insects 8_25_13 10_06 PM 2.wav](https://freesound.org/s/268955/) | harryScary | mundo-insectos |
 | [water splash](https://freesound.org/s/269271/) | blukotek | alberca |
 | [crumple paper.wav](https://freesound.org/s/270364/) | asuli513 | carta, tirar |
 | [Cup set Down](https://freesound.org/s/272022/) | aldenroth2 | soltar, tostador |
 | [Water Drips/drops](https://freesound.org/s/273331/) | acmkyne | pez, pop |
 | [Big door creak.wav](https://freesound.org/s/273466/) | jemburyturner | baul, buzon |
+| [goat.aif](https://freesound.org/s/273911/) | beskhu | mundo-cabra |
+| [rusty creak 1.wav](https://freesound.org/s/274085/) | sforsman | mundo-molino |
 | [sigh.mp3](https://freesound.org/s/277043/) | lazemaze | suspiro |
+| [Forest birds 2.WAV](https://freesound.org/s/278870/) | Sandermotions | mundo-bosque |
+| [Sea waves in a cave](https://freesound.org/s/279047/) | Eelke | mundo-cueva |
 | [hands rubbing together](https://freesound.org/s/315750/) | humga | sacudir |
 | [Piano.mf.A6.aiff](https://freesound.org/s/316010/) | feelander | instrumentos |
 | [Piano.mf.E6.aiff](https://freesound.org/s/316016/) | feelander | instrumentos |
@@ -105,11 +143,17 @@ Grabaciones reales de **dominio público (CC0 1.0)**, reunidas en el conjunto FS
 | [Piano.mf.C7.aiff](https://freesound.org/s/316084/) | feelander | instrumentos |
 | [Index Card Flips (handle business paper mvmt) 02.wav](https://freesound.org/s/319154/) | cmorris035 | carta, hoja, libro |
 | [Dry Grass Crunch.wav](https://freesound.org/s/319206/) | worthahep88 | pasto |
+| [Stick Snap 2.wav](https://freesound.org/s/319230/) | worthahep88 | mundo-rama |
+| [Stick Snap 1.wav](https://freesound.org/s/319231/) | worthahep88 | mundo-rama |
+| [Low chant.wav](https://freesound.org/s/319253/) | adharca | mundo-procesion |
 | [Stacking Plates 01.wav](https://freesound.org/s/322406/) | Glitchedtones | mesa |
 | [Cough cough](https://freesound.org/s/326096/) | 1980supra | toser |
+| [Raven call.wav](https://freesound.org/s/328846/) | dauser | mundo-cuervo |
 | [Topf 3.wav](https://freesound.org/s/329961/) | soundjoao | golpe-metal |
 | [A Clap](https://freesound.org/s/330296/) | maycuddlepie | aplauso, chocalas, instrumentos |
 | [check.wav](https://freesound.org/s/333084/) | granconill | barrer, trapear |
+| [Paper Crumple 1](https://freesound.org/s/334201/) | Sethroph | mundo-papel |
+| [Walking_Sand.wav](https://freesound.org/s/335181/) | jorgepotter | paso-arena |
 | [door_close.wav](https://freesound.org/s/335754/) | j1987 | puerta-cuarto |
 | [Sneeze01.wav](https://freesound.org/s/339414/) | robiso32 | achis |
 | [guitar-twang-muted-a.wav](https://freesound.org/s/340293/) | JoostDev | boing, trampolin |
@@ -123,12 +167,14 @@ Grabaciones reales de **dominio público (CC0 1.0)**, reunidas en el conjunto FS
 | [clap.wav](https://freesound.org/s/347231/) | BraveFrog | aplauso, chocalas |
 | [coffee_pouring_ST.wav](https://freesound.org/s/347385/) | wilhelmsqueek | cafe |
 | [Knocking on wooden door](https://freesound.org/s/347944/) | grizzlypwn | puerta |
+| [Knocking_05.wav](https://freesound.org/s/349291/) | Adam_N | mundo-golpes |
 | [Knocking_09.wav](https://freesound.org/s/349293/) | Adam_N | puerta |
 | [quick giggle.wav](https://freesound.org/s/351170/) | Reitanna | risa |
 | [Glassy bits 07](https://freesound.org/s/352066/) | cabled_mess | frasco, golpe-vidrio |
 | [Glassy bits 04](https://freesound.org/s/352071/) | cabled_mess | frasco, golpe-vidrio |
 | [5_E.wav](https://freesound.org/s/352735/) | j_e_f_f_g | instrumentos |
 | [place glass object.wav](https://freesound.org/s/353105/) | milpower | frasco, soltar |
+| [drip11.mp3](https://freesound.org/s/353685/) | tec studios | mundo-gota |
 | [Sample these leaves 2.mp3](https://freesound.org/s/353954/) | Moo_Wonders | brisa, fruta |
 | [Wind_Chime_Monte_00.wav](https://freesound.org/s/361427/) | monte32 | campanitas |
 | [3_C.wav](https://freesound.org/s/361573/) | j_e_f_f_g | instrumentos |
@@ -143,6 +189,7 @@ Grabaciones reales de **dominio público (CC0 1.0)**, reunidas en el conjunto FS
 | [Wooden_Drawer_open_close_1 (of 2)](https://freesound.org/s/364106/) | Rudmer_Rotteveel | abrir, cerrar |
 | [Water Splash](https://freesound.org/s/364700/) | alegemaate | charco |
 | [Spoon and Cup.wav](https://freesound.org/s/366205/) | Holly6674 | cuchara |
+| [Snapping Stick.wav](https://freesound.org/s/367826/) | shutup_outcast | mundo-rama |
 | [Lid of chest hitting_northern87](https://freesound.org/s/369988/) | northern87 | baul, buzon, tostador |
 | [Squeaking Chair.wav](https://freesound.org/s/371023/) | theshuggie | columpio |
 | [B7_drawer.mp3](https://freesound.org/s/371300/) | Iamgiorgio | abrir |
@@ -262,7 +309,13 @@ Grabaciones reales de **dominio público (CC0 1.0)**, reunidas en el conjunto FS
 | [Violin Section - pizzicato - F#3 (VlnEns_Pizz_G2_v2_rr1.wav)](https://freesound.org/s/374509/) | Samulis | instrumentos |
 | [Violin Section - pizzicato - F#5 (VlnEns_Pizz_G4_v2_rr1.wav)](https://freesound.org/s/374510/) | Samulis | instrumentos |
 | [Windchimes (windchimes_desc1.wav)](https://freesound.org/s/375627/) | Samulis | campanitas |
+| [Gentle Waves - Quiet Beach 2](https://freesound.org/s/376796/) | amholma | mundo-olas |
+| [Footsteps on Sand](https://freesound.org/s/376797/) | amholma | paso-arena |
+| [cracling of stick.wav](https://freesound.org/s/378287/) | 13GPanska_Langerova_Lucie | mundo-rama |
+| [Howling wolves](https://freesound.org/s/378334/) | Kingcornz | mundo-lobo |
+| [Howl_Echo.wav](https://freesound.org/s/380156/) | taure | mundo-lobo |
 | [Ice Cubes Drop Glass 04.wav](https://freesound.org/s/380273/) | Glitchedtones | hielera |
+| [Match Box Match Strike and Lighting a Match.wav](https://freesound.org/s/382653/) | bbrocer | mundo-cerillo |
 | [Drawer Opening Closing](https://freesound.org/s/383455/) | deleted_user_7146007 | cerrar |
 | [Standup_Bass_Stop_Finger_G2.wav](https://freesound.org/s/383543/) | pjcohen | instrumentos |
 | [Standup_Bass_Stop_Finger_G1.wav](https://freesound.org/s/383544/) | pjcohen | instrumentos |
@@ -303,6 +356,7 @@ Grabaciones reales de **dominio público (CC0 1.0)**, reunidas en el conjunto FS
 | [Standup_Bass_Stop_Finger_C#4.wav](https://freesound.org/s/383699/) | pjcohen | instrumentos |
 | [Standup_Bass_Stop_Finger_C2.wav](https://freesound.org/s/383700/) | pjcohen | instrumentos |
 | [Standup_Bass_Stop_Finger_C3.wav](https://freesound.org/s/383701/) | pjcohen | instrumentos |
+| [S009_Engine_Low_Rev_Mono.wav](https://freesound.org/s/385930/) | Pól | mundo-motor |
 | [Stacking_Plates.wav](https://freesound.org/s/386748/) | ken788 | mesa |
 | [Pencil Drawing on Paper](https://freesound.org/s/387926/) | rylandbrooks | pincel |
 | [Pencil Drawing on Paper - Closer Aspect](https://freesound.org/s/387927/) | rylandbrooks | pincel |
@@ -310,9 +364,11 @@ Grabaciones reales de **dominio público (CC0 1.0)**, reunidas en el conjunto FS
 | [TypingOnKeyboard.wav](https://freesound.org/s/388512/) | singingmonk02 | teclado |
 | [Egg Shaker 09.wav](https://freesound.org/s/388692/) | totalcult | instrumentos |
 | [Egg Shaker 10.wav](https://freesound.org/s/388693/) | totalcult | instrumentos |
+| [QLD Forest- Eastern Robin call](https://freesound.org/s/388725/) | Inkahootz81 | mundo-bosque |
 | [YAWN 1](https://freesound.org/s/388774/) | ThatMisfit | bostezo |
 | [Microwave Beeps](https://freesound.org/s/389214/) | joe_anderson22 | micro |
 | [Keyboard Spacebar Hit](https://freesound.org/s/389512/) | legoj15 | laptop |
+| [Tiny Hammer on Stone.wav](https://freesound.org/s/389692/) | meggiepie | mundo-concha, mundo-piedra |
 | [Enter Key Soft.wav](https://freesound.org/s/389702/) | suspensiondigital | laptop |
 | [Enter Key Hard.wav](https://freesound.org/s/389703/) | suspensiondigital | laptop |
 | [Tearing Cotton Cloth.wav](https://freesound.org/s/389805/) | krnash | abrazo, cobija, cortina, dormir, sentar |
@@ -325,43 +381,56 @@ Grabaciones reales de **dominio público (CC0 1.0)**, reunidas en el conjunto FS
 | [Do.wav](https://freesound.org/s/392398/) | TheMineWay | instrumentos |
 | [Re.wav](https://freesound.org/s/392402/) | TheMineWay | instrumentos |
 | [Mi.wav](https://freesound.org/s/392403/) | TheMineWay | instrumentos |
+| [Ambience INT water drip dropping cave grotto spooky (quinta da regaleira portugal).flac](https://freesound.org/s/392668/) | corkob | mundo-cueva |
 | [ZIPPER 9.wav](https://freesound.org/s/393462/) | rafaelawho | cortina |
 | [Bird Chirp.wav](https://freesound.org/s/393655/) | hmoosher | pio |
 | [Pencil on paper.aiff](https://freesound.org/s/394117/) | alberto96 | pincel |
+| [Scary old rusty gate squeaking](https://freesound.org/s/394673/) | ihitokage | mundo-reja |
 | [Rain Trickle.wav](https://freesound.org/s/394792/) | LanooskiProductions | lluvia-ventana |
 | [City sound](https://freesound.org/s/394913/) | nikviolinist97 | ciudad |
 | [Cars driving on a wet road (3).MP3](https://freesound.org/s/396488/) | macdaddyno1 | auto-mojado |
 | [Cars driving on a wet road (2).MP3](https://freesound.org/s/396489/) | macdaddyno1 | auto-mojado |
-| [water splash 1](https://freesound.org/s/398038/) | swordofkings128 | charco |
+| [Horse Snort.wav](https://freesound.org/s/397236/) | black_trillium | mundo-venado |
+| [water splash 1](https://freesound.org/s/398038/) | swordofkings128 | charco, paso-agua |
 | [water splash 2](https://freesound.org/s/398039/) | swordofkings128 | charco |
+| [Match Ignite (No Strike)](https://freesound.org/s/398448/) | brachern | mundo-cerillo |
 | [owl.wav](https://freesound.org/s/398734/) | Anthousai | buho |
+| [creak - front door 03.wav](https://freesound.org/s/398746/) | Anthousai | mundo-molino, mundo-porton |
+| [door open + creak - outside to inside.wav](https://freesound.org/s/398749/) | Anthousai | mundo-cofre |
+| [squeaky door hinge open and close](https://freesound.org/s/398919/) | bowlingballout | mundo-porton |
+| [Splash into water](https://freesound.org/s/399577/) | WolffVisuals | mundo-chapuzon |
 | [Knock on door #2.MP3](https://freesound.org/s/399665/) | SoundsForHim | pum |
 | [Squeaking](https://freesound.org/s/400385/) | ziglover | columpio |
 | [very noisey apple eating 1](https://freesound.org/s/400504/) | swordofkings128 | comer |
+| [The Black Sea - waves' rustle](https://freesound.org/s/400660/) | tomattka | mundo-olas |
+| [HORSE BLOWS FARM AMBIANCE.wav](https://freesound.org/s/400702/) | ohmypro | mundo-venado |
+| [SFX_Car_Engine_Outside_RPMMed.wav](https://freesound.org/s/401555/) | GiocoSound | mundo-motor |
 | [Live Swoosh_09.wav](https://freesound.org/s/402181/) | s-cheremisinov | brinco, levantar, whoosh |
 | [Live Swoosh_07.wav](https://freesound.org/s/402189/) | s-cheremisinov | levantar, poof, saludo, whoosh |
 | [Simple Swoosh_16.wav](https://freesound.org/s/402196/) | s-cheremisinov | brinco, levantar, poof, whoosh |
 | [Crickets](https://freesound.org/s/403294/) | bruce965 | grillo |
 | [Glass Clink.wav](https://freesound.org/s/404477/) | Trainscough5407 | golpe-vidrio |
 | [Autumn forest - leaves falling close to pond III (loopable)](https://freesound.org/s/405135/) | Mjeno | brisa |
+| [Paper Crumble.wav](https://freesound.org/s/405320/) | tberger2168 | mundo-papel |
 | [found matress hit.wav](https://freesound.org/s/405705/) | apinasaundi | abrazo, almohada, golpe-suave, poof, pum, sentar, trampolin |
-| [hit - wooden 04.wav](https://freesound.org/s/406270/) | Anthousai | golpe-madera, tok |
-| [hit - wooden 03.wav](https://freesound.org/s/406271/) | Anthousai | golpe-madera, tok |
-| [hit - wooden 02.wav](https://freesound.org/s/406272/) | Anthousai | golpe-madera, tok |
-| [hit - wooden 01.wav](https://freesound.org/s/406273/) | Anthousai | golpe-madera, tok |
-| [hit - wooden 08.wav](https://freesound.org/s/406274/) | Anthousai | golpe-madera, tok |
-| [hit - wooden 07.wav](https://freesound.org/s/406275/) | Anthousai | golpe-madera, tok |
-| [hit - wooden 06.wav](https://freesound.org/s/406276/) | Anthousai | golpe-madera, tok |
-| [hit - wooden 05.wav](https://freesound.org/s/406277/) | Anthousai | golpe-madera, tok |
-| [hit - wooden 09.wav](https://freesound.org/s/406278/) | Anthousai | golpe-madera, tok |
+| [Waterfall (Whangarei Falls, New Zealand).mp3](https://freesound.org/s/406065/) | laughatlantic | mundo-cascada |
+| [hit - wooden 04.wav](https://freesound.org/s/406270/) | Anthousai | golpe-madera, mundo-cofre, tok |
+| [hit - wooden 03.wav](https://freesound.org/s/406271/) | Anthousai | golpe-madera, mundo-cofre, tok |
+| [hit - wooden 02.wav](https://freesound.org/s/406272/) | Anthousai | golpe-madera, mundo-cofre, tok |
+| [hit - wooden 01.wav](https://freesound.org/s/406273/) | Anthousai | golpe-madera, mundo-cofre, tok |
+| [hit - wooden 08.wav](https://freesound.org/s/406274/) | Anthousai | golpe-madera, mundo-cofre, tok |
+| [hit - wooden 07.wav](https://freesound.org/s/406275/) | Anthousai | golpe-madera, mundo-cofre, tok |
+| [hit - wooden 06.wav](https://freesound.org/s/406276/) | Anthousai | golpe-madera, mundo-cofre, tok |
+| [hit - wooden 05.wav](https://freesound.org/s/406277/) | Anthousai | golpe-madera, mundo-cofre, tok |
+| [hit - wooden 09.wav](https://freesound.org/s/406278/) | Anthousai | golpe-madera, mundo-cofre, tok |
 | [Cutlery-009.wav](https://freesound.org/s/406436/) | kretopi | cuchara |
 | [Cutlery-013.wav](https://freesound.org/s/406441/) | kretopi | cuchara |
-| [Blowing Out Candle_softer.wav](https://freesound.org/s/406646/) | tlcolbe | soplar |
+| [Blowing Out Candle_softer.wav](https://freesound.org/s/406646/) | tlcolbe | mundo-frenoaire, soplar |
 | [Blowing Out Candle_shorter.wav](https://freesound.org/s/406647/) | tlcolbe | soplar |
-| [Blowing Out Candle_more airy.wav](https://freesound.org/s/406648/) | tlcolbe | soplar |
+| [Blowing Out Candle_more airy.wav](https://freesound.org/s/406648/) | tlcolbe | mundo-frenoaire, soplar |
 | [Piano.mf.C6-[AudioTrimmer.com].mp3](https://freesound.org/s/409435/) | dwengomes | instrumentos |
-| [7. Aleteo 2.wav](https://freesound.org/s/409643/) | las98 | aleteo |
-| [56. Aleteo rápido2.wav](https://freesound.org/s/409779/) | las98 | aleteo |
+| [7. Aleteo 2.wav](https://freesound.org/s/409643/) | las98 | aleteo, mundo-aleteo |
+| [56. Aleteo rápido2.wav](https://freesound.org/s/409779/) | las98 | aleteo, mundo-aleteo |
 | [Sigh.mp3](https://freesound.org/s/411022/) | nekomimi07 | suspiro |
 | [Pop.mp3](https://freesound.org/s/411883/) | Yin_Yang_Jake007 | fruta |
 | [deck of cards.wav](https://freesound.org/s/412550/) | hmilleo | hoja, libro |
@@ -369,28 +438,37 @@ Grabaciones reales de **dominio público (CC0 1.0)**, reunidas en el conjunto FS
 | [Opening/closing a drawer #3.MP3](https://freesound.org/s/413024/) | SoundsForHim | cerrar |
 | [Opening/closing sliding closet doors #2.MP3](https://freesound.org/s/413027/) | SoundsForHim | tapa |
 | [Celesta_C#4.wav](https://freesound.org/s/413761/) | pjcohen | instrumentos |
+| [frogs_chirping.wav](https://freesound.org/s/414659/) | johnb820 | mundo-ranas |
 | [Click](https://freesound.org/s/414763/) | michorvath | interruptor, tele, tostador |
 | [Bike Bell.mp3](https://freesound.org/s/415298/) | Yin_Yang_Jake007 | bici |
 | [Ducks](https://freesound.org/s/416519/) | Zandtekenaar | cuac |
 | [computer_keyboard_slow_1.aif](https://freesound.org/s/417549/) | rui_aires | teclado |
 | [Roasting_frying_meat_cooking_sizzling.wav](https://freesound.org/s/417913/) | Dawnton | sarten |
 | [Clock 2](https://freesound.org/s/418011/) | derjuli | tic |
+| [Ocean Beach (loop)](https://freesound.org/s/418356/) | SomeoneCool14 | mundo-mar |
 | [single quack from a duck](https://freesound.org/s/418509/) | DrMaysta | cuac |
 | [put_down_a_plate.wav](https://freesound.org/s/418523/) | 14FPanskaKremenakova_Marie | mesa |
 | [bubbles in glass cup 2.wav](https://freesound.org/s/420869/) | swordofkings128 | burbujas |
 | [Cat Purring.wav](https://freesound.org/s/420887/) | Skijaramaz | ronroneo |
-| [Walking through leaves](https://freesound.org/s/421791/) | markbolden | pasto |
+| [Walking through leaves](https://freesound.org/s/421791/) | markbolden | paso-hojas, pasto |
 | [SFX Player Action: Yawn One](https://freesound.org/s/422653/) | trullilulli | bostezo |
+| [Footsteps_Gravel_1.wav](https://freesound.org/s/422743/) | KieranKeegan | paso-grava |
+| [Footsteps_Gravel_3.wav](https://freesound.org/s/422747/) | KieranKeegan | paso-grava |
+| [Footsteps_Stone_2.wav](https://freesound.org/s/422756/) | KieranKeegan | mundo-piedra |
+| [Footsteps_Gravel_4.wav](https://freesound.org/s/422758/) | KieranKeegan | paso-grava |
 | [windchimes3.wav](https://freesound.org/s/423495/) | swordofkings128 | campanitas |
 | [Match strike 01](https://freesound.org/s/423809/) | scalywhale | fuego |
 | [Sound of crickets at night](https://freesound.org/s/424871/) | joanaseabra | noche |
+| [sea 01.wav](https://freesound.org/s/425074/) | hmilleo | mundo-olas |
+| [DOOR KNOCKING](https://freesound.org/s/426736/) | SamuelGremaud | mundo-golpes |
 | [hunger](https://freesound.org/s/426954/) | PrdiChlp | panza |
 | [Birds Chirping.wav](https://freesound.org/s/427040/) | Lizardhood | pajaritos |
-| [Forest Birds singing](https://freesound.org/s/427085/) | Maxyspb | barrio |
+| [Forest Birds singing](https://freesound.org/s/427085/) | Maxyspb | barrio, mundo-bosque |
 | [Rain knocking on the window sill - downpour .wav](https://freesound.org/s/427549/) | crazyadamos | lluvia-ventana |
 | [Bird Chirps](https://freesound.org/s/427893/) | smokeyvw | pajaritos, pio |
 | [Underlining Stroke on Paper](https://freesound.org/s/428338/) | zembacraftworks | barrer, trapear |
 | [CAR PASSAGE](https://freesound.org/s/429176/) | SamuelGremaud | auto |
 | [door closing](https://freesound.org/s/430600/) | Juandamb | puerta-cuarto |
+| [Ghost sigh2.wav](https://freesound.org/s/431980/) | DissingCreeps | mundo-suspiro |
 | [Nissan Altima car horn honk (raw)](https://freesound.org/s/433578/) | ChrisReierson | claxon |
 | [Buzzing old fridge](https://freesound.org/s/434344/) | draftcraft | neon |

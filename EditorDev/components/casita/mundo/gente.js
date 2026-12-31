@@ -7,7 +7,7 @@ import { THREE, lim, mix, hacia, giroCorto } from "./base.js";
 import { Monito } from "./monito.js";
 import { modelo } from "../monito3d.js";
 import { Obra, M, matObra } from "./obra.js";
-import { GENTE, PLATICAS, SALUDOS, PREGONES } from "./pueblo-textos.js";
+import { GENTE, AFUERA, PLATICAS, SALUDOS, PREGONES } from "./pueblo-textos.js";
 const PI = Math.PI, az = (L) => L[Math.floor(Math.random() * L.length)], ent = (a, b) => a + Math.random() * (b - a);
 /* ── Por dónde se puede caminar: una cuadrícula de medio metro que se va conociendo conforme se usa ── */
 const X0 = 236, Z0 = -92, PA = 0.5, NX = 416, NZ = 388;
@@ -80,7 +80,7 @@ export async function armar(m) {
   function platica(a, b) { const P = az(PLATICAS); qp = { a, b, P, i: 0, t: 0.4 }; for (const [u, v] of [[a, b], [b, a]]) { u.alto = 2; u.con = v; if (!u.hace?.al) u.r0 = Math.atan2(v.x - u.x, v.z - u.z); u.prox = ent(35, 90); } }
   /* ── Los que viven fuera del pueblo ── */
   function local(a, ya) { const s = az(a.d.sitios); a.hace = { x: s[0], z: s[1], r: s[2], que: s[4] != null ? "sienta" : "oficio", al: s[4], g: s[3], t: ent(14, 40), trae: s[5] }; a.t = a.hace.t; a.llego = false; if (ya) { a.x = s[0]; a.z = s[1]; a.y = m.F.suelo(a.x, a.z, a.d.y ?? 99, 60)?.y ?? 0; a.m.rumbo = a.r0 = s[2]; llega(a); } else a.ruta = [[s[0], s[1]]]; }
-  const afuera = (m.vecinos ||= []); const pend = [...GENTE.map((d) => ({ d, x: 340, z: -5, r: 175 })), ...afuera.map((d) => ({ d, x: d.sitios[0][0], z: d.sitios[0][1], r: 110 }))]; let ocupado = false, sig = 0; m.nace = (d) => pend.push({ d, x: d.sitios[0][0], z: d.sitios[0][1], r: 110 });
+  const afuera = (m.vecinos ||= [...AFUERA]); const pend = [...GENTE.map((d) => ({ d, x: 340, z: -5, r: 175 })), ...afuera.map((d) => ({ d, x: d.sitios[0][0], z: d.sitios[0][1], r: 110 }))]; let ocupado = false, sig = 0; m.nace = (d) => pend.push({ d, x: d.sitios[0][0], z: d.sitios[0][1], r: 110 });
   let G = [m.yo]; m.gentes = () => G; let nf = 0, fuera = true, tg = 0, kio = false;
   return {
     L, K,
