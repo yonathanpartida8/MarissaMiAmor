@@ -1,0 +1,84 @@
+/* (Fase 131) El mundo de afuera: el lienzo, los controles, los globitos, los avisos y el cuaderno. */
+.mu { position: absolute; inset: 0; z-index: 38; overflow: hidden; background: #0d1420; color: #fff; font-family: "Nunito", system-ui, sans-serif; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; opacity: 0; transition: opacity .7s ease; }
+.mu.lista { opacity: 1; }
+.mu-lienzo { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+.mu-hud, .mu-globos { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.mu-hud button { pointer-events: auto; }
+.mu-lugar { position: absolute; left: calc(14px + env(safe-area-inset-left, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); display: flex; flex-direction: column; gap: 2px; max-width: 46%; text-shadow: 0 1px 2px rgba(0, 0, 0, .55), 0 0 12px rgba(0, 0, 0, .3); }
+.mu-lugar b { font: 800 16px/1.15 "Nunito", sans-serif; }
+.mu-lugar small { font: 700 12.5px/1.2 "Nunito", sans-serif; opacity: .85; }
+.mu-arriba { position: absolute; right: calc(10px + env(safe-area-inset-right, 0px)); top: calc(10px + env(safe-area-inset-top, 0px)); display: flex; gap: 6px; }
+.mu-b { position: relative; display: grid; place-items: center; width: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%; background: rgba(24, 20, 32, .46); color: #fff; cursor: pointer; transition: background-color .2s, transform .15s; -webkit-tap-highlight-color: transparent; }
+.mu-b i, .mu-hace i { display: grid; place-items: center; }
+.mu-b svg { width: 23px; height: 23px; }
+.mu-b span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.mu-b:hover { background: rgba(24, 20, 32, .64); }
+.mu-b:active { transform: scale(.93); }
+.mu-b:focus-visible, .mu-hace:focus-visible, .mu-chip:focus-visible { outline: 2.5px solid #ffd7a0; outline-offset: 2px; }
+.mu-b.on { background: #e58a3c; }
+.mu-b.nuevo::after { content: ""; position: absolute; right: 4px; top: 4px; width: 10px; height: 10px; border-radius: 50%; background: #ff7fa8; box-shadow: 0 0 0 2px rgba(24, 20, 32, .7); }
+.mu-abajo { position: absolute; right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(22px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: flex-end; gap: 12px; }
+.mu-brinca { width: 66px; height: 66px; }
+.mu-brinca svg { width: 30px; height: 30px; }
+.mu-hace { display: flex; align-items: center; gap: 9px; min-height: 54px; max-width: 58vw; padding: 8px 20px 8px 15px; border: 0; border-radius: 27px; background: rgba(255, 248, 240, .95); color: #4a2f3c; font: 800 15px/1.15 "Nunito", sans-serif; cursor: pointer; box-shadow: 0 6px 20px rgba(0, 0, 0, .25); animation: mu-sale .22s ease-out; text-align: left; -webkit-tap-highlight-color: transparent; }
+.mu-hace[hidden], .mu-b[hidden], .mu-palo[hidden] { display: none; }
+.mu-hace i { color: #d9527f; }
+.mu-hace:active { transform: scale(.97); }
+@keyframes mu-sale { from { opacity: 0; transform: translateY(8px); } }
+.mu-palo { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+.mu-palo::before { content: ""; position: absolute; left: -58px; top: -58px; width: 116px; height: 116px; border-radius: 50%; background: rgba(255, 255, 255, .1); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .34); }
+.mu-palo b { position: absolute; left: 0; top: 0; width: 52px; height: 52px; border-radius: 50%; background: rgba(255, 255, 255, .72); transform: translate(-50%, -50%); }
+.mu-palo-pista { left: calc(84px + env(safe-area-inset-left, 0px)); top: auto; bottom: calc(92px + env(safe-area-inset-bottom, 0px)); opacity: .75; transition: opacity .6s; }
+.mu-palo-pista.ya { opacity: .3; }
+.mu-globo { position: absolute; left: 0; top: 0; max-width: 220px; padding: 8px 13px; border-radius: 16px; background: rgba(255, 252, 248, .96); color: #40303a; font: 700 13.5px/1.3 "Nunito", sans-serif; text-align: center; box-shadow: 0 4px 14px rgba(0, 0, 0, .22); transform-origin: 50% 100%; will-change: transform; overflow-wrap: anywhere; }
+.mu-globo::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 12px; height: 12px; margin-left: -6px; background: inherit; transform: rotate(45deg); border-radius: 2px; }
+.mu-globo.mio { background: #ffe9f0; }
+.mu-globo.suyo { background: #e9f1ff; }
+.mu-globo.raro { background: rgba(18, 16, 26, .82); color: #d8dcec; letter-spacing: .04em; }
+.mu-aviso { position: absolute; left: 50%; top: 17%; display: flex; flex-direction: column; align-items: center; gap: 4px; width: max-content; max-width: 84vw; transform: translateX(-50%); text-align: center; text-shadow: 0 2px 10px rgba(0, 0, 0, .55), 0 0 2px rgba(0, 0, 0, .5); animation: mu-aviso .9s cubic-bezier(.2, .8, .2, 1); transition: opacity .6s; }
+.mu-aviso + .mu-aviso { top: 32%; }
+.mu-aviso b { font: 700 clamp(22px, 5.5vw, 34px)/1.15 Georgia, "Times New Roman", serif; }
+.mu-aviso small { font: 700 13px/1.3 "Nunito", sans-serif; opacity: .92; }
+.mu-aviso.secreto b { color: #ffe2a8; }
+.mu-aviso.raro b { color: #cfd6ee; font-style: italic; }
+.mu-aviso.va { opacity: 0; }
+@keyframes mu-aviso { from { opacity: 0; transform: translateX(-50%) translateY(14px); } }
+.mu-pista { position: absolute; left: 50%; bottom: calc(108px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); padding: 8px 16px; border-radius: 99px; background: rgba(24, 20, 32, .62); font: 700 13.5px/1.3 "Nunito", sans-serif; text-align: center; animation: mu-ap .3s; }
+@keyframes mu-ap { from { opacity: 0; } }
+.mu-panel { position: absolute; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: min(540px, calc(100% - 24px)); padding: 16px 56px 16px 16px; border-radius: 24px; background: rgba(255, 250, 246, .97); color: #40303a; box-shadow: 0 14px 44px rgba(0, 0, 0, .35); animation: mu-ap .2s; touch-action: auto; }
+.mu-x { position: absolute; right: 9px; top: 9px; width: 40px; height: 40px; background: #f6e3e8; color: #b8496f; }
+.mu-x:hover { background: #f0d3dc; }
+.mu-fila { display: flex; flex-wrap: wrap; gap: 7px; }
+.mu-chip { min-height: 42px; padding: 0 16px; border: 0; border-radius: 99px; background: #fbe4ea; color: #8d3355; font: 800 14px/1 "Nunito", sans-serif; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.mu-chip:hover { background: #f7d4de; }
+.mu-chip:active { transform: scale(.96); }
+.mu-chip.on { background: #d9527f; color: #fff; }
+.mu-decir form { display: flex; gap: 8px; }
+.mu-decir input { flex: 1; min-width: 0; height: 44px; padding: 0 14px; border: 1.5px solid #ecd3da; border-radius: 16px; background: #fff; color: #40303a; font: 700 16px/1 "Nunito", sans-serif; user-select: text; -webkit-user-select: text; outline: none; }
+.mu-decir input:focus { border-color: #d9527f; }
+.mu-cuaderno { bottom: auto; top: 50%; transform: translate(-50%, -50%); width: min(860px, calc(100% - 20px)); max-height: calc(100% - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); padding: 0; display: flex; overflow: hidden; background: #f6ecd9; }
+.mu-mapa { position: relative; flex: 1 1 54%; min-width: 0; display: grid; place-items: center; background: #e4d5b7; }
+.mu-mapa canvas { display: block; width: 100%; height: auto; max-height: 100%; object-fit: contain; }
+.mu-hojas { flex: 1 1 46%; min-width: 0; display: flex; flex-direction: column; padding: 16px 18px 18px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+.mu-hojas h2 { margin: 0 44px 2px 0; font: 700 23px/1.2 Georgia, "Times New Roman", serif; color: #533527; }
+.mu-hojas h3 { margin: 16px 0 6px; font: 800 13.5px/1.2 "Nunito", sans-serif; color: #8a5f43; }
+.mu-hojas p { margin: 0 0 6px; font: 600 14px/1.45 "Nunito", sans-serif; color: #67503f; }
+.mu-hojas ul { list-style: none; margin: 0; padding: 0; }
+.mu-hojas li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid rgba(120, 85, 50, .16); font: 700 14px/1.3 "Nunito", sans-serif; color: #55402f; }
+.mu-hojas li small { flex: none; font: 600 12px/1.5 "Nunito", sans-serif; color: #9a7d62; }
+.mu-hojas li.falta { color: #a99275; }
+.mu-hojas details { margin-top: 16px; font: 600 12.5px/1.45 "Nunito", sans-serif; color: #7d6450; }
+.mu-hojas summary { cursor: pointer; font-weight: 800; }
+.mu-carga { position: absolute; inset: 0; z-index: 39; display: grid; place-items: center; align-content: center; gap: 14px; background: #101623; color: #f4e9db; opacity: 0; transition: opacity .35s; pointer-events: none; text-align: center; }
+.mu-carga.va { opacity: 1; }
+.mu-carga b { font: 700 22px/1.3 Georgia, "Times New Roman", serif; }
+.mu-carga i { display: block; width: 180px; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .16); overflow: hidden; }
+.mu-carga i::before { content: ""; display: block; height: 100%; width: calc(var(--va, 0) * 100%); border-radius: 4px; background: #f0b469; transition: width .3s; }
+.mu.flash::after { content: ""; position: absolute; inset: 0; background: #fff; animation: mu-flash .38s ease-out forwards; pointer-events: none; }
+@keyframes mu-flash { from { opacity: .85; } to { opacity: 0; } }
+@media (max-width: 640px) {
+  .mu-cuaderno { flex-direction: column; } .mu-mapa { flex: none; max-height: 46%; } .mu-mapa canvas { width: auto; max-width: 100%; max-height: 44vh; } .mu-hojas { flex: 1 1 auto; }
+  .mu-b { width: 44px; height: 44px; } .mu-brinca { width: 64px; height: 64px; }
+}
+@media (max-height: 420px) { .mu-aviso { top: 10%; } .mu-palo-pista { bottom: 76px; } }
+@media (prefers-reduced-motion: reduce) { .mu, .mu * { animation-duration: .01s !important; transition-duration: .01s !important; } }

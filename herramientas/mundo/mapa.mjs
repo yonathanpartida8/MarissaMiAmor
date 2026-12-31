@@ -62,6 +62,11 @@ const VER = Z.VEREDAS.map((c) => ({ ...c, L: curva(c.p, { paso: 2.5 }) })), CAL 
 for (const c of VER) { const y = suaviza(c.L, c.L.map((p) => alt(p[0], p[1])), 26), C = campo(c.L, 9); c.C = C; for (let q = 0; q < N * N; q++) { const d = C.D[q]; if (d > 7) continue; const yy = mix(y[C.Q[q]], y[Math.min(y.length - 1, C.Q[q] + 1)], C.T[q]), rio = cr.D[q] < 1e8 ? ss(cr.val(q, 4) + 1.5, cr.val(q, 4) + 5, cr.D[q]) : 1; H[q] = mix(H[q], yy - 0.06, (1 - ss(c.ancho / 2, c.ancho / 2 + 4.2, d)) * 0.9 * rio * ss(3.4, 8, Math.min(AS.D[q], CRU.D[q]))); } }
 for (const c of CAL) c.C = campo(c.L, 9);
 console.timeEnd("relieve");
+// La cascada: su pared de roca de un solo tajo, la poza al pie y, a un lado, la repisa por donde se sale de la cueva.
+{ const ca = Z.CASCADA; for (let q = 0; q < N * N; q++) { const x = X(q % N), z = X((q / N) | 0), dx = x - ca.x, r = Math.hypot(dx / 1.2, z - (ca.z + 9)); if (r > 44 || z > ca.z + 24) continue; const alto = ca.arriba + 0.4 + 2.2 * Math.min(1, Math.abs(dx) / 14) + 1.3 * fbm(x / 9, z / 9, 77, 3), nor = ss(ca.z + 8, ca.z - 3, z), lado = ss(40, 20, r);
+  if (r > 8.5) H[q] = mix(H[q], Math.max(H[q], mix(H[q], alto, ss(9.2, 12.4, r + 0.8 * fbm(x / 5, z / 5, 78, 2)))), nor * lado);
+  if (r < 9.6) H[q] = mix(ca.abajo - 1.9 * ss(8, 2, r), H[q], ss(8, 9.6, r) * (1 - nor)); const e = Math.hypot(x - ca.x - 6.5, z - ca.z - 3.2); if (e < 4.2 && z > ca.z - 1) H[q] = mix(40.15, H[q], ss(2.6, 4.2, e));
+  const cz = ca.x + 2.4 * Math.sin(z / 7), ar = Math.abs(x - cz); if (z < ca.z - 2 && z > ca.z - 44 && ar < 6) H[q] = Math.min(H[q], mix(ca.arriba - 0.7, Math.max(H[q], ca.arriba + 0.5), ss(1.8, 5, ar))); } }
 // ── 5. Qué hay en el piso ──
 console.time("piso");
 const T = 1024, M1 = Buffer.alloc(T * T * 3), M2 = Buffer.alloc(T * T * 3), de = (F, x, z, falta = 1e9) => { const i = Math.round((x + MEDIO) / PASO), j = Math.round((z + MEDIO) / PASO); return i < 0 || j < 0 || i >= N || j >= N ? falta : F[at(i, j)]; };
@@ -69,7 +74,7 @@ const dist = (L, x, z, C) => (de(C.D, x, z) > 14 ? 99 : Z.cercaDe(L, x, z).d);
 const pend = (x, z) => Math.hypot(alt(x + 1.5, z) - alt(x - 1.5, z), alt(x, z + 1.5) - alt(x, z - 1.5)) / 3;
 const LAGOe = (x, z) => { const L = Z.LAGO, a = Math.atan2(z - L.z, x - L.x); return Math.hypot((x - L.x) / L.rx, (z - L.z) / L.rz) * (1 + 0.11 * Math.sin(a * 3 + 1) + 0.06 * Math.sin(a * 7)); };
 /** Qué tan bosque es (0..1), sin contar caminos. */
-const bosque = (x, z) => { const n = fbm(x / 60, z / 60, 91, 3), b = ss(-22, -62, x + 0.18 * z + 16 * n) * ss(136, 60, z + 26 * n) * ss(-598, -570, Math.max(-598, x)), nn = ss(-60, -130, z + 24 * n) * ss(120, 40, x + 30 * n), e = 0.55 * ss(-190, -260, z + 20 * n) * ss(500, 100, x), g = 0.62 * ss(0.12, 0.3, fbm(x / 42, z / 42, 133, 3)) * ss(60, 120, z) * ss(372, 330, z) * ss(560, 500, Math.abs(x)); return lim(Math.max(b, nn, e, g) * ss(0.95, 0.5, pend(x, z)) * ss(58, 50, alt(x, z) - 24 * n)); };
+const bosque = (x, z) => { const n = fbm(x / 60, z / 60, 91, 3), b = ss(-22, -62, x + 0.18 * z + 74 * n) * ss(136, 60, z + 60 * n) * ss(-598, -570, Math.max(-598, x)), nn = ss(-60, -130, z + 80 * n) * ss(130, 40, x + 130 * n), e = 0.55 * ss(-190, -260, z + 90 * n) * ss(500, 100, x), g = 0.62 * ss(0.12, 0.3, fbm(x / 42, z / 42, 133, 3)) * ss(60, 120, z) * ss(372, 330, z) * ss(560, 500, Math.abs(x)); return lim(Math.max(b, nn, e, g) * ss(0.95, 0.5, pend(x, z)) * ss(58, 50, alt(x, z) - 24 * n)); };
 const claro = (x, z) => { let k = 1; for (const [px, pz, r, R] of Z.PLANOS) k = Math.min(k, ss(r * 0.86, r * 0.86 + 7, Math.hypot(x - px, z - pz))); return k; };
 const huerta = (x, z) => { const u = Math.abs(x - 205) - 26, w = Math.abs(z + 178) - 20, u2 = Math.abs(x - 136) - 20, w2 = Math.abs(z + 186) - 22; return Math.max(ss(1.5, -1.5, Math.max(u, w)), ss(1.5, -1.5, Math.max(u2, w2))); };
 for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) {
@@ -81,7 +86,7 @@ for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) {
   if (Math.hypot(x - 122, z - 50) < 24) tie = Math.max(tie, 0.9 * (1 - ss(15, 21, Math.hypot(x - 122, z - 50) + n * 2))); for (const [px, pz, r] of [[-430, -414, 17], [-176, -254, 8], [-328, -478, 11], [-456, 100, 9], [-258, 12, 13], [-502, -502, 8]]) tie = Math.max(tie, 0.7 * (1 - ss(r * 0.6, r, Math.hypot(x - px, z - pz) + n * 2)));
   const dr = de(cr.D, x, z), wr = dr < 40 ? cr.val(at(Math.round((x + MEDIO) / PASO), Math.round((z + MEDIO) / PASO)), 4) : 0, e = LAGOe(x, z), lodo = Math.max(dr < 40 ? 1 - ss(wr + 0.6, wr + 3.4, dr + n * 1.1) : 0, 1 - ss(1.02, 1.12, e + n * 0.02)), hu = huerta(x, z);
   const b = bosque(x, z) * claro(x, z);
-  M1[o] = 255 * lim(tie * (1 - emp)); M1[o + 1] = 255 * lim(b * (0.82 + 0.3 * n2)); M1[o + 2] = 255 * emp; M2[o] = 255 * hu; M2[o + 1] = 255 * lodo; M2[o + 2] = 255 * lim(0.5 + 0.5 * fbm(x / 34, z / 34, 51, 3) * 1.6);
+  M1[o] = 255 * lim(tie * (1 - emp)); M1[o + 1] = 255 * lim(b); M1[o + 2] = 255 * emp; M2[o] = 255 * hu; M2[o + 1] = 255 * lodo; M2[o + 2] = 255 * lim(0.5 + 0.5 * fbm(x / 34, z / 34, 51, 3) * 1.6);
 }
 await sharp(M1, { raw: { width: T, height: T, channels: 3 } }).webp({ quality: 84, effort: 5, smartSubsample: true }).toFile(`${A}/piso1.webp`); await sharp(M2, { raw: { width: T, height: T, channels: 3 } }).webp({ quality: 80, effort: 5, smartSubsample: true }).toFile(`${A}/piso2.webp`);
 console.timeEnd("piso");

@@ -22,7 +22,7 @@ function sdf(co, x, y, z) {
   return Math.max(d, fy - y);
 }
 console.time("volumen");
-const V = new Float32Array((nx + 1) * (ny + 1) * (nz + 1)).fill(2), K = (i, j, k) => (k * (nx + 1) + i) * (ny + 1) + j, COL = new Map(), PISO = new Uint8Array(516 * 340);
+const V = new Float32Array((nx + 1) * (ny + 1) * (nz + 1)).fill(2), K = (i, j, k) => (k * (nx + 1) + i) * (ny + 1) + j, COL = new Map(), PISO = new Uint8Array(516 * 340 * 2);   // (primero el piso; después, hasta dónde llega el techo)
 for (let k = 0; k <= nz; k++) for (let i = 0; i <= nx; i++) { const x = X0 + i * U, z = Z0 + k * U, co = columna(x, z); if (!co) continue; for (let j = 0; j <= ny; j++) V[K(i, j, k)] = sdf(co, x, Y0 + j * U, z); }
 console.timeEnd("volumen"); console.time("malla");
 const vid = new Int32Array(V.length).fill(-1), P = [], I = [];
@@ -41,7 +41,7 @@ console.timeEnd("malla");
 // Por dónde se camina: 0.5 m; 0 = pared.
 const PX = 516, PZ = 340; let libres = 0; const centro = (x, z) => { let m = 1e9; for (const { a, b } of TR) { const dx = b[0] - a[0], dz = b[1] - a[1], t = lim(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz)); m = Math.min(m, Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z)); } return m; };
 const pisoY = (x, z) => { const co = columna(x, z); if (!co) return null; let y = co.y + 1.05; if (sdf(co, x, y, z) > -0.12) return null; while (y > co.y - 2 && sdf(co, x, y, z) < 0) y -= 0.05; return y; }, techoY = (x, z, y0) => { const co = columna(x, z); let y = y0 + 1; while (y < Y1 && sdf(co, x, y, z) < 0) y += 0.1; return y; };
-for (let k = 0; k < PZ; k++) for (let i = 0; i < PX; i++) { const x = X0 + (i + 0.5) * 0.5, z = Z0 + (k + 0.5) * 0.5, y = pisoY(x, z); if (y == null) continue; PISO[k * PX + i] = 1 + Math.round(lim((y - 14) / 28) * 254); libres++; }
+for (let k = 0; k < PZ; k++) for (let i = 0; i < PX; i++) { const x = X0 + (i + 0.5) * 0.5, z = Z0 + (k + 0.5) * 0.5, y = pisoY(x, z); if (y == null) continue; PISO[k * PX + i] = 1 + Math.round(lim((y - 14) / 28) * 254); PISO[PX * PZ + k * PX + i] = Math.round(lim((techoY(x, z, y) - 14) / 40) * 255); libres++; }
 writeFileSync(`${A}/cueva.bin`, PISO);
 // Estalactitas, estalagmitas, columnas, cristales, hongos y goteras.
 const L = { colgantes: [], pisos: [], cristales: [], hongos: [], goteras: [], piedras: [] }, f1 = (v) => +v.toFixed(2), AG = (x, z) => C.agua.some(([ax, az2, rx, rz]) => Math.hypot((x - ax) / rx, (z - az2) / rz) < 1.02);
