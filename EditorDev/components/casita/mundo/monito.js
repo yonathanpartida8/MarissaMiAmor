@@ -11,6 +11,8 @@ import { CLIPS } from "../animador.js";
 export const CM = 0.0368, CW = 50, RH = 94;   // (lo que mide un cuadrito del monito en metros; su dibujo mide 50 × 94)
 const CARAS = ["normal", "dormido", "feliz", "come", "medio", "sonriente", "enamorado", "sorpresa", "triste", "enojado", "avergonzado", "llorando", "guino", "besito", "bostezo", "habla", "ojosD", "ojosI"], COL = 8, FIL = 4, HECHOS = new WeakMap();
 
+/** Los que no son de aquí: una silueta que no refleja nada, o alguien hecho de luz fría. */
+const TONOS = { sombra: "c=vec3(.0025,.003,.005)+ri*.012*uAmbA;", luz: "{ float ho=.62+.38*sin(vP.y*9.-uT*1.3)*texture2D(uRuido,vec2(vP.x+vP.z,vP.y)*.35-uT*.03).r; c=(alb*.35+vec3(.30,.40,.62))*(.30+1.25*ri)*ho*(.35+.9*uNoche); }" };
 /** La geometría y el dibujo (atlas) de un modelo: se hacen una vez. */
 function hecho(M) {
   let h = HECHOS.get(M); if (h) return h;
@@ -60,12 +62,12 @@ void piel(inout vec3 p, inout vec3 n){ vec4 q=vec4(p,1.); vec3 P=vec3(0.), M=vec
 const mov = matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
 /** Un monito vivo en el mundo. */
 export class Monito {
-  constructor(escena, M, { ropa = null, extra = false, sombra = true } = {}) {
+  constructor(escena, M, { ropa = null, extra = false, sombra = true, tono = "" } = {}) {
     this.escena = escena; if (ropa) M._pelo = ropa.pelo; this.h = hecho(M); this.M = M; this.pos = new THREE.Vector3(); this.rumbo = 0; this.vel = 0; this.fase = Math.random(); this.t = Math.random() * 20; this.pose = { ...POSES.parado }; this.peso = { anda: 0, corre: 0, aire: 0, nada: 0, sienta: 0, agacha: 0 }; this.gest = null; this.caraN = "normal"; this._parp = 1 + Math.random() * 3; this.cab = { g: 0, i: 0, og: 0, oi: 0 }; this.pierde = 0; this.brazos = null;
     this.uH = Array.from({ length: 39 }, () => new THREE.Vector4()); const g = this.h.g; this.un = { uH: { value: this.uH }, uTela: { value: new THREE.Vector4(0, 0, 0, M.pie) }, uTela2: { value: new THREE.Vector4(g.falda ? g.hy - 0.4 : g.hy - 3, g.bajo, g.falda ? 1 : 0.3, M.zc) }, uCara: { value: 7 }, uDib: { value: this.h.tx }, uOsc: { value: 0 }, uAlfa: { value: 1 } };
     this.mat = tela({ nombre: "monito", uv: false, uniforms: this.un, vpre: PIEL + "varying vec3 vR; varying vec2 vS;", vloc: "vR=vec3(dib,n.z); vS=ranura; piel(p,n);", fpre: "varying vec3 vR; varying vec2 vS; uniform sampler2D uDib; uniform float uCara,uOsc,uAlfa;",
       falb: `if(uAlfa<.999&&azar21(floor(gl_FragCoord.xy))>uAlfa) discard; float ra=vR.z>.02?vS.y:vS.x; if(vS.x>6.5&&vS.x<7.5&&vR.z<=.02) ra=uCara; ra=floor(ra+.5); vec2 q=vR.xy*2., sz=vec2(${COL * CW}.,${FIL * RH}.); vec2 u=(vec2(mod(ra,${COL}.),floor(ra/${COL}.))*vec2(${CW}.,${RH}.)+clamp(q,vec2(.6),vec2(${CW}.-.6,${RH}.-.6)))/sz; alb=textureGrad(uDib,u,dFdx(q)/sz,dFdy(q)/sz).rgb; ao=.86+.14*N.y; dentro=uOsc; copa*=.75; trans=.0;`,
-      ffin: "float ri=pow(1.-max(dot(N,normalize(cameraPosition-vP)),0.),3.); c+=alb*ri*(uAmbA*.7+uSolC*.10*gSom)*(1.-dentro);" });
+      ffin: "float ri=pow(1.-max(dot(N,normalize(cameraPosition-vP)),0.),3.); c+=alb*ri*(uAmbA*.7+uSolC*.10*gSom)*(1.-dentro);" + (TONOS[tono] || "") });
     this.m = malla(this.h.geo, this.mat, { sombra }); this.m.frustumCulled = false; const di = new THREE.MeshDistanceMaterial(); di.onBeforeCompile = (s) => { Object.assign(s.uniforms, { uH: this.un.uH, uTela: this.un.uTela, uTela2: this.un.uTela2 }); s.vertexShader = s.vertexShader.replace("void main() {", PIEL + "void main() {").replace("#include <begin_vertex>", "vec3 transformed=position; vec3 nq=normal; piel(transformed,nq);"); }; di.customProgramCacheKey = () => "monito"; this.m.customDistanceMaterial = di;
     this.g = new THREE.Group(); this.g.add(this.m); escena.add(this.g); this.marchas = {}; if (extra) carasExtra(M, ropa).then(() => this.h.caras()).catch(() => {}); this.paso(0.016, {});
   }

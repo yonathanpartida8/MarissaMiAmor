@@ -4,7 +4,7 @@
  * se dibuja y qué se trae según por dónde andas. Cada región está en su archivo.
  */
 import { THREE, U, LUCES, ponFina, ponEscala, lim, mix, suave, hacia, giroCorto, respira, bin, json } from "./base.js";
-import { SITIOS, EDIFICIOS, LAGO, CUEVA, orilla } from "./trazo.js";
+import { SITIOS, PLANTADOS, orilla } from "./trazo.js";
 import { Terreno } from "./terreno.js";
 import { Cielo } from "./cielo.js";
 import { Agua3D } from "./agua3d.js";
@@ -18,7 +18,7 @@ import { modelo } from "../monito3d.js";
 
 /** Las regiones: qué archivo, desde dónde conviene traerla. (Se traen solas, en orden de lo cerca que estén.) */
 const REGIONES = [
-  ["patio", () => import("./patio3.js"), 0, 10], ["bosque", () => import("./bosque.js"), -200, -220], ["camino", () => import("./camino.js"), 60, 74], ["pueblo", () => import("./pueblo.js"), 340, 0], ["cueva", () => import("./cueva.js"), -60, -420], ["costa", () => import("./costa.js"), 60, 420],
+  ["patio", () => import("./patio3.js"), 0, 10], ["bosque", () => import("./bosque.js"), -200, -220], ["camino", () => import("./camino.js"), 60, 74], ["campo", () => import("./campo.js"), 172, -150], ["pueblo", () => import("./pueblo.js"), 340, 0], ["cueva", () => import("./cueva.js"), -60, -420], ["costa", () => import("./costa.js"), 60, 420],
   ["gente", () => import("./gente.js"), 340, 10], ["trafico", () => import("./trafico.js"), 60, 80], ["fauna", () => import("./fauna.js"), -120, -160], ["misterio", () => import("./misterio.js"), -260, -300],
 ];
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), _a = V3(), _b = V3(), _f = new THREE.Frustum(), _m = new THREE.Matrix4();
@@ -33,10 +33,10 @@ export class Mundo {
       const n = this.nivel, raiz = (this.raiz = el("div.mu", [], { role: "application", "aria-label": "El mundo de afuera" })), cv = (this.cv = document.createElement("canvas")); cv.className = "mu-lienzo"; raiz.append(cv); this.hud = el("div.mu-hud"); this.capa = el("div.mu-globos"); raiz.append(this.capa, this.hud);
       ponFina(n > 0); ponEscala(n > 0 ? 1 : 0.5); const R = (this.R = new THREE.WebGLRenderer({ canvas: cv, antialias: n > 0, powerPreference: "high-performance", stencil: false })); R.debug.checkShaderErrors = !!this.p.prueba; R.shadowMap.enabled = true; R.shadowMap.type = THREE.BasicShadowMap; R.shadowMap.autoUpdate = false; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 0.8; R.info.autoReset = false;
       cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); this.perdido = true; this.p.fallo?.("contexto"); });
-      this.E = new THREE.Scene(); this.E.matrixWorldAutoUpdate = true; this.cam = new THREE.PerspectiveCamera(56, 1, 0.12, 2600); this.cm = { yaw: 0, pit: 0.22, dist: 5.2, real: 5.2, foco: V3(), v: V3() }; this.yo = V3(); avance(0.1);
+      this.E = new THREE.Scene(); this.nada = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); this.E.matrixWorldAutoUpdate = true; this.cam = new THREE.PerspectiveCamera(56, 1, 0.12, 2600); this.cm = { yaw: 0, pit: 0.22, dist: 5.2, real: 5.2, foco: V3(), v: V3() }; this.yo = V3(); avance(0.1);
       const T = (this.T = new Terreno()), P = (this.P = new Plantas()); const [, , inf, cu] = await Promise.all([T.cargar(n), P.cargar(n), json("cueva.json"), bin("cueva.bin")]); avance(0.55); if (this.muerto) return; this.infCueva = inf; T.armar(this.E, n); await respira();
       this.F = new Fisica(T); this.F.ponCueva(cu, inf); this.C = new Cielo(this.E, n); this.A = new Agua3D(this.E, T, n); await respira(); this.halos = new Halos(this.E, n > 0 ? 200 : 110); this.nub = new Nubecitas(this.E, n > 0 ? 220 : 120); this.aire = new Aire(this.E, n, T); avance(0.65);
-      const pat = await REGIONES[0][1](); this.reg.patio = await pat.armar(this); this.listas.add("patio"); avance(0.75); P.armar(this.E, T, R); for (const [x, z, r] of P.choques) this.F.redondo(x, z, r); await respira(); avance(0.85);
+      const pat = await REGIONES[0][1](); this.reg.patio = await pat.armar(this); this.listas.add("patio"); avance(0.75); for (const q of PLANTADOS) P.planta(...q); P.armar(this.E, T, R); for (const [x, z, r] of P.choques) this.F.redondo(x, z, r); await respira(); avance(0.85);
       const ropa = this.p.ropa(); this.c = new Cuerpo(this.F); this.m = new Monito(this.E, await modelo(ropa), { ropa, extra: true }); this.mia = { m: this.m, c: this.c, txt: null }; this.descubierto = this.p.lee?.() || {}; this._hud(); this.mando = new Mando(raiz, cv); this.mando.pausa(true); this.mando.tecla = (k) => this._tecla(k); this._mide(); avance(0.95);
       this._ro = new ResizeObserver(() => this._mide()); return true;
     })(); return this._carga;
@@ -84,7 +84,7 @@ export class Mundo {
   digo(t, quien = this.mia) { quien.m.habla = 0.5 + t.length * 0.05; this.globo({ punto: (r) => quien.m.punto(12, r) }, t, { tono: quien === this.mia ? "mio" : "suyo" }); this.p.son?.voz?.(quien === this.mia ? 0 : 1, t, quien.m.pos); }
   gesto(k) { if (k === "sienta") { this.sentar(this.sentado ? null : { x: this.yo.x, y: this.yo.y, z: this.yo.z, alto: 0.02, libre: true }); return; } const v = { baila: 6, aplaude: 4, rie: 3, saluda: 3, piensa: 3 }[k] || 2; this.m.gesto(k, { veces: v }); this.p.manda?.({ ev: { k: "gesto", t: k } }); const o = this.pareja; if (o?.ve && Math.hypot(o.m.pos.x - this.yo.x, o.m.pos.z - this.yo.z) < 2.2 && /abrazo|beso/.test(k)) { const a = Math.atan2(o.m.pos.x - this.yo.x, o.m.pos.z - this.yo.z); this.m.rumbo = a; o.m.gesto(k, { veces: v }); this.p.son?.beso?.(); } }
   /** Sentarse en algo: { x, y, z, rumbo, alto }. */
-  sentar(o) { if (!o) { if (this.sentado) { const s = this.sentado; this.sentado = null; if (s.sale) this.c.pon(s.sale[0], s.y, s.sale[1]); } return; } this.sentado = o; this.c.vx = this.c.vz = 0; this.c.x = o.x; this.c.z = o.z; if (o.y != null) this.c.y = o.y; if (o.rumbo != null) this.m.rumbo = o.rumbo; this.pista("Muévete para levantarte"); }
+  sentar(o) { if (!o) { if (this.sentado) { const s = this.sentado; this.sentado = null; if (s.sale) this.c.pon(s.sale[0], s.y, s.sale[1]); } return; } this.sentado = o; this.c.vx = this.c.vz = 0; this.c.x = o.x; this.c.z = o.z; if (o.y != null) this.c.y = o.y; if (o.rumbo != null) this.m.rumbo = o.rumbo; this.pista(o.pista || "Muévete para levantarte"); }
   pista(t) { if (this._pi) this._pi.remove(); const e = (this._pi = el("div.mu-pista", t)); this.hud.append(e); setTimeout(() => { if (this._pi === e) this._pi = null; e.remove(); }, 3600); }
   foto() { this._foto = true; }
   prendeAntorcha(v = !this.antorcha) { if (!this.descubierto.antorcha) return; this.antorcha = v; this.p.son?.antorcha?.(v); this.btL.classList.toggle("on", v); this.reg.cueva?.prende?.(v); this.p.manda?.(); }
@@ -104,7 +104,7 @@ export class Mundo {
   _mueve(dt, q) {
     const c = this.c, cy = Math.cos(this.cm.yaw), sy = Math.sin(this.cm.yaw); let dx = q.x * cy - q.y * sy, dz = -q.x * sy - q.y * cy, f = Math.min(1, Math.hypot(q.x, q.y));
     if (q.toque) this._toque(q.toque); if (f > 0.08) this.meta = null; else if (this.meta) { const ex = this.meta.x - c.x, ez = this.meta.z - c.z, d = Math.hypot(ex, ez), pa = Math.hypot(c.x - (this.meta.ux ?? 1e9), c.z - (this.meta.uz ?? 1e9)); this.meta.t = (this.meta.t || 0) + dt; if (this.meta.t > 0.5) { this.meta.t = 0; if (pa < 0.12) d > 1.2 && (this.meta.mal = (this.meta.mal || 0) + 1); this.meta.ux = c.x; this.meta.uz = c.z; } if (d < (this.meta.r || 0.25) || this.meta.mal > 1) { const o = this.meta.cosa; this.meta = null; if (o && Math.hypot(o.x - c.x, o.z - c.z) < (o.r || 1.6) + 0.5) this._hacer(o); } else { dx = ex / d; dz = ez / d; f = 1; q = { ...q, corre: d > 7 }; } } else { dx = dz = 0; }
-    if (this.sentado) { if (f > 0.3 || q.brinca) { this.sentar(null); } else { this.m.pos.set(this.sentado.x, this.sentado.y, this.sentado.z); if (this.sentado.sigue) this.sentado.sigue(this.m, dt); this.yo.copy(this.m.pos); this.m.paso(dt, { vel: 0, sienta: this.sentado.alto ?? 0.45, antorcha: this.antorcha }); this.quieto += dt; return; } }
+    if (this.sentado) { if ((f > 0.3 && !this.sentado.fijo) || q.brinca) { this.sentar(null); } else { this.m.pos.set(this.sentado.x, this.sentado.y, this.sentado.z); this.sentado.sigue?.(this.m, dt, q); this.yo.copy(this.m.pos); this.m.paso(dt, { vel: 0, sienta: this.sentado.alto ?? 0.45, antorcha: this.antorcha }); this.quieto += dt; return; } }
     const l = Math.hypot(dx, dz) || 1, casa = !!this.dentroDe; let v = f < 0.08 ? 0 : q.corre && !this.lento ? (casa ? 3.7 : this.prof > 0.5 ? 4.6 : 6.3) : mix(1.1, casa ? 2.3 : 3, f); const ho = c.hondo; if (c.nada) v = v > 0 ? (q.corre ? 2.5 : 1.6) : 0; else if (ho > 0.25) v *= mix(1, 0.45, lim((ho - 0.25) / 0.9)); if (this.F.T.alto && !c.aire && v > 0) { const n = this.T.normal(c.x, c.z, _a), su = -(n.x * dx + n.z * dz) / l; if (c.piso?.t === "tierra" && su > 0) v *= 1 - Math.min(0.45, su * 0.75); }
     // (La corriente del mar te regresa a la orilla si te vas muy adentro.)
     if (c.nada && c.z > 300) { const l2 = c.z - orilla(lim(c.x, -590, 590)); if (l2 > 34) { c.vz -= (l2 - 34) * 0.12 * dt * 6; if (l2 > 46) c.z -= (l2 - 46) * dt; if (!this._corr && l2 > 40) { this._corr = 1; this.pista("La corriente te regresa a la orilla"); } } else this._corr = 0; } else if (c.nada && this.T.rio) { const w = this.corriente?.(c.x, c.z); if (w) { c.x += w[0] * dt; c.z += w[1] * dt; } }
@@ -165,7 +165,7 @@ export class Mundo {
   /* ═══════════ Dibujar ═══════════ */
   _pinta() {
     const R = this.R, cam = this.cam, cu = this.prof > 0.93, cal = this.cal ?? 1; _f.setFromProjectionMatrix(_m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const af = !cu; this.T.visible !== undefined && (this.T.visible = af); this.T.ver(cam, _f, cal, af ? undefined : 0); this.P.ver(cam, this.yo, cal, af); this.A.ver(cam, cu); this.A.pozas.visible = this.prof > 0 || this.lejosDe(-60, -400) < 60; for (const k in this.reg) this.reg[k]?.ver?.(cam, cal, af, _f);
-    this._n = (this._n || 0) + 1; const cada = this.nivel > 1 ? 1 : this.nivel > 0 ? 2 : 3; if (this._n % cada === 0 || this._sombraYa > 0) { R.shadowMap.needsUpdate = true; if (this._sombraYa > 0) this._sombraYa--; } R.info.reset(); R.render(this.E, cam);
+    this._n = (this._n || 0) + 1; const cada = this.nivel > 1 ? 1 : this.nivel > 0 ? 2 : 3; this.C.sol.shadow.autoUpdate = !cu; if (this._n % cada === 0 || this._sombraYa > 0) { R.shadowMap.needsUpdate = true; if (this._sombraYa > 0) this._sombraYa--; } R.info.reset(); R.render(this.E, cam);
     if (this._foto) { this._foto = false; this._guardaFoto(); }
   }
   _guardaFoto() { try { const u = this.cv.toDataURL("image/jpeg", 0.92); this.raiz.classList.add("flash"); setTimeout(() => this.raiz.classList.remove("flash"), 380); this.p.son?.foto?.(); this.p.foto?.(u); } catch (e) { this.aviso("No se pudo guardar la foto"); } }

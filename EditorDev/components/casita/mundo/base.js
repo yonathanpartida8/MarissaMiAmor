@@ -18,11 +18,11 @@ export const U = {
   uT: { value: 0 }, uViento: { value: new THREE.Vector4(1, 0.3, 0.3, 0) }, uSolD: { value: V3(0.4, 0.8, 0.3) }, uSolC: { value: V3(1, 1, 1) }, uAmbA: { value: V3(0.5, 0.6, 0.8) }, uAmbB: { value: V3(0.3, 0.3, 0.25) },
   uCieZ: { value: V3(0.2, 0.4, 0.8) }, uCieH: { value: V3(0.6, 0.75, 0.9) }, uCieS: { value: V3(1, 0.8, 0.5) }, uNie: { value: new THREE.Vector4(0.0012, 0, 0.02, 0) }, uBruma: { value: new THREE.Vector4(0.6, 0.65, 0.7, 0) },
   uCopa: { value: null }, uAlt: { value: null }, uAltL: { value: null }, uPiso1: { value: null }, uPiso2: { value: null }, uRuido: { value: null }, uDentro: { value: 0 }, uMojado: { value: 0 }, uYo: { value: V3() }, uSomR: { value: 45 },
-  uLuz: { value: Array.from({ length: LUCES }, () => new THREE.Vector4(0, -999, 0, 1)) }, uLuzC: { value: Array.from({ length: LUCES }, () => V3()) }, uLuzN: { value: 0 }, uAnt: { value: new THREE.Vector4(0, -999, 0, 0) }, uAntC: { value: V3(1, 0.55, 0.22) },
+  uLuz: { value: Array.from({ length: LUCES }, () => new THREE.Vector4(0, -999, 0, 1)) }, uLuzC: { value: Array.from({ length: LUCES }, () => V3()) }, uLuzN: { value: 0 }, uAnt: { value: new THREE.Vector4(0, -999, 0, 0) }, uAntC: { value: V3(1, 0.55, 0.22) }, uAntS: { value: 0 },
   uNoche: { value: 0 }, uGris: { value: 0 },
 };
 const COMUN = /* glsl */`
-uniform float uT, uDentro, uMojado, uSomR, uNoche, uGris; uniform vec4 uViento, uNie, uBruma, uAnt; uniform vec3 uSolD, uSolC, uAmbA, uAmbB, uCieZ, uCieH, uCieS, uYo, uAntC;
+uniform float uT, uDentro, uMojado, uSomR, uNoche, uGris, uAntS; uniform vec4 uViento, uNie, uBruma, uAnt; uniform vec3 uSolD, uSolC, uAmbA, uAmbB, uCieZ, uCieH, uCieS, uYo, uAntC;
 uniform sampler2D uCopa, uRuido; uniform highp sampler2D uAltL;
 float azar21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 `;
@@ -63,18 +63,18 @@ vec3 iluminar(vec3 alb, vec3 N, float ao, float copa, float trans, float dentro)
  gSom=s; vec3 luz=uSolC*dif*s*(1.-dentro);
  vec3 am=mix(uAmbB,uAmbA,N.y*.5+.5)*(1.-copa*.42)*(1.-dentro*.985);
  am+=uSolC*.07*(1.-dentro)*(1.-copa*.3)*max(0.,.6-N.y*.4);
- luz+=am*ao;
+ am+=vec3(.017,.019,.026)*dentro; luz+=am*ao;
  for(int i=0;i<${LUCES};i++){ if(i>=uLuzN) break; vec3 d=uLuz[i].xyz-vP; float r=uLuz[i].w, q=dot(d,d); if(q<r*r){ float l=sqrt(q), a=1.-l/r; luz+=uLuzC[i]*(a*a/(1.+q*.12))*max(dot(N,d/l)*.8+.2,0.)*mix(1.,ao,.5); } }
  if(uAnt.w>0.){ vec3 d=uAnt.xyz-vP; float q=dot(d,d), l=sqrt(q), r=uAnt.w; if(l<r){ float a=1.-l/r, z=1.;
 #if defined(USE_SHADOWMAP) && NUM_POINT_LIGHT_SHADOWS > 0
-  { vec4 c=vPointShadowCoord[0]; float e=.05+l*.012; vec3 T=normalize(cross(d,vec3(.3,1.,.2))), B=normalize(cross(d,T)); PointLightShadow P=pointLightShadows[0]; z=0.;
+  if(uAntS>.5){ vec4 c=vPointShadowCoord[0]; float e=.05+l*.012; vec3 T=normalize(cross(d,vec3(.3,1.,.2))), B=normalize(cross(d,T)); PointLightShadow P=pointLightShadows[0]; z=0.;
    z+=getPointShadow(pointShadowMap[0],P.shadowMapSize,1.,P.shadowBias,P.shadowRadius,c+vec4(T*e,0.),P.shadowCameraNear,P.shadowCameraFar);
    z+=getPointShadow(pointShadowMap[0],P.shadowMapSize,1.,P.shadowBias,P.shadowRadius,c-vec4(T*e*.5-B*e*.86,0.),P.shadowCameraNear,P.shadowCameraFar);
    z+=getPointShadow(pointShadowMap[0],P.shadowMapSize,1.,P.shadowBias,P.shadowRadius,c-vec4(T*e*.5+B*e*.86,0.),P.shadowCameraNear,P.shadowCameraFar); z/=3.; }
 #endif
-  luz+=uAntC*(a*a/(1.+q*.09))*max(dot(N,d/l)*.85+.15,0.)*z*mix(1.,ao,.6); luz+=uAntC*.05*a*a*ao; } }
+  luz+=uAntC*(a*a/(1.+q*.045))*max(dot(N,d/l)*.85+.15,0.)*z*mix(1.,ao,.6); luz+=uAntC*.05*a*a*ao; } }
  return alb*luz; }
-vec3 acabar(vec3 c, vec3 p){ c=niebla(c,p); float g=dot(c,vec3(.3,.59,.11)); return mix(c,vec3(g),uGris); }
+vec3 acabar(vec3 c, vec3 p){ c=niebla(c,p); float g=dot(c,vec3(.3,.59,.11)); return mix(c,vec3(g)*vec3(.92,.97,1.12),max(uGris,uNoche*.42*(1.-gDen)*smoothstep(.22,.02,g))); }
 `;
 export const GLSL = { COMUN, VIENTO, LUZ };
 

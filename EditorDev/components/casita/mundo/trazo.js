@@ -113,3 +113,10 @@ export const ARBOLES = ["pino1", "pino2", "pino3", "abeto1", "abeto2", "abeto3",
 export const PIEDRAS = ["musgoA1", "musgoA2", "musgoA3", "musgoA4", "musgoA5", "musgoA6", "musgoB1", "musgoB2", "musgoB3", "musgoB4", "musgoB5", "musgoB6", "musgoB7", "bola", "nama2", "nama5", "playa1", "playa2", "risco1", "risco2", "risco3"];
 export const SUELTAS = ["tronco1", "tronco2", "tocon1", "tocon2", "raices", "ramaS"];
 export const SIEMBRA = [...ARBOLES, ...PIEDRAS, ...SUELTAS];
+
+/** Los árboles puestos a mano: [cuál, x, z, giro, tamaño] (el resto los siembra el mapa). */
+export const PLANTADOS = [
+  ["viejo1", -504, -504, 0.6, 2.5], ["viejo2", -112, -199, 0.4, 1.1], ["seco1", -446, -400, 1, 0.9], ["seco2", -414, -396, 2, 1], ["seco1", -190, -248, 3, 0.8], ["viejo3", -449, 113, 0, 0.8], ["fresno", -470, 92, 1, 0.9],
+  ["jacaranda", 326, -24, 0, 0.62], ["fresno", 354, -24, 1, 0.8], ["fresno", 326, 4, 2, 0.78], ["jacaranda", 354, 4, 3, 0.6], ["jacaranda", 333, 74, 1, 0.5], ["jacaranda", 333, 86, 2, 0.55], ["jacaranda", 347.5, 82, 4, 0.52], ["fresno", 324, -66, 0, 0.8], ["jacaranda", 357, -66, 2, 0.7], ["fresno", 300, -60, 2, 0.9], ["fresno", 384, -58, 1, 0.9], ["jacaranda", 250, 8, 1, 0.8], ["fresno", 430, 6, 1, 0.9], ["jacaranda", 428, -26, 2, 0.7],
+  ["fresno", 192, -166, 1, 0.8], ["fresno", 154, -168, 2, 0.7], ["palma1", 78, 410, 0, 1], ["palma2", 106, 412, 1, 1], ["palma1", 60, 416, 2, 1.1], ["palma2", 112, 398, 3, 0.95], ["palma1", 148, 418, 4, 1], ["palma2", 176, 414, 1, 1.1], ["palma1", 204, 420, 5, 0.9], ["palma2", 30, 414, 3, 1], ["palma1", -414, 414, 1, 1], ["palma2", -428, 418, 2, 0.9],
+];

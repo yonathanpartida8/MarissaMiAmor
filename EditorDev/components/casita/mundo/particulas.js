@@ -11,7 +11,7 @@ const cuadro = (n) => { const g = new THREE.InstancedBufferGeometry(); g.setAttr
 export class Halos {
   constructor(escena, n = 160) {
     this.n = n; this.A = new Float32Array(n * 4); this.B = new Float32Array(n * 4); const g = (this.g = cuadro(n)); this.a = new THREE.InstancedBufferAttribute(this.A, 4).setUsage(THREE.DynamicDrawUsage); this.b = new THREE.InstancedBufferAttribute(this.B, 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute("donde", this.a); g.setAttribute("tinte", this.b);
-    this.m = new THREE.Mesh(g, mat({ blending: THREE.AdditiveBlending, vertexShader: `attribute vec4 donde, tinte; varying vec2 vE; varying vec3 vT; void main(){ vE=position.xy; vec4 v=viewMatrix*vec4(donde.xyz,1.); float d=-v.z, s=donde.w*(1.+d*.012); v.xy+=position.xy*s; v.z+=min(.6,d*.2); vT=tinte.rgb*tinte.a*smoothstep(.2,1.2,d); gl_Position=projectionMatrix*v; }`,
+    this.m = new THREE.Mesh(g, mat({ blending: THREE.AdditiveBlending, vertexShader: `attribute vec4 donde, tinte; varying vec2 vE; varying vec3 vT; void main(){ vE=position.xy; vec4 v=viewMatrix*vec4(donde.xyz,1.); float d=-v.z, s=donde.w*(1.+d*.012)*smoothstep(.3,3.4,d); v.xy+=position.xy*s; v.z+=min(.6,d*.2); vT=tinte.rgb*tinte.a*smoothstep(.2,1.2,d); gl_Position=projectionMatrix*v; }`,
       fragmentShader: `varying vec2 vE; varying vec3 vT; void main(){ float r=length(vE); if(r>1.) discard; float a=pow(1.-r,3.2)*.55+pow(max(1.-r*3.4,0.),2.)*1.1; gl_FragColor=vec4(vT*a,1.);${FIN}}` })); this.m.frustumCulled = false; this.m.renderOrder = 20; escena.add(this.m); this.k = 0;
   }
   empieza() { this.k = 0; }

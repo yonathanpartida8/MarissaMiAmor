@@ -37,7 +37,7 @@ export class Terreno {
   /* ── En la pantalla ── */
   armar(escena, nivel) {
     this.escena = escena; this.g = []; const uni = { suelo: { value: this.suelo }, sueloN: { value: this.sueloN }, uNorT: { value: this.tn }, uPiso1: U.uPiso1, uPiso2: U.uPiso2, uAlt: U.uAlt };
-    const B = CUEVA.tuneles[0].p, S = CUEVA.tuneles[2].p, hoyo = (a, b, r) => `{ vec3 a=vec3(${a.map((v) => v.toFixed(2)).join()}), b=vec3(${b.map((v) => v.toFixed(2)).join()}), e=b-a; float k=clamp(dot(vP-a,e)/dot(e,e),0.,1.); vec3 q=vP-a-e*k; q.y*=.92; if(dot(q,q)<${(r * r).toFixed(2)}) discard; }`, en = (p, r) => [p[0], p[2] + r * 0.62, p[1]];
+    const B = CUEVA.tuneles[0].p, S = CUEVA.tuneles[2].p, hoyo = (a, b, r, si) => `{ vec3 a=vec3(${a.map((v) => v.toFixed(2)).join()}), b=vec3(${b.map((v) => v.toFixed(2)).join()}), e=b-a; float k=clamp(dot(vP-a,e)/dot(e,e),0.,1.); vec3 q=vP-a-e*k; q.y*=.92; if(dot(q,q)<${(r * r).toFixed(2)}&&${si}) discard; }`, en = (p, r) => [p[0], p[2] + r * 0.62, p[1]];
     this.mat = tela({ nombre: "terreno", uv: false, uniforms: uni, defs: nivel > 0 ? { FINO: 1 } : {},
       vpre: `attribute vec3 trozo; uniform highp sampler2D uAlt, uPiso2; varying float vFal;`,
       vloc: `vec2 q=trozo.xy+p.xz*48.; ivec2 ix=ivec2(clamp(floor((q+600.)*.5+.5),0.,600.)); float h=texelFetch(uAlt,ix,0).r; p=vec3(q.x,h-p.y*(1.+trozo.z*2.5),q.y); n=vec3(0.,1.,0.); vFal=0.;`,
@@ -51,7 +51,7 @@ void echa(inout vec3 c, float k, float w, vec2 u, vec2 dx, vec2 dy, float e){ if
 #endif
 }`,
       falb: /* glsl */`
- ${hoyo(en(B[0], 2.7), en(B[1], 2.7), 2.72)} ${hoyo(en(S[4], 2), en(S[5], 2), 2.05)}
+ ${hoyo(en(B[0], 2.7), en(B[1], 2.7), 2.72, "vP.z<-398.")} ${hoyo(en(S[4], 2), en(S[5], 2), 2.05, "vP.x>-210.")}
  vec2 q=vP.xz, uvm=q/1200.+.5, dx=dFdx(q), dy=dFdy(q); vec3 p1=texture2D(uPiso1,uvm).rgb, p2=texture2D(uPiso2,uvm).rgb; vec2 nt=texture2D(uNorT,(q+601.)/1202.).rg*2.-1.; N=normalize(vec3(nt.x,sqrt(max(1.-dot(nt,nt),.02)),nt.y));
  float L=length(vP-cameraPosition), var=p2.b, m2=texture2D(uRuido,q*.0061).r, m3=texture2D(uRuido,q*.027+.3).g*.6+texture2D(uRuido,q.yx*.09).b*.4; gNor=vec3(0.,0.,1.);
  float costa=smoothstep(330.,372.,q.y), are=costa*(1.-smoothstep(2.6,4.6,vP.y+(m3-.5)*2.4)), roca=smoothstep(.82,.68,N.y+(m3-.5)*.12), bos=smoothstep(.18,.6,p1.g+(m3-.5)*.4);
