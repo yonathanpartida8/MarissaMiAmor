@@ -123,7 +123,12 @@ export function ajustes(j) {
         } }, [el("b", { text: t }), el("small", { text: d })]);
         return b;
       })),
-      fila("Estilo pixel en las cosas", j.leerPixel(), (v) => j.pixel(v))),
+      fila("Estilo pixel en las cosas", j.leerPixel(), (v) => j.pixel(v)),
+      el("p.ca-nota", { text: "El mundo de afuera (se sale por el portón del jardín):" }),
+      el("div.ca-gfx", { role: "radiogroup", "aria-label": "Cómo se ve el mundo de afuera" }, [["pixel", "Pixel art", "Dibujado como su casita y su jardín."], ["real", "Realista", "Con texturas, luces y árboles de verdad. Pide más al teléfono."]].map(([k, t, d]) => {
+        const act = j.afuera?.estilo?.() || "pixel", b = el("button.ca-gfx-b" + (act === k ? ".on" : ""), { type: "button", role: "radio", "aria-checked": String(act === k), dataset: { mundo: k }, onClick: () => { for (const x of b.parentElement.children) { x.classList.toggle("on", x === b); x.setAttribute("aria-checked", String(x === b)); } j.afuera?.ponEstilo?.(k); j.sonar("pop", { volumen: 0.6 }); } }, [el("b", { text: t }), el("small", { text: d })]);
+        return b;
+      }))),
     sec("La música del editor", el("p.ca-nota", { text: "Mientras juegan en la casita, la canción del editor se calla sola y vuelve al salir." })),
   ]), "ajustes");
 }

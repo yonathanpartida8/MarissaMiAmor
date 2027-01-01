@@ -12,6 +12,19 @@ export const hacia = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 export const giroCorto = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
 
 /* ═══════════ Lo que comparten todos ═══════════ */
+/* ═══════════ El estilo ═══════════
+ * El mundo se dibuja de dos maneras: «pixel» (pixel art, como la casita y el jardín) y «real» (la realista). Cada material trae las
+ * dos en su programa (#ifdef PIXEL) y cada textura tiene su dibujo en px/: se cambia en vivo, sin volver a cargar el mundo. */
+export const ESTILO = { v: "pixel" }, esPixel = () => ESTILO.v === "pixel";
+const VISTAS = new Set(), TEX = new Set(), ponVista = (m) => { const d = m.defines || (m.defines = {}), px = esPixel(); if (!!d.PIXEL === px) return; if (px) d.PIXEL = 1; else delete d.PIXEL; if (m.userData.tapa) m.depthWrite = px; m.needsUpdate = true; };
+/** Apunta un material para que cambie con el estilo. */
+export function viste(m) { VISTAS.add(m); ponVista(m); return m; }
+/** Cambia el estilo de todo lo que ya está armado: primero las texturas, luego los materiales. */
+export async function ponEstilo(v, listo) { if (v !== "pixel" && v !== "real") return; const antes = ESTILO.v; ESTILO.v = v; try { await Promise.all([...[...TEX].map((t) => t.viste()), listo?.()]); } catch (e) { ESTILO.v = antes; await Promise.allSettled([...[...TEX].map((t) => t.viste()), listo?.()]); throw e; } finally { for (const m of VISTAS) ponVista(m); } }
+export function olvidaEstilo() { VISTAS.clear(); TEX.clear(); }
+// En pixel art se dibuja en un lienzo chiquito, ya con el color de la pantalla (sin curva de cine).
+THREE.ShaderChunk.colorspace_fragment += "\n#ifdef PIXEL\n gl_FragColor.rgb=pow(clamp(gl_FragColor.rgb,0.,1.),vec3(.4545));\n#endif\n";
+
 export const LUCES = 8;
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const U = {
@@ -19,12 +32,18 @@ export const U = {
   uCieZ: { value: V3(0.2, 0.4, 0.8) }, uCieH: { value: V3(0.6, 0.75, 0.9) }, uCieS: { value: V3(1, 0.8, 0.5) }, uNie: { value: new THREE.Vector4(0.0012, 0, 0.02, 0) }, uBruma: { value: new THREE.Vector4(0.6, 0.65, 0.7, 0) },
   uCopa: { value: null }, uAlt: { value: null }, uAltL: { value: null }, uPiso1: { value: null }, uPiso2: { value: null }, uRuido: { value: null }, uDentro: { value: 0 }, uMojado: { value: 0 }, uYo: { value: V3() }, uSomR: { value: 45 },
   uLuz: { value: Array.from({ length: LUCES }, () => new THREE.Vector4(0, -999, 0, 1)) }, uLuzC: { value: Array.from({ length: LUCES }, () => V3()) }, uLuzN: { value: 0 }, uAnt: { value: new THREE.Vector4(0, -999, 0, 0) }, uAntC: { value: V3(1, 0.55, 0.22) }, uAntS: { value: 0 },
-  uNoche: { value: 0 }, uGris: { value: 0 },
+  uNoche: { value: 0 }, uGris: { value: 0 }, uExpo: { value: 0.3 }, uCuad: { value: 0.003 },
 };
 const COMUN = /* glsl */`
-uniform float uT, uDentro, uMojado, uSomR, uNoche, uGris, uAntS; uniform vec4 uViento, uNie, uBruma, uAnt; uniform vec3 uSolD, uSolC, uAmbA, uAmbB, uCieZ, uCieH, uCieS, uYo, uAntC;
+uniform float uT, uDentro, uMojado, uSomR, uNoche, uGris, uAntS, uExpo, uCuad; uniform vec4 uViento, uNie, uBruma, uAnt; uniform vec3 uSolD, uSolC, uAmbA, uAmbB, uCieZ, uCieH, uCieS, uYo, uAntC;
 uniform sampler2D uCopa, uRuido; uniform highp sampler2D uAltL;
 float azar21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
+#ifdef PIXEL
+/* Lo que trae foto de muchos tonos se queda en unos cuantos. */
+vec3 escalona(vec3 c){ vec3 g=pow(max(c,0.),vec3(.4545)); float l=max(g.r,max(g.g,g.b)); return l<.01?c:pow(g*(floor(l*9.+.5)/9./l),vec3(2.2)); }
+#endif
+/* El punteado de los degradados (tramado de 4 × 4, como el cielo del jardín). */
+float trama(vec2 p){ vec2 a=mod(floor(p),4.); vec2 b=mod(a,2.), c=floor(a*.5); return ((b.x*2.+b.y*3.-4.*b.x*b.y)*4.+(c.x*2.+c.y*3.-4.*c.x*c.y))/16.+.03; }
 `;
 const VIENTO = /* glsl */`
 /* El viento viaja por el mundo: ráfagas grandes que pasan, y el temblorcito de cada hoja. */
@@ -73,8 +92,16 @@ vec3 iluminar(vec3 alb, vec3 N, float ao, float copa, float trans, float dentro)
    z+=getPointShadow(pointShadowMap[0],P.shadowMapSize,1.,P.shadowBias,P.shadowRadius,c-vec4(T*e*.5+B*e*.86,0.),P.shadowCameraNear,P.shadowCameraFar); z/=3.; }
 #endif
   luz+=uAntC*(a*a/(1.+q*.045))*max(dot(N,d/l)*.85+.15,0.)*z*mix(1.,ao,.6); luz+=uAntC*(.05+.035*uDentro)*a*a*ao; } }
+ #ifdef PIXEL
+ { // La luz por tonos, como en el jardín: lo alumbrado trae su color, la sombra baja de escalón y se va al violeta.
+  vec3 q=luz*uExpo; float l=dot(q,vec3(.34,.48,.18))+1e-5, k=pow(l,.19+.085*uNoche*(1.-dentro))*smoothstep(.0,.034,l); k=min(floor(k*11.+.43+trama(gl_FragCoord.xy)*.14)/11.,1.1); vec3 t=mix(vec3(1.),q/l,.55); t/=max(dot(t,vec3(.34,.48,.18)),.2); return alb*pow(k,2.2)*t; }
+ #endif
  return alb*luz; }
-vec3 acabar(vec3 c, vec3 p){ c=niebla(c,p); float g=dot(c,vec3(.3,.59,.11)); return mix(c,vec3(g)*vec3(.92,.97,1.12),max(uGris,uNoche*.42*(1.-gDen)*smoothstep(.22,.02,g))); }
+vec3 acabar(vec3 c, vec3 p){
+#ifdef PIXEL
+ { vec3 v=p-cameraPosition; float L=length(v); vec3 d=v/max(L,.001); float f=1.-exp(-densidad(p,v,L)); f=clamp(floor(f*10.+.33+trama(gl_FragCoord.xy)*.34)/10.,0.,1.); vec3 a=mix(uCieH,uCieZ,smoothstep(.0,.5,d.y)*.4); a+=uCieS*pow(max(dot(d,uSolD),0.),5.)*.2; a=mix(a,uBruma.rgb,uBruma.w); c=mix(c,a*(1.-gDen*.985),f); float g=dot(c,vec3(.3,.59,.11)); return mix(c,vec3(g)*vec3(.92,.97,1.12),uGris); }
+#endif
+ c=niebla(c,p); float g=dot(c,vec3(.3,.59,.11)); return mix(c,vec3(g)*vec3(.92,.97,1.12),max(uGris,uNoche*.42*(1.-gDen)*smoothstep(.22,.02,g))); }
 `;
 export const GLSL = { COMUN, VIENTO, LUZ };
 
@@ -149,11 +176,15 @@ void main(){ vec3 alb=vec3(1.), N=normalize(vN), emi=vec3(0.); float a=1., ao=1.
 #endif
  vec3 c=iluminar(alb,N,ao,copa,trans,dentro)+emi;
  gDen=dentro; ${o.ffin || ""}
+#ifdef PIXEL
+ gl_FragColor=vec4(acabar(c,vP),${o.transparente ? "a" : o.hoja || o.sinFilo ? ".5" : "1."});
+#else
  gl_FragColor=vec4(acabar(c,vP),${o.transparente ? "a" : "1."});
+#endif
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
 }`;
-  const m = new THREE.ShaderMaterial({ name: o.nombre || "tela", uniforms: un, defines: { ...defs, ...(o.doble && !o.hoja ? { DOBLE: 1 } : {}) }, vertexShader: vs, fragmentShader: fs, lights: true, side: o.doble ? THREE.DoubleSide : THREE.FrontSide, transparent: !!o.transparente, depthWrite: o.transparente ? !!o.escribe : true });
+  const m = new THREE.ShaderMaterial({ name: o.nombre || "tela", uniforms: un, defines: { ...defs, ...(o.doble && !o.hoja ? { DOBLE: 1 } : {}) }, vertexShader: vs, fragmentShader: fs, lights: true, side: o.doble ? THREE.DoubleSide : THREE.FrontSide, transparent: !!o.transparente, depthWrite: o.transparente ? !!o.escribe : true }); viste(m);
   if (o.sombra !== false) m.sombra = new THREE.ShaderMaterial({ name: (o.nombre || "tela") + "-s", uniforms: un, defines: { ...defs, SOMBRA: 1 }, vertexShader: vs, side: o.doble ? THREE.DoubleSide : THREE.FrontSide,
     fragmentShader: `${cabeza}${o.fpreS || ""}
 #include <packing>
@@ -162,7 +193,7 @@ void main(){
  if(texture2D(map,vUv).a<ALFA*.8) discard;
 #endif
  ${o.fsom || ""}
- gl_FragColor=packDepthToRGBA(gl_FragCoord.z); }` });
+ gl_FragColor=packDepthToRGBA(gl_FragCoord.z); }` }); if (m.sombra) viste(m.sombra);
   return m;
 }
 /** Una malla con su sombra (la sombra también se mece y respeta los huecos de las hojas). */
@@ -179,18 +210,24 @@ export async function bin(n) { const r = await fetch(url(n)); if (!r.ok) throw n
 export async function json(n) { const r = await fetch(url(n)); if (!r.ok) throw new Error(`${n}: ${r.status}`); return r.json(); }
 const bajo = { v: 1 }; export const ponEscala = (v) => { bajo.v = v; };
 async function imagen(n) { const r = await fetch(url(n)); if (!r.ok) throw new Error(`${n}: ${r.status}`); const b = await r.blob(); try { return await createImageBitmap(b, { premultiplyAlpha: "none", colorSpaceConversion: "none" }); } catch (e) { const i = new Image(); i.src = URL.createObjectURL(b); await i.decode(); return i; } }
+/** Las que tienen su dibujo en pixel art (px/…); las demás son las mismas en los dos estilos. */
+const PX = new Set(["suelo.webp", "muro.webp", "matas.webp", "rocas.webp", "bosque.webp", "pueblo.webp", "interior.webp", "costa.webp", "coches.webp"]), enPx = (n) => esPixel() && PX.has(n);
 /** Una textura (en los teléfonos sencillos, a la mitad). */
 export async function textura(n, { srgb = true, repite = false, mips = true, aniso = 4, mitad = true } = {}) {
-  let i = await imagen(n); if (bajo.v < 1 && mitad && i.width > 512) { try { const j = await createImageBitmap(i, { resizeWidth: i.width >> 1, resizeHeight: i.height >> 1, resizeQuality: "high", premultiplyAlpha: "none" }); i.close?.(); i = j; } catch (e) { /* se queda entera */ } }
-  const t = new THREE.Texture(i); t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = repite ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.generateMipmaps = mips; t.minFilter = mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.anisotropy = aniso; t.premultiplyAlpha = false; t.needsUpdate = true; t.onUpdate = () => { t.onUpdate = null; i.close?.(); };
-  return t;
+  const t = new THREE.Texture(); let hay = null; t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = repite ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.generateMipmaps = mips; t.minFilter = mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.anisotropy = aniso; t.premultiplyAlpha = false;
+  const viste = async () => { const px = enPx(n); if (hay === px) return; hay = px; let i; try { i = await imagen((px ? "px/" : "") + n); } catch (e) { hay = null; throw e; } if (!px && bajo.v < 1 && mitad && i.width > 512) { try { const j = await createImageBitmap(i, { resizeWidth: i.width >> 1, resizeHeight: i.height >> 1, resizeQuality: "high", premultiplyAlpha: "none" }); i.close?.(); i = j; } catch (e) { /* se queda entera */ } } if (hay !== px) return i.close?.(); t.dispose(); t.image = i; t.magFilter = px ? THREE.NearestFilter : THREE.LinearFilter; t.needsUpdate = true; t.onUpdate = () => { t.onUpdate = null; i.close?.(); }; };
+  await viste(); if (PX.has(n)) { TEX.add({ viste }); await viste(); } return t;
 }
-/** Una tira de texturas cuadradas (una bajo la otra) como arreglo. */
+/** Una tira de texturas cuadradas (una bajo la otra) como arreglo. Los relieves (…N) sólo los usa el estilo realista. */
 export async function tira(n, { srgb = true, lado = 0, aniso = 4 } = {}) {
-  const i = await imagen(n), w0 = i.width, k = Math.round(i.height / w0), w = Math.round((lado || w0) * (bajo.v < 1 ? 0.5 : 1)), cv = document.createElement("canvas"); cv.width = cv.height = w; const g = cv.getContext("2d", { willReadFrequently: true }), D = new Uint8Array(w * w * 4 * k); g.imageSmoothingQuality = "high"; g.globalCompositeOperation = "copy";
-  for (let e = 0; e < k; e++) { g.drawImage(i, 0, e * w0, w0, w0, 0, 0, w, w); D.set(g.getImageData(0, 0, w, w).data, e * w * w * 4); if (e % 5 === 4) await respira(); }
-  i.close?.(); const t = new THREE.DataArrayTexture(D, w, w, k); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.needsUpdate = true;
-  return t;
+  const t = new THREE.DataArrayTexture(new Uint8Array(4), 1, 1, 1); let hay = null; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = aniso;
+  const viste = async () => {
+    const px = esPixel(); if (hay === px) return; hay = px; if (px && !PX.has(n)) { t.dispose(); t.image = { data: new Uint8Array([128, 128, 255, 255]), width: 1, height: 1, depth: 1 }; t.needsUpdate = true; return; }
+    let i; try { i = await imagen((px ? "px/" : "") + n); } catch (e) { hay = null; throw e; } const w0 = i.width, k = Math.round(i.height / w0), w = px ? w0 : Math.round((lado || w0) * (bajo.v < 1 ? 0.5 : 1)), cv = document.createElement("canvas"); cv.width = cv.height = w; const g = cv.getContext("2d", { willReadFrequently: true }), D = new Uint8Array(w * w * 4 * k); g.imageSmoothingQuality = "high"; g.imageSmoothingEnabled = !px; g.globalCompositeOperation = "copy";
+    for (let e = 0; e < k; e++) { g.drawImage(i, 0, e * w0, w0, w0, 0, 0, w, w); D.set(g.getImageData(0, 0, w, w).data, e * w * w * 4); if (e % 5 === 4) await respira(); } i.close?.(); if (hay !== px) return;
+    t.dispose(); t.image = { data: D, width: w, height: w, depth: k }; t.magFilter = px ? THREE.NearestFilter : THREE.LinearFilter; t.needsUpdate = true;
+  };
+  await viste(); TEX.add({ viste }); await viste(); return t;
 }
 export const respira = () => new Promise((r) => setTimeout(r, 0));
 let carg = null;

@@ -13,7 +13,7 @@ import { PORTON } from "./exterior.js";
 import { inicioDe } from "./cuartos.js";
 import { SonidoMundo } from "./mundo/sonido.js";
 
-const ESPERA = { sola: 5200, juntos: 550 }, GUARDA = (navigator.deviceMemory || 4) >= 6 ? 240000 : 75000, BASE = Date.UTC(2026, 0, 1) / 1000;
+const ESTILO = "editordev:mundo-estilo", ESPERA = { sola: 5200, juntos: 550 }, GUARDA = (navigator.deviceMemory || 4) >= 6 ? 240000 : 75000, BASE = Date.UTC(2026, 0, 1) / 1000;
 const lim = (v, a, b) => Math.max(a, Math.min(b, v)), num = (v) => (Number.isFinite(+v) ? +v : 0);
 let puede2 = null;
 /** ¿Hay WebGL 2 de verdad? (Se prueba una vez.) */
@@ -29,7 +29,10 @@ export class Afuera {
   /** ¿Ese punto del jardín ya es el portón? */
   enPorton(x, y) { return Math.abs(x - PORTON.x) < PORTON.medio && y > PORTON.y - 46; }
   /** Trae los archivos con calma (sin armar nada) cuando andas por el jardín: así el portón abre rápido. */
-  prepara() { if (this._pre || this.fallas > 1 || navigator.connection?.saveData || !hay3d()) return; this._pre = true; import("./mundo/index.js").then((q) => q.adelanta?.(this._nivel())).catch(() => { this._pre = false; }); }
+  prepara() { if (this._pre || this.fallas > 1 || navigator.connection?.saveData || !hay3d()) return; this._pre = true; import("./mundo/index.js").then((q) => q.adelanta?.(this.estilo())).catch(() => { this._pre = false; }); }
+  /** Cómo se dibuja el mundo: "pixel" (como la casita) o "real". Se recuerda en este aparato. */
+  estilo() { try { return localStorage.getItem(ESTILO) === "real" ? "real" : "pixel"; } catch (e) { return this._est || "pixel"; } }
+  async ponEstilo(v) { if (this.ab && this.m) return this.m.ponEstilo(v); this._est = v; try { localStorage.setItem(ESTILO, v); } catch (e) { /* nada */ } if (this.m) { const m = this.m; this.m = null; clearTimeout(this._tS); try { m.soltar(); } catch (e) { /* nada */ } } return true; }
   _nivel() { const n = nivel(leerGfx()); return Math.max(0, (n >= 3 ? 2 : n >= 1 ? 1 : 0) - (this.baja || 0)); }
 
   /** Caminar hasta el portón y salir. */
@@ -51,7 +54,7 @@ export class Afuera {
   }
   _puente() {
     const j = this.j; return {
-      raiz: j.raiz, nivel: this._nivel(), reducido: matchMedia("(prefers-reduced-motion: reduce)").matches, son: this.son, ropa: () => ({ ...j.yo.ropa }), ropaPareja: () => ({ ...j.suyo.ropa }), clima: () => this._clima(), guarda: (k, t) => this._guarda(k, t), lee: () => this._lee(), manda: (d) => this.manda(d), salir: () => this.cerrar(), foto: (u) => this._foto(u),
+      raiz: j.raiz, nivel: this._nivel(), estilo: this.estilo(), guardaEstilo: (v) => { this._est = v; try { localStorage.setItem(ESTILO, v); } catch (e) { /* nada */ } }, reducido: matchMedia("(prefers-reduced-motion: reduce)").matches, son: this.son, ropa: () => ({ ...j.yo.ropa }), ropaPareja: () => ({ ...j.suyo.ropa }), clima: () => this._clima(), guarda: (k, t) => this._guarda(k, t), lee: () => this._lee(), manda: (d) => this.manda(d), salir: () => this.cerrar(), foto: (u) => this._foto(u),
       atras: () => this.atras(), iniciales: () => [j.yo?.nombre || "", j.pareja || ""].map((n) => (String(n).trim()[0] || "").toUpperCase()).filter(Boolean).join(" + "), fallo: (k) => { if (k === "contexto") { this.baja = (this.baja || 0) + 1; aviso("El teléfono se quedó sin memoria de video: volvimos a casa", 4200); this._falla(false); } },
     };
   }
@@ -116,7 +119,7 @@ export class Afuera {
   /** La foto: a compartir en el teléfono, o a tus descargas. */
   async _foto(u) {
     try {
-      const b = await (await fetch(u)).blob(), n = `nuestro-mundo-${new Date().toISOString().slice(0, 16).replace(/[T:]/g, "-")}.jpg`, f = new File([b], n, { type: "image/jpeg" }); if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f] }); return; } catch (e) { if (e?.name === "AbortError") return; } }
+      const b = await (await fetch(u)).blob(), n = `nuestro-mundo-${new Date().toISOString().slice(0, 16).replace(/[T:]/g, "-")}.${b.type === "image/png" ? "png" : "jpg"}`, f = new File([b], n, { type: b.type || "image/jpeg" }); if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f] }); return; } catch (e) { if (e?.name === "AbortError") return; } }
       const a = el("a", { href: URL.createObjectURL(b), download: n }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); this.m?.aviso("Foto guardada", "En tus descargas");
     } catch (e) { this.m?.aviso("No se pudo guardar la foto"); }
   }

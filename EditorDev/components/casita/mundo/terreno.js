@@ -38,7 +38,7 @@ export class Terreno {
   armar(escena, nivel) {
     this.escena = escena; this.g = []; const uni = { suelo: { value: this.suelo }, sueloN: { value: this.sueloN }, uNorT: { value: this.tn }, uPiso1: U.uPiso1, uPiso2: U.uPiso2, uAlt: U.uAlt };
     const B = CUEVA.tuneles[0].p, S = CUEVA.tuneles[2].p, hoyo = (a, b, r, si) => `{ vec3 a=vec3(${a.map((v) => v.toFixed(2)).join()}), b=vec3(${b.map((v) => v.toFixed(2)).join()}), e=b-a; float k=clamp(dot(vP-a,e)/dot(e,e),0.,1.); vec3 q=vP-a-e*k; q.y*=.92; if(dot(q,q)<${(r * r).toFixed(2)}&&${si}) discard; }`, en = (p, r) => [p[0], p[2] + r * 0.62, p[1]];
-    this.mat = tela({ nombre: "terreno", uv: false, uniforms: uni, defs: nivel > 0 ? { FINO: 1 } : {},
+    this.mat = tela({ nombre: "terreno", uv: false, sinFilo: true, uniforms: uni, defs: nivel > 0 ? { FINO: 1 } : {},
       vpre: `attribute vec3 trozo; uniform highp sampler2D uAlt, uPiso2; varying float vFal;`,
       vloc: `vec2 q=trozo.xy+p.xz*48.; ivec2 ix=ivec2(clamp(floor((q+600.)*.5+.5),0.,600.)); float h=texelFetch(uAlt,ix,0).r; p=vec3(q.x,h-p.y*(1.+trozo.z*2.5),q.y); n=vec3(0.,1.,0.); vFal=0.;`,
       fpre: /* glsl */`
@@ -52,9 +52,21 @@ void echa(inout vec3 c, float k, float w, vec2 u, vec2 dx, vec2 dy, float e){ if
 }`,
       falb: /* glsl */`
  ${hoyo(en(B[0], 2.7), en(B[1], 2.7), 2.72, "vP.z<-398.")} ${hoyo(en(S[4], 2), en(S[5], 2), 2.05, "vP.x>-210.")}
+float moj=0., roca=0.;
+#ifdef PIXEL
+ { // En pixel art: un solo material por cuadrito, con las orillas picadas, como las losetas del jardín.
+  vec2 q0=vP.xz; float pie=max(length(dFdx(q0)),length(dFdy(q0))), lo=clamp(floor(log2(max(pie*.55,.001)/.0390625)+.5),0.,6.), ts=.0390625*exp2(lo); vec2 q=(floor(q0/ts)+.5)*ts, uvm=q/1200.+.5; vec3 p1=texture2D(uPiso1,uvm).rgb, p2=texture2D(uPiso2,uvm).rgb; vec2 nt=texture2D(uNorT,(q+601.)/1202.).rg*2.-1.; N=normalize(vec3(nt.x,sqrt(max(1.-dot(nt,nt),.02)),nt.y));
+  float r=azar21(floor(q/ts)*.137+.5)-.5, m2=texture2D(uRuido,q*.0061).r, m3=texture2D(uRuido,q*.027+.3).g*.6+texture2D(uRuido,q.yx*.09).b*.4, m4=texture2D(uRuido,q*.13).g; float e=r*.34+(m4-.5)*.5, costa=smoothstep(330.,372.,q.y), h=vP.y+(m3-.5)*2.4+r*.5;
+  float bos=p1.g+(m3-.5)*.4+e*.5, ve=p1.r+e*.55, em=p1.b+r*.12, are=costa>.5&&h<3.6?1.:0., k=0.; bool gr=true;
+  if(p2.b*.6+m2*.55+e*.35>.76) k=1.; if(bos>.4){ k=m2*.6+m3*.5+e*.5>.56?2.:3.; gr=false; } if(p2.r+e*.5>.5){ k=9.; gr=false; } if(p2.g+e*.6>.48&&are<.5){ k=11.; gr=false; } if(are>.5){ k=h-(m3-.5)*1.6<.62?7.:6.; gr=false; }
+  float bo=0.; if(ve>.45&&!(are>.5&&ve<.8)){ k=4.; gr=false; } else if(ve>.36&&k<4.) bo=1.; if(em>.45){ k=8.; gr=false; bo=0.; } else if(em>.3&&k<4.) bo=1.;
+  roca=N.y+(m3-.5)*.12+r*.06<.75?1.:0.; vec2 u=q; if(roca>.5){ k=5.; bo=0.; vec3 g=abs(N); vec3 P3=(floor(vP/ts)+.5)*ts; u=g.x>g.y&&g.x>g.z?vec2(P3.z,-P3.y):g.z>g.y?vec2(P3.x,-P3.y):q; }
+  alb=textureLod(suelo,vec3(u*.2,k),lo).rgb; float va=p2.b*.5+m2*.5+r*.16; alb*=va>.62?vec3(1.1,1.07,.97):va<.4?vec3(.86,.93,.93):vec3(1.); if(bo>.5) alb*=vec3(.66,.74,.74); if(k>6.5&&k<7.5&&vP.y<-.05) alb*=vec3(.8,.86,.92);
+  ao=1.; moj=max(uMojado*.75*step(.44,m4),k>6.5&&k<7.5?(1.-smoothstep(.1,.7,vP.y))*costa*step(-.2,vP.y)*.3:0.); alb*=1.-uMojado*.2; copa*=1.-roca*.5; }
+#else
  vec2 q=vP.xz, uvm=q/1200.+.5, dx=dFdx(q), dy=dFdy(q); vec3 p1=texture2D(uPiso1,uvm).rgb, p2=texture2D(uPiso2,uvm).rgb; vec2 nt=texture2D(uNorT,(q+601.)/1202.).rg*2.-1.; N=normalize(vec3(nt.x,sqrt(max(1.-dot(nt,nt),.02)),nt.y));
  float L=length(vP-cameraPosition), var=p2.b, m2=texture2D(uRuido,q*.0061).r, m3=texture2D(uRuido,q*.027+.3).g*.6+texture2D(uRuido,q.yx*.09).b*.4; gNor=vec3(0.,0.,1.);
- float costa=smoothstep(330.,372.,q.y), are=costa*(1.-smoothstep(2.6,4.6,vP.y+(m3-.5)*2.4)), roca=smoothstep(.82,.68,N.y+(m3-.5)*.12), bos=smoothstep(.18,.6,p1.g+(m3-.5)*.4);
+ float costa=smoothstep(330.,372.,q.y), are=costa*(1.-smoothstep(2.6,4.6,vP.y+(m3-.5)*2.4)), roca_=smoothstep(.82,.68,N.y+(m3-.5)*.12), bos=smoothstep(.18,.6,p1.g+(m3-.5)*.4); roca=roca_;
  alb=tx(0.,q,dx,dy,.42); vec3 lejos=tx(0.,q.yx+7.,dx.yx,dy.yx,.071); alb=mix(alb,lejos*1.05,.38);
 #ifdef FINO
  if(L<60.){ vec3 n=textureGrad(sueloN,vec3(q*.42,0.),dx*.42,dy*.42).xyz; gNor=vec3(n.xy*2.-1.,n.z); }
@@ -70,7 +82,9 @@ void echa(inout vec3 c, float k, float w, vec2 u, vec2 dx, vec2 dy, float e){ if
  if(roca>.004){ vec3 g=abs(N); g=pow(g,vec3(4.)); g/=g.x+g.y+g.z; vec3 dX=dFdx(vP), dY=dFdy(vP); vec3 r=vec3(0.); if(g.x>.05) r+=g.x*textureGrad(suelo,vec3(vP.zy*vec2(1.,-1.)*.17,5.),dX.zy*.17,dY.zy*.17).rgb; if(g.z>.05) r+=g.z*textureGrad(suelo,vec3(vP.xy*vec2(1.,-1.)*.17,5.),dX.xy*.17,dY.xy*.17).rgb; if(g.y>.05) r+=g.y*tx(5.,q,dx,dy,.17); r/=max(.001,step(.05,g.x)*g.x+step(.05,g.y)*g.y+step(.05,g.z)*g.z);
   vec3 rl=tx(5.,vec2(q.x+q.y,vP.y),dX.xy,dY.xy,.031); r=mix(r,r*rl*3.4,.55); r*=mix(vec3(.82,.95,.74),vec3(1.12,1.05,.94),smoothstep(.2,.7,m2)); alb=mix(alb,r,roca); }
  gNor.xy*=1.-smoothstep(28.,60.,L); ao=mix(1.,gNor.z,1.-smoothstep(28.,60.,L)); N=normalize(N+vec3(gNor.x,0.,gNor.y)*.75);
- float moj=max(uMojado*.75,(1.-smoothstep(.1,.7,vP.y))*costa*step(-.2,vP.y)); alb*=1.-moj*.32; copa*=1.-roca*.5;`,
+ moj=max(uMojado*.75,(1.-smoothstep(.1,.7,vP.y))*costa*step(-.2,vP.y)); alb*=1.-moj*.32; copa*=1.-roca*.5;
+#endif
+`,
       ffin: /* glsl */`if(moj>.02){ vec3 V=normalize(cameraPosition-vP); vec3 R=reflect(-V,normalize(mix(N,vec3(0.,1.,0.),.5))); float f=.02+.5*pow(1.-max(dot(V,vec3(0.,1.,0.)),0.),4.); c+=(cieloDe(R)*f+uSolC*pow(max(dot(R,uSolD),0.),60.)*.35*gSom)*moj*(1.-copa*.7)*(1.-uDentro)*(1.-roca*.5); }`,
       sombra: false });
     for (const [l, n] of [24, 12, 6, 3].entries()) {
@@ -90,7 +104,13 @@ void echa(inout vec3 c, float k, float w, vec2 u, vec2 dx, vec2 dy, float e){ if
     for (let a = 0; a <= na; a++) for (let r = 0; r < nr; r++) { const t = (a / na) * Math.PI * 2, cx = Math.cos(t), cz = Math.sin(t), q = 1 / Math.max(Math.abs(cx), Math.abs(cz)), x = cx * q * R[r], z = cz * q * R[r], ex = lim(x, -598, 598), ez = lim(z, -598, 598), h0 = this.alto(ex, ez), sur = suave(300, 470, ez), k = r / (nr - 1); let m = 0; for (let o = 0, f = 0.004, w = 1; o < 4; o++, f *= 2.1, w *= 0.5) m += w * Math.abs(Math.sin(x * f + 1.7 * Math.sin(z * f * 0.8 + o)) * Math.cos(z * f * 1.1 + o * 2.3)); const y = mix(h0 + k ** 0.8 * (60 + m * 95) * (0.55 + 0.45 * azar(a, r, 7)), Math.min(h0, 2) - k * 60, sur); P.push(x, r === 0 ? h0 - 1 : y, z); const v = 0.8 + 0.4 * azar(a, r, 3); C.push(0.075 * v, 0.115 * v, 0.07 * v); }
     for (let a = 0; a < na; a++) for (let r = 0; r < nr - 1; r++) { const i = a * nr + r; I.push(i, i + 1, i + nr, i + nr, i + 1, i + nr + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); g.computeVertexNormals(); const nm = g.attributes.normal; let s = 0; for (let i = 0; i < nm.count; i++) s += nm.getY(i); if (s < 0) { g.setIndex(I.map((v, i) => I[i - (i % 3) + [0, 2, 1][i % 3]])); g.computeVertexNormals(); }
-    const m = malla(g, tela({ nombre: "horizonte", sinSombra: true, uv: false, col: true, sombra: false, falb: "alb=vC; alb*=.75+.6*texture2D(uCopa,vP.xz*.0041).r; copa=0.;", doble: true, hoja: true }), { sombra: false, recibe: false }); m.frustumCulled = false; escena.add(m); this.horiz = m;
+    const m = malla(g, tela({ nombre: "horizonte", sinSombra: true, uv: false, col: true, sombra: false, falb: `
+#ifdef PIXEL
+ { vec2 q=floor(vP.xz/5.)*5.; float r=azar21(q*.013), h=vP.y+(r-.5)*26.+(texture2D(uRuido,q*.004).r-.5)*60.; alb=h<26.?vec3(.115,.235,.105):h<58.?vec3(.155,.265,.170):h<92.?vec3(.235,.290,.330):vec3(.360,.370,.520); copa=0.; }
+#else
+ alb=vC; alb*=.75+.6*texture2D(uCopa,vP.xz*.0041).r; copa=0.;
+#endif
+`, doble: true, hoja: true }), { sombra: false, recibe: false }); m.frustumCulled = false; escena.add(m); this.horiz = m;
   }
   /** Qué pedazos y con cuánto detalle. */
   ver(cam, fr, calidad = 1, lejos = 1500) {

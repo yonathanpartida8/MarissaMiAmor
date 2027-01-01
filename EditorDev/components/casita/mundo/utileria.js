@@ -13,7 +13,11 @@ export function olvidar() { for (const p of JUEGOS.values()) p.then((j) => { j.t
 /** El material de un juego. dentro: cuánto lo tapa el techo (0 afuera, 1 cueva). musgo: verdecito arriba. */
 export function matDe(j, { dentro = 0, musgo = 0, prende = 1, luz = [1, 0.72, 0.38], doble = true, suma = "", clave = "" } = {}) {
   const k = [dentro, musgo, prende, luz, doble, clave].join(); return (j.mats[k] ||= tela({ nombre: "utileria", mapa: j.t, alfa: 0.4, col: true, doble, uniforms: { uPrende: { value: prende } }, fpre: "uniform float uPrende;",
-    falb: `float bri=smoothstep(.45,.75,vC.r); ao=mix(.35,1.,vC.b); dentro=${dentro.toFixed(2)}; copa*=.9; emi=vec3(${luz.map((v) => v.toFixed(3)).join()})*bri*(.18+2.1*max(uNoche,${dentro > 0.3 ? ".8" : "0."}))*uPrende; ${musgo ? `float mu=smoothstep(.35,.8,N.y)*smoothstep(.3,.6,texture2D(uRuido,vP.xz*.21).r)*${musgo.toFixed(2)}; alb=mix(alb,vec3(.10,.15,.035)*(.6+dot(alb,vec3(.9))),mu);` : ""} ${suma}` }));
+    falb: `
+#ifdef PIXEL
+ alb=escalona(alb);
+#endif
+ float bri=smoothstep(.45,.75,vC.r); ao=mix(.35,1.,vC.b); dentro=${dentro.toFixed(2)}; copa*=.9; emi=vec3(${luz.map((v) => v.toFixed(3)).join()})*bri*(.18+2.1*max(uNoche,${dentro > 0.3 ? ".8" : "0."}))*uPrende; ${musgo ? `float mu=smoothstep(.35,.8,N.y)*smoothstep(.3,.6,texture2D(uRuido,vP.xz*.21).r)*${musgo.toFixed(2)}; alb=mix(alb,vec3(.10,.15,.035)*(.6+dot(alb,vec3(.9))),mu);` : ""} ${suma}` }));
 }
 /** Un reparto de piezas de un juego: `pon` cuantas quieras y `listo`. */
 export class Utiles {

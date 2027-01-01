@@ -15,8 +15,18 @@ const TIPOS = {
 const rgb = (h) => { const n = parseInt(h.length === 4 ? h.slice(1).replace(/./g, "$&$&") : h.slice(1), 16), l = (v) => ((v / 255) ** 2.2); return new THREE.Vector3(l(n >> 16), l((n >> 8) & 255), l(n & 255)); };
 export async function armar(m) {
   const tx = await textura("coches.webp"), E = m.E, V = m.vias, MO = {}, C = [], CR = V.cruce, VU = V.vuelta; const sDe = (x, z) => { let b = 0, mi = 1e9; for (const p of VU.L) { const d = Math.hypot(p[0] - x, p[1] - z); if (d < mi) { mi = d; b = p[2]; } } return b; }, JA = sDe(215, 86), JB = sDe(130, 374), PARADA = sDe(8, 72), PUEBLO = sDe(332, 92);
-  const brillo = /* glsl */`{ vec3 Vw=normalize(cameraPosition-vP), R=reflect(-Vw,N); float fr=.045+.75*pow(1.-max(dot(N,Vw),0.),4.5); float ho=smoothstep(-.12,.14,R.y); vec3 sk=mix(vec3(.05,.055,.05)*(uAmbA.g+.02),mix(uCieH,uCieZ,smoothstep(.0,.6,R.y)),ho); float nu=smoothstep(.45,.75,texture2D(uRuido,R.xz/max(R.y+.25,.2)*.12).r); sk*=1.+.5*nu*ho; c=mix(c,sk,fr*gBri); float es=pow(max(dot(R,uSolD),0.),260.); c+=uSolC*es*gBri*1.1*gSom; }`;
-  const matC = (un) => tela({ nombre: "coche", mapa: tx, col: true, doble: false, uniforms: un, fpre: "uniform vec3 uPint; uniform vec3 uLuzC2; float gBri=1.;", falb: `float pin=vC.r, lz=vC.g; float ga=dot(alb,vec3(.333)); alb=mix(alb,uPint*(.55+.9*ga),pin); gBri=mix(.12,.85,pin); if(lz>.2&&lz<.3){ gBri=1.; alb*=.35; } if(lz>.3){ if(lz<.6){ alb=mix(alb,vec3(.30,.012,.010),.8); emi=vec3(1.,.05,.03)*(.55*uLuzC2.x+1.6*uLuzC2.y); } else { alb=mix(alb,vec3(.7,.68,.62),.6); emi=vec3(1.,.90,.70)*2.6*uLuzC2.x; } gBri=.7; } ao=mix(.4,1.,vC.b)*(.75+.25*smoothstep(-.9,.2,N.y)); copa*=.8; float po=texture2D(uRuido,vP.xz*.5+vP.y).r; alb=mix(alb,vec3(.20,.17,.13),.16*po*(1.-smoothstep(.2,1.,N.y*.5+.5)));`, ffin: brillo });
+  const brillo = /* glsl */`
+#ifdef PIXEL
+ { vec3 Vw=normalize(cameraPosition-vP), R=reflect(-Vw,N); float h=R.y+(trama(gl_FragCoord.xy)-.5)*.10; vec3 sk=h>.45?uCieZ:h>.08?uCieH:vec3(.05,.06,.08)*(uAmbA.g+.1); float fr=gBri>.9?.42:gBri>.5?.20:.05; c=mix(c,sk,fr*(.55+.45*step(.0,h))); if(dot(R,uSolD)>.965) c=mix(c,vec3(1.,.98,.9),.8*gSom*step(.3,gBri)); }
+#else
+{ vec3 Vw=normalize(cameraPosition-vP), R=reflect(-Vw,N); float fr=.045+.75*pow(1.-max(dot(N,Vw),0.),4.5); float ho=smoothstep(-.12,.14,R.y); vec3 sk=mix(vec3(.05,.055,.05)*(uAmbA.g+.02),mix(uCieH,uCieZ,smoothstep(.0,.6,R.y)),ho); float nu=smoothstep(.45,.75,texture2D(uRuido,R.xz/max(R.y+.25,.2)*.12).r); sk*=1.+.5*nu*ho; c=mix(c,sk,fr*gBri); float es=pow(max(dot(R,uSolD),0.),260.); c+=uSolC*es*gBri*1.1*gSom; }
+#endif
+`;
+  const matC = (un) => tela({ nombre: "coche", mapa: tx, col: true, doble: false, uniforms: un, fpre: "uniform vec3 uPint; uniform vec3 uLuzC2; float gBri=1.;", falb: `
+#ifdef PIXEL
+ alb=escalona(alb);
+#endif
+ float pin=vC.r, lz=vC.g; float ga=dot(alb,vec3(.333)); alb=mix(alb,uPint*(.55+.9*ga),pin); gBri=mix(.12,.85,pin); if(lz>.2&&lz<.3){ gBri=1.; alb*=.35; } if(lz>.3){ if(lz<.6){ alb=mix(alb,vec3(.30,.012,.010),.8); emi=vec3(1.,.05,.03)*(.55*uLuzC2.x+1.6*uLuzC2.y); } else { alb=mix(alb,vec3(.7,.68,.62),.6); emi=vec3(1.,.90,.70)*2.6*uLuzC2.x; } gBri=.7; } ao=mix(.4,1.,vC.b)*(.75+.25*smoothstep(-.9,.2,N.y)); copa*=.8; float po=texture2D(uRuido,vP.xz*.5+vP.y).r; alb=mix(alb,vec3(.20,.17,.13),.16*po*(1.-smoothstep(.2,1.,N.y*.5+.5)));`, ffin: brillo });
   const mV = tela({ nombre: "vidrioC", uv: false, transparente: true, falb: "alb=vec3(.012,.016,.018); a=.62;", fpre: "float gBri=1.;", ffin: brillo });
   const carga = (k) => (MO[k] ||= modelo(`coches/${k}.glb`).then((g) => { const ll = g["llanta@0"]; ll?.computeBoundingBox(); const b = ll?.boundingBox; g["cuerpo@0"].computeBoundingBox(); const c = g["cuerpo@0"].boundingBox; return { g, ll: g._ex.llantas || [], r: b ? (b.max.y - b.min.y) / 2 : 0.3, w: (c.max.x - c.min.x) / 2, l0: c.min.z, l1: c.max.z, h: c.max.y }; }));
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _u = new THREE.Vector3(1, 1, 1);

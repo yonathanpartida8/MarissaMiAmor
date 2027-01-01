@@ -2,7 +2,7 @@
  * (Fase 131) EL AGUA DEL MUNDO: el mar con sus olas que crecen, rompen y se barren en la arena con su espuma; el lago como espejo;
  * el río que corre; y la cascada. Refleja el cielo de esa hora y, en el lago, lo oscuro de los árboles de la orilla.
  */
-import { THREE, U, GLSL, lim, mix, suave } from "./base.js";
+import { THREE, U, GLSL, lim, mix, suave, viste } from "./base.js";
 import { orilla, risco, LAGO, CASCADA, CUEVA, curva } from "./trazo.js";
 
 /** Dos texturas hechas al cargar: el rizado del agua (normales) y la red de la espuma. */
@@ -17,8 +17,17 @@ const LEJOS = /* glsl */`
 uniform sampler2D uRiz; varying vec3 vP; varying vec2 vUv; varying float vA, vE;
 vec3 refleja(vec3 R, vec3 p){ R.y=abs(R.y)+.01; R=normalize(R); vec3 c=cieloDe(R); float k=texture2D(uCopa,(p.xz+R.xz/(R.y+.12)*7.)/1200.+.5).r; vec3 mo=uAmbA*vec3(.05,.08,.045)+uSolC*vec3(.012,.02,.008); return mix(c,mo,k*.85*(1.-smoothstep(.25,.75,R.y))); }
 float gN(float x){ return x*x; }
+
+#ifdef PIXEL
+/* El agua del jardín: bandas de color según lo hondo, rayitas claras que se mueven y espuma a cuadritos. */
+float rayita(vec2 p, vec2 ce, float gr, float t, float cu){ vec2 c=floor(p/ce), f=p-c*ce; float h=azar21(c*.317+.11), h2=azar21(c*.731+3.7), on=step(.1,sin(t*(.55+h*.8)+h*40.))*step(1.-cu,h2), x0=h*.5*ce.x, l=ce.x*(.18+.34*h2); return on*step(x0,f.x)*step(f.x,x0+l)*step(abs(f.y-ce.y*(.25+.5*h)),gr*.55); }
+vec3 banda(float n){ return n<1.?vec3(.480,.790,.955):n<2.?vec3(.205,.565,.855):n<3.?vec3(.112,.452,.752):n<4.?vec3(.068,.328,.668):vec3(.040,.225,.545); }
+const vec3 CLARA=vec3(.485,.79,.955), ESPUMA=vec3(.86,.955,1.);
+float cuadrito(vec3 v, float b){ float pie=max(length(dFdx(v.xz)),length(dFdy(v.xz))); return b*exp2(clamp(floor(log2(max(pie*.6,.001)/b)+.5),0.,6.)); }
+#endif
 `;
-const base = (U2, fs, vs, o = {}) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...U, ...U2 }, vertexShader: GLSL.COMUN + GLSL.VIENTO + vs, fragmentShader: `#undef USE_SHADOWMAP\n${GLSL.COMUN}\nvarying vec3 vN; varying vec3 vP;\n${GLSL.VIENTO}${GLSL.LUZ}${LEJOS.replace("varying vec3 vP;", "")}${fs}`, ...o });
+// (En pixel art el agua sí tapa: así el contorno de lo que hay en el fondo no se asoma por encima.)
+const base = (U2, fs, vs, o = {}) => viste(new THREE.ShaderMaterial({ userData: { tapa: true }, transparent: true, depthWrite: false, uniforms: { ...U, ...U2 }, vertexShader: GLSL.COMUN + GLSL.VIENTO + vs, fragmentShader: `#undef USE_SHADOWMAP\n${GLSL.COMUN}\nvarying vec3 vN; varying vec3 vP;\n${GLSL.VIENTO}${GLSL.LUZ}${LEJOS.replace("varying vec3 vP;", "")}${fs}`, ...o }));
 
 export class Agua3D {
   constructor(escena, terreno, nivel) {
@@ -35,6 +44,16 @@ vec3 mar(vec2 p, float amp){ float w=.45+uViento.z*1.1; vec3 r=vec3(0.); vec2 D[
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I);
     this.mar = new THREE.Mesh(g, base({ ...un }, /* glsl */`${OLAS.replace("uniform sampler2D uRiz;", "")}
 void main(){ vec3 v=cameraPosition-vP; float L=length(v); vec3 V=v/L; float hs=texture2D(uAltL,(vP.xz+601.)/1202.).r; vec2 fu=abs(vP.xz)-598.; if(max(fu.x,fu.y)>0.) hs=-12.; float hondo=vP.y-hs; if(hondo<-.05) discard;
+#ifdef PIXEL
+ { float ts=cuadrito(vP,.078); vec2 q=(floor(vP.xz/ts)+.5)*ts; float h2=texture2D(uAltL,(q+601.)/1202.).r; if(max(fu.x,fu.y)>0.) h2=-12.; vec3 o=olaEn(q), m=mar(q,smoothstep(.3,5.,-h2)); float ho=max(o.x*.35+m.x*.3-h2,0.), ru=texture2D(uRuido,q*.021+uT*.0016).r-.5, cr=texture2D(uRuido,q*.11-uT*.004).g-.5;
+  float n=ho<.5?0.:ho<1.5?1.:ho<3.6?2.:ho<8.5?3.:4.; n+=step(.16,ru+cr*.5)-step(.14,-ru-cr*.4); float pen=o.x-olaEn(q+vec2(0.,.55)).x; if(o.z>.12&&pen>.05) n-=1.; if(o.z>.12&&pen<-.07) n+=1.; vec3 al=banda(clamp(n,0.,4.));
+  if(ho<.30) al=vec3(.60,.86,.95); float gr=ts, ra=rayita(q+vec2(uT*.16,sin(uT*.35)*.3),vec2(3.1,.82),gr,uT,.34)+rayita(q*.5+vec2(-uT*.1,9.),vec2(4.7,1.3),gr*.5,uT*.8,.30); if(ra>.5&&L<170.) al=mix(al,CLARA,.72);
+  float red=texture2D(uRiz,q*.15+vec2(uT*.012,-uT*.03)).b*.6+texture2D(uRiz,q.yx*.33-uT*.02).b*.5, bo=step(ho,.045+.03*sin(uT*.9+q.x*.25)+max(red-.62,0.)*.5), es=clamp(o.y*1.15+smoothstep(.17,.3,m.x)*(.2+uViento.z)*.6*smoothstep(3.,9.,ho),0.,1.5); float f=red+es*.9; if(bo>.5||f>1.18) al=ESPUMA; else if(f>.98) al=CLARA;
+  vec3 V2=normalize(cameraPosition-vP), R=reflect(-V2,normalize(vec3(cr*.5,1.,ru*.6))); float sp=dot(R,uSolD); vec3 c=iluminar(al,vec3(0.,1.,0.),1.,0.,0.,0.); float fa=smoothstep(40.,420.,L); c=mix(c,mix(uCieH,uCieZ,.35),floor(fa*5.+.3+trama(gl_FragCoord.xy)*.4)/5.*.5); if(sp>.965&&rayita(q,vec2(1.3,.46),gr,uT*2.5,.6)>.5) c=min(uSolC*.35+.25,vec3(1.));
+  gl_FragColor=vec4(acabar(c,vP),bo>.5?.92:ho<.12?.34:ho<.34?.52:ho<1.5?.78:.95); }
+ #include <colorspace_fragment>
+ return;
+#endif
  vec3 m=mar(vP.xz,smoothstep(.3,5.,hondo)); float e=.6; vec3 o0=olaEn(vP.xz), o1=olaEn(vP.xz+vec2(0.,e)); float q=1.-smoothstep(60.,420.,L);
  vec2 n1=texture2D(uRiz,vP.xz*.071+uT*vec2(.011,-.017)).rg*2.-1., n2=texture2D(uRiz,vP.zx*.19+uT*vec2(-.019,.013)).rg*2.-1., n3=texture2D(uRiz,vP.xz*.013+uT*vec2(.003,-.004)).rg*2.-1.; vec2 pn=(m.yz+vec2(0.,(o1.x-o0.x)/e))*q+(n1*.13*q+n2.yx*.09*q+n3*.10)*(.55+uViento.z*.9);
  vec3 N=normalize(vec3(-pn.x,1.,-pn.y)); float fr=.02+.98*pow(1.-max(dot(N,V),0.),5.); fr=mix(fr,.6*fr,.25);
@@ -48,7 +67,17 @@ void main(){ vec3 v=cameraPosition-vP; float L=length(v); vec3 V=v/L; float hs=t
     this.mar.frustumCulled = false; this.mar.renderOrder = 10; escena.add(this.mar);
     /* ── El lago y el río: el mismo espejo, con o sin corriente ── */
     const quieta = base({ ...un }, /* glsl */`
-void main(){ vec3 v=cameraPosition-vP; float L=length(v); vec3 V=v/L; float hs=texture2D(uAltL,(vP.xz+601.)/1202.).r, hondo=vP.y-hs; float rap=vA; vec2 u=vUv; vec2 n1,n2; float t=uT; if(rap>.01){ n1=texture2D(uRiz,u*vec2(.16,.09)-vec2(0.,t*.10*rap)).rg*2.-1.; n2=texture2D(uRiz,u*vec2(.31,.2)+vec2(.3,-t*.17*rap)).rg*2.-1.; } else { n1=texture2D(uRiz,vP.xz*.05+t*vec2(.006,.004)).rg*2.-1.; n2=texture2D(uRiz,vP.zx*.13-t*vec2(.009,.005)).rg*2.-1.; }
+void main(){ vec3 v=cameraPosition-vP; float L=length(v); vec3 V=v/L; float hs=texture2D(uAltL,(vP.xz+601.)/1202.).r, hondo=vP.y-hs; float rap=vA; vec2 u=vUv;
+#ifdef PIXEL
+ { float ts=cuadrito(vP,.0625), t=uT; if(hondo<-.02) discard; vec2 q=(floor(vP.xz/ts)+.5)*ts, r=(floor(u/ts)+.5)*ts; float ho=max(vP.y-texture2D(uAltL,(q+601.)/1202.).r,0.), ru=texture2D(uRuido,q*.047+t*.002).r-.5, n=ho<.28?0.:ho<.7?1.:ho<1.5?2.:ho<3.2?3.:4.; n+=step(.17,ru)-step(.17,-ru); vec3 al=banda(clamp(n,0.,4.)); float co=texture2D(uCopa,q/1200.+.5).r;
+  if(rap>.01){ vec2 p=vec2(r.y-t*(.7+rap*2.2),r.x); p.x=floor(p.x/ts)*ts; float a=rayita(p,vec2(1.9,.44),ts,t*.6,.42+.3*rap), b=rayita(p*.7+3.,vec2(2.6,.5),ts*.7,t*.5,.3); if(a>.5) al=mix(al,ESPUMA,.75); else if(b>.5) al=mix(al,CLARA,.6); float red=texture2D(uRiz,r*vec2(.24,.13)-vec2(0.,t*.16*rap)).b*.6+texture2D(uRiz,r*vec2(.5,.27)-vec2(.2,t*.23*rap)).b*.5; if(red+vE*.9>1.12) al=ESPUMA; else if(red+vE*.9>.95) al=CLARA; }
+  else { float a=rayita(q+vec2(t*.07,0.),vec2(2.7,.7),ts,t*.7,.30); if(a>.5) al=mix(al,CLARA,.7); }
+  if(ho<.10) al=ESPUMA; vec3 c=iluminar(al,vec3(0.,1.,0.),1.,co*.8,0.,0.); vec3 R=reflect(-V,normalize(vec3(ru*.3,1.,ru*.2))); float k=texture2D(uCopa,(q+R.xz/(abs(R.y)+.12)*7.)/1200.+.5).r, fr=pow(1.-max(V.y,0.),3.); c=mix(c,mix(mix(uCieH,uCieZ,.45),c*vec3(.55,.72,.66),step(.34+.1*ru,k)),floor(fr*5.+.3+trama(gl_FragCoord.xy)*.3)/5.*.5); if(dot(R,uSolD)>.97&&rayita(q,vec2(1.1,.42),ts,t*2.2,.6)>.5) c=min(uSolC*.35+.25,vec3(1.));
+  gl_FragColor=vec4(acabar(c,vP),ho<.10?.85:ho<.28?.60:ho<.7?.80:.94); }
+ #include <colorspace_fragment>
+ return;
+#endif
+ vec2 n1,n2; float t=uT; if(rap>.01){ n1=texture2D(uRiz,u*vec2(.16,.09)-vec2(0.,t*.10*rap)).rg*2.-1.; n2=texture2D(uRiz,u*vec2(.31,.2)+vec2(.3,-t*.17*rap)).rg*2.-1.; } else { n1=texture2D(uRiz,vP.xz*.05+t*vec2(.006,.004)).rg*2.-1.; n2=texture2D(uRiz,vP.zx*.13-t*vec2(.009,.005)).rg*2.-1.; }
  float r=rap>.01?.10+rap*.16:(.018+.09*uViento.z*rafaga(vP.xz)); vec3 N=normalize(vec3(-(n1.x+n2.y)*r,1.,-(n1.y+n2.x)*r)); float fr=.025+.975*pow(1.-max(dot(N,V),0.),5.); vec3 R=reflect(-V,N); float som=1.-texture2D(uCopa,vP.xz/1200.+.5).r*.72; vec3 cie=refleja(R,vP)*(rap>.01?som:1.); float dn=clamp(uSolD.y*1.3,.05,1.)*som; vec3 lz=(uAmbA*.55*som+uSolC*.22*dn);
  vec3 cu=mix(vec3(.11,.17,.10),vec3(.012,.05,.05),1.-exp(-max(hondo,0.)*.75))*lz*2.1; vec3 c=mix(cu,cie,fr)+uSolC*pow(max(dot(R,uSolD),0.),240.)*6.*som;
  float red=texture2D(uRiz,rap>.01?u*vec2(.24,.13)-vec2(0.,t*.16*rap):vP.xz*.22).b*.65+texture2D(uRiz,rap>.01?u*vec2(.5,.27)-vec2(.2,t*.23*rap):vP.zx*.4).b*.5; float es=clamp(vE+(1.-smoothstep(.02,.22,hondo))*(.35+rap*.6),0.,1.3); float f=smoothstep(1.02-es*.9,1.4-es*.7,red+es*.3)*(rap>.01?1.:.35); c=mix(c,(uAmbA*.7*som+uSolC*.28*dn),f*.85);
@@ -65,7 +94,13 @@ void main(){ vec3 v=cameraPosition-vP; float L=length(v); vec3 V=v/L; float hs=t
   _cascada(escena, un) {
     const { x, z, arriba, abajo, ancho } = CASCADA, P = [], T = [], D = [], I = []; let v0 = 0; for (let c = 0; c < 3; c++) { const nx = 10, ny = 22, w = ancho * (1 - c * 0.12); for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const u = i / nx - 0.5, k = j / ny, sal = Math.sqrt(k) * (3.4 + c * 0.7) - 1.6 + Math.cos(u * 5) * 0.4; P.push(x + u * w * (1 + k * 0.25), mix(arriba + 0.35, abajo - 0.3, k ** 1.5), z - 1 + sal); T.push(u * w, k * (arriba - abajo)); D.push(c, k); } for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = v0 + j * (nx + 1) + i; I.push(a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2); } v0 = P.length / 3; }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(T, 2)); g.setAttribute("dato", new THREE.Float32BufferAttribute(D, 2)); g.setIndex(I);
-    this.casc = new THREE.Mesh(g, base({ ...un }, /* glsl */`void main(){ vec2 u=vUv; float t=uT*(1.05+vA*.2); float a=texture2D(uRiz,vec2(u.x*.21+vA*.37,u.y*.021-t*.42)).a, b=texture2D(uRiz,vec2(u.x*.47+vA*.71,u.y*.05-t*.75)).a, e=texture2D(uRiz,vec2(u.x*.9,u.y*.12-t*1.2)).b; float d=a*.6+b*.55; float bo=1.-smoothstep(3.2,5.2,abs(u.x)+(b-.5)*2.5); float al=smoothstep(.38+vA*.09,.74,d+vE*.16)*bo; float dn=clamp(uSolD.y*1.3,.05,1.); vec3 lz=uAmbA*.8+uSolC*.26*dn; vec3 c=mix(vec3(.30,.48,.52),vec3(1.),smoothstep(.45,.95,d+e*.3+vE*.25))*lz; gl_FragColor=vec4(acabar(c,vP),al*.92);
+    this.casc = new THREE.Mesh(g, base({ ...un }, /* glsl */`void main(){
+#ifdef PIXEL
+ { float ts=.11; vec2 u=(floor(vUv/ts)+.5)*ts; float t=uT*(1.05+vA*.2), a=texture2D(uRiz,vec2(u.x*.21+vA*.37,floor((u.y*.021-t*.42)*48.)/48.)).a, b=texture2D(uRiz,vec2(u.x*.47+vA*.71,u.y*.05-t*.75)).a, d=a*.6+b*.55; if(smoothstep(3.2,5.2,abs(u.x)+(b-.5)*2.5)>.5||d+vE*.16<.50+vA*.09) discard; vec3 al=d+vE*.22>.80?vec3(1.):d+vE*.2>.66?ESPUMA:d>.57?CLARA:banda(1.); gl_FragColor=vec4(acabar(iluminar(al,vec3(0.,.8,.6),1.,0.,0.,0.),vP),.95); }
+ #include <colorspace_fragment>
+ return;
+#endif
+ vec2 u=vUv; float t=uT*(1.05+vA*.2); float a=texture2D(uRiz,vec2(u.x*.21+vA*.37,u.y*.021-t*.42)).a, b=texture2D(uRiz,vec2(u.x*.47+vA*.71,u.y*.05-t*.75)).a, e=texture2D(uRiz,vec2(u.x*.9,u.y*.12-t*1.2)).b; float d=a*.6+b*.55; float bo=1.-smoothstep(3.2,5.2,abs(u.x)+(b-.5)*2.5); float al=smoothstep(.38+vA*.09,.74,d+vE*.16)*bo; float dn=clamp(uSolD.y*1.3,.05,1.); vec3 lz=uAmbA*.8+uSolC*.26*dn; vec3 c=mix(vec3(.30,.48,.52),vec3(1.),smoothstep(.45,.95,d+e*.3+vE*.25))*lz; gl_FragColor=vec4(acabar(c,vP),al*.92);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
 }`, `attribute vec2 dato; varying vec3 vP,vN; varying vec2 vUv; varying float vA,vE; void main(){ vec3 p=position; p.x+=sin(uT*1.7+p.y*.6)*.06*dato.y; vP=p; vN=vec3(0.,0.,1.); vUv=uv; vA=dato.x; vE=dato.y; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`, { side: THREE.DoubleSide })); this.casc.renderOrder = 11; escena.add(this.casc);
@@ -75,6 +110,9 @@ void main(){ vec3 v=cameraPosition-vP; float L=length(v); vec3 V=v/L; float hs=t
     this.pozas = new THREE.Group(); for (const [x, z, rx, rz, y] of CUEVA.agua) { const g = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2).scale(rx * 1.35, 1, rz * 1.35).translate(x, y, z); const m = new THREE.Mesh(g, base({ ...un, uGota: { value: this.gota = this.gota || new THREE.Vector4(0, 0, 0, -9) } }, /* glsl */`uniform vec4 uGota; void main(){ vec3 V=normalize(cameraPosition-vP); vec2 n=(texture2D(uRiz,vP.xz*.11+uT*.004).rg*2.-1.)*.03; float te=uT-uGota.w; vec2 dg=vP.xz-uGota.xy; float r=length(dg), on=sin(r*7.-te*9.)*exp(-abs(r-te*1.25)*2.2)*exp(-te*.7)*step(0.,te); n+=normalize(dg+.001)*on*.22; vec3 N=normalize(vec3(-n.x,1.,-n.y)); float f=.03+.97*pow(1.-max(dot(N,V),0.),5.); vec3 R=reflect(-V,N), D=uAnt.xyz-vP; float l=length(D); D/=l; float at=uAnt.w>0.?1./(1.+l*l*.05):0.; vec3 c=vec3(.004,.012,.014)+uAntC*(pow(max(dot(R,D),0.),180.)*7.+pow(max(dot(R,D),0.),14.)*.16)*at+uAntC*vec3(.16,.1,.05)*f*at*.8+vec3(.01,.05,.06)*.30;
  { vec2 g=(vP.xz+R.xz/max(R.y,.12)*8.5)*1.15, ce=floor(g), q=fract(g)-.5; float h=azar21(ce), h2=azar21(ce+7.3); q-=(vec2(h,h2)-.5)*.6; float gl=step(.62,h)*smoothstep(.13,.02,length(q))*(.45+.55*sin(uT*(.5+h2)+h*40.)); c+=vec3(.10,.42,.62)*gl*(.35+.65*f)*step(24.,vP.y); } for(int i=0;i<8;i++){ if(i>=uLuzN) break; vec3 d=uLuz[i].xyz-vP; float ll=length(d); c+=uLuzC[i]*pow(max(dot(R,d/ll),0.),90.)*.7*smoothstep(uLuz[i].w*1.6,0.,ll); }
  gl_FragColor=vec4(c,mix(.62,1.,f));
+#ifdef PIXEL
+ { vec3 k=pow(clamp(c,0.,1.),vec3(.4545)); gl_FragColor.rgb=pow(floor(k*9.+.2+trama(gl_FragCoord.xy)*.6)/9.,vec3(2.2)); }
+#endif
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
 }`, `varying vec3 vP,vN; varying vec2 vUv; varying float vA,vE; void main(){ vP=position; vN=vec3(0.,1.,0.); vUv=uv; vA=0.; vE=0.; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`)); m.renderOrder = 9; this.pozas.add(m); } this.pozas.visible = false; escena.add(this.pozas);

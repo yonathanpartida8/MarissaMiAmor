@@ -19,20 +19,30 @@ export async function matObra({ doble = false, prende = 1 } = {}) {
     vpre: "attribute vec4 capa; attribute vec3 tinte; varying vec4 vK; varying vec3 vTi;", vloc: "vK=capa; vTi=tinte;",
     fpre: `uniform highp sampler2DArray muro, muroN; uniform float uPrende; varying vec4 vK; varying vec3 vTi; ${RELIEVE}`,
     falb: /* glsl */`float k=floor(vK.x+.5); dentro=vK.y; ao=vK.z; float L=length(vP-cameraPosition), brillo=0.;
+#ifdef PIXEL
+ ao=mix(1.,ao,.55);
+ if(k<29.5){ // Lo pintado (rosa, blanco, azul…) se ve de su color, con las rayas y las juntas de su dibujo.
+  vec3 t=texture(muro,vec3(vUv,k)).rgb, me=textureLod(muro,vec3(.5,.5,k),6.).rgb, ti=vTi; if(vK.w>.5){ float h=floor(vK.w+.5); ti=pow(vec3(floor(h/65536.),mod(floor(h/256.),256.),mod(h,256.))/255.,vec3(2.2)); }
+  float mi=min(ti.r,min(ti.g,ti.b)), pinta=vK.w>.5?1.:(k==6.||k==7.||k==13.)&&mi<.995&&(mi>.78||(ti.b>=ti.g-.02&&ti.r>.6)||ti.b>ti.r+.03||ti.g>ti.r+.05)?1.:0.; alb=pinta>.5?ti*clamp(dot(t,vec3(.4))/max(dot(me,vec3(.4)),.01),.45,1.3)*.92:t*ti; if(k==16.||k==17.||k==8.||k==5.) alb*=mix(1.,.72,uMojado*(1.-dentro)); }
+ else if(k<30.5){ vec2 q=vUv; float h=fract(sin(dot(floor(vTi.xy*255.+.5),vec2(12.99,78.2)))*437.5), on=step(h,.62)*uNoche*uPrende, di=fract(q.x*.9+q.y*1.1+h); vec3 v=q.y>.55?vec3(.27,.58,.80):vec3(.19,.46,.70); v=mix(v,vec3(.10,.15,.24),uNoche*.8); if(di>.42&&di<.54||di>.60&&di<.64) v=mix(v,vec3(.78,.92,1.),.75-.55*uNoche); alb=mix(v,vec3(.03),dentro); emi=mix(vec3(0.),q.y>.5?vec3(1.,.74,.30):vec3(1.,.60,.20),on)*.9; }
+ else if(k<31.5) alb=vTi; else if(k<32.5){ alb=vTi*.6; emi=vTi*(.25+.75*max(uNoche,dentro*.7))*uPrende; } else if(k<33.5){ alb=vTi*(step(.5,fract(vUv.x*9.))*.12+.9); } else { alb=vTi*.5; brillo=.35; }
+#else
  if(k<29.5){ vec4 t=texture(muro,vec3(vUv,k)); alb=t.rgb*vTi; if(L<45.){ vec3 m=texture(muroN,vec3(vUv,k)).xyz; m.xy=(m.xy*2.-1.)*mix(1.,0.,smoothstep(20.,45.,L)); m.z=max(m.z,.35); N=relieve(N,vP,vUv,normalize(m)); }
   if(k==16.||k==17.||k==8.||k==5.) { alb*=mix(1.,.62,uMojado*(1.-dentro)); brillo=uMojado*(1.-dentro)*(k==16.?.5:.2); } if(dentro<.1&&k<4.5) alb*=mix(1.,mix(.80,1.05,texture2D(uRuido,vP.xz*.11+vP.y*.07).r),.8); }
  else if(k<30.5){ alb=vec3(.02,.03,.035); vec3 V=normalize(vP-cameraPosition), R=reflect(V,N); vec3 ci=mix(uCieH,uCieZ,clamp(R.y*2.,0.,1.)); float fr=.10+.75*pow(1.-abs(dot(V,N)),4.); float h=fract(sin(dot(floor(vTi.xy*255.+.5),vec2(12.99,78.2)))*437.5), on=step(h,.62)*uNoche*uPrende; vec2 q=vUv; emi=ci*fr*(1.-dentro)+vec3(1.,.62,.27)*on*(.62+.3*smoothstep(1.2,.0,length(q-.5)))*mix(1.,.72,step(.5,fract(q.x*2.))); }
- else if(k<31.5){ alb=vTi; } else if(k<32.5){ alb=vTi*.6; emi=vTi*(.35+2.*max(uNoche,dentro*.7))*uPrende; } else if(k<33.5){ alb=vTi*(.86+.14*sin(vUv.x*240.)*sin(vUv.y*240.)); trans=.35; } else { alb=vTi*.5; brillo=.35; }`,
-    ffin: "if(brillo>.01){ vec3 V=normalize(cameraPosition-vP), R=reflect(-V,N); float f=.03+.6*pow(1.-max(dot(N,V),0.),5.); c+=mix(uCieH,uCieZ,clamp(R.y,0.,1.))*f*brillo*(1.-dentro)+uSolC*pow(max(dot(R,uSolD),0.),60.)*brillo*.5*gSom*(1.-dentro); }" });
+ else if(k<31.5){ alb=vTi; } else if(k<32.5){ alb=vTi*.6; emi=vTi*(.35+2.*max(uNoche,dentro*.7))*uPrende; } else if(k<33.5){ alb=vTi*(.86+.14*sin(vUv.x*240.)*sin(vUv.y*240.)); trans=.35; } else { alb=vTi*.5; brillo=.35; }
+#endif
+`,
+    ffin: "\n#ifndef PIXEL\n if(brillo>.01){ vec3 V=normalize(cameraPosition-vP), R=reflect(-V,N); float f=.03+.6*pow(1.-max(dot(N,V),0.),5.); c+=mix(uCieH,uCieZ,clamp(R.y,0.,1.))*f*brillo*(1.-dentro)+uSolC*pow(max(dot(R,uSolD),0.),60.)*brillo*.5*gSom*(1.-dentro); }\n#else\n if(brillo>.3){ vec3 V=normalize(cameraPosition-vP), R=reflect(-V,N); c+=mix(uCieH,uCieZ,.5)*step(.35,R.y)*step(R.y,.6)*.35*(1.-dentro); }\n#endif\n" });
 }
 const _v = new THREE.Vector3(), _n = new THREE.Vector3(), _q = new THREE.Matrix4(), _r = new THREE.Matrix4();
 const BL = [1, 1, 1];
 export class Obra {
-  constructor() { this.P = []; this.N = []; this.T = []; this.C = []; this.K = []; this.I = []; this.M = new THREE.Matrix4(); this.pila = []; this.dentro = 0; }
+  constructor() { this.P = []; this.N = []; this.T = []; this.C = []; this.K = []; this.I = []; this.M = new THREE.Matrix4(); this.pila = []; this.dentro = 0; this.px = 0; }
   en(x, y, z, giro = 0) { this.pila.push(this.M.clone()); this.M.multiply(_q.makeTranslation(x, y, z)); if (giro) this.M.multiply(_r.makeRotationY(giro)); return this; }
   con(m) { this.pila.push(this.M.clone()); this.M.multiply(m); return this; }
   fin() { this.M = this.pila.pop(); return this; }
-  _v(x, y, z, nx, ny, nz, u, v, k, t, ao) { _v.set(x, y, z).applyMatrix4(this.M); _n.set(nx, ny, nz).transformDirection(this.M); this.P.push(_v.x, _v.y, _v.z); this.N.push(_n.x, _n.y, _n.z); this.T.push(u, v); this.C.push(t[0], t[1], t[2]); this.K.push(k, this.dentro, ao, 0); return this.P.length / 3 - 1; }
+  _v(x, y, z, nx, ny, nz, u, v, k, t, ao) { _v.set(x, y, z).applyMatrix4(this.M); _n.set(nx, ny, nz).transformDirection(this.M); this.P.push(_v.x, _v.y, _v.z); this.N.push(_n.x, _n.y, _n.z); this.T.push(u, v); this.C.push(t[0], t[1], t[2]); this.K.push(k, this.dentro, ao, (this.px && this.px[k]) || 0); return this.P.length / 3 - 1; }
   /** Una cara de cuatro esquinas (en orden, vista de frente al revés del reloj). uv en metros según su primer lado. */
   cara(a, b, c, d, k, { t = BL, ao = 1, uv = null, gira = false } = {}) {
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2]; let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l; const e = ESC[k] || 1, lu = Math.hypot(ux, uy, uz) || 1, ex = [ux / lu, uy / lu, uz / lu], ey = [ny * ex[2] - nz * ex[1], nz * ex[0] - nx * ex[2], nx * ex[1] - ny * ex[0]], A = Array.isArray(ao) ? ao : [ao, ao, ao, ao];
