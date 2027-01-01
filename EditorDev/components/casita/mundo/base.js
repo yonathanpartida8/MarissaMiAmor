@@ -176,6 +176,9 @@ uniform sampler2D map;
 `;
   const fs = `${o.sinSombra ? "#undef USE_SHADOWMAP\n" : ""}${cabeza}${LUZ}${o.fpre || ""}
 void main(){ ${o.hoyo === 0 ? "" : `if(abierto(vP,${(o.hoyo || 1).toFixed(2)})${o.suelo ? "&&tapaSuelo(vP)" : ""}) discard;`} vec3 alb=vec3(1.), N=normalize(vN), emi=vec3(0.); float a=1., ao=1., trans=0., dentro=0., copa=texture2D(uCopa,vP.xz/1920.+.5).r;
+${o.suelo ? `#ifdef PIXEL
+ if(uFijo.w>.5){ vec2 g=floor(vP.xz*11.)/11.; copa=texture2D(uCopa,(vP.xz+(vec2(texture2D(uRuido,g*.13).r+texture2D(uRuido,g*.41).r*.6,texture2D(uRuido,g*.13+.37).r+texture2D(uRuido,g*.41+.61).r*.6)-.8)*7.)/1920.+.5).r; } // Orilla de hojas, no de regla.
+#endif` : ""}
 #ifdef DOBLE
  if(!gl_FrontFacing) N=-N;
 #endif

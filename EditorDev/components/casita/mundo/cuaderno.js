@@ -2,6 +2,7 @@
  * (Fase 131) SU CUADERNO: el mapa dibujado a mano que se va llenando con lo que descubren (lo que no han pisado queda en blanco), la
  * lista de lugares, los secretos, el diario de Lucía y a quién darle las gracias por los modelos.
  */
+import { ALBUM, TESOROS, nombreDe } from "./trato.js";
 import { LADO, MEDIO, SITIOS, CARRETERAS, VEREDAS, CALLES, RIO, LAGOS, EDIFICIOS, SUELTOS, orilla, azar } from "./trazo.js";
 import { HOJAS } from "./misterio-textos.js";
 import { el } from "./mando.js";
@@ -12,6 +13,7 @@ export const SECRETOS = [
   ["La cueva", [["manos2", "Nuestras manos", "Junto a las de hace miles de años"], ["deseo", "El pozo de los deseos", "Donde el agua es azul"]]],
   ["El pueblo", [["cafe2", "Café para dos", "Con doña Inés"], ["pan", "Pan recién hecho", "Llega temprano"], ["ramo", "Un ramo", "En la florería"], ["leyenda", "La leyenda del pueblo", "Está en la librería"], ["carta2", "Una carta para ti", "Pregunta en el correo"], ["comida", "Comida casera", "La fonda"], ["brujula", "La brújula", "Entre antigüedades"], ["fotoazul", "La foto de la casa azul", "1931"], ["campanada", "La campana", "Santa Lucía"], ["velita", "Una velita", "También en la iglesia"], ["baile", "Un vals en el kiosco", "Cuando toque Julián"], ["vecinos", "Ya conocen a medio pueblo", "Platiquen con todos"], ["palomas", "Las palomas de la plaza", "Tienen hambre"]]],
   ["La costa", [["cocos", "Cocos frente al mar", "En la palapa"], ["horizonte", "El horizonte", "Sube a la torre"], ["conchas", "Diez conchas", "Mira la arena"], ["estrella", "La estrella de la poza", "Cuando baja la marea"], ["pesca", "Una tarde de pesca", "Al final del muelle"], ["fogata", "Una fogata", "En la playa, de noche"], ["castillo", "Un castillo de arena", "Con paciencia"], ["arena", "Iniciales en la arena", "Cerca de la orilla"], ["delfines", "Los delfines", "Miren mar adentro"], ["luzfaro", "El faro", "Alguien tiene que prenderlo"], ["bitacora", "La bitácora del farero", "En su casa"], ["cofre", "Las cartas de Mateo", "A bordo del galeón"], ["botella", "El mensaje en la botella", "La caleta"], ["corazon", "El corazón de piedras", "La caleta"]]],
+  ["Lo que esconde el monte", TESOROS],
 ];
 export const GRACIAS = "Coches de DanielZhabotinsky, soujagah, Batuhan13 y kreems. Combi del viajero: arkadiynd. Faro: Lora_o. Kiosco: ZareShadows. Iglesia en ruinas: reramil. Fuente: alban. Molino: Aartee. Lanchas: toomanydemons, Batuhan13 y Pabooklas. Venado: Eseyeyo. Zorro: alexanders823. Cabra: dinomaster. Delfín y tortuga: DigitalLife3D. Todos en Sketchfab con licencia CC BY 4.0 (se aligeraron y se repintaron). Árboles, rocas, muebles, texturas y el galeón: Poly Haven, CC0.";
 
@@ -45,11 +47,17 @@ function viajes(m) {
   const L = SITIOS.filter(([k, , x, z]) => m.sabe(k) && Math.hypot(x - m.yo.x, z - m.yo.z) > 25 && !/^(cueva)$/.test(k)).sort((a, b) => Math.hypot(a[2] - m.yo.x, a[3] - m.yo.z) - Math.hypot(b[2] - m.yo.x, b[3] - m.yo.z)); if (!L.length) return null;
   return el("div", [el("h3", "Ir caminando a"), el("div.mu-fila", L.map(([k, n, x, z]) => el("button.mu-chip", n, { type: "button", on: { click: () => { m._cierra?.(); if (k === "casa") m.viaja(0, 27, "casa"); else m.viaja(x, z, n.replace(/^(El|La|Los|Las) /, (a) => a.toLowerCase()), 5); } } })))]);
 }
+/** (Fase 133) Los animales que ya vieron, con su figurita. */
+function album(m) {
+  const n = ALBUM.filter((k) => m.sabe("v_" + k)).length; if (!m.vida || !n) return null; const d = el("details.mu-album", [el("summary", `Álbum de animales · ${n} de ${ALBUM.length}`)]);
+  d.addEventListener("toggle", () => { if (!d.open || d.dataset.ya) return; d.dataset.ya = "1"; d.append(el("div.mu-figuras", ALBUM.map((k) => { const s = m.sabe("v_" + k); return el("div.mu-figura" + (s ? "" : ".falta"), [m.vida.tr.figura(k), el("span", s ? nombreDe(k) : "· · ·")]); }))); }); return d;
+}
 export function abrir(m) {
   const c = document.createElement("canvas"), b = mapa(m); c.width = c.height = b.width; c.setAttribute("role", "img"); c.setAttribute("aria-label", "Mapa de lo que han descubierto"); const g = c.getContext("2d"), e = b.width / LADO; let vivo = true; const li = (t, s, f) => el("li" + (f ? ".falta" : ""), [el("span", t), s ? el("small", s) : null]), fecha = (t) => (t > 1e6 ? new Date(t * 1000).toLocaleDateString("es-MX", { day: "numeric", month: "short" }) : "");
   const lug = SITIOS.filter(([k]) => m.sabe(k)), tot = SECRETOS.reduce((a, [, L]) => a + L.length, 0), sec = SECRETOS.reduce((a, [, L]) => a + L.filter(([k]) => m.sabe(k)).length, 0), nh = HOJAS.filter((_, i) => m.sabe("hoja" + (i + 1))).length;
   const h = [el("h2", "Su cuaderno"), el("p", `${lug.length} de ${SITIOS.length} lugares · ${sec} de ${tot} secretos · ${nh} de 7 hojas`)]; h.push(camaras(m), estilos(m)); { const v = viajes(m); if (v) h.push(v); } if (nh || m.sabe("leyenda")) h.push(el("h3", "El diario de Lucía"), el("ul", HOJAS.map(([t, f, x], i) => { if (!m.sabe("hoja" + (i + 1))) return li(`Hoja ${i + 1}`, "Falta", true); const p = el("p", x); p.hidden = true; const q = el("button.mu-chip", t, { type: "button", "aria-expanded": "false", on: { click: () => { p.hidden = !p.hidden; q.setAttribute("aria-expanded", String(!p.hidden)); } } }); return el("li.mu-hojita", [q, p]); })));
   for (const [t, L] of SECRETOS) { if (!L.some(([k]) => m.sabe(k)) && !lug.length) continue; h.push(el("h3", t), el("ul", L.map(([k, n, p]) => (m.sabe(k) ? li(n, fecha(m.descubierto[k])) : li("· · ·", p, true))))); }
+  { const A = album(m); if (A) h.push(A); }
   h.push(el("details", [el("summary", "Gracias a"), el("p", GRACIAS)])); const caja = m._panel("mu-cuaderno", [el("div.mu-mapa", [c]), el("div.mu-hojas", h)]), cie = m._cierra; m._cierra = () => { vivo = false; cie(); }; caja.querySelector(".mu-x")?.addEventListener("click", () => { vivo = false; });
   const flecha = (x, z, r, col, t) => { g.save(); g.translate((x + MEDIO) * e, (z + MEDIO) * e); g.beginPath(); g.fillStyle = col.replace(")", ",.2)").replace("rgb", "rgba"); g.arc(0, 0, 15 + 3 * Math.sin(t * 3), 0, 7); g.fill(); g.rotate(Math.PI - r); g.beginPath(); g.moveTo(0, -12); g.lineTo(8, 8); g.lineTo(0, 4); g.lineTo(-8, 8); g.closePath(); g.fillStyle = col; g.fill(); g.lineWidth = 2; g.strokeStyle = "#fff6e2"; g.stroke(); g.restore(); };
   const pinta = (t) => { if (!vivo || !caja.isConnected) return; g.drawImage(b, 0, 0); const s = t / 1000; if (m.pareja?.ve) flecha(m.pareja.x, m.pareja.z, m.pareja.m.rumbo, "rgb(70,110,170)", s + 1); flecha(m.yo.x, m.yo.z, m.m.rumbo, "rgb(196,62,84)", s); requestAnimationFrame(pinta); }; pinta(0);

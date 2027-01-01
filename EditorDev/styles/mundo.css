@@ -73,6 +73,9 @@
 .mu-hojas li.falta { color: #a99275; }
 .mu-hojas details { margin-top: 16px; font: 600 12.5px/1.45 "Nunito", sans-serif; color: #7d6450; }
 .mu-hojas summary { cursor: pointer; font-weight: 800; }
+.mu-hojas .mu-album { font-size: 14px; color: #55402f; } .mu-hojas .mu-album summary { padding: 8px 0; min-height: 28px; }
+.mu-figuras { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; margin-top: 6px; }
+.mu-figura { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 3px 5px; border-radius: 9px; background: rgba(255, 250, 235, .62); text-align: center; font: 700 11px/1.2 "Nunito", sans-serif; color: #5d4533; } .mu-figura canvas { width: 52px; height: 52px; image-rendering: pixelated; } .mu-figura.falta { background: rgba(120, 85, 50, .08); color: #a99275; }
 .mu-carga { position: absolute; inset: 0; z-index: 39; display: grid; place-items: center; align-content: center; gap: 14px; background: #101623; color: #f4e9db; opacity: 0; transition: opacity .35s; pointer-events: none; text-align: center; }
 .mu-carga.va { opacity: 1; }
 .mu-carga b { font: 700 22px/1.3 "Cormorant Garamond", Georgia, serif; }
