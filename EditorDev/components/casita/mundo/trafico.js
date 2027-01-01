@@ -17,9 +17,9 @@ export async function armar(m) {
   const tx = await textura("coches.webp"), E = m.E, V = m.vias, MO = {}, C = [], CR = V.cruce, VU = V.vuelta; const sDe = (x, z) => { let b = 0, mi = 1e9; for (const p of VU.L) { const d = Math.hypot(p[0] - x, p[1] - z); if (d < mi) { mi = d; b = p[2]; } } return b; }, JA = sDe(215, 86), JB = sDe(130, 374), PARADA = sDe(8, 72), PUEBLO = sDe(332, 92);
   const brillo = /* glsl */`
 #ifdef PIXEL
- { vec3 Vw=normalize(cameraPosition-vP), R=reflect(-Vw,N); float h=R.y+(trama(gl_FragCoord.xy)-.5)*.10; vec3 sk=h>.45?uCieZ:h>.08?uCieH:vec3(.05,.06,.08)*(uAmbA.g+.1); float fr=gBri>.9?.42:gBri>.5?.20:.05; c=mix(c,sk,fr*(.55+.45*step(.0,h))); if(dot(R,uSolD)>.965) c=mix(c,vec3(1.,.98,.9),.8*gSom*step(.3,gBri)); }
+ { vec3 Vw=haciaOjo(vP), R=reflect(-Vw,N); float h=R.y+(trama(gl_FragCoord.xy)-.5)*.10; vec3 sk=h>.45?uCieZ:h>.08?uCieH:vec3(.05,.06,.08)*(uAmbA.g+.1); float fr=gBri>.9?.42:gBri>.5?.20:.05; c=mix(c,sk,fr*(.55+.45*step(.0,h))); if(dot(R,uSolD)>.965) c=mix(c,vec3(1.,.98,.9),.8*gSom*step(.3,gBri)); }
 #else
-{ vec3 Vw=normalize(cameraPosition-vP), R=reflect(-Vw,N); float fr=.045+.75*pow(1.-max(dot(N,Vw),0.),4.5); float ho=smoothstep(-.12,.14,R.y); vec3 sk=mix(vec3(.05,.055,.05)*(uAmbA.g+.02),mix(uCieH,uCieZ,smoothstep(.0,.6,R.y)),ho); float nu=smoothstep(.45,.75,texture2D(uRuido,R.xz/max(R.y+.25,.2)*.12).r); sk*=1.+.5*nu*ho; c=mix(c,sk,fr*gBri); float es=pow(max(dot(R,uSolD),0.),260.); c+=uSolC*es*gBri*1.1*gSom; }
+{ vec3 Vw=haciaOjo(vP), R=reflect(-Vw,N); float fr=.045+.75*pow(1.-max(dot(N,Vw),0.),4.5); float ho=smoothstep(-.12,.14,R.y); vec3 sk=mix(vec3(.05,.055,.05)*(uAmbA.g+.02),mix(uCieH,uCieZ,smoothstep(.0,.6,R.y)),ho); float nu=smoothstep(.45,.75,texture2D(uRuido,R.xz/max(R.y+.25,.2)*.12).r); sk*=1.+.5*nu*ho; c=mix(c,sk,fr*gBri); float es=pow(max(dot(R,uSolD),0.),260.); c+=uSolC*es*gBri*1.1*gSom; }
 #endif
 `;
   const matC = (un) => tela({ nombre: "coche", mapa: tx, col: true, doble: false, uniforms: un, fpre: "uniform vec3 uPint; uniform vec3 uLuzC2; float gBri=1.;", falb: `

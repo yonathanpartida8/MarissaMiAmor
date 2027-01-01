@@ -2697,6 +2697,46 @@ seis lugares con el de antes y salió igual.
 **Pendiente**: no se ha probado en un teléfono de verdad, así que falta saber qué tan fluido va en cada uno (si va lento: Ajustes →
 Gráficos, un nivel menos). Los letreros de las tiendas se escriben con letra normal en los dos estilos.
 
+### Fase 132: el mundo de afuera con la cámara de siempre
+
+El mundo de afuera ahora se ve y se juega **igual que la casa y el patio**: de frente y un poco de arriba, con la casa al norte y el
+portón al sur. Así viene de fábrica. Al cruzar el portón ya no hay cambio de pantalla: el mapa sigue.
+
+**Qué hay**
+
+- **La misma cámara, tamaño y estilo** en todo el mundo: bosque, pueblo, playa, cueva e interiores. Con dos dedos se acerca o se aleja un
+  momento, igual que en la casita.
+- **Cruzar el portón caminando**, de ida y de regreso. Lo que se ve del jardín desde afuera es el jardín de verdad, con sus cosas.
+- **La misma jugabilidad**: tocas y tu monito llega rodeando lo que haya (o dejas el dedo puesto y te sigue); tocas a una persona y va a
+  platicar; te tocas a ti y salen tus acciones; tocas a tu pareja y salen las de los dos.
+- **Los mismos botones**: Mensajes, Vestir, Acomodar, Más y la barra de necesidades. La ropa que se cambia afuera se ve al momento.
+  (Acomodar, afuera, lleva de regreso al jardín: los muebles se ponen en la casa y el patio.)
+- **Las necesidades siguen afuera**: en la fonda, el café, la panadería y los abarrotes quien atiende les convida; en el café y la fonda
+  hay baño; nadar los deja limpios, y la hamaca y los camastros de la playa descansan.
+- **Nada tapa a tu monito**: los techos se abren al entrar, y árboles, paredes y piedras se transparentan a su alrededor.
+- **Viajes desde el cuaderno**: «Ir caminando a…» lleva por caminos y puentes a los lugares que ya conocen.
+- **Lo anterior no se quitó**: la cámara detrás del monito y el estilo realista siguen. Se cambia en el cuaderno → «La cámara», en Más, o en
+  Ajustes → Gráficos. Cada aparato recuerda la suya.
+
+**Dónde está cada cosa** (en `components/casita/mundo/`)
+
+- `siempre.js` (la cámara) · `umbral.js` (el jardín de verdad, visto desde afuera) · `ruta.js` (por dónde se va al tocar) · `dibujado.js`.
+- `../afuera.js`: cruzar el portón, los botones y las necesidades de siempre.
+
+**Corregido**
+
+- Al alejar el jardín con dos dedos quedaba una franja más clara a la derecha y abajo. El nombre del lugar salía cortado.
+- La arena tenía un dibujo de rayas, la fuente de la plaza y el mar tenían huecos, y el cerro tapaba la cueva por dentro.
+- Con los dos afuera, el monito de la pareja podía salir doble: en el camino y en el jardín.
+- En realista, si el juego bajaba la resolución, la imagen se deformaba un poco. Un vecino avisaba de la lluvia estando bajo techo.
+
+**Probado** en celular y computadora simulados: cruzar el portón de ida y vuelta; los lugares principales, de día y de noche; platicar,
+tomar algo e ir al baño en el café, cambiarse de ropa, viajar desde el cuaderno y caminar en la cueva; las dos cámaras con los dos estilos; dos personas a la
+vez, que se ven, se hablan y se tocan; y que sin WebGL 2 avise y la casita siga igual.
+
+**Pendiente**: no se ha probado en un teléfono de verdad. En la máquina de pruebas, que no tiene tarjeta gráfica, la cámara de siempre tarda
+entre 15 y 45 % más por cuadro que la de atrás. Si va lento: Ajustes → Gráficos, un nivel menos.
+
 ## Cómo está hecho
 
 ```

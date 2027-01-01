@@ -33,7 +33,7 @@ export class Patio {
     n.append(this.pan, this.ter, this.fach, this.mask);
     // (Fase 65) El agua viva (agua.js), encima del terreno: la mueve el ciclo del viento.
     this.agua = new Agua(n);
-    this.agua._vista = () => { const j = this.j, v = j.vistaN, k = j.k, dx = inicioDe("jardin"); return { L: v.scrollLeft / k - dx, R: (v.scrollLeft + v.clientWidth) / k - dx, T: v.scrollTop / k - MAPA.arriba, B: (v.scrollTop + v.clientHeight) / k - MAPA.arriba }; };
+    this.agua._vista = () => { const j = this.j, v = j._visto(), k = j.k, dx = inicioDe("jardin"); return { L: v.L / k - dx, R: v.R / k - dx, T: v.T / k - MAPA.arriba, B: v.B / k - MAPA.arriba }; };
     // (El terreno se dibuja en pedacitos, al rato de entrar o al ir al patio: nunca traba la pantalla.)
     this.ter.style.background = "#6dbb66";
     this._tTer = setTimeout(() => this.pintarTerreno(), 1500);

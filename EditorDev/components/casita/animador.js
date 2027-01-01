@@ -675,4 +675,4 @@ export class Animador {
 }
 
 /** (Para revisar las poses fuera del juego: herramientas y pruebas.) */
-export { CLIPS, YAW, BASE };
+export { CLIPS, YAW, BASE, GIRO_CENTRO };

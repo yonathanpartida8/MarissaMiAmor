@@ -7,7 +7,10 @@ import { mallaDe, esqueleto } from "../malla.js";
 import { huesosEn, mezclaPose, POSES, carasExtra, CEL } from "../monito3d.js";
 import { cicloMarcha } from "../andar.js";
 import { CLIPS } from "../animador.js";
+import { Dibujado } from "./dibujado.js";
 
+/** (Fase 132) Con la cámara de siempre los monitos miden lo mismo que en el jardín (y cada cuadrito de su dibujo cae en uno de la pantalla). */
+export const TAMANO = { v: 1, q: 0, k: 0.5625 };
 export const CM = 0.0368, CW = 50, RH = 94;   // (lo que mide un cuadrito del monito en metros; su dibujo mide 50 × 94)
 const CARAS = ["normal", "dormido", "feliz", "come", "medio", "sonriente", "enamorado", "sorpresa", "triste", "enojado", "avergonzado", "llorando", "guino", "besito", "bostezo", "habla", "ojosD", "ojosI"], COL = 8, FIL = 4, HECHOS = new WeakMap();
 
@@ -62,12 +65,13 @@ void piel(inout vec3 p, inout vec3 n){ vec4 q=vec4(p,1.); vec3 P=vec3(0.), M=vec
 const mov = matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
 /** Un monito vivo en el mundo. */
 export class Monito {
-  constructor(escena, M, { ropa = null, extra = false, sombra = true, tono = "" } = {}) {
-    this.escena = escena; if (ropa) { M._pelo = ropa.pelo; if (ropa.acc) M._tinte = [1, 3, 5].map((i) => parseInt(ropa.acc.slice(i, i + 2), 16)); } this.h = hecho(M); this.M = M; this.pos = new THREE.Vector3(); this.rumbo = 0; this.vel = 0; this.fase = Math.random(); this.t = Math.random() * 20; this.pose = { ...POSES.parado }; this.peso = { anda: 0, corre: 0, aire: 0, nada: 0, sienta: 0, agacha: 0 }; this.gest = null; this.caraN = "normal"; this._parp = 1 + Math.random() * 3; this.cab = { g: 0, i: 0, og: 0, oi: 0 }; this.pierde = 0; this.brazos = null;
+  constructor(escena, M, { ropa = null, extra = false, sombra = true, tono = "", fino = false } = {}) {
+    this.tono = tono; this.fino = fino; this._sombra = sombra; this._td = 0;
+    this.escena = escena; this.esc = 1; if (ropa) { M._pelo = ropa.pelo; if (ropa.acc) M._tinte = [1, 3, 5].map((i) => parseInt(ropa.acc.slice(i, i + 2), 16)); } this.h = hecho(M); this.M = M; this.pos = new THREE.Vector3(); this.rumbo = 0; this.vel = 0; this.fase = Math.random(); this.t = Math.random() * 20; this.pose = { ...POSES.parado }; this.peso = { anda: 0, corre: 0, aire: 0, nada: 0, sienta: 0, agacha: 0 }; this.gest = null; this.caraN = "normal"; this._parp = 1 + Math.random() * 3; this.cab = { g: 0, i: 0, og: 0, oi: 0 }; this.pierde = 0; this.brazos = null;
     this.uH = Array.from({ length: 39 }, () => new THREE.Vector4()); const g = this.h.g; this.un = { uH: { value: this.uH }, uTela: { value: new THREE.Vector4(0, 0, 0, M.pie) }, uTela2: { value: new THREE.Vector4(g.falda ? g.hy - 0.4 : g.hy - 3, g.bajo, g.falda ? 1 : 0.3, M.zc) }, uCara: { value: 7 }, uDib: { value: this.h.tx }, uOsc: { value: 0 }, uAlfa: { value: 1 } };
-    this.mat = tela({ nombre: "monito", uv: false, uniforms: this.un, vpre: PIEL + "varying vec3 vR; varying vec2 vS;", vloc: "vR=vec3(dib,n.z); vS=ranura; piel(p,n);", fpre: "varying vec3 vR; varying vec2 vS; uniform sampler2D uDib; uniform float uCara,uOsc,uAlfa;",
+    this.mat = tela({ nombre: "monito", uv: false, hoyo: 0, uniforms: this.un, vpre: PIEL + "varying vec3 vR; varying vec2 vS;", vloc: "vR=vec3(dib,n.z); vS=ranura; piel(p,n);", vmun: "\n#ifndef SOMBRA\n if(uFijo.w>.5) w.y+=(w.z-O.z)*uHoyo.z;\n#endif\n", fpre: "varying vec3 vR; varying vec2 vS; uniform sampler2D uDib; uniform float uCara,uOsc,uAlfa;",
       falb: `if(uAlfa<.999&&azar21(floor(gl_FragCoord.xy))>uAlfa) discard; float ra=vR.z>.02?vS.y:vS.x; if(vS.x>6.5&&vS.x<7.5&&vR.z<=.02) ra=uCara; ra=floor(ra+.5); vec2 q=vR.xy*2., sz=vec2(${COL * CW}.,${FIL * RH}.); vec2 u=(vec2(mod(ra,${COL}.),floor(ra/${COL}.))*vec2(${CW}.,${RH}.)+clamp(q,vec2(.6),vec2(${CW}.-.6,${RH}.-.6)))/sz; alb=textureGrad(uDib,u,dFdx(q)/sz,dFdy(q)/sz).rgb; ao=.86+.14*N.y; dentro=uOsc; copa*=.75; trans=.0;`,
-      ffin: "float ri=pow(1.-max(dot(N,normalize(cameraPosition-vP)),0.),3.); c+=alb*ri*(uAmbA*.7+uSolC*.10*gSom)*(1.-dentro);" + (TONOS[tono] || "") });
+      ffin: "float ri=pow(1.-max(dot(N,haciaOjo(vP)),0.),3.); c+=alb*ri*(uAmbA*.7+uSolC*.10*gSom)*(1.-dentro);" + (TONOS[tono] || "") });
     this.m = malla(this.h.geo, this.mat, { sombra }); this.m.frustumCulled = false; const di = new THREE.MeshDistanceMaterial(); di.onBeforeCompile = (s) => { Object.assign(s.uniforms, { uH: this.un.uH, uTela: this.un.uTela, uTela2: this.un.uTela2 }); s.vertexShader = s.vertexShader.replace("void main() {", PIEL + "void main() {").replace("#include <begin_vertex>", "vec3 transformed=position; vec3 nq=normal; piel(transformed,nq);"); }; di.customProgramCacheKey = () => "monito"; this.m.customDistanceMaterial = di;
     this.g = new THREE.Group(); this.g.add(this.m); escena.add(this.g); this.marchas = {}; if (extra) carasExtra(M, ropa).then(() => this.h.caras()).catch(() => {}); this.paso(0.016, {});
   }
@@ -85,9 +89,9 @@ export class Monito {
   /** Avanza la animación. e: { vel (m/s), aire (bool), vy, nada, sienta (alto del asiento o null), agacha, antorcha, lejos } */
   paso(dt, e = {}) {
     this.t += dt; const P = this.peso, M = this.M, vel = e.vel ?? this.vel; P.anda = hacia(P.anda, vel > 0.12 && !e.sienta ? 1 : 0, 11, dt); P.corre = hacia(P.corre, vel > 4 ? 1 : vel > 2.3 ? 0.5 : 0, 7, dt); P.aire = hacia(P.aire, e.aire ? 1 : 0, e.aire ? 16 : 12, dt); P.nada = hacia(P.nada, e.nada ? 1 : 0, 6, dt); P.sienta = hacia(P.sienta, e.sienta != null && e.sienta !== false ? 1 : 0, 7, dt); P.agacha = hacia(P.agacha, e.agacha ? 1 : 0, 9, dt);
-    const m = this.marcha(P.corre), pasoA = Math.floor(this.fase * 2); this.fase = (this.fase + (vel * dt) / m.D) % 1; this.piso = Math.floor(this.fase * 2) !== pasoA && vel > 0.3;
+    const di = TAMANO.q > 0; if (di && !this.fino) for (const k in P) P[k] = P[k] > 0.5 ? 1 : 0; const m = this.marcha(P.corre), pasoA = Math.floor(this.fase * 2); this.fase = (this.fase + (vel * dt) / (m.D * TAMANO.v)) % 1; this.piso = Math.floor(this.fase * 2) !== pasoA && vel > 0.3;
     const re = Math.sin(this.t * 1.7) * 0.5 + 0.5; let p = { ...POSES.parado, brazo: 2 + re * 1.5, codo: 9 + re * 3, junta: -1, tronco: 0.6 * Math.sin(this.t * 0.6), ladoX: 0.35 * Math.sin(this.t * 0.43), ladeo: 0.9 * Math.sin(this.t * 0.43), respira: re * 0.55, faldaX: 0.12 * Math.sin(this.t * 1.1), melena: 0 }, baja = 0;
-    if (P.anda > 0.01) { const f = this.fase * m.N, i = f | 0, a = m.cuadros[i % m.N], b = m.cuadros[(i + 1) % m.N], q = mezclaPose(a.p, b.p, f - i); p = P.anda > 0.99 ? q : mezclaPose(p, q, P.anda); baja = (M.pie - M.cadera - mix(a.alto, b.alto, f - i)) * P.anda; }
+    if (P.anda > 0.01) { const cu = this.fino ? 1 : 2, f = di ? (Math.round((this.fase * m.N) / cu) * cu) % m.N : this.fase * m.N, i = f | 0, a = m.cuadros[i % m.N], b = m.cuadros[(i + 1) % m.N], q = mezclaPose(a.p, b.p, f - i); p = P.anda > 0.99 ? q : mezclaPose(p, q, P.anda); baja = (M.pie - M.cadera - mix(a.alto, b.alto, f - i)) * P.anda; }
     if (P.agacha > 0.01) p = mezclaPose(p, { ...p, muslo: 62, rodilla: 74, musloD: 62, rodillaD: 74, tobillo: 10, tronco: -22, brazo: 24, codo: 30 }, P.agacha);
     if (P.aire > 0.01) { const s = lim((e.vy ?? 0) / 5, -1, 1); p = mezclaPose(p, { ...POSES.parado, muslo: mix(34, 52, s * 0.5 + 0.5), rodilla: mix(26, 70, s * 0.5 + 0.5), musloD: mix(12, 26, s * 0.5 + 0.5), rodillaD: mix(20, 46, s * 0.5 + 0.5), brazo: s > 0 ? 40 : 22, juntaI: -26 - 16 * (1 - s), juntaD: -26 - 16 * (1 - s), codo: 34, tronco: -6, faldaV: s < 0 ? 0.9 : 0.2 }, P.aire); }
     if (P.nada > 0.01) { const f = this.t * (vel > 0.3 ? 5.2 : 2.4), s = Math.sin(f), c = Math.cos(f); p = mezclaPose(p, { ...POSES.parado, muslo: 10 + 22 * Math.sin(f * 1.4), rodilla: 26 + 14 * Math.cos(f * 1.4), musloD: 10 - 22 * Math.sin(f * 1.4), rodillaD: 26 - 14 * Math.cos(f * 1.4), brazoI: 96 + 46 * s, brazoD: 96 - 46 * s, codoI: 24 + 18 * c, codoD: 24 - 18 * c, juntaI: -14, juntaD: -14, tronco: -26, ladeo: 6 * s }, P.nada); }
@@ -100,12 +104,18 @@ export class Monito {
     C.g = hacia(C.g, og, 6, dt); C.i = hacia(C.i, oi, 6, dt); this._huesos(p, baja, ga, e);
     // La carita: la del momento, la del gesto o la suya; y parpadea.
     this._parp -= dt; if (this._parp < -0.13) this._parp = 1.8 + Math.random() * 3.6; let k = this._cara?.k || (g && !g.fin && g.cara) || this.humor || "normal"; if (this._cara && (this._cara.t -= dt) <= 0) this._cara = null; if (this.habla > 0) { this.habla -= dt; if (Math.sin(this.t * 19) > 0) k = "come"; } else if (this._parp < 0 && (k === "normal" || k === "sonriente")) k = this._parp < -0.03 && this._parp > -0.1 ? "dormido" : "medio"; this.un.uCara.value = this.h.ranuras[k] ?? this.h.ranuras.normal;
-    this.g.position.copy(this.pos); this.g.rotation.set(P.nada * 0.95, this.rumbo, 0, "YXZ");
+    this._dibuja(dt, p, k, e, m, ga); this.g.position.copy(this.pos); this.g.scale.setScalar(TAMANO.v * this.esc); if (TAMANO.q) { const q = TAMANO.q, g = this.g.position; g.x = Math.round(g.x / q) * q; g.y = Math.round((g.y - g.z * TAMANO.k) / q) * q + g.z * TAMANO.k; } this.g.rotation.set(P.nada * 0.95, TAMANO.q || TAMANO.v > 1 ? deFrente(this.rumbo) : this.rumbo, 0, "YXZ");
+  }
+  /** (Fase 132) Con la cámara de siempre, el mismo dibujo del jardín en la pose de ahorita (a unos 14 cuadros por segundo). */
+  _dibuja(dt, p, cara, e, m, alza) {
+    const si = TAMANO.q > 0; if (si !== this._di) { this._di = si; if (si && !this.dib) { this.dib = new Dibujado(this.M, this.un, { tono: this.tono, sombra: this._sombra }); this.g.add(this.dib.m); } if (this.dib) this.dib.m.visible = si; this.m.visible = !si; this._td = 0; } if (!si || !this.g.visible) return;
+    if ((this._td -= dt) > 0) return; const P = this.peso, an = P.anda > 0.5 && P.sienta < 0.5 && P.aire < 0.5 && P.nada < 0.5, c = an ? m.cuadros[Math.round(this.fase * m.N) % m.N] : null, giro = (p.cabezaGiro || 0) - (this.cab.g * 180) / Math.PI;
+    const ok = this.dib.pon({ ...p, cabezaGiro: Math.abs(giro) < 9 ? 0 : giro, ...(an && c.pelo ? { peloX: Math.round(-Math.sin(this.rumbo) * c.pelo) } : {}) }, { cara, rumbo: this.rumbo, anda: an, suelo: c ? (c.suelo / CM) * 2 : null, sienta: P.sienta > 0.5 ? (e.sienta === true ? 0.45 : e.sienta || 0.45) : null, aire: P.aire > 0.5 || P.nada > 0.5, alza, esc: this.esc, fino: this.fino, primero: this.fino }); this._td = ok ? (this.fino ? 0.068 : 0.11) : 0;
   }
   _huesos(p, baja, alza, e) {
     const M = this.M, H = esqueleto(M, huesosEn(M, p)), T = H[1], C = this.cab, ny = this.h.men + 0.6, nz = M.zc; let dy = 0;
     // Los pies siempre en el piso: se baja el cuerpo lo que haga falta (caminando ya lo dice la marcha).
-    if (this.peso.sienta > 0.5) { const hy = H[0][1] * 12.5 + H[0][4] * M.cadera + H[0][7] * M.zc + H[0][10]; dy = M.pie - hy - ((e.sienta === true ? 0.45 : e.sienta || 0.45) / CM) - 1.2; dy = Math.max(dy, 0) ; } else if (this.peso.nada > 0.5) dy = 0; else if (this.peso.aire > 0.6) dy = 0; else { let b = -1e9; for (const k of [8, 11]) for (const z of [M.zc - 1.6, M.zc + 1]) { const y = H[k][1] * (k === 8 ? 10.5 : 14.5) + H[k][4] * M.pie + H[k][7] * z + H[k][10]; b = Math.max(b, y); } dy = M.pie - b; }
+    if (this.peso.sienta > 0.5) { const hy = H[0][1] * 12.5 + H[0][4] * M.cadera + H[0][7] * M.zc + H[0][10]; dy = M.pie - hy - ((e.sienta === true ? 0.45 : e.sienta || 0.45) / (CM * TAMANO.v)) - 1.2; dy = Math.max(dy, 0) ; } else if (this.peso.nada > 0.5) dy = 0; else if (this.peso.aire > 0.6) dy = 0; else { let b = -1e9; for (const k of [8, 11]) for (const z of [M.zc - 1.6, M.zc + 1]) { const y = H[k][1] * (k === 8 ? 10.5 : 14.5) + H[k][4] * M.pie + H[k][7] * z + H[k][10]; b = Math.max(b, y); } dy = M.pie - b; }
     dy -= alza; for (let i = 0; i < 12; i++) { const m = H[i]; for (let r = 0; r < 3; r++) this.uH[i * 3 + r].set(m[r], m[3 + r], m[6 + r], m[9 + r] + (r === 1 ? dy : 0)); }
     const cy = Math.cos(-C.g + ((p.cabezaGiro || 0) * Math.PI) / 180), sy = Math.sin(-C.g + ((p.cabezaGiro || 0) * Math.PI) / 180), ci = Math.cos(C.i), si = Math.sin(C.i), la = 0.03 * Math.sin(this.t * 0.5), cl = Math.cos(la), sl = Math.sin(la);
     // Cabeza = torso · (cuello + giro). Matriz de giro R (columna por columna): primero inclina, luego voltea y ladea.
@@ -115,11 +125,14 @@ export class Monito {
   }
   /** Dónde quedó un punto del cuerpo (en el mundo). hueso: 3 = mano izquierda, 5 = mano derecha, 12 = cabeza. */
   punto(hueso, r = new THREE.Vector3()) {
-    const M = this.M, i = hueso * 3, q = hueso === 12 ? [12.5, this.h.men - 14, M.zc] : [hueso === 5 ? M.hxD : M.hxI, M.codo + M.ante, M.zc], a = this.uH, d = (v) => v.x * q[0] + v.y * q[1] + v.z * q[2] + v.w; r.set((d(a[i]) - 12.5) * CM, (M.pie - d(a[i + 1])) * CM, -(d(a[i + 2]) - M.zc) * CM); return r.applyAxisAngle(ARR, this.rumbo).add(this.pos);
+    if (this._di && hueso !== 12 && this.dib.mano) { const q = this.dib.mano, a = hueso === 5 ? q.D : q.I; if (a) return r.set(this.pos.x + a[0], this.pos.y + a[1], this.pos.z + (q.atras ? -0.1 : 0.1)); }
+    const M = this.M, i = hueso * 3, q = hueso === 12 ? [12.5, this.h.men - 14, M.zc] : [hueso === 5 ? M.hxD : M.hxI, M.codo + M.ante, M.zc], a = this.uH, d = (v) => v.x * q[0] + v.y * q[1] + v.z * q[2] + v.w; r.set((d(a[i]) - 12.5) * CM, (M.pie - d(a[i + 1])) * CM, -(d(a[i + 2]) - M.zc) * CM); return r.multiplyScalar(TAMANO.v * this.esc).applyAxisAngle(ARR, TAMANO.v > 1 ? deFrente(this.rumbo) : this.rumbo).add(this.pos);
   }
   /** Cambiarse de ropa sin dejar de existir. */
-  viste(M, ropa, extra) { this.M = M; if (ropa) M._pelo = ropa.pelo; this.h = hecho(M); this.m.geometry = this.h.geo; this.un.uDib.value = this.h.tx; const g = this.h.g; this.un.uTela2.value.set(g.falda ? g.hy - 0.4 : g.hy - 3, g.bajo, g.falda ? 1 : 0.3, M.zc); this.marchas = {}; if (extra) carasExtra(M, ropa).then(() => this.h.caras()).catch(() => {}); }
+  viste(M, ropa, extra) { this.M = M; this.dib?.viste(M); if (ropa) M._pelo = ropa.pelo; this.h = hecho(M); this.m.geometry = this.h.geo; this.un.uDib.value = this.h.tx; const g = this.h.g; this.un.uTela2.value.set(g.falda ? g.hy - 0.4 : g.hy - 3, g.bajo, g.falda ? 1 : 0.3, M.zc); this.marchas = {}; if (extra) carasExtra(M, ropa).then(() => this.h.caras()).catch(() => {}); }
   ver(v) { this.g.visible = v; }
-  quitar() { this.escena.remove(this.g); this.mat.dispose(); this.mat.sombra?.dispose(); }
+  quitar() { this.escena.remove(this.g); this.mat.dispose(); this.mat.sombra?.dispose(); this.dib?.soltar(); }
 }
 const ARR = new THREE.Vector3(0, 1, 0);
+/** Como en el jardín: de lado se ve de tres cuartos (a 68°), para que siempre se le vea la carita. */
+const deFrente = (r) => { const a = giroCorto(0, r), q = Math.abs(a), m = Math.PI / 2; return Math.sign(a) * (q < m ? q * 0.756 : 0.756 * m + (q - m) * 1.244); };

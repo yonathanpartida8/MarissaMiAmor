@@ -4,7 +4,7 @@ import { Obra, M } from "./obra.js";
 let geoF = null, matF = null;
 /** Una llama: lenguas de fuego que suben y se deshacen (viendo siempre a la cámara). */
 function fuego(e = 1) {
-  if (!geoF) { geoF = new THREE.PlaneGeometry(1, 1.5); geoF.translate(0, 0.62, 0); matF = viste(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: U, side: THREE.DoubleSide, vertexShader: "varying vec2 vU; varying float vS; void main(){ vU=uv; vec4 o=modelMatrix*vec4(0.,0.,0.,1.); vS=o.x*3.1+o.z*1.7; float e=length(modelMatrix[1].xyz); vec3 d=cameraPosition-o.xyz; vec3 X=normalize(vec3(d.z,0.,-d.x)); gl_Position=projectionMatrix*viewMatrix*vec4(o.xyz+(X*position.x+vec3(0.,position.y,0.))*e,1.); }",
+  if (!geoF) { geoF = new THREE.PlaneGeometry(1, 1.5); geoF.translate(0, 0.62, 0); matF = viste(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: U, side: THREE.DoubleSide, vertexShader: "uniform vec4 uFijo; varying vec2 vU; varying float vS; void main(){ vU=uv; vec4 o=modelMatrix*vec4(0.,0.,0.,1.); vS=o.x*3.1+o.z*1.7; float e=length(modelMatrix[1].xyz); vec3 d=uFijo.w>.5?uFijo.xyz:cameraPosition-o.xyz; vec3 X=normalize(vec3(d.z,0.,-d.x)); gl_Position=projectionMatrix*viewMatrix*vec4(o.xyz+(X*position.x+vec3(0.,position.y,0.))*e,1.); }",
     fragmentShader: `${GLSL.COMUN} varying vec2 vU; varying float vS; void main(){ vec2 p=vec2(vU.x-.5,vU.y);
 #ifdef PIXEL
  p=(floor(p*vec2(18.,26.))+.5)/vec2(18.,26.);

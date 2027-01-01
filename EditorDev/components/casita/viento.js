@@ -63,8 +63,8 @@ export class Viento {
   }
   /** Lo que se ve del cuarto (en su mundo), con un poquito de más. */
   _vista(c, m = 0) {
-    const v = this.j.vistaN, k = this.j.k, arriba = cuarto(c)?.mapa ? MAPA.arriba : 0;
-    return { L: v.scrollLeft / k - m, R: (v.scrollLeft + v.clientWidth) / k + m, T: v.scrollTop / k - arriba - m, B: (v.scrollTop + v.clientHeight) / k - arriba + m };
+    const v = this.j._visto(), k = this.j.k, arriba = cuarto(c)?.mapa ? MAPA.arriba : 0;
+    return { L: v.L / k - m, R: v.R / k + m, T: v.T / k - arriba - m, B: v.B / k - arriba + m };
   }
   /** Quién anda por el jardín ahorita: dónde está de verdad, a qué velocidad va y qué tan ancho pisa. */
   gente(c, x0, dt) {
@@ -118,7 +118,7 @@ export class Viento {
   _haz(f) { try { f(); } catch (e) { if (!this._fallo) { this._fallo = true; console.error("[viento]", e); } } }
   /** El viento y el agua se oyen según lo que tienes en la pantalla. */
   _suena(cu, V, f) {
-    const j = this.j; if (!j.son?.aire) return; if (!this._son || (this._son.mudo && this._n % 60 === 0)) this._son = j.son.aire();
+    const j = this.j; if (!j.son?.aire) return; if (j.afuera?.ab) { this._son?.parar(); this._son = null; return; } if (!this._son || (this._son.mudo && this._n % 60 === 0)) this._son = j.son.aire();
     const x = (V.L + V.R) / 2, y = (V.T + V.B) / 2, cerca = (d, r) => Math.max(0, 1 - d / r); let agua = 0;
     if (cu.mapa) { const r = x < 2280 ? Math.abs(y - rioY(x)) : 1e9; agua = Math.max(cerca(r, 420), cerca(Math.hypot(x - 1200, y - 960), 380) * 0.8); }
     this._son.nivel(Math.min(1, f), cu.mapa ? 1 : 0.55, agua * agua);

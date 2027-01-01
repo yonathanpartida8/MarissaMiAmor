@@ -138,6 +138,11 @@ export class Necesidades {
     if (cls === "bostezo") j.reacciones?.contagia(m);   // (Fase 128)
   }
   bebio(cosa = "agua") { this.sumar("sed", BEBIDA[cosa] || 30); }
+  /** (Fase 132) Afuera: bajan igual, y suben con lo que hagas allá. sube: { necesidad: qué tan rápido (1 = un minuto) }. */
+  ticAfuera(dt, sube, dice) {
+    let ll = ""; for (const [k] of NECESIDADES) { const s = sube[k] || 0; if (s >= 0.3) ll = k; this.v[k] = lim(this.v[k] + (s ? (100 / 60) * dt * s : -(100 / (VACIA_MIN[k] * 60)) * dt)); } this.llenando = ll; this.pintar(); if ((this._g = (this._g || 0) + dt) > 10) { this._g = 0; this.guardar(); }
+    const t = performance.now(); if (t - this.ultDice > 60000) { const peor = NECESIDADES.map(([k]) => k).sort((a, b) => this.v[a] - this.v[b])[0]; if (this.v[peor] < 22) { this.ultDice = t; dice({ ...DICE, sueno: "Tengo sueñito… ¿buscamos dónde descansar?", ducha: "Se me antoja un chapuzón", bano: "¡Necesito un baño! ¿Y si preguntamos en la fonda?", diversion: "¿Y si buscamos algo nuevo?" }[peor], peor); } }
+  }
   /** Cada segundo: bajan, o suben si estás haciendo la acción (un minuto del 0 al 100). */
   tic(dt = 1) {
     const j = this.j, m = j.yo, mueble = j.objs.get(String(m.mueble || "").split(":")[0])?.d.k || "";

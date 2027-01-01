@@ -38,7 +38,7 @@ export class Terreno {
   armar(escena, nivel) {
     this.escena = escena; this.g = []; const uni = { suelo: { value: this.suelo }, sueloN: { value: this.sueloN }, uNorT: { value: this.tn }, uPiso1: U.uPiso1, uPiso2: U.uPiso2, uAlt: U.uAlt };
     const B = CUEVA.tuneles[0].p, S = CUEVA.tuneles[2].p, hoyo = (a, b, r, si) => `{ vec3 a=vec3(${a.map((v) => v.toFixed(2)).join()}), b=vec3(${b.map((v) => v.toFixed(2)).join()}), e=b-a; float k=clamp(dot(vP-a,e)/dot(e,e),0.,1.); vec3 q=vP-a-e*k; q.y*=.92; if(dot(q,q)<${(r * r).toFixed(2)}&&${si}) discard; }`, en = (p, r) => [p[0], p[2] + r * 0.62, p[1]];
-    this.mat = tela({ nombre: "terreno", uv: false, sinFilo: true, uniforms: uni, defs: nivel > 0 ? { FINO: 1 } : {},
+    this.mat = tela({ nombre: "terreno", uv: false, sinFilo: true, hoyo: 1.9, suelo: true, uniforms: uni, defs: nivel > 0 ? { FINO: 1 } : {},
       vpre: `attribute vec3 trozo; uniform highp sampler2D uAlt, uPiso2; varying float vFal;`,
       vloc: `vec2 q=trozo.xy+p.xz*48.; ivec2 ix=ivec2(clamp(floor((q+600.)*.5+.5),0.,600.)); float h=texelFetch(uAlt,ix,0).r; p=vec3(q.x,h-p.y*(1.+trozo.z*2.5),q.y); n=vec3(0.,1.,0.); vFal=0.;`,
       fpre: /* glsl */`
@@ -56,7 +56,7 @@ float moj=0., roca=0.;
 #ifdef PIXEL
  { // En pixel art: un solo material por cuadrito, con las orillas picadas, como las losetas del jardín.
   vec2 q0=vP.xz; float pie=max(length(dFdx(q0)),length(dFdy(q0))), lo=clamp(floor(log2(max(pie*.55,.001)/.0390625)+.5),0.,6.), ts=.0390625*exp2(lo); vec2 q=(floor(q0/ts)+.5)*ts, uvm=q/1200.+.5; vec3 p1=texture2D(uPiso1,uvm).rgb, p2=texture2D(uPiso2,uvm).rgb; vec2 nt=texture2D(uNorT,(q+601.)/1202.).rg*2.-1.; N=normalize(vec3(nt.x,sqrt(max(1.-dot(nt,nt),.02)),nt.y));
-  float r=azar21(floor(q/ts)*.137+.5)-.5, m2=texture2D(uRuido,q*.0061).r, m3=texture2D(uRuido,q*.027+.3).g*.6+texture2D(uRuido,q.yx*.09).b*.4, m4=texture2D(uRuido,q*.13).g; float e=r*.34+(m4-.5)*.5, costa=smoothstep(330.,372.,q.y), h=vP.y+(m3-.5)*2.4+r*.5;
+  float r=azar21(mod(floor(q/ts),512.)*.137+.5)-.5, m2=texture2D(uRuido,q*.0061).r, m3=texture2D(uRuido,q*.027+.3).g*.6+texture2D(uRuido,q.yx*.09).b*.4, m4=texture2D(uRuido,q*.13).g; float e=r*.34+(m4-.5)*.5, costa=smoothstep(330.,372.,q.y), h=vP.y+(m3-.5)*2.4+r*.5;
   float bos=p1.g+(m3-.5)*.4+e*.5, ve=p1.r+e*.55, em=p1.b+r*.12, are=costa>.5&&h<3.6?1.:0., k=0.; bool gr=true;
   if(p2.b*.6+m2*.55+e*.35>.76) k=1.; if(bos>.4){ k=m2*.6+m3*.5+e*.5>.56?2.:3.; gr=false; } if(p2.r+e*.5>.5){ k=9.; gr=false; } if(p2.g+e*.6>.48&&are<.5){ k=11.; gr=false; } if(are>.5){ k=h-(m3-.5)*1.6<.62?7.:6.; gr=false; }
   float bo=0.; if(ve>.45&&!(are>.5&&ve<.8)){ k=4.; gr=false; } else if(ve>.36&&k<4.) bo=1.; if(em>.45){ k=8.; gr=false; bo=0.; } else if(em>.3&&k<4.) bo=1.;
@@ -65,7 +65,7 @@ float moj=0., roca=0.;
   ao=1.; moj=max(uMojado*.75*step(.44,m4),k>6.5&&k<7.5?(1.-smoothstep(.1,.7,vP.y))*costa*step(-.2,vP.y)*.3:0.); alb*=1.-uMojado*.2; copa*=1.-roca*.5; }
 #else
  vec2 q=vP.xz, uvm=q/1200.+.5, dx=dFdx(q), dy=dFdy(q); vec3 p1=texture2D(uPiso1,uvm).rgb, p2=texture2D(uPiso2,uvm).rgb; vec2 nt=texture2D(uNorT,(q+601.)/1202.).rg*2.-1.; N=normalize(vec3(nt.x,sqrt(max(1.-dot(nt,nt),.02)),nt.y));
- float L=length(vP-cameraPosition), var=p2.b, m2=texture2D(uRuido,q*.0061).r, m3=texture2D(uRuido,q*.027+.3).g*.6+texture2D(uRuido,q.yx*.09).b*.4; gNor=vec3(0.,0.,1.);
+ float L=lejosDe(vP), var=p2.b, m2=texture2D(uRuido,q*.0061).r, m3=texture2D(uRuido,q*.027+.3).g*.6+texture2D(uRuido,q.yx*.09).b*.4; gNor=vec3(0.,0.,1.);
  float costa=smoothstep(330.,372.,q.y), are=costa*(1.-smoothstep(2.6,4.6,vP.y+(m3-.5)*2.4)), roca_=smoothstep(.82,.68,N.y+(m3-.5)*.12), bos=smoothstep(.18,.6,p1.g+(m3-.5)*.4); roca=roca_;
  alb=tx(0.,q,dx,dy,.42); vec3 lejos=tx(0.,q.yx+7.,dx.yx,dy.yx,.071); alb=mix(alb,lejos*1.05,.38);
 #ifdef FINO
@@ -85,7 +85,7 @@ float moj=0., roca=0.;
  moj=max(uMojado*.75,(1.-smoothstep(.1,.7,vP.y))*costa*step(-.2,vP.y)); alb*=1.-moj*.32; copa*=1.-roca*.5;
 #endif
 `,
-      ffin: /* glsl */`if(moj>.02){ vec3 V=normalize(cameraPosition-vP); vec3 R=reflect(-V,normalize(mix(N,vec3(0.,1.,0.),.5))); float f=.02+.5*pow(1.-max(dot(V,vec3(0.,1.,0.)),0.),4.); c+=(cieloDe(R)*f+uSolC*pow(max(dot(R,uSolD),0.),60.)*.35*gSom)*moj*(1.-copa*.7)*(1.-uDentro)*(1.-roca*.5); }`,
+      ffin: /* glsl */`if(moj>.02){ vec3 V=haciaOjo(vP); vec3 R=reflect(-V,normalize(mix(N,vec3(0.,1.,0.),.5))); float f=.02+.5*pow(1.-max(dot(V,vec3(0.,1.,0.)),0.),4.); c+=(cieloDe(R)*f+uSolC*pow(max(dot(R,uSolD),0.),60.)*.35*gSom)*moj*(1.-copa*.7)*(1.-uDentro)*(1.-roca*.5); }`,
       sombra: false });
     for (const [l, n] of [24, 12, 6, 3].entries()) {
       const P = [], I = [], w = n + 1; for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) P.push(i / n, 0, j / n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * w + i; I.push(a, a + w, a + 1, a + 1, a + w, a + w + 1); }
@@ -114,7 +114,7 @@ float moj=0., roca=0.;
   }
   /** Qué pedazos y con cuánto detalle. */
   ver(cam, fr, calidad = 1, lejos = 1500) {
-    const L = [[], [], [], []], c = cam.position; if (this.visible !== false) for (const q of this.cajas) { if (!fr.intersectsBox(q.caja)) continue; const dx = Math.max(q.x - c.x, 0, c.x - q.x - 48), dz = Math.max(q.z - c.z, 0, c.z - q.z - 48), d = Math.hypot(dx, dz); if (d > lejos) continue; const e = d < 60 * calidad ? 0 : d < 150 * calidad ? 1 : d < 330 * calidad ? 2 : 3; L[e].push([d, q.x, q.z, e]); }
+    const L = [[], [], [], []], c = cam.position; if (this.visible !== false && lejos > 0) for (const q of this.cajas) { if (!fr.intersectsBox(q.caja)) continue; const dx = Math.max(q.x - c.x, 0, c.x - q.x - 48), dz = Math.max(q.z - c.z, 0, c.z - q.z - 48), d = Math.hypot(dx, dz); if (d > lejos) continue; const e = d < 60 * calidad ? 0 : d < 150 * calidad ? 1 : d < 330 * calidad ? 2 : 3; L[e].push([d, q.x, q.z, e]); }
     L.forEach((l, e) => { l.sort((a, b) => a[0] - b[0]); const { m, g, at } = this.g[e]; l.forEach((q, i) => at.array.set([q[1], q[2], e], i * 3)); at.needsUpdate = l.length > 0; g.instanceCount = l.length; m.visible = l.length > 0; }); this.n = L.map((l) => l.length); this.horiz.visible = this.visible !== false && lejos > 600;
   }
 }

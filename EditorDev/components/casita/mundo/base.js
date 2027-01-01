@@ -33,10 +33,17 @@ export const U = {
   uCopa: { value: null }, uAlt: { value: null }, uAltL: { value: null }, uPiso1: { value: null }, uPiso2: { value: null }, uRuido: { value: null }, uDentro: { value: 0 }, uMojado: { value: 0 }, uYo: { value: V3() }, uSomR: { value: 45 },
   uLuz: { value: Array.from({ length: LUCES }, () => new THREE.Vector4(0, -999, 0, 1)) }, uLuzC: { value: Array.from({ length: LUCES }, () => V3()) }, uLuzN: { value: 0 }, uAnt: { value: new THREE.Vector4(0, -999, 0, 0) }, uAntC: { value: V3(1, 0.55, 0.22) }, uAntS: { value: 0 },
   uNoche: { value: 0 }, uGris: { value: 0 }, uExpo: { value: 0.3 }, uCuad: { value: 0.003 },
+  /* (Fase 132) La cámara de siempre: xyz = hacia dónde está (la misma dirección para todo), w = 1 si es la que se usa; uHoyo = lo que se vuelve transparente para que no se tape tu monito. */
+  uFijo: { value: new THREE.Vector4(0, 0.5, 0.87, 0) }, uHoyo: { value: new THREE.Vector4(0, 0, 0, 0) }, uPar: { value: new THREE.Vector4(0, -999, 0, 0) },
 };
 const COMUN = /* glsl */`
 uniform float uT, uDentro, uMojado, uSomR, uNoche, uGris, uAntS, uExpo, uCuad; uniform vec4 uViento, uNie, uBruma, uAnt; uniform vec3 uSolD, uSolC, uAmbA, uAmbB, uCieZ, uCieH, uCieS, uYo, uAntC;
-uniform sampler2D uCopa, uRuido; uniform highp sampler2D uAltL;
+uniform sampler2D uCopa, uRuido; uniform highp sampler2D uAltL; uniform vec4 uFijo, uHoyo, uPar;
+vec3 haciaOjo(vec3 p){ return uFijo.w>.5?uFijo.xyz:normalize(cameraPosition-p); }
+float lejosDe(vec3 p){ return uFijo.w>.5?9.:length(p-cameraPosition); }
+vec3 ojoC(){ return uFijo.w>.5?uYo+vec3(0.,2.,-1.5):cameraPosition; }
+/* Lo que se recorre hasta p, para la neblina (en la cámara de siempre se cuenta desde tu monito). */
+vec3 rumboA(vec3 p){ return uFijo.w>.5?-uFijo.xyz*(6.+length((p-uYo).xz)*.5):p-cameraPosition; }
 float azar21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 #ifdef PIXEL
 /* Lo que trae foto de muchos tonos se queda en unos cuantos. */
@@ -55,8 +62,13 @@ const LUZ = /* glsl */`
 uniform vec4 uLuz[${LUCES}]; uniform vec3 uLuzC[${LUCES}]; uniform int uLuzN;
 vec3 cieloDe(vec3 d){ float h=max(d.y,0.); vec3 c=mix(uCieH,uCieZ,1.-exp(-h*3.4)); float s=max(dot(d,uSolD),0.); return c+uCieS*(pow(s,5.)*.22+pow(s,40.)*.4)*(1.-h*.5); }
 float gDen=0.;
-float densidad(vec3 p, vec3 v, float L){ float b=uNie.z, y0=cameraPosition.y-uNie.y, k=b*v.y; float q=abs(k)>.001?(1.-exp(-k))/k:1.; float f=uNie.x*L*.35+uNie.x*L*.65*min(exp(-b*y0)*q,4.); return f+uNie.w*L; }
-vec3 niebla(vec3 c, vec3 p){ vec3 v=p-cameraPosition; float L=length(v); vec3 d=v/max(L,.001); float f=1.-exp(-densidad(p,v,L)); vec3 a=mix(uCieH,uCieZ,smoothstep(.0,.5,d.y)*.4); float s=max(dot(d,uSolD),0.); a+=uCieS*pow(s,5.)*.2; a=mix(a,uBruma.rgb,uBruma.w); return mix(c,a*(1.-gDen*.985),f); }
+/* (Fase 132) ¿Este cuadrito está enfrente de un monito (c: donde pisa) y lo tapa? 0: no · 1: de lleno. R: qué tan grande se abre. */
+float enfrente(vec3 p, vec3 c, float R){ float dz=p.z-c.z, h=p.y-c.y; if(dz<.38||h<.5) return 0.; vec2 e=vec2(p.x-c.x,h-dz*uHoyo.z-1.05)/(uHoyo.xy*R); return 1.-dot(e,e); }
+// (El cerro sólo se abre donde de veras tapa: si detrás no hay aire, se quedaría un hueco negro.)
+bool tapaSuelo(vec3 p){ vec3 c=uYo; if(uPar.w>.5&&enfrente(p,uPar.xyz,1.15)>enfrente(p,uYo,1.9)) c=uPar.xyz; float y=p.y-(p.z-c.z)*uHoyo.z, h=texture2D(uAltL,(vec2(p.x,c.z)+601.)/1202.).r, h2=texture2D(uAltL,(vec2(p.x,mix(c.z,p.z,.35))+601.)/1202.).r; return y>h-.05&&y+(p.z-c.z)*.35*uHoyo.z>h2-.05; }
+bool abierto(vec3 p, float R){ if(uHoyo.w<.5) return false; float d=max(enfrente(p,uYo,R),uPar.w>.5?enfrente(p,uPar.xyz,min(R,1.15)):0.); return d>0.&&d>trama(gl_FragCoord.xy)*.42; }
+float densidad(vec3 p, vec3 v, float L){ float b=uNie.z, y0=(uFijo.w>.5?uYo.y+4.:cameraPosition.y)-uNie.y, k=b*v.y; float q=abs(k)>.001?(1.-exp(-k))/k:1.; float f=uNie.x*L*.35+uNie.x*L*.65*min(exp(-b*y0)*q,4.); return f+uNie.w*L; }
+vec3 niebla(vec3 c, vec3 p){ vec3 v=rumboA(p); float L=length(v); vec3 d=v/max(L,.001); float f=1.-exp(-densidad(p,v,L)); vec3 a=mix(uCieH,uCieZ,smoothstep(.0,.5,d.y)*.4); float s=max(dot(d,uSolD),0.); a+=uCieS*pow(s,5.)*.2; a=mix(a,uBruma.rgb,uBruma.w); return mix(c,a*(1.-gDen*.985),f); }
 #include <common>
 #include <packing>
 #include <shadowmap_pars_fragment>
@@ -78,7 +90,7 @@ vec3 iluminar(vec3 alb, vec3 N, float ao, float copa, float trans, float dentro)
 #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
  vec2 m=sombraSol(); s=mix(m.x,s,m.y);
 #endif
- if(trans>0.) dif=mix(dif,max((nl+.45)/1.45,0.),.75)+trans*pow(max(dot(normalize(vP-cameraPosition),uSolD),0.),3.)*.8;
+ if(trans>0.) dif=mix(dif,max((nl+.45)/1.45,0.),.75)+trans*pow(max(dot((-haciaOjo(vP)),uSolD),0.),3.)*.8;
  gSom=s; vec3 luz=uSolC*dif*s*(1.-dentro);
  vec3 am=mix(uAmbB,uAmbA,N.y*.5+.5)*(1.-copa*.42)*(1.-dentro*.985);
  am+=uSolC*.07*(1.-dentro)*(1.-copa*.3)*max(0.,.6-N.y*.4);
@@ -94,12 +106,12 @@ vec3 iluminar(vec3 alb, vec3 N, float ao, float copa, float trans, float dentro)
   luz+=uAntC*(a*a/(1.+q*.045))*max(dot(N,d/l)*.85+.15,0.)*z*mix(1.,ao,.6); luz+=uAntC*(.05+.035*uDentro)*a*a*ao; } }
  #ifdef PIXEL
  { // La luz por tonos, como en el jardín: lo alumbrado trae su color, la sombra baja de escalón y se va al violeta.
-  vec3 q=luz*uExpo; float l=dot(q,vec3(.34,.48,.18))+1e-5, k=pow(l,.19+.085*uNoche*(1.-dentro))*smoothstep(.0,.034,l); k=min(floor(k*11.+.43+trama(gl_FragCoord.xy)*.14)/11.,1.1); vec3 t=mix(vec3(1.),q/l,.55); t/=max(dot(t,vec3(.34,.48,.18)),.2); return alb*pow(k,2.2)*t; }
+  vec3 q=luz*uExpo; float l=dot(q,vec3(.34,.48,.18))+1e-5, k=pow(l,.19+.085*uNoche*(1.-dentro))*smoothstep(.0,.034,l); k=min(floor(k*11.+.43+trama(gl_FragCoord.xy)*.14)/11.,1.1); vec3 t=mix(vec3(1.),q/l,.55); t/=max(dot(t,vec3(.34,.48,.18)),.2); vec3 o=alb*pow(k,2.2)*t; float mx=max(o.r,max(o.g,o.b)); if(mx>.5) o*=(.5+(mx-.5)*.42)/mx; return o; }
  #endif
  return alb*luz; }
 vec3 acabar(vec3 c, vec3 p){
 #ifdef PIXEL
- { vec3 v=p-cameraPosition; float L=length(v); vec3 d=v/max(L,.001); float f=1.-exp(-densidad(p,v,L)); f=clamp(floor(f*10.+.33+trama(gl_FragCoord.xy)*.34)/10.,0.,1.); vec3 a=mix(uCieH,uCieZ,smoothstep(.0,.5,d.y)*.4); a+=uCieS*pow(max(dot(d,uSolD),0.),5.)*.2; a=mix(a,uBruma.rgb,uBruma.w); c=mix(c,a*(1.-gDen*.985),f); float g=dot(c,vec3(.3,.59,.11)); return mix(c,vec3(g)*vec3(.92,.97,1.12),uGris); }
+ { vec3 v=rumboA(p); float L=length(v); vec3 d=v/max(L,.001); float f=1.-exp(-densidad(p,v,L)); f=clamp(floor(f*10.+.33+trama(gl_FragCoord.xy)*.34)/10.,0.,1.); vec3 a=mix(uCieH,uCieZ,smoothstep(.0,.5,d.y)*.4); a+=uCieS*pow(max(dot(d,uSolD),0.),5.)*.2; a=mix(a,uBruma.rgb,uBruma.w); c=mix(c,a*(1.-gDen*.985),f); float g=dot(c,vec3(.3,.59,.11)); return mix(c,vec3(g)*vec3(.92,.97,1.12),uGris); }
 #endif
  c=niebla(c,p); float g=dot(c,vec3(.3,.59,.11)); return mix(c,vec3(g)*vec3(.92,.97,1.12),max(uGris,uNoche*.42*(1.-gDen)*smoothstep(.22,.02,g))); }
 `;
@@ -163,7 +175,7 @@ uniform sampler2D map;
 #endif
 `;
   const fs = `${o.sinSombra ? "#undef USE_SHADOWMAP\n" : ""}${cabeza}${LUZ}${o.fpre || ""}
-void main(){ vec3 alb=vec3(1.), N=normalize(vN), emi=vec3(0.); float a=1., ao=1., trans=0., dentro=0., copa=texture2D(uCopa,vP.xz/1200.+.5).r;
+void main(){ ${o.hoyo === 0 ? "" : `if(abierto(vP,${(o.hoyo || 1).toFixed(2)})${o.suelo ? "&&tapaSuelo(vP)" : ""}) discard;`} vec3 alb=vec3(1.), N=normalize(vN), emi=vec3(0.); float a=1., ao=1., trans=0., dentro=0., copa=texture2D(uCopa,vP.xz/1200.+.5).r;
 #ifdef DOBLE
  if(!gl_FrontFacing) N=-N;
 #endif

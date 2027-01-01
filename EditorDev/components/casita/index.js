@@ -382,6 +382,7 @@ export class Casita {
   }
   /** (Fase 58) Tocar una necesidad: tu monito va solito a lo que la llena (la cama, la regadera, el refri…). */
   ayudaNecesidad(k) {
+    if (this.afuera?.ab) return this.afuera.ayuda(k);   // (Fase 132)
     const QUE = { sueno: ["cama", "hamaca", "camastro"], ducha: ["ducha", "tina"], bano: ["inodoro"], hambre: ["refri", "frutero", "galletas", "hielera"], sed: ["lavabo", "refri", "hielera", "cafetera"], diversion: ["columpio", "trampolin", "arcade", "consola"] };
     const nom = NECESIDADES.find((x) => x[0] === k);
     if (k === "diversion" && this.suyo && !this.solo && !this.traes.activo && this.estadoN?.classList.contains("aqui")) { aviso(`¡Jueguen a las traes! (o toca a ${this.pareja})`, 2600); this._menuSuyo(); return; }
@@ -425,16 +426,16 @@ export class Casita {
   /** (Fase 72) El nombre de un cuarto (el que le pusieron, o el de siempre). */
   nombreCuarto(k) { const n = this.cfgCuarto(k).nombre; return typeof n === "string" && n.trim() ? n.trim().slice(0, 24) : cuarto(k).n; }
   /** (Fase 72) El mapita de la casa (mapa.js). */
-  mapaCasa() { import("./mapa.js").then((M) => M.abrirMapa(this)).catch(() => aviso("No se pudo abrir el mapita", 2000)); }
+  mapaCasa() { if (this.afuera?.ab) return this.afuera.cuaderno(); import("./mapa.js").then((M) => M.abrirMapa(this)).catch(() => aviso("No se pudo abrir el mapita", 2000)); }
   /** (Fase 72) «Más»: clima y hora, voz en vivo, sonido y ajustes, pantalla completa, el mapita y salir del juego. */
   _menuMas() {
     const eraMas = this.menu?.classList.contains("ca-menu-mas");
     this.cerrarMenu();
     if (eraMas) return;
     const completa = this.raiz.classList.contains("completa"), cl = this.climaB?.dataset.k || "sol";
-    const ops = [
-      ["mapa", "El mapita de la casa", () => this.mapaCasa()],
-      this.vista3d?.puede() ? ["girar", "Darle la vuelta al cuarto (3D)", () => this.vista3d.abrir()] : null,
+    const fuera = !!this.afuera?.ab, ops = [   // (Fase 132: afuera, lo de allá)
+      ...(fuera ? this.afuera.opciones() : [["mapa", "El mapita de la casa", () => this.mapaCasa()]]),
+      !fuera && this.vista3d?.puede() ? ["girar", "Darle la vuelta al cuarto (3D)", () => this.vista3d.abrir()] : null,
       [{ sol: "sol", lluvia: "lluvia", tormenta: "rayo", extra: "extra" }[cl] || "sol", "El clima y la hora", () => P.clima(this)],
       puedeVoz() && !this.solo ? ["mic", this.vozB.classList.contains("en-vivo") || this.vozB.classList.contains("llamando") ? "Colgar la voz" : "Hablar en vivo", () => this.voz.alternar()] : null,
       ["sonido", "Sonido y ajustes", () => P.ajustes(this)],
@@ -866,7 +867,7 @@ export class Casita {
     const abajo = this.editando ? Math.min(vh * 0.45, (this.cajonN?._altoChico || this.cajonN?.offsetHeight || 150) + 18) : 0;
     // (Fase 72) Arriba se deja libre lo que ocupa la barra (o la de Acomodar): el techo y los focos ya no quedan tapados.
     this._ubicarNec();
-    const arriba = this._arribaLibre();
+    const arriba = this.afuera?.pasa && this._med0 ? this._med0.arriba : this._arribaLibre();
     // (Fase 73) Jugando, el cuarto llena el alto (en un teléfono parado se deja ver un poquito menos de ancho).
     this.k = lim(Math.min((vh - abajo - arriba) / H, vw / (this.editando ? 400 : 350)), 0.42, 1.45);
     // (Fase 70) Pixel parejo: que cada cuadrito (4 del mundo) mida un número ENTERO de pixeles de la pantalla. Si no,
@@ -920,6 +921,11 @@ export class Casita {
     E.pintar(performance.now(), 0, 0, tierra);
   }
   /** (Fase 76) Dónde están la vista, el lienzo y la capa de luces (se mide al cambiar de tamaño, no en cada cuadro). */
+  /** (Fase 132) El pedazo del cuarto que se alcanza a ver, en px de la vista (al alejar con dos dedos, es más). */
+  _visto() {
+    const v = this.vistaN, z = this._pelZ, x = v.scrollLeft, y = v.scrollTop;
+    return z ? { L: x + z.x, T: y + z.y, R: x + z.x + z.W, B: y + z.y + z.H } : { L: x, T: y, R: x + v.clientWidth, B: y + v.clientHeight };
+  }
   _medirGeo() {
     const c = this.capa?.n;
     if (!c || !this.vistaN) return null;
@@ -981,7 +987,8 @@ export class Casita {
   /** (Fase 123) El nombre del cuarto cabe completo: se mide y se achica la letra (de 21 a 13) sólo lo necesario. */
   _ajustaNombre() {
     const n = this.nombreN; if (!n?.isConnected) return;
-    for (let t = 21; t >= 13; t--) { n.style.setProperty("--hud-letra", t + "px"); if (n.scrollWidth <= n.clientWidth) break; }
+    n.classList.remove("dos"); let t = 21; for (; t >= 13; t--) { n.style.setProperty("--hud-letra", t + "px"); if (n.scrollWidth <= n.clientWidth) break; }
+    if (t < 13) { n.classList.add("dos"); for (t = 14; t >= 11; t--) { n.style.setProperty("--hud-letra", t + "px"); if (n.scrollWidth <= n.clientWidth && n.getBoundingClientRect().height <= t * 2.3) break; } }   // (Fase 132: los nombres largos, en dos renglones)
   }
   irCuarto(k, suave = true) {
     // (Fase 63: cada cuarto se ve solito; esto muestra uno, centrado. Tu monito se mueve de cuarto por las puertas.)
@@ -991,6 +998,7 @@ export class Casita {
   /** (Fase 60) Cámara suave: mientras tu monito camina, la vista lo va siguiendo despacito (sin brincos);
    *  si tú mueves la vista con el dedo, la cámara te deja. */
   _seguir(gx) {
+    if (this.afuera?.pasa) return;   // (Fase 132)
     // (Fase 64) Si moviste la cámara con el dedo, ya no lo sigue (hasta que tocas «Ver a mi monito»).
     if (this._camLibre) { this._verEnfocar(); return; }
     const v = this.vistaN, mapa = !!cuarto(this.vistaCuarto).mapa, k = this.k;
@@ -1035,7 +1043,14 @@ export class Casita {
    *  la casita se agranda o se achica desde donde están tus dedos y, al soltar, regresa sola a como estaba, suavecito. */
   _pellizco() {
     const v = this.vistaN, L = this.lienzo;
-    let p0 = null, tw = 0;
+    let p0 = null, tw = 0, C = [0, 0], Z = null;
+    // (Fase 132) Al alejar se ve más de lo que cabe: aquí se sabe desde antes qué pedazo se va a alcanzar a ver (sin
+    // pasarse de la orilla del mapa), para que el pasto, el agua y la luz lo cubran completo. Antes quedaba una franja clara.
+    const zona = (x, y) => {
+      const w = v.clientWidth, h = v.clientHeight, W = w / 0.62, H = h / 0.62, en = (p, t, T, s, todo) => todo >= T ? lim(p - p / 0.62, -s, todo - s - T) : -s + (todo - T) / 2;
+      return { x: en(x, w, W, v.scrollLeft, v.scrollWidth), y: en(y, h, H, v.scrollTop, v.scrollHeight), W, H, w, h };
+    };
+    const dentro = (tx, ty, s) => [lim(tx, Z.w - C[0] - s * (Z.x + Z.W - C[0]), s * (C[0] - Z.x) - C[0]), lim(ty, Z.h - C[1] - s * (Z.y + Z.H - C[1]), s * (C[1] - Z.y) - C[1])];
     const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
     const centro = (t) => [(t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2];
     // (Fase 76) La capa de luces se agranda y se achica igualito que la casita mientras pellizcas (sin volver a
@@ -1045,24 +1060,26 @@ export class Casita {
       this._cancelarGesto?.();
       // (Fase 79) La capa propia del lienzo sólo mientras pellizcas: si se queda siempre, el teléfono guarda todo lo
       // dibujado al tamaño más grande al que llegó (al acercar) y al alejar o al entrar a Acomodar se acaba la memoria.
-      L.classList.add("pellizco");
+      L.classList.add("pellizco"); clearTimeout(this._tPel); for (const n of [L, luz()]) if (n) { n.style.transition = "none"; n.style.transform = ""; }
       const R = L.getBoundingClientRect();
       L.style.transformOrigin = `${(c[0] - R.left).toFixed(0)}px ${(c[1] - R.top).toFixed(0)}px`;
       L.style.transition = "none"; this._pellizcando = true; cancelAnimationFrame(this._rqCam); this._rqCam = 0;
-      const g = luz(); if (g) { const G = g.getBoundingClientRect(); g.style.transformOrigin = `${(c[0] - G.left).toFixed(0)}px ${(c[1] - G.top).toFixed(0)}px`; g.style.transition = "none"; }
+      const V = v.getBoundingClientRect(); C = [c[0] - V.left, c[1] - V.top]; Z = zona(C[0], C[1]);
+      const g = luz(); if (g && !this.afuera?.ab) { const P = g.parentNode.getBoundingClientRect(); g.style.left = (V.left - P.left + Z.x - (P.width * 1.64 - Z.W) / 2).toFixed(1) + "px"; g.style.top = (V.top - P.top + Z.y - (P.height * 1.64 - Z.H) / 2).toFixed(1) + "px"; this._geo = null; this._pellizcando = false; this.capa.una?.(); this._pellizcando = true; }
+      if (g) { const G = g.getBoundingClientRect(); g.style.transformOrigin = `${(c[0] - G.left).toFixed(0)}px ${(c[1] - G.top).toFixed(0)}px`; g.style.transition = "none"; }
     };
-    const mover = (t) => { L.style.transform = t; const g = luz(); if (g) g.style.transform = t; pausarVistas(1500); };
+    const mover = (tx, ty, s) => { [tx, ty] = dentro(tx, ty, s); if (s < 0.985) this._pelZ = Z; const t = `translate(${tx.toFixed(1)}px, ${ty.toFixed(1)}px) scale(${s.toFixed(3)})`; L.style.transform = t; const g = luz(); if (g) g.style.transform = t; pausarVistas(1500); };
     const soltar = () => {
       const g = luz();
       for (const n of [L, g]) if (n) { n.style.transition = "transform .48s cubic-bezier(.22, .9, .3, 1.12)"; n.style.transform = ""; }
-      clearTimeout(this._tPel); this._tPel = setTimeout(() => { this._pellizcando = false; L.classList.remove("pellizco"); for (const n of [L, luz()]) if (n) { n.style.transition = ""; n.style.transformOrigin = ""; } this.capa?.ya?.(); }, 500);
+      clearTimeout(this._tPel); this._tPel = setTimeout(() => { this._pellizcando = false; L.classList.remove("pellizco"); this._pelZ = null; for (const n of [L, luz()]) if (n) { n.style.transition = ""; n.style.transformOrigin = ""; } const q = luz(); if (q) { q.style.left = q.style.top = ""; this._geo = null; this.capa.una?.(); } }, 500);
     };
     v.addEventListener("touchstart", (e) => { if (e.touches.length === 2 && !this.arrastrandoId && !this.yo.n.classList.contains("cargado")) { p0 = { d: dist(e.touches) || 1, c: centro(e.touches) }; empezar(p0.c); } }, { passive: true });
     v.addEventListener("touchmove", (e) => {
       if (!p0 || e.touches.length !== 2) return;
       e.preventDefault();
       const s = lim(dist(e.touches) / p0.d, 0.62, 2.4), c = centro(e.touches);
-      mover(`translate(${(c[0] - p0.c[0]).toFixed(1)}px, ${(c[1] - p0.c[1]).toFixed(1)}px) scale(${s.toFixed(3)})`);
+      mover(c[0] - p0.c[0], c[1] - p0.c[1], s);
     }, { passive: false });
     const fin = (e) => { if (!p0 || e.touches.length >= 2) return; p0 = null; soltar(); };
     v.addEventListener("touchend", fin); v.addEventListener("touchcancel", fin);
@@ -1073,13 +1090,13 @@ export class Casita {
       e.preventDefault();
       if (!this._pellizcando) { empezar([e.clientX, e.clientY]); s = 1; }
       s = lim(s * Math.exp(-e.deltaY * 0.004), 0.62, 2.4);
-      mover(`scale(${s.toFixed(3)})`);
+      mover(0, 0, s);
       clearTimeout(tw); tw = setTimeout(soltar, 420);
     }, { passive: false });
   }
   /** (Fase 72) Al mandar un mensaje: la cámara se acerca suavecito a tu monito (con su burbujita) y regresa sola. */
   zoomMensaje() {
-    if (reducido() || this._pellizcando || !this.vivo) return;
+    if (this.afuera?.ab || reducido() || this._pellizcando || !this.vivo) return;
     const L = this.lienzo, C = this.yo.caja?.getBoundingClientRect(), R = L.getBoundingClientRect();
     if (!C || !C.width) return;
     const px = C.left + C.width / 2, py = C.top + C.height * 0.3;
@@ -1095,13 +1112,14 @@ export class Casita {
   }
   /** (Fase 64) El botoncito para volver a ver a tu monito: sale si moviste la cámara o si tu monito no se ve. */
   _verEnfocar() {
-    const b = this._enfocarB;
+    const b = this._enfocarB; if (this.afuera?._bar) return;   // (Fase 132: afuera lo lleva la cámara del mundo)
     if (!b) return;
     const ver = !this.editando && (this._camLibre || !this._visible(this.yo, 0.02));
     b.classList.toggle("ver", ver);
   }
   /** Volver a ver a tu monito (y que la cámara lo siga otra vez). */
   enfocar() {
+    if (this.afuera?.ab) return this.afuera.enfoca();   // (Fase 132)
     this._camLibre = false;
     const m = this.yo, c = enCuarto(m.gx).c;
     if (c !== this.vistaCuarto) { this._mostrarCuarto(c, m.gx, m.y); this._verEnfocar(); return; }
@@ -1217,6 +1235,7 @@ export class Casita {
   /** Ver un punto del mundo (cambia al cuarto donde está). */
   verX(gx, gy = null) { this._mostrarCuarto(enCuarto(gx).c, gx, gy); }
   _alDeslizar() {
+    if (this.afuera?.pasa) return;   // (Fase 132: desde afuera, la vista del jardín la lleva la cámara del mundo)
     this._profundidad();
     this._verEnfocar();
     const c = this.vistaCuarto;
@@ -1699,6 +1718,7 @@ export class Casita {
   ponerHora(k) {
     if ((this.casa?.cuartos?.jardin?.hora || "real") === k) return;
     this.sync.op({ o: "cuarto", k: "jardin", v: { hora: k } });
+    if (this.afuera?.ab) { this.casa = this.sync.casa(); this.afuera.ponHora(k); return; }   // (Fase 132)
     this._pintarCasa(this.sync.casa());
   }
   /** El clima (lo ven los dos): sol, lluvia, tormenta o tormentota. Con lluvia, el perrito se mete a su casita. */
@@ -1706,9 +1726,9 @@ export class Casita {
   ponerClima(k) {
     if (!CLIMAS.includes(k) || k === this.climaActual()) return;
     this.sync.op({ o: "cuarto", k: "jardin", v: { clima: k, lluvia: k !== "sol" } });
-    this._pintarCasa(this.sync.casa());
+    const fuera = !!this.afuera?.ab; if (fuera) { this.casa = this.sync.casa(); if (this.afuera.m) this.afuera.m._tc = 0; } else this._pintarCasa(this.sync.casa());
     if (k === "sol") this.sonar("pajaritos");
-    if (k === "tormenta" || k === "extra") setTimeout(() => this._relampago(true), 500);
+    if (!fuera && (k === "tormenta" || k === "extra")) setTimeout(() => this._relampago(true), 500);
     aviso({ sol: "Salió el sol", lluvia: "Empezó a llover", tormenta: "Se soltó una tormenta", extra: "¡Tormentota! Con viento y muchos rayos" }[k], 2000);
   }
   _clima() {
@@ -1781,12 +1801,13 @@ export class Casita {
   /** (Fase 104) La hora de la casita como parte del día (0 medianoche, .25 amanece, .5 mediodía, .76 atardece): la de
    *  verdad, o la que escogieron (de día, de tarde, de noche). */
   horaDelDia() {
+    if (this._horaFuera != null) return this._horaFuera / 24;   // (Fase 132: mientras se ve desde afuera, la hora de allá)
     const modo = this.casa?.cuartos?.jardin?.hora || "real", d = new Date();
     return modo === "dia" ? 0.5 : modo === "tarde" ? 0.77 : modo === "noche" ? 0.93 : (d.getHours() + d.getMinutes() / 60) / 24;
   }
   _tiempo() {
     this.codigo?.avisarSi?.((d) => d.codigo?.ventana);
-    const modo = this.casa?.cuartos?.jardin?.hora || "real", h = new Date().getHours();
+    const fu = this._horaFuera, modo = fu != null ? "real" : this.casa?.cuartos?.jardin?.hora || "real", h = fu != null ? Math.floor(fu) : new Date().getHours();
     const noche = modo === "noche" || (modo === "real" && (h >= 20 || h < 7)), tarde = modo === "tarde" || (modo === "real" && h >= 18 && h < 20);
     const eraNoche = this.mundo.classList.contains("noche"), eraTarde = this.mundo.classList.contains("tarde");
     this.mundo.classList.toggle("noche", noche);
@@ -1896,7 +1917,7 @@ export class Casita {
     if (!tramo) m._lugarDe = m.mueble ? m._lugarDe : null;
     this._pose(m, "");
     m.n.classList.remove("entra");
-    gx = lim(gx, 24, ANCHO - 24); y = lim(y, FONDO, frenteDe(enCuarto(gx).c));
+    gx = lim(gx, 24, ANCHO - 24); y = lim(y, FONDO, m._cruza ? MAPA.alto + 30 : frenteDe(enCuarto(gx).c));
     // (Fase 77) Si iba a medio paso y le das otra orden, parte de donde DE VERDAD está (lo que se ve), no de la meta
     // a la que iba: antes la ruta y la velocidad se calculaban desde la meta vieja y se veía un jalón.
     if (!tramo && !ya) this._dondeVa(m);
@@ -2785,7 +2806,7 @@ export class Casita {
   }
   /** Un globito arriba del monito (como en Roblox: hasta 3 seguidos; al llegar otro, se va el más viejo). */
   /** (Fase 128) Lo dice con su voz, y su globito se va escribiendo (dialogo.js). */
-  _globo(m, t, ms = 4200, op) { return this.dialogo.decir(m, t, ms, op); }
+  _globo(m, t, ms = 4200, op) { if (this.afuera?.ab) return this.afuera.dice(m, t); return this.dialogo.decir(m, t, ms, op); }
   /** (Fase 128) La voz de cada quien (se guarda en la casa, como la estatura: la oyen igual los dos). */
   vozDe(u) { return String(this.casa?.cuartos?.monos?.[this._claveAlto(u).replace("al:", "vz:")] || "auto"); }
   ponerVoz(u, k) { this.sync.op({ o: "cuarto", k: "monos", v: { [this._claveAlto(u).replace("al:", "vz:")]: k } }); this.casa = this.sync.casa(); this.dialogo.prueba(u === this.yoUsuario ? this.yo : this.suyo); }
@@ -3360,6 +3381,7 @@ export class Casita {
 
   /* ═════════════ Acomodar (editar la casa) ═════════════ */
   _editar(on) {
+    if (on && this.afuera?.ab) return this.afuera.acomodar();   // (Fase 132)
     if (on === this.editando) return;
     if (on) this.vista3d?.cerrar(true);   // (Fase 80: para acomodar, de vuelta al cuarto de siempre)
     this.editando = on;
@@ -4233,6 +4255,11 @@ export class Casita {
     const ropa = JSON.stringify(p.ropa || null);
     if (p.ropa && ropa !== m._ropaVista) { m._ropaVista = ropa; this._vestirMono(m, p.ropa); }
     if (this.afuera?.pareja(p, primera)) return;   // (Fase 131: anda del otro lado del portón)
+    this._mueveSuyo(p, primera);
+  }
+  /** El monito de tu pareja va a donde dice el servidor (también mientras tú lo ves desde afuera, por el portón). */
+  _mueveSuyo(p, primera) {
+    const m = this.suyo;
     if (p.t !== m.t && p.c && CUARTOS.some((c) => c.k === p.c)) {
       m.t = p.t;
       m.destino = String(p.mueble || "");

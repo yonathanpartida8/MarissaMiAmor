@@ -15,10 +15,10 @@ export const RELIEVE = /* glsl */`
 vec3 relieve(vec3 N, vec3 p, vec2 uv, vec3 m){ vec3 a=dFdx(p), b=dFdy(p); vec2 c=dFdx(uv), d=dFdy(uv); vec3 q=cross(b,N), r=cross(N,a); vec3 T=q*c.x+r*d.x, B=q*c.y+r*d.y; float k=inversesqrt(max(dot(T,T),dot(B,B))+1e-9); return normalize(T*k*m.x+B*k*m.y+N*m.z); }`;
 /** El material de la obra. prende: qué tanto se ven prendidas las ventanas. */
 export async function matObra({ doble = false, prende = 1 } = {}) {
-  const { a, n } = await muros(); return tela({ nombre: "obra", uv: true, doble, uniforms: { muro: { value: a }, muroN: { value: n }, uPrende: { value: prende } },
+  const { a, n } = await muros(); return tela({ nombre: "obra", uv: true, doble, hoyo: 1.9, uniforms: { muro: { value: a }, muroN: { value: n }, uPrende: { value: prende } },
     vpre: "attribute vec4 capa; attribute vec3 tinte; varying vec4 vK; varying vec3 vTi;", vloc: "vK=capa; vTi=tinte;",
     fpre: `uniform highp sampler2DArray muro, muroN; uniform float uPrende; varying vec4 vK; varying vec3 vTi; ${RELIEVE}`,
-    falb: /* glsl */`float k=floor(vK.x+.5); dentro=vK.y; ao=vK.z; float L=length(vP-cameraPosition), brillo=0.;
+    falb: /* glsl */`float k=floor(vK.x+.5); dentro=vK.y; ao=vK.z; float L=lejosDe(vP), brillo=0.;
 #ifdef PIXEL
  ao=mix(1.,ao,.55);
  if(k<29.5){ // Lo pintado (rosa, blanco, azul…) se ve de su color, con las rayas y las juntas de su dibujo.
@@ -29,11 +29,11 @@ export async function matObra({ doble = false, prende = 1 } = {}) {
 #else
  if(k<29.5){ vec4 t=texture(muro,vec3(vUv,k)); alb=t.rgb*vTi; if(L<45.){ vec3 m=texture(muroN,vec3(vUv,k)).xyz; m.xy=(m.xy*2.-1.)*mix(1.,0.,smoothstep(20.,45.,L)); m.z=max(m.z,.35); N=relieve(N,vP,vUv,normalize(m)); }
   if(k==16.||k==17.||k==8.||k==5.) { alb*=mix(1.,.62,uMojado*(1.-dentro)); brillo=uMojado*(1.-dentro)*(k==16.?.5:.2); } if(dentro<.1&&k<4.5) alb*=mix(1.,mix(.80,1.05,texture2D(uRuido,vP.xz*.11+vP.y*.07).r),.8); }
- else if(k<30.5){ alb=vec3(.02,.03,.035); vec3 V=normalize(vP-cameraPosition), R=reflect(V,N); vec3 ci=mix(uCieH,uCieZ,clamp(R.y*2.,0.,1.)); float fr=.10+.75*pow(1.-abs(dot(V,N)),4.); float h=fract(sin(dot(floor(vTi.xy*255.+.5),vec2(12.99,78.2)))*437.5), on=step(h,.62)*uNoche*uPrende; vec2 q=vUv; emi=ci*fr*(1.-dentro)+vec3(1.,.62,.27)*on*(.62+.3*smoothstep(1.2,.0,length(q-.5)))*mix(1.,.72,step(.5,fract(q.x*2.))); }
+ else if(k<30.5){ alb=vec3(.02,.03,.035); vec3 V=(-haciaOjo(vP)), R=reflect(V,N); vec3 ci=mix(uCieH,uCieZ,clamp(R.y*2.,0.,1.)); float fr=.10+.75*pow(1.-abs(dot(V,N)),4.); float h=fract(sin(dot(floor(vTi.xy*255.+.5),vec2(12.99,78.2)))*437.5), on=step(h,.62)*uNoche*uPrende; vec2 q=vUv; emi=ci*fr*(1.-dentro)+vec3(1.,.62,.27)*on*(.62+.3*smoothstep(1.2,.0,length(q-.5)))*mix(1.,.72,step(.5,fract(q.x*2.))); }
  else if(k<31.5){ alb=vTi; } else if(k<32.5){ alb=vTi*.6; emi=vTi*(.35+2.*max(uNoche,dentro*.7))*uPrende; } else if(k<33.5){ alb=vTi*(.86+.14*sin(vUv.x*240.)*sin(vUv.y*240.)); trans=.35; } else { alb=vTi*.5; brillo=.35; }
 #endif
 `,
-    ffin: "\n#ifndef PIXEL\n if(brillo>.01){ vec3 V=normalize(cameraPosition-vP), R=reflect(-V,N); float f=.03+.6*pow(1.-max(dot(N,V),0.),5.); c+=mix(uCieH,uCieZ,clamp(R.y,0.,1.))*f*brillo*(1.-dentro)+uSolC*pow(max(dot(R,uSolD),0.),60.)*brillo*.5*gSom*(1.-dentro); }\n#else\n if(brillo>.3){ vec3 V=normalize(cameraPosition-vP), R=reflect(-V,N); c+=mix(uCieH,uCieZ,.5)*step(.35,R.y)*step(R.y,.6)*.35*(1.-dentro); }\n#endif\n" });
+    ffin: "\n#ifndef PIXEL\n if(brillo>.01){ vec3 V=haciaOjo(vP), R=reflect(-V,N); float f=.03+.6*pow(1.-max(dot(N,V),0.),5.); c+=mix(uCieH,uCieZ,clamp(R.y,0.,1.))*f*brillo*(1.-dentro)+uSolC*pow(max(dot(R,uSolD),0.),60.)*brillo*.5*gSom*(1.-dentro); }\n#else\n if(brillo>.3){ vec3 V=haciaOjo(vP), R=reflect(-V,N); c+=mix(uCieH,uCieZ,.5)*step(.35,R.y)*step(R.y,.6)*.35*(1.-dentro); }\n#endif\n" });
 }
 const _v = new THREE.Vector3(), _n = new THREE.Vector3(), _q = new THREE.Matrix4(), _r = new THREE.Matrix4();
 const BL = [1, 1, 1];

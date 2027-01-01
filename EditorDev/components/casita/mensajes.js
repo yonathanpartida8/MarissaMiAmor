@@ -169,7 +169,7 @@ export class Mensajes {
     if (j._congelado) this._sinDesplazar();
     const R = j.raiz.getBoundingClientRect(), V = j.vistaN.getBoundingClientRect(), vv = window.visualViewport;
     const vTop = Math.max(V.top, vv ? vv.offsetTop : 0), vBot = Math.min(V.bottom, vv ? vv.offsetTop + vv.height : innerHeight);
-    const C = j.yo.caja.getBoundingClientRect(), bh = n.offsetHeight, bw = n.offsetWidth;
+    const caja = () => j.afuera?.ab ? j.afuera.cajaYo() || { left: -999, right: -998, top: 0, bottom: 0 } : j.yo.caja.getBoundingClientRect(), C = caja(), bh = n.offsetHeight, bw = n.offsetWidth;
     // (Fase 61) Si tu monito no está en lo que ves, la burbujita sale abajo al centro (sin mover ni subir la casita).
     const fuera = C.right < V.left + 10 || C.left > V.right - 10;
     n.classList.toggle("suelta", fuera);
@@ -179,13 +179,13 @@ export class Mensajes {
       n.style.transform = `translate(${x.toFixed(0)}px, ${y.toFixed(0)}px)`;
       return;
     }
-    if (j._congelado) {
+    if (j._congelado && !j.afuera?.ab) {
       // (Medidas sin lo que ya se subió: pies abajo del teclado → subir; burbujita que no se salga por arriba.)
       const s0 = j._subir || 0, pies = C.bottom + s0, arriba = C.top + s0 - 12 - bh;
       const s = Math.round(Math.max(0, Math.min(pies - (vBot - 10), arriba - (vTop + 6))));
       if (Math.abs(s - s0) > 1) { j._subir = s; j.mundo.classList.add("subiendo"); j._moverMundo(); }
     }
-    const C2 = j.yo.caja.getBoundingClientRect(), cx = (C2.left + C2.right) / 2 - R.left;
+    const C2 = caja(), cx = (C2.left + C2.right) / 2 - R.left;
     const x = Math.max(8, Math.min(R.width - bw - 8, cx - bw / 2)), y = Math.max(vTop - R.top + 6, C2.top - R.top - 12 - bh);
     n.style.transform = `translate(${x.toFixed(0)}px, ${y.toFixed(0)}px)`;
     n.style.setProperty("--cola", Math.max(16, Math.min(bw - 16, cx - x)).toFixed(0) + "px");

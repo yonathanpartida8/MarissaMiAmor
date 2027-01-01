@@ -264,6 +264,8 @@ export function crearCapaGL(j, nv = 4) {
     parar() { cancelAnimationFrame(rq); rq = 0; clearTimeout(tq); tq = 0; },
     /** (Fase 76) La cámara se movió: en el siguiente cuadro se acomoda la luz, sin esperar su turno. */
     ya() { urgente = true; quietos = 0; clearTimeout(tq); tq = 0; if (!rq && !perdido && j.vivo) rq = requestAnimationFrame(cuadro); },
+    /** (Fase 132) Pintar ahorita mismo, en este cuadro (la capa acaba de cambiar de lugar). */
+    una() { if (perdido || !j.vivo) return; cancelAnimationFrame(rq); rq = 0; clearTimeout(tq); tq = 0; urgente = true; quietos = 0; ultFirma = ""; cuadro(performance.now()); },
     ajustar(k) { ajustar(k); this.nv = k; },
     destruir() { muerto = true; cancelAnimationFrame(rq); rq = 0; clearTimeout(tq); tq = 0; try { gl.deleteProgram(pr); gl.deleteBuffer(buf); gl.getExtension("WEBGL_lose_context")?.loseContext(); } catch (e) { /* nada */ } cv.remove(); },
   };

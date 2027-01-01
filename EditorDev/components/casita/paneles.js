@@ -128,6 +128,10 @@ export function ajustes(j) {
       el("div.ca-gfx", { role: "radiogroup", "aria-label": "Cómo se ve el mundo de afuera" }, [["pixel", "Pixel art", "Dibujado como su casita y su jardín."], ["real", "Realista", "Con texturas, luces y árboles de verdad. Pide más al teléfono."]].map(([k, t, d]) => {
         const act = j.afuera?.estilo?.() || "pixel", b = el("button.ca-gfx-b" + (act === k ? ".on" : ""), { type: "button", role: "radio", "aria-checked": String(act === k), dataset: { mundo: k }, onClick: () => { for (const x of b.parentElement.children) { x.classList.toggle("on", x === b); x.setAttribute("aria-checked", String(x === b)); } j.afuera?.ponEstilo?.(k); j.sonar("pop", { volumen: 0.6 }); } }, [el("b", { text: t }), el("small", { text: d })]);
         return b;
+      })),
+      el("div.ca-gfx", { role: "radiogroup", "aria-label": "La cámara del mundo de afuera" }, [["siempre", "Cámara de siempre", "Como en su casa y su patio: tocas y camina."], ["atras", "Detrás de tu monito", "Se mueve con el pulgar y se voltea con el dedo."]].map(([k, t, d]) => {   // (Fase 132)
+        const act = j.afuera?.vista?.() || "siempre", b = el("button.ca-gfx-b" + (act === k ? ".on" : ""), { type: "button", role: "radio", "aria-checked": String(act === k), dataset: { camara: k }, onClick: () => { for (const x of b.parentElement.children) { x.classList.toggle("on", x === b); x.setAttribute("aria-checked", String(x === b)); } if (j.afuera?.ab) j.cerrarHoja(); j.afuera?.ponVista?.(k); j.sonar("pop", { volumen: 0.6 }); } }, [el("b", { text: t }), el("small", { text: d })]);
+        return b;
       }))),
     sec("La música del editor", el("p.ca-nota", { text: "Mientras juegan en la casita, la canción del editor se calla sola y vuelve al salir." })),
   ]), "ajustes");

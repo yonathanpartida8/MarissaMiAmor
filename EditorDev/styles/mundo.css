@@ -87,8 +87,16 @@
 @media (max-height: 420px) { .mu-aviso { top: 10%; } .mu-palo-pista { bottom: 76px; } }
 @media (prefers-reduced-motion: reduce) { .mu, .mu * { animation-duration: .01s !important; transition-duration: .01s !important; } }
 /* La casita, dormida mientras andan afuera. */
-.ca.afuera > .ca-escena { visibility: hidden; pointer-events: none; }
-.ca.afuera > .ca-escena * { animation-play-state: paused !important; visibility: hidden !important; }
+.ca.afuera > .ca-escena { pointer-events: none; }
+.ca.afuera:not(.cerca) > .ca-escena { visibility: hidden; }
+.ca.afuera:not(.cerca) > .ca-escena * { animation-play-state: paused !important; visibility: hidden !important; }
+/* (Fase 132) Con el jardín a la vista desde afuera: sus botones no, y tu monito tampoco (anda del otro lado). */
+.ca.afuera > .ca-escena > :is(.ca-canasta-b, .ca-girar3d, .ca-hud-cuartos, .ca-basura, .ca-sel, .ca-edicion), .ca-monito.cruzo, .ca-monito.cruzo * { visibility: hidden !important; }
+.mu.jardin { background: transparent; }
+.mu.oculto { opacity: 0 !important; pointer-events: none; }
+.mu.pasa, .mu.pasa * { pointer-events: none !important; }
+.mu-carga.chica { inset: auto auto calc(28px + env(safe-area-inset-bottom, 0px)) 50%; width: auto; height: auto; min-width: 190px; transform: translateX(-50%); padding: 12px 18px 14px; border-radius: 8px; background: rgba(255, 252, 248, .96); color: #4a3346; box-shadow: 0 0 0 2px #4a3346, 4px 4px 0 rgba(74, 51, 70, .28); gap: 9px; }
+.mu-carga.chica b { font: 700 14px/1.25 "Nunito", sans-serif; } .mu-carga.chica i { background: #ecdfe6; } .mu-carga.chica i::before { background: #c0447c; }
 .mu-aviso.mensaje { text-align: left; }
 .mu-hojita { flex-direction: column; align-items: flex-start !important; } .mu-hojita p { margin: 4px 0 6px; white-space: pre-line; }
 /* El portón del jardín, y el aviso de que por ahí se sale. */
@@ -120,3 +128,20 @@
 /* Con el cuaderno abierto no se encima nada sobre él (ni su tachita). */
 .mu-panel { z-index: 3; }
 .mu:has(.mu-cuaderno) :is(.mu-arriba, .mu-lugar) { visibility: hidden; }
+/* ── (Fase 132) La cámara de siempre: los mismos botones, barritas y letreritos de la casita, encima del mundo. ── */
+.mu-casa { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.mu-casa > * { pointer-events: auto; }
+.mu-casa > .ca-hud { pointer-events: none; }
+.mu.con-casa :is(.mu-lugar, .mu-arriba, .mu-brinca), .mu.siempre .mu-palo, .mu:has(.mu-cuaderno) .mu-casa { display: none; }
+.mu.siempre .mu-lienzo { right: auto; bottom: auto; transform-origin: 0 0; }
+.mu.con-casa .mu-abajo { left: 0; right: 0; justify-content: center; pointer-events: none; bottom: calc(26px + env(safe-area-inset-bottom, 0px)); }
+.mu.con-casa .mu-hace { max-width: min(78vw, 420px); }
+.mu.con-casa .mu-pista { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+.mu.con-casa .mu-aviso { top: calc(150px + env(safe-area-inset-top, 0px)); }
+.mu.con-casa .mu-aviso + .mu-aviso { top: calc(250px + env(safe-area-inset-top, 0px)); }
+.mu-punto { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; pointer-events: none; }
+.mu-punto[hidden] { display: none; }
+.mu-punto.pareja .ca-mono-nombre { color: #7d5bd0; }
+.ca.escribiendo .mu-casa > .ca-nec { visibility: hidden; }
+@media (max-height: 420px) { .mu.con-casa .mu-aviso { top: 76px; } .mu.con-casa .mu-abajo { bottom: 12px; } }
+.ca.afuera > .ca-chat { z-index: 42; }

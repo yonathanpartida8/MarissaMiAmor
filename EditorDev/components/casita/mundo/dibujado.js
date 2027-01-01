@@ -1,0 +1,57 @@
+/**
+ * (Fase 132) LOS MONITOS DEL JARDÍN, EN EL MUNDO: con la cámara de siempre no se usa la versión de bulto, sino los mismísimos dibujos de
+ * la casita (el mismo pincel, las mismas ocho direcciones, su pelo, su contorno y sus caritas), cuadrito por cuadrito. Cada cuadro se
+ * pinta una vez y se guarda; por cuadro de pantalla se pinta uno nuevo a lo más (los demás siguen con el que tenían), como en el jardín.
+ */
+import { THREE, tela, malla } from "./base.js";
+import { pintar, CEL, huesosEn } from "../monito3d.js";
+import { resolver } from "../utiles3d.js";
+import { YAW, GIRO_CENTRO } from "../animador.js";
+import { TEXEL } from "./siempre.js";
+
+const CP = CEL / 2, LW = 96, LH = 132, PX = 48, PY = 114, ANILLO = ["S", "SE", "E", "NE", "N", "NW", "W", "SW"], GUARDA = new WeakMap(), TOPE = 420;
+/** Lo que se pinta de nuevo en este cuadro (tu monito va primero). */
+export const PINCEL = { n: 0, max: 1 };
+/** Lo que no son grados: de a cuánto cambia. */
+const DE_A = { cabezaX: 0.5, cabezaY: 0.5, peloX: 1, ladoX: 0.5, respira: 1, faldaX: 0.5, faldaZ: 0.5, faldaV: 0.25, melena: 1, hunde: 0.2, cabezaGiro: 15, uX: 0.1, uY: 0.1, uZ: 0.1, tX: 0.1, tY: 0.1, tZ: 0.1, agD: 0.05, agI: 0.05, mDX: 0.1, mDY: 0.1, mDZ: 0.1, mIX: 0.1, mIY: 0.1, mIZ: 0.1 };
+const pareja = (p, paso) => { const r = {}; for (const k of Object.keys(p).sort()) { const v = p[k]; if (typeof v !== "number") { if (v != null) r[k] = v; continue; } const d = DE_A[k] ?? paso, q = Math.round(v / d) * d; if (q) r[k] = +q.toFixed(3); } return r; };
+let geo = null;
+const TONOS = { sombra: "c=vec3(.0025,.003,.005)+.004*uAmbA;", luz: "{ float ho=.62+.38*sin(vP.y*9.-uT*1.3)*texture2D(uRuido,vec2(vP.x+vP.z,vP.y)*.35-uT*.03).r; c=(alb*.35+vec3(.30,.40,.62))*.62*ho*(.35+.9*uNoche); }" };
+
+export class Dibujado {
+  constructor(M, un, { tono = "", sombra = true } = {}) {
+    this.M = M; this.dir = "S"; this.k = ""; this.c = null; const cv = (this.cv = document.createElement("canvas")); cv.width = LW; cv.height = LH; this.g = cv.getContext("2d"); const t = (this.tx = new THREE.CanvasTexture(cv)); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
+    if (!geo) { geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, -0.5, 1, 0, 0.5, 1, 0], 3)); geo.setAttribute("normal", new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3)); geo.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2)); geo.setIndex([0, 1, 2, 2, 1, 3]); }
+    this.un = { uDibu: { value: t }, uTam: { value: TEXEL.q }, uOsc: un.uOsc };
+    this.mat = tela({ nombre: "dibujado" + tono, doble: true, hoja: true, sinFilo: true, hoyo: 0, uniforms: this.un, vpre: "uniform float uTam;",
+      // (De pie sobre sus suelas; lo que el dibujo baja de la raya del piso —el pie de adelante— se acerca lo justo para que el piso no se lo coma.)
+      vmun: `{ vec2 q=vec2(position.x*${LW}.,position.y*${LH}.-${LH - PY}.)*uTam;
+#ifdef SOMBRA
+ vec2 f=normalize(uSolD.xz+.0001); w=vec4(O+vec3(f.y,0.,-f.x)*q.x+vec3(0.,q.y,0.),1.);
+#else
+ w=vec4(O+vec3(q,0.)+uFijo.xyz*(.06+max(0.,-q.y)/uFijo.y*1.1),1.);
+#endif
+ N=normalize(vec3(0.,.6,.45)+uSolD*.45); }`,
+      fpre: "uniform sampler2D uDibu; uniform float uOsc;", falb: "vec4 di=texture2D(uDibu,vUv); if(di.a<.5) discard; alb=di.rgb; ao=1.; dentro=uOsc; copa*=.55;", fpreS: "uniform sampler2D uDibu;", fsom: "if(texture2D(uDibu,vUv).a<.5) discard;", ffin: TONOS[tono] || "" });
+    this.m = malla(geo, this.mat, { sombra }); this.m.frustumCulled = false; this.m.renderOrder = 3;
+  }
+  viste(M) { this.M = M; this.k = ""; this.c = null; }
+  /** De ocho lados (y no brinca entre dos cuando va justo a la mitad). */
+  _dir(rumbo) { const a = (((rumbo * 180) / Math.PI) % 360 + 360) % 360, i = ANILLO.indexOf(this.dir) * 45; let d = Math.abs(a - i); if (d > 180) d = 360 - d; if (d > 28) this.dir = ANILLO[Math.round(a / 45) % 8]; return this.dir; }
+  /**
+   * El cuadro que toca. p: pose; o: { cara, rumbo, anda, suelo (lo que dice el paso), sienta (alto del asiento en metros), aire, alza, esc, fino, primero }
+   * Devuelve false si todavía no le tocó pintarse (se queda con el de antes).
+   */
+  pon(p, o) {
+    const M = this.M, antes = this.dir, dir = this._dir(o.rumbo); let q = p; if (o.anda) { const g = GIRO_CENTRO[dir] || 0; if (g) q = { ...p, pelvis: (p.pelvis || 0) + g, torsion: (p.torsion || 0) + Math.round(g * 0.3) }; } q = pareja(q, o.fino ? 3 : 5);
+    const k = dir + "|" + o.cara + "|" + JSON.stringify(q); let G = GUARDA.get(M); if (!G) GUARDA.set(M, (G = new Map())); let c = G.get(k);
+    if (!c) {
+      if (PINCEL.n >= PINCEL.max && this.c && !(o.primero && dir !== antes)) { this.dir = antes; return false; } PINCEL.n++; const im = pintar(M, resolver(M, q, huesosEn), { clave: "mu", g: 0, yaw: YAW[dir], ancla: [0, 0, 0], ancla3d: "cadera", cel: CEL, cara: o.cara, sinUrl: true, efimero: true, manos: true, pies: true });
+      c = { cv: im.cv, x: Math.round(im.x / CP), y: im.y / CP, pie: Math.max(im.pieI?.[2] ?? -1e9, im.pieD?.[2] ?? -1e9) / CP, D: im.manoD, I: im.manoI }; G.set(k, c); if (G.size > TOPE) G.delete(G.keys().next().value);
+    } else { G.delete(k); G.set(k, c); }
+    // ¿En qué renglón queda la cadera? (Sentado: a la altura del asiento; en el aire: donde va; si no, lo que haga falta para que las suelas toquen el piso.)
+    const t = TEXEL.q * o.esc, hip = Math.round(o.sienta != null ? PY - o.sienta / t - 2.4 : PY - (o.aire ? (M.pie - M.cadera) * 2 : o.suelo != null ? o.suelo : c.pie)) - Math.round((o.alza || 0) * 2), x = PX + c.x, y = hip + Math.round(c.y); this.un.uTam.value = t; this.hip = hip;
+    this.mano = { D: c.D && [(c.D[0] / CP) * t, (PY - hip - c.D[1] / CP) * t], I: c.I && [(c.I[0] / CP) * t, (PY - hip - c.I[1] / CP) * t], atras: /N/.test(dir) }; const id = k + "|" + y; if (id === this.k) return true; this.k = id; this.c = c; this.g.clearRect(0, 0, LW, LH); this.g.drawImage(c.cv, x, y); this.tx.needsUpdate = true; return true;
+  }
+  soltar() { this.tx.dispose(); this.mat.dispose(); this.mat.sombra?.dispose(); }
+}

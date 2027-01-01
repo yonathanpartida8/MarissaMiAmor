@@ -25,7 +25,7 @@ export class Plantas {
     for (const q of this.extra || []) this.planta(...q); this.extra = null; this._pasto(escena); this._matas(escena); this._siembra();
   }
   _modelos(escena, render) {
-    const mat = (this.mat = tela({ nombre: "arbol", mapa: this.ta, alfa: 0.42, col: true, doble: true, hoja: true, vmun: "w.xyz=mecer(w.xyz,O,vC.r,vC.g,1.15);", falb: "float ho=smoothstep(.02,.16,vC.r)*smoothstep(-.01,.05,alb.g-alb.r*.92); alb.g=mix(alb.g,min(alb.g,max(alb.r,alb.b)*1.42+.012),ho); alb=mix(alb,alb*vec3(.92,1.12,.80),ho); ao=mix(.42,1.,vC.b); trans=ho*.55; copa*=1.-smoothstep(2.5,10.,vAlto); alb*=1.12; { float lc=length(vP-cameraPosition); if(lc<3.2&&azar21(floor(gl_FragCoord.xy))>smoothstep(.9,3.2,lc)) discard; }" }));
+    const mat = (this.mat = tela({ nombre: "arbol", hoyo: 1.45, mapa: this.ta, alfa: 0.42, col: true, doble: true, hoja: true, vmun: "w.xyz=mecer(w.xyz,O,vC.r,vC.g,1.15);", falb: "float ho=smoothstep(.02,.16,vC.r)*smoothstep(-.01,.05,alb.g-alb.r*.92); alb.g=mix(alb.g,min(alb.g,max(alb.r,alb.b)*1.42+.012),ho); alb=mix(alb,alb*vec3(.92,1.12,.80),ho); ao=mix(.42,1.,vC.b); trans=ho*.55; copa*=1.-smoothstep(2.5,10.,vAlto); alb*=1.12; { float lc=lejosDe(vP); if(lc<3.2&&azar21(floor(gl_FragCoord.xy))>smoothstep(.9,3.2,lc)) discard; }" }));
     const tipos = {}; for (const k of ARBOLES) tipos[k] = { geos: [this.ga[k + "@0"], this.ga[k + "@1"]], lejos: [30, 74], radio: this.info[k].rad, alto: this.info[k].alto };
     this.bosque = new Reparto(escena, mat, tipos, { ama: 22 }); for (const [x, y, z, g, e, t] of this.lista) this.bosque.pon(ARBOLES[t], x, y, z, g, e); this.bosque.listo(); this._estampas(escena, render);
   }
@@ -44,8 +44,8 @@ export class Plantas {
     const n = this.lista.length, g = new THREE.InstancedBufferGeometry(), A = new Float32Array(n * 4), B = new Float32Array(n * 2); this.lista.forEach(([x, y, z, gi, e, t], i) => { A.set([x, y, z, e], i * 4); B.set([t, gi], i * 2); });
     g.setAttribute("position", new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, -1, 1, 0, 1, 1, 0], 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2)); g.setIndex([0, 1, 2, 2, 1, 3]); g.setAttribute("donde", new THREE.InstancedBufferAttribute(A, 4)); g.setAttribute("cual", new THREE.InstancedBufferAttribute(B, 2)); g.instanceCount = n;
     this.uE = { uMed: { value: Array.from({ length: ARBOLES.length }, (_, i) => new THREE.Vector2(M[i * 2], M[i * 2 + 1])) }, uDesde: { value: 70 }, uTex: { value: rt.texture } };
-    const m = malla(g, tela({ nombre: "estampas", sinSombra: true, sombra: false, doble: true, hoja: true, uniforms: this.uE, vpre: `attribute vec4 donde; attribute vec2 cual; uniform vec2 uMed[${ARBOLES.length}]; uniform float uDesde; varying float vD; varying vec3 vR;`,
-      vloc: `vec3 dv=donde.xyz-cameraPosition; float di=length(dv); vec2 md=uMed[int(cual.x)]*donde.w; vD=di;`,
+    const m = malla(g, tela({ nombre: "estampas", hoyo: 1.45, sinSombra: true, sombra: false, doble: true, hoja: true, uniforms: this.uE, vpre: `attribute vec4 donde; attribute vec2 cual; uniform vec2 uMed[${ARBOLES.length}]; uniform float uDesde; varying float vD; varying vec3 vR;`,
+      vloc: `vec3 dv=uFijo.w>.5?vec3(0.,0.,-1.):donde.xyz-cameraPosition; float di=uFijo.w>.5?200.:length(dv); vec2 md=uMed[int(cual.x)]*donde.w; vD=di;`,
       vmun: `if(di<uDesde-9.){ w=vec4(0.,-9999.,0.,1.); } else { vec2 f=normalize(dv.xz); vec3 R=vec3(-f.y,0.,f.x); vR=R; float an=atan(-f.x,-f.y)-cual.y, vi=mod(floor(an/2.0944+.5),3.); float ce=cual.x*3.+vi, co=mod(ce,9.), fi=floor(ce/9.+.001); vUv=(vec2(co,fi)+vec2(uv.x*.96+.02,uv.y*.97+.015))/vec2(9.,${FI}.); w=vec4(donde.xyz+R*position.x*md.x+vec3(0.,(position.y*1.02-.02)*md.y,0.),1.); float g=rafaga(donde.xz)*uViento.z*position.y*position.y; w.xz+=uViento.xy*g*.5; N=normalize(-vec3(f.x,0.,f.y)+vec3(0.,.55,0.)+R*position.x*.9); vAlto=position.y; }`,
       fpre: "uniform sampler2D uTex; uniform float uDesde; varying float vD; varying vec3 vR;", falb: `vec4 e=texture2D(uTex,vUv); a=e.a; if(a<.4) discard; e.rgb/=a; float en=smoothstep(uDesde-9.,uDesde,vD); if(en<.999&&azar21(floor(gl_FragCoord.xy))>en) discard; alb=e.rgb*e.rgb*.8; trans=.2; copa*=1.-smoothstep(.15,.55,vAlto); ao=.55+.45*vAlto;` }), { sombra: false, recibe: false }); m.frustumCulled = false; m.renderOrder = 4; escena.add(m); this.est = m;
   }
@@ -55,8 +55,8 @@ export class Plantas {
     const J = this.jp, n = this.lista.length, g = new THREE.InstancedBufferGeometry(), A = new Float32Array(n * 4), B = new Float32Array(n * 4), C = new Float32Array(n * 4);
     this.lista.forEach(([x, y, z, gi, e, t, px], i) => { const q = J.t[px ? px[0] : ARBOLES[t]], es = px ? px[1] : e, v = q.v[Math.floor(azar(x * 3.1, z * 2.7, 5) * q.v.length)]; A.set([x, y, z, azar(x, z, 9)], i * 4); B.set(v, i * 4); C.set([q.w * es, q.h * es, azar(x * 1.7, z, 3) < 0.5 ? -1 : 1, px ? 1 : 0], i * 4); });
     g.setAttribute("position", new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, -0.5, 1, 0, 0.5, 1, 0], 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2)); g.setIndex([0, 1, 2, 2, 1, 3]); g.setAttribute("donde", new THREE.InstancedBufferAttribute(A, 4)); g.setAttribute("celda", new THREE.InstancedBufferAttribute(B, 4)); g.setAttribute("mide", new THREE.InstancedBufferAttribute(C, 4)); g.instanceCount = n;
-    const m = malla(g, tela({ nombre: "dibujos", sinSombra: true, doble: true, hoja: true, uniforms: { uTex: { value: this.tp }, uTam: { value: new THREE.Vector2(J.w, J.h) } }, vpre: "attribute vec4 donde, celda, mide; varying vec4 vCel; varying vec3 vQ;",
-      vmun: `vec3 dv=donde.xyz-cameraPosition; vec2 f=normalize(dv.xz+.0001); vec3 su=vec3(0.,1.,0.);
+    const m = malla(g, tela({ nombre: "dibujos", hoyo: 1.45, sinSombra: true, doble: true, hoja: true, uniforms: { uTex: { value: this.tp }, uTam: { value: new THREE.Vector2(J.w, J.h) } }, vpre: "attribute vec4 donde, celda, mide; varying vec4 vCel; varying vec3 vQ;",
+      vmun: `vec2 f=uFijo.w>.5?vec2(0.,-1.):normalize(donde.xz-cameraPosition.xz+.0001); vec3 su=vec3(0.,1.,0.);
 #ifdef SOMBRA
  f=-normalize(uSolD.xz+.0001); su=vec3(f.x,0.,f.y)*max(0.,uSolD.y-.5)*.9+vec3(0.,1.,0.);
 #endif
@@ -65,7 +65,7 @@ export class Plantas {
       falb: `vec2 te=vec2(vUv.x*vCel.z,(1.-vUv.y)*vCel.w); float lo=log2(max(length(dFdx(te)),length(dFdy(te)))*.8); float hh=floor((1.-te.y/vCel.w)*12.)/12.; te.x-=floor(vQ.y*hh*hh*1.6+.5); if(te.x<0.||te.x>=vCel.z||te.y<0.||te.y>=vCel.w) discard; if(vQ.x<0.) te.x=vCel.z-te.x;
  lo=clamp(floor(lo+.5),0.,3.); vec4 e=textureLod(uTex,(vCel.xy+te)/uTam,lo); a=e.a; if(a<.45) discard; alb=e.rgb/(lo>.5?a:1.); copa*=1.-smoothstep(.12,.4,vAlto); ao=1.; trans=.25;
 #ifndef SOMBRA
- { float lc=length(vP-cameraPosition); if(lc<4.5&&trama(gl_FragCoord.xy)>smoothstep(1.4,4.5,lc)) discard; }
+ { float lc=lejosDe(vP); if(lc<4.5&&trama(gl_FragCoord.xy)>smoothstep(1.4,4.5,lc)) discard; }
 #endif
 ` }), { recibe: false }); m.frustumCulled = false; m.renderOrder = 4; escena.add(m); this.pxA = m;
   }
@@ -80,9 +80,9 @@ export class Plantas {
       vloc: /* glsl */`vec2 q=celda+floor((uCen-celda)/uAncho+.5)*uAncho; float r1=azar21(q*.731+.37), r2=azar21(q*1.37+5.1), r3=azar21(q*.317+9.7); q+=(vec2(r1,r2)-.5)*${(s * 1.5).toFixed(2)}; vec2 uvm=q/1200.+.5; vec3 m1=texture2D(uPiso1,uvm).rgb, m2=texture2D(uPiso2,uvm).rgb; float h0=texture2D(uAltL,(q+601.)/1202.).r, hx=texture2D(uAltL,(q+vec2(602.,601.))/1202.).r, hz=texture2D(uAltL,(q+vec2(601.,602.))/1202.).r; float inc=1./length(vec3(hx-h0,1.,hz-h0));
  float va=texture2D(uRuido,q*.0061).r; float de=1.; de*=1.-smoothstep(.12,.42,m1.r); de*=1.-smoothstep(.1,.4,m1.b); de*=1.-smoothstep(.2,.5,m2.r); de*=1.-smoothstep(.15,.45,m2.g); de*=smoothstep(.74,.86,inc); de*=mix(1.,smoothstep(3.2,5.4,h0),smoothstep(330.,372.,q.y)); de*=mix(1.,.42*step(.45,r3),smoothstep(.3,.7,m1.g)); de*=smoothstep(.18,.5,va+r2*.35); { vec2 cb=vec2(q.x+59.6,min(q.y+398.,0.)*step(-418.,q.y)); de*=smoothstep(2.7,3.3,length(cb)+step(q.y,-418.)*9.); de*=smoothstep(2.4,3.,length(q-vec2(-209.,-465.))); }
  float di=length(q-uCen); float fa=1.-smoothstep(uAncho*.34,uAncho*.49,di); float hh=fract(r1*7.3+position.z*.618), r4=fract(r2*5.1+position.z*.377); float al=(.17+.30*hh*hh+.16*smoothstep(.35,.8,va))*(.6+.5*r1)*mix(1.,.72,smoothstep(.3,.7,m1.g))*de*fa; vec2 of=uv; float rg=r3*6.283, cr=cos(rg), sr=sin(rg); of=vec2(of.x*cr-of.y*sr,of.x*sr+of.y*cr)*(1.+r2*.7); vec2 qb=q+of; vec3 bs=vec3(qb.x,h0+dot(of,vec2(hx-h0,hz-h0))-.015,qb.y); vec3 oo=bs;
- if(al<.05){ p=vec3(0.,-9999.,0.); } else { float g=r4*6.283+rg; vec2 F=vec2(cos(g),sin(g)), S=vec2(-F.y,F.x); float y=position.y, inc2=.25+.55*fract(r4*9.7); vec2 cv=normalize(cameraPosition.xz-qb); S=normalize(mix(S,vec2(-cv.y,cv.x)*sign(dot(S,vec2(-cv.y,cv.x))+.001),.45)); float gr=(.0065+.0055*r4)*(1.+di*.055);
+ if(al<.05){ p=vec3(0.,-9999.,0.); } else { float g=r4*6.283+rg; vec2 F=vec2(cos(g),sin(g)), S=vec2(-F.y,F.x); float y=position.y, inc2=.25+.55*fract(r4*9.7); vec2 cv=uFijo.w>.5?vec2(0.,1.):normalize(cameraPosition.xz-qb); S=normalize(mix(S,vec2(-cv.y,cv.x)*sign(dot(S,vec2(-cv.y,cv.x))+.001),.45)); float gr=(.0065+.0055*r4)*(1.+di*.055);
 #ifdef PIXEL
- gr=max(.014+.008*r4,length(cameraPosition-bs)*uCuad*.62);
+ gr=max(.014+.008*r4,lejosDe(bs)*uCuad*.62);
 #endif
  p=bs+vec3(S.x*position.x*gr+F.x*y*y*al*inc2,y*al*(1.-.22*inc2*y),S.y*position.x*gr+F.y*y*y*al*inc2); vec2 ap=qb-uYo.xz; float ad=length(ap); float pi=(1.-smoothstep(.2,.7,ad))*step(abs(uYo.y-h0),1.); p.xz+=normalize(ap+.001)*pi*y*.2; p.y-=pi*y*al*.7; }
  n=normalize(vec3(h0-hx,1.2,h0-hz)+vec3(position.x*.25,0.,.12)); vTi=mix(vec3(.115,.185,.035),vec3(.30,.27,.075),smoothstep(.3,.85,m2.b*.75+r1*.35)); vTi=mix(vTi,vec3(.075,.125,.035),smoothstep(.3,.7,m1.g)); vTi*=.8+.45*r4;
@@ -108,7 +108,7 @@ export class Plantas {
     const m = malla(g, tela({ nombre: "matas", mapa: this.tm, alfa: 0.4, doble: true, hoja: true, uniforms: { uCen: this.uP.uCen, uRad: { value: this.radM } }, vpre: "attribute vec4 donde, dato; uniform vec2 uCen; uniform float uRad; varying float vTi;",
       vloc: `float c0=cos(dato.y), s0=sin(dato.y), fa=1.-smoothstep(uRad*.78,uRad,length(donde.xz-uCen)); vec3 r=vec3(position.x*c0-position.z*s0,position.y,position.x*s0+position.z*c0)*donde.w*fa; r.xz*=1.02;
 #ifdef PIXEL
- { vec2 f=normalize(donde.xz-cameraPosition.xz+.0001); if(abs(position.z)>.01||abs(normal.y)<.5) r*=0.; else r=vec3(-f.y*position.x,position.y,f.x*position.x)*donde.w*fa; }
+ { vec2 f=uFijo.w>.5?vec2(0.,-1.):normalize(donde.xz-cameraPosition.xz+.0001); if(abs(position.z)>.01||abs(normal.y)<.5) r*=0.; else r=vec3(-f.y*position.x,position.y,f.x*position.x)*donde.w*fa; }
 #endif
  p=donde.xyz+r; vec2 ap=donde.xz-uYo.xz; float pi=(1.-smoothstep(.25,.8,length(ap)))*step(abs(uYo.y-donde.y),1.)*(1.-smoothstep(.7,1.2,donde.w)); p.xz+=normalize(ap+.001)*pi*position.y*.3*donde.w; p.y-=pi*position.y*donde.w*.4; vUv=vec2((mod(dato.x,8.)+mix(.015,.985,uv.x))/8.,(floor(dato.x/8.)+mix(.99,.01,uv.y))/4.); vTi=dato.w; n=normalize(vec3(r.x*.5,1.,r.z*.5));`,
       vmun: `w.xyz=mecer(w.xyz,donde.xyz,position.y*mix(.5,.24,smoothstep(.6,1.4,donde.w)),dato.z,donde.w*1.3); vAlto=position.y;`, fpre: "varying float vTi;", falb: `
@@ -117,7 +117,7 @@ export class Plantas {
 #else
  alb*=mix(vec3(1.05,1.12,.82),vec3(1.3,1.2,1.),vTi)*1.16; ao=mix(.4,1.,vAlto); trans=.5;
 #endif
- { float lc=length(vP-cameraPosition); if(lc<2.2&&azar21(floor(gl_FragCoord.xy))>smoothstep(.6,2.2,lc)) discard; }` }), { sombra: this.nivel > 0 }); m.frustumCulled = false; m.renderOrder = 6; escena.add(m); this.matas = m; this.ultM = new THREE.Vector2(1e9, 0); this.cache = new Map();
+ { float lc=lejosDe(vP); if(lc<2.2&&azar21(floor(gl_FragCoord.xy))>smoothstep(.6,2.2,lc)) discard; }` }), { sombra: this.nivel > 0 }); m.frustumCulled = false; m.renderOrder = 6; escena.add(m); this.matas = m; this.ultM = new THREE.Vector2(1e9, 0); this.cache = new Map();
     this.idx = Object.fromEntries(this.jm.map(([k], i) => [k, i]));
   }
   _celda(i, j) {
