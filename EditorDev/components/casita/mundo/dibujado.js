@@ -15,7 +15,9 @@ const CP = CEL / 2, LW = 96, LH = 132, PX = 48, PY = 114, ANILLO = ["S", "SE", "
  * pintar, caben de uno a tres; y el que va caminando tiene preferencia sobre el que está parado (si no, parecía que se arrastraba).
  */
 export const PINCEL = { n: 0, max: 1, ms: 5, faltan: 0, antes: 0, abre() { this.n = 0; this.antes = this.faltan; this.faltan = 0; this.max = this.ms < 1.7 ? 3 : this.ms < 3.2 ? 2 : 1; } };
-const pinta = (M, q, dir, cara, hondo) => { const t = performance.now(), im = pintar(M, resolver(M, q, huesosEn), { clave: "mu", g: 0, yaw: YAW[dir], ancla: [0, 0, 0], ancla3d: "cadera", cel: CEL, cara, sinUrl: true, efimero: true, manos: true, pies: true, hondo }); PINCEL.n++; PINCEL.ms += (Math.min(20, performance.now() - t) - PINCEL.ms) * 0.08; return im; };
+/* (Fase 134) Las gorras y gorritos, del color de cada quien (se dibujan rosas). */
+const tine = (cv, T) => { const g = cv.getContext("2d", { willReadFrequently: true }); if (!g || !cv.width || !cv.height) return; const im = g.getImageData(0, 0, cv.width, cv.height), D = im.data; let hay = false; for (let i = 0; i < D.length; i += 4) { const r = D[i], v = D[i + 1], b = D[i + 2]; if (D[i + 3] < 9 || r < 150 || r - v < 88 || b - v < 24) continue; const l = (r * 0.5 + v * 0.2 + b * 0.3) / 190; for (let k = 0; k < 3; k++) D[i + k] = Math.min(255, T[k] * l); hay = true; } if (hay) g.putImageData(im, 0, 0); };
+const pinta = (M, q, dir, cara, hondo) => { const t = performance.now(), im = pintar(M, resolver(M, q, huesosEn), { clave: "mu", g: 0, yaw: YAW[dir], ancla: [0, 0, 0], ancla3d: "cadera", cel: CEL, cara, sinUrl: true, efimero: true, manos: true, pies: true, hondo }); if (M._tinte && im.cv) tine(im.cv, M._tinte); PINCEL.n++; PINCEL.ms += (Math.min(20, performance.now() - t) - PINCEL.ms) * 0.08; return im; };
 /** (Fase 134) Los cuadros de la marcha de cada quien, aparte y completos: M → "dirección|marcha|manos|cara" → [cuadro 0, 2, 4…]. */
 const PASOS = new WeakMap();
 /** Lo que no son grados: de a cuánto cambia. */

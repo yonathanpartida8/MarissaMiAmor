@@ -6,8 +6,8 @@
  * Las medidas son del modelo (metros, z hacia adelante, y desde el piso).
  */
 import { lim, hacia, THREE } from "./base.js";
-import { sueloDe } from "../utiles3d.js";
-import { huesosEn, CEL } from "../monito3d.js";
+import { sueloDe, resolver } from "../utiles3d.js";
+import { huesosEn } from "../monito3d.js";
 import { TEXEL } from "./siempre.js";
 
 export const EJE = { a: [0.315, 0.69], t: [0.315, -0.68] }, PUNO = [0.3, 1.04, 0.27], ASIENTO = [0.83, -0.13], POSA = [0.2, 0.33, 0.0], TIJA = [1.0, 0.37];
@@ -26,7 +26,7 @@ export const VPRE = "attribute float pza; uniform vec2 uMoto;";
 export const VLOC = /* glsl */`{ if(pza>.5&&pza<2.5){ vec2 c=pza<1.5?vec2(${EJE.a}):vec2(${EJE.t}); float s=sin(uMoto.x), k=cos(uMoto.x); vec2 q=p.yz-c; p.yz=c+vec2(q.x*k-q.y*s,q.x*s+q.y*k); n.yz=vec2(n.y*k-n.z*s,n.y*s+n.z*k); }
  if(pza>.5&&(pza<1.5||pza>2.5)){ vec3 a=vec3(${AX.map((v) => v.toFixed(4))}), o=vec3(0.,${TIJA[0].toFixed(2)},${TIJA[1]}), q=p-o; float s=sin(uMoto.y), k=cos(uMoto.y); p=o+q*k+cross(a,q)*s+a*dot(a,q)*(1.-k); n=n*k+cross(a,n)*s+a*dot(a,n)*(1.-k); } }`;
 
-const gr = (r) => (r * 180) / PI, _v = new THREE.Vector3(), _e = new THREE.Euler();
+const HECHAS = new WeakMap(), gr = (r) => (r * 180) / PI, _v = new THREE.Vector3(), _e = new THREE.Euler();
 /** Muslo y rodilla (grados) para que el pie quede a `b` cuadritos hacia abajo y `z` hacia adelante de la cadera. */
 function pierna(M, b, z) { const A = M.rodilla - M.cadera, B = M.pie - M.rodilla, d = lim(Math.hypot(b, z), Math.abs(A - B) + 0.3, A + B - 0.05), r = Math.acos(lim((A * A + B * B - d * d) / (2 * A * B), -1, 1)), h = Math.acos(lim((A * A + d * d - B * B) / (2 * A * d), -1, 1)); return [gr(Math.atan2(z, b) + h), 180 - gr(r)]; }
 /**
@@ -42,9 +42,10 @@ export function monta(mo, c, esc, dt = 0.016, e = {}) {
   const b = (h0 - POSA[1]) / u, [mu, ro1] = pierna(M, b - 0.8, (POSA[2] - z0) / u), ab = 17, p = { muslo: mu, rodilla: ro1, musloD: mu, rodillaD: ro1, tobillo: -4, abre: ab, abreD: ab + (ro < -0.15 ? 16 : 0), abreI: ab + (ro > 0.15 ? 16 : 0), tronco: -10 - 17 * ve, brazo: 30, codo: 30, junta: 6, cabezaY: 0.3 + 0.9 * ve, rodar: gr(ro), ladeo: 0, cabezaGiro: -pq(gr(di) * 0.9, 15) };
   if (pie) { const [m2, r2] = pierna(M, Math.min((h0 + 0.02) / u, M.pie - M.cadera - 0.3), 1.6); p.muslo = m2 + 12; p.rodilla = r2 + 8; p.abreI = 62; p.tronco = -5; }
   const su = sueloDe(M, huesosEn(M, { ...p, rodar: 0 })) - M.cadera; for (const [L, l] of [["D", 1], ["I", -1]]) { const q = puno(l); p["m" + L + "X"] = pq(q[0], 0.2); p["m" + L + "Y"] = pq(q[1] + su, 0.2); p["m" + L + "Z"] = pq(q[2], 0.2); }
-  if (e.toca) { p.mIX = -2; p.mIY = su + 8; p.mIZ = 5; } mo.monta = { p };
+  if (e.toca) { p.mIX = -2; p.mIY = su + 8; p.mIZ = 5; }
+  // Los brazos se resuelven sin la inclinación (todo el cuerpo se ladea junto con la moto) y se guardan: es la misma postura cada vez.
+  let C = HECHAS.get(M); if (!C) HECHAS.set(M, (C = new Map())); const cl = [di, ve, pie ? 1 : 0, ro < -0.15 ? 1 : ro > 0.15 ? 2 : 0, e.toca ? 1 : 0].join(); let q = C.get(cl); if (!q) { if (C.size > 160) C.clear(); q = resolver(M, { ...p, rodar: 0 }, huesosEn); for (const k of ["mDX", "mDY", "mDZ", "mIX", "mIY", "mIZ", "suelo0"]) delete q[k]; C.set(cl, q); } mo.monta = { p: { ...q, rodar: p.rodar } };
   // Dónde queda la cadera: el asiento, ya inclinado, cabeceado y girado con la moto.
   _v.set(0, h0 * esc, z0 * esc).applyEuler(_e.set((c.cab || 0), 0, c.lad || 0, "XYZ")); _v.y += c.alza || 0; _v.applyEuler(_e.set(c.inc || 0, c.a, c.rol || 0, "YXZ")); const R = (M.cadera - M.centro) * u * esc, sr = Math.sin(ro), cr = Math.cos(ro), ca = Math.cos(c.a), sa = Math.sin(c.a);
-  mo.monta.alto = 0.32; mo.pos.set(c.x + _v.x + ca * R * sr, c.y + _v.y - R * (1 - cr) - mo.monta.alto, c.z + _v.z - sa * R * sr); mo.rumbo = c.a; return mo;
+  mo.monta.alto = 0.32; mo.pos.set(c.x + _v.x + ca * R * sr, c.y + _v.y - R * (1 - cr) - mo.monta.alto - 1.2 * TEXEL.q, c.z + _v.z - sa * R * sr); mo.rumbo = c.a; return mo;
 }
-void CEL;
