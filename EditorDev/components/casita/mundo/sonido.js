@@ -40,7 +40,7 @@ export class SonidoMundo {
   /* ── El aire de cada lugar ── */
   _aire(w) {
     const y = w.yo, z = w.zona, n = w.noche, B = {}, p = lim(w.prof * 1.4, 0, 1), d = w.dentroDe ? 0.3 : 1, ll = w.C.lluvia, luz = w.dentroDe ? 0.55 : 1, fu = 1 - p, vi = w.C.viento ?? 0.4, b = lim(z.bosque ?? 0, 0, 1), sh = this.calma > 0 ? 0 : 1, va = (k, v, l = luz, pan = 0) => { if (v > (B[k]?.[0] || 0)) B[k] = [v, l, pan]; };
-    const mar = y.z - orilla(lim(y.x, -590, 590)), cm = suave(-150, -4, mar), alto = lim(1 - (y.y - 1) / 60, 0.25, 1); va("mundo-olas", cm * cm * 1.05 * fu * d * alto, luz * mix(0.55, 1, cm)); va("mundo-mar", suave(-330, -40, mar) * 0.6 * fu * d * alto, luz * 0.7);
+    const mar = y.z - orilla(lim(y.x, -950, 950)), cm = suave(-150, -4, mar), alto = lim(1 - (y.y - 1) / 60, 0.25, 1); va("mundo-olas", cm * cm * 1.05 * fu * d * alto, luz * mix(0.55, 1, cm)); va("mundo-mar", suave(-330, -40, mar) * 0.6 * fu * d * alto, luz * 0.7);
     va("mundo-bosque", b * (1 - n) * (1 - ll * 0.7) * fu * d * sh * mix(1, 0.35, z.hondura || 0), luz); va("barrio", (1 - b) * (1 - cm) * (1 - n) * 0.62 * (1 - ll) * fu * d * sh, luz * 0.9); va("noche", n * (1 - cm * 0.8) * (1 - ll * 0.8) * fu * d * sh * mix(0.9, 0.55, b), luz);
     va("mundo-insectos", b * suave(0.3, 0.9, n) * (1 - ll) * fu * d * sh * 0.9, luz); va("brisa", (0.16 + b * 0.75) * (0.35 + vi) * fu * d, luz * 0.9); va("ventarron", Math.max(suave(34, 74, y.y) * 0.4, z.hondura > 0.75 ? 0.22 * n : 0, ll > 0.7 ? 0.5 : 0) * fu * d, luz * 0.8); va("lluvia", ll * 0.85 * fu * (w.dentroDe ? 0.25 : 1), luz); if (w.dentroDe && ll) va("lluvia-ventana", ll * 0.7, 0.8);
     va("mundo-cueva", p * 1.1, 1); const pl = Math.hypot(y.x - 340, y.z + 10); va("mundo-pueblo", suave(120, 40, pl) * mix(1, 0.3, n) * (1 - ll * 0.6) * fu * d * 0.95, luz * 0.85);
@@ -57,7 +57,7 @@ export class SonidoMundo {
   }
   /** De vez en cuando, algo por ahí. */
   _algo(w) {
-    if (w.prof > 0.3) { this.toca("mundo-gota", { volumen: 0.35, pan: Math.random() * 1.6 - 0.8, lejos: 0.4 + Math.random() * 0.4, eco: 3 }); return; } if (w.dentroDe) return; const n = w.noche > 0.5, b = w.zona.bosque || 0, mar = w.yo.z - orilla(lim(w.yo.x, -590, 590)) > -90, p = Math.random() * 1.6 - 0.8, h = w.zona.hondura || 0, L = [];
+    if (w.prof > 0.3) { this.toca("mundo-gota", { volumen: 0.35, pan: Math.random() * 1.6 - 0.8, lejos: 0.4 + Math.random() * 0.4, eco: 3 }); return; } if (w.dentroDe) return; const n = w.noche > 0.5, b = w.zona.bosque || 0, mar = w.yo.z - orilla(lim(w.yo.x, -950, 950)) > -90, p = Math.random() * 1.6 - 0.8, h = w.zona.hondura || 0, L = [];
     if (mar && !n) L.push("mundo-gaviota", "mundo-gaviota"); if (b > 0.4) L.push(...(n ? ["buho", "mundo-rama", h > 0.4 ? "mundo-lobo" : "buho"] : ["pio", "pajaritos", "mundo-cuervo", h > 0.4 ? "mundo-rama" : "pio"])); else if (!mar) L.push(...(n ? ["perro-lejos", "grillo"] : ["pio", "perro-lejos", "pajaritos"])); if (w.C.lluvia > 0.7) L.length = 0;
     const k = L[Math.floor(Math.random() * L.length)]; if (k) this.toca(k, { volumen: /lobo/.test(k) ? 0.8 : 0.5, pan: p, lejos: /lobo/.test(k) ? 0.35 : 0.15 + Math.random() * 0.4, canal: "ambiente", eco: 0.3 });
   }

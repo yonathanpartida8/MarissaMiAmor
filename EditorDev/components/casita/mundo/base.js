@@ -65,8 +65,8 @@ float gDen=0.;
 /* (Fase 132) ¿Este cuadrito está enfrente de un monito (c: donde pisa) y lo tapa? 0: no · 1: de lleno. R: qué tan grande se abre. */
 float enfrente(vec3 p, vec3 c, float R){ float dz=p.z-c.z, h=p.y-c.y; if(dz<.38||h<.5) return 0.; vec2 e=vec2(p.x-c.x,h-dz*uHoyo.z-1.05)/(uHoyo.xy*R); return 1.-dot(e,e); }
 // (El cerro sólo se abre donde de veras tapa: si detrás no hay aire, se quedaría un hueco negro.)
-bool tapaSuelo(vec3 p){ vec3 c=uYo; if(uPar.w>.5&&enfrente(p,uPar.xyz,1.15)>enfrente(p,uYo,1.9)) c=uPar.xyz; float y=p.y-(p.z-c.z)*uHoyo.z, h=texture2D(uAltL,(vec2(p.x,c.z)+601.)/1202.).r, h2=texture2D(uAltL,(vec2(p.x,mix(c.z,p.z,.35))+601.)/1202.).r; return y>h-.05&&y+(p.z-c.z)*.35*uHoyo.z>h2-.05; }
-bool abierto(vec3 p, float R){ if(uHoyo.w<.5) return false; float d=max(enfrente(p,uYo,R),uPar.w>.5?enfrente(p,uPar.xyz,min(R,1.15)):0.); return d>0.&&d>trama(gl_FragCoord.xy)*.42; }
+bool tapaSuelo(vec3 p){ vec3 c=uYo; if(uPar.w>.5&&enfrente(p,uPar.xyz,1.15)>enfrente(p,uYo,1.9)) c=uPar.xyz; float y=p.y-(p.z-c.z)*uHoyo.z, h=texture2D(uAltL,(vec2(p.x,c.z)+961.)/1922.).r, h2=texture2D(uAltL,(vec2(p.x,mix(c.z,p.z,.35))+961.)/1922.).r; return y>h-.05&&y+(p.z-c.z)*.35*uHoyo.z>h2-.05; }
+bool abierto(vec3 p, float R){ if(uHoyo.w<.5) return false; float d=max(enfrente(p,uYo,R),uPar.w>.5?enfrente(p,uPar.xyz,min(R,1.15)):0.); return d>0.&&d>trama(gl_FragCoord.xy)*.42*uHoyo.w; }
 float densidad(vec3 p, vec3 v, float L){ float b=uNie.z, y0=(uFijo.w>.5?uYo.y+4.:cameraPosition.y)-uNie.y, k=b*v.y; float q=abs(k)>.001?(1.-exp(-k))/k:1.; float f=uNie.x*L*.35+uNie.x*L*.65*min(exp(-b*y0)*q,4.); return f+uNie.w*L; }
 vec3 niebla(vec3 c, vec3 p){ vec3 v=rumboA(p); float L=length(v); vec3 d=v/max(L,.001); float f=1.-exp(-densidad(p,v,L)); vec3 a=mix(uCieH,uCieZ,smoothstep(.0,.5,d.y)*.4); float s=max(dot(d,uSolD),0.); a+=uCieS*pow(s,5.)*.2; a=mix(a,uBruma.rgb,uBruma.w); return mix(c,a*(1.-gDen*.985),f); }
 #include <common>
@@ -175,7 +175,7 @@ uniform sampler2D map;
 #endif
 `;
   const fs = `${o.sinSombra ? "#undef USE_SHADOWMAP\n" : ""}${cabeza}${LUZ}${o.fpre || ""}
-void main(){ ${o.hoyo === 0 ? "" : `if(abierto(vP,${(o.hoyo || 1).toFixed(2)})${o.suelo ? "&&tapaSuelo(vP)" : ""}) discard;`} vec3 alb=vec3(1.), N=normalize(vN), emi=vec3(0.); float a=1., ao=1., trans=0., dentro=0., copa=texture2D(uCopa,vP.xz/1200.+.5).r;
+void main(){ ${o.hoyo === 0 ? "" : `if(abierto(vP,${(o.hoyo || 1).toFixed(2)})${o.suelo ? "&&tapaSuelo(vP)" : ""}) discard;`} vec3 alb=vec3(1.), N=normalize(vN), emi=vec3(0.); float a=1., ao=1., trans=0., dentro=0., copa=texture2D(uCopa,vP.xz/1920.+.5).r;
 #ifdef DOBLE
  if(!gl_FrontFacing) N=-N;
 #endif

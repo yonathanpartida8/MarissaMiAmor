@@ -16,15 +16,15 @@ export class Fisica {
   caja(x, z, giro, w, d, y0 = -99, y1 = 999, o = {}) { const c = Math.cos(giro), s = Math.sin(giro), r = Math.hypot(w, d) / 2 + 0.6; return this._mete(this.B, { x, z, c, s, w: w / 2, d: d / 2, y0, y1, on: true, ...o }, x - r, z - r, x + r, z + r); }
   redondo(x, z, r, y0 = -99, y1 = 999, o = {}) { return this._mete(this.R, { x, z, r, y0, y1, on: true, ...o }, x - r - 0.6, z - r - 0.6, x + r + 0.6, z + r + 0.6); }
   quita(o) { if (o) this._saca(o); }
-  ponCueva(buf, inf) { const [X0, Z0, p, PX, PZ, y0, al] = inf.bajo; this.cueva = { P: new Uint8Array(buf), X0, Z0, p, PX, PZ, y0, al }; }
+  ponCueva(buf, inf) { const [X0, Z0, p, PX, PZ, y0, al, at = 40] = inf.bajo; this.cueva = { P: new Uint8Array(buf), X0, Z0, p, PX, PZ, y0, al, at }; }
   /** El piso de la cueva en (x, z), o null si hay pared. */
   bajo(x, z) { const q = this.cueva; if (!q) return null; const u = (x - q.X0) / q.p - 0.5, v = (z - q.Z0) / q.p - 0.5, i = Math.floor(u), j = Math.floor(v); if (i < 0 || j < 0 || i >= q.PX - 1 || j >= q.PZ - 1) return null; const P = q.P, k = j * q.PX + i, a = u - i, b = v - j, w = [(1 - a) * (1 - b), a * (1 - b), (1 - a) * b, a * b], V = [P[k], P[k + 1], P[k + q.PX], P[k + q.PX + 1]]; let s = 0, t = 0; for (let e = 0; e < 4; e++) if (V[e]) { s += w[e] * V[e]; t += w[e]; } return t < 0.5 ? null : q.y0 + ((s / t - 1) / 254) * q.al; }
-  techo(x, z) { const q = this.cueva; if (!q) return null; const i = Math.round((x - q.X0) / q.p - 0.5), j = Math.round((z - q.Z0) / q.p - 0.5); if (i < 0 || j < 0 || i >= q.PX || j >= q.PZ) return null; const v = q.P[q.PX * q.PZ + j * q.PX + i]; return v ? q.y0 + (v / 255) * 40 : null; }
+  techo(x, z) { const q = this.cueva; if (!q) return null; const i = Math.round((x - q.X0) / q.p - 0.5), j = Math.round((z - q.Z0) / q.p - 0.5); if (i < 0 || j < 0 || i >= q.PX || j >= q.PZ) return null; const v = q.P[q.PX * q.PZ + j * q.PX + i]; return v ? q.y0 + (v / 255) * q.at : null; }
   /** ¿Está abierto el cerro aquí? (las dos bocas de la cueva) */
   hoyo(x, z, y) { for (const [T, r] of HOYOS) { const [a, b] = T, dx = b[0] - a[0], dz = b[1] - a[1], dy = b[2] - a[2], k = lim(((x - a[0]) * dx + (z - a[1]) * dz + (y - a[2]) * dy) / (dx * dx + dz * dz + dy * dy)), ex = a[0] + dx * k - x, ez = a[1] + dz * k - z; if (ex * ex + ez * ez < r * r && Math.abs(a[2] + dy * k - y) < 3) return true; } return false; }
   /** El piso más alto que se alcanza desde y: { y, mat, dentro }. null = no hay por dónde. */
   suelo(x, z, y, sube = 0.55) {
-    const T = this.T, so = this.sobre?.(x, z), h0 = T.alto(x, z), h = so != null && so > h0 - 0.3 ? Math.max(h0, so) : h0; let r = null, m = -1e9; const cu = z < -388 && x < 34 && x > -230 ? this.bajo(x, z) : null, ab = cu != null && this.hoyo(x, z, y);
+    const T = this.T, so = this.sobre?.(x, z), h0 = T.alto(x, z), h = so != null && so > h0 - 0.3 ? Math.max(h0, so) : h0; let r = null, m = -1e9; const cu = z < -388 && x < 34 && x > -365 ? this.bajo(x, z) : null, ab = cu != null && this.hoyo(x, z, y);
     if (!ab && h <= y + Math.max(sube, 0.9)) { r = { y: h, mat: null, t: "tierra" }; m = h; }
     if (cu != null && cu <= y + sube && cu > m && (cu < h - 1.2 || ab)) { r = { y: cu, mat: "cueva", t: "cueva" }; m = cu; }
     const L = this.L.get(llave(Math.floor(x / C), Math.floor(z / C))); if (L) for (const o of L) { const dx = x - o.x, dz = z - o.z, u = dx * o.c - dz * o.s, v = dx * o.s + dz * o.c; if (Math.abs(u) > o.w || Math.abs(v) > o.d) continue; const t = (v / o.d + 1) / 2, q = mix(o.y, o.y2, t) + o.curva * 4 * t * (1 - t); if (q <= y + sube && q > m) { m = q; r = { y: q, mat: o.mat, t: "losa", o }; } }
@@ -41,13 +41,13 @@ export class Fisica {
   /** Hasta dónde llega una línea de A a B sin toparse (0..1): para que la cámara no se meta en nada. */
   vista(ax, ay, az, bx, by, bz, { pasos = 22, colchon = 0.22, casas = true, dentro = false } = {}) {
     const T = this.T; for (let i = 1; i <= pasos; i++) { const t = i / pasos, x = ax + (bx - ax) * t, y = ay + (by - ay) * t, z = az + (bz - az) * t; let mal = false;
-      if (dentro) { const f = this.bajo(x, z), h = this.techo(x, z); mal = f == null || h == null || y < f + colchon || y > h - colchon; if (mal && z > -404 && x > -80 && y > T.alto(x, z) + colchon) mal = false; if (mal && x < -200 && y > T.alto(x, z) + colchon) mal = false; } else mal = y < T.alto(x, z) + colchon && !this.hoyo(x, z, y - 1);
+      if (dentro) { const f = this.bajo(x, z), h = this.techo(x, z); mal = f == null || h == null || y < f + colchon || y > h - colchon; if (mal && z > -404 && x > -80 && y > T.alto(x, z) + colchon) mal = false; if (mal && x < -200 && (z > -480 || x < -300) && y > T.alto(x, z) + colchon) mal = false; } else mal = y < T.alto(x, z) + colchon && !this.hoyo(x, z, y - 1);
       if (!mal && casas) { const B = this.B.get(llave(Math.floor(x / C), Math.floor(z / C))); if (B) for (const o of B) { if (!o.on || !o.tapa || y < o.y0 || y > o.y1) continue; const dx = x - o.x, dz = z - o.z; if (Math.abs(dx * o.c - dz * o.s) < o.w + 0.12 && Math.abs(dx * o.s + dz * o.c) < o.d + 0.12) { mal = true; break; } } }
       if (mal) return (i - 1) / pasos; }
     return 1;
   }
 }
-const HOYOS = [[[CUEVA.tuneles[0].p[0], CUEVA.tuneles[0].p[1]], 2.6], [[CUEVA.tuneles[2].p[4], CUEVA.tuneles[2].p[5]], 2.1]];
+const HOYOS = [[[CUEVA.tuneles[0].p[0], CUEVA.tuneles[0].p[1]], 2.6], [[CUEVA.tuneles[2].p[4], CUEVA.tuneles[2].p[5]], 2.1], [[CUEVA.tuneles[10].p[6], CUEVA.tuneles[10].p[7]], 2.3]];
 
 /** Un cuerpo que camina, corre, brinca, cae y nada. */
 export class Cuerpo {
@@ -58,7 +58,7 @@ export class Cuerpo {
     const F = this.F, ac = this.aire ? 4 : this.nada ? 3 : v > 0 ? 11 : 13, k = 1 - Math.exp(-ac * dt); this.vx += (dx * v - this.vx) * k; this.vz += (dz * v - this.vz) * k; this.golpe = 0; const ant = [this.x, this.z], vel = Math.hypot(this.vx, this.vz), n = Math.max(1, Math.ceil((vel * dt) / 0.2));
     for (let i = 0; i < n; i++) { const x = this.x, z = this.z, sx = (this.vx * dt) / n, sz = (this.vz * dt) / n; if (!this._prueba(x + sx, z + sz)) if (!this._prueba(x + sx, z) && !this._prueba(x, z + sz)) { const g = this._resbala(sx, sz); if (!g) { this.vx *= 0.3; this.vz *= 0.3; } } this.tope = F.separa(this, this.r, this.alto); }
     // (El mundo termina en el mar y en los cerros: antes de la orilla ya cuesta avanzar.)
-    const M = 588; this.x = lim(this.x, -M, M); this.z = lim(this.z, -M, M);
+    const M = 948; this.x = lim(this.x, -M, M); this.z = lim(this.z, -M, M);
     const s = F.suelo(this.x, this.z, this.y, this.aire ? 0.35 : 0.6); this.piso = s; const agua = this._agua(s), fondo = s ? s.y : F.T.alto(this.x, this.z); this.hondo = agua > -90 ? Math.max(0, agua - Math.max(fondo, this.y)) : 0;
     const flota = agua > -90 && agua - fondo > 1.12; if (flota && this.y < agua - 0.9) { if (!this.nada) { this.golpe = Math.max(this.golpe, -this.vy); this.nada = true; this.zambulle = true; } this.aire = false; this.vy += ((agua - 1.02 - this.y) * 9 - this.vy * 4.5) * dt; this.y += this.vy * dt; if (brinca) this.vy = 1.8; }
     else { if (this.nada && !flota) { this.nada = false; this.vy = 0; } this.nada = false; if (!this.aire) { this.coyote = 0.12; const h = fondo; if (!s || this.y - h > 0.6) { this.aire = true; } else this.y += (h - this.y) * (1 - Math.exp(-(h > this.y ? 22 : 26) * dt)); this.vy = 0; } else this.coyote -= dt;
