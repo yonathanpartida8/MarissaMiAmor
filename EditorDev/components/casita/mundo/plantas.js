@@ -62,6 +62,8 @@ export class Plantas {
 #endif
  vec3 R=vec3(-f.y,0.,f.x); float an=1.+14./celda.z; vUv=vec2((uv.x-.5)*an+.5,uv.y); vCel=celda; vQ=vec3(mide.z,rafaga(donde.xz)*uViento.z*min(mide.y,12.)*.36+sin(uT*1.7+donde.w*40.)*.35*uViento.z,donde.w); w=vec4(donde.xyz+R*(position.x*mide.x*an)+su*(position.y*mide.y),1.); N=normalize(vec3(-f.x,0.,-f.y)*.35+vec3(0.,.75,0.)+uSolD*.35); vAlto=position.y;`,
       fpre: "uniform sampler2D uTex; uniform vec2 uTam; varying vec4 vCel; varying vec3 vQ;",
+      /* (Fase 133) En la cámara de siempre la sombra es la silueta del árbol (antes era su recuadro completo). */
+      fpreS: "uniform sampler2D uTex; uniform vec2 uTam; varying vec4 vCel; varying vec3 vQ;", fsom: "if(uFijo.w>.5){ vec2 te=vec2(vUv.x,1.-vUv.y)*vCel.zw; if(te.x<0.||te.x>=vCel.z||te.y<0.||te.y>=vCel.w) discard; if(vQ.x<0.) te.x=vCel.z-te.x; if(textureLod(uTex,(vCel.xy+te)/uTam,0.).a<.45) discard; }",
       falb: `vec2 te=vec2(vUv.x*vCel.z,(1.-vUv.y)*vCel.w); float lo=log2(max(length(dFdx(te)),length(dFdy(te)))*.8); float hh=floor((1.-te.y/vCel.w)*12.)/12.; te.x-=floor(vQ.y*hh*hh*1.6+.5); if(te.x<0.||te.x>=vCel.z||te.y<0.||te.y>=vCel.w) discard; if(vQ.x<0.) te.x=vCel.z-te.x;
  lo=clamp(floor(lo+.5),0.,3.); vec4 e=textureLod(uTex,(vCel.xy+te)/uTam,lo); a=e.a; if(a<.45) discard; alb=e.rgb/(lo>.5?a:1.); copa*=1.-smoothstep(.12,.4,vAlto); ao=1.; trans=.25;
 #ifndef SOMBRA

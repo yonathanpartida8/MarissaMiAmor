@@ -45,5 +45,5 @@ export class Caminantes {
     this.pl = pl; if (pl) { this.co.x = pl.x; this.co.y = pl.y; this.co.z = pl.z; } else this.co.y = -99;
   }
   esconde() { for (const a of this.P) if (!a.fuera) this._quita(a); this.co.y = -99; }
-  soltar() { this.esconde(); for (const a of this.P) a.m.soltar?.(); this.P.length = 0; this.P = null; }
+  soltar() { this.esconde(); for (const a of this.P) a.m.quitar(); this.P.length = 0; this.P = null; }
 }

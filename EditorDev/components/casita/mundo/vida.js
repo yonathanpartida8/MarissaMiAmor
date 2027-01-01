@@ -23,7 +23,7 @@ class Hojas {
   _llega({ k, D, W, H, C }) {
     const h = this.M.get(k); if (!h || this.fin) return; if (k === "luciernaga") for (let i = 0; i < 10; i++) { const [u, v, w, al] = C.subarray(i * 6, i * 6 + 4); for (let y = v; y < v + al; y++) for (let x = u; x < u + w; x++) if (D[(y * W + x) * 4 + 3] && D[(y * W + x) * 4] > 130) D[(y * W + x) * 4 + 3] = 200; /* su lucecita brilla sola */ } const tx = new THREE.DataTexture(D, W, H); tx.colorSpace = THREE.SRGBColorSpace; tx.magFilter = tx.minFilter = THREE.NearestFilter; tx.generateMipmaps = false; tx.needsUpdate = true; const n = k === "matas" ? 1000 : 44, g = new THREE.BufferGeometry(), at = (a, s) => new THREE.InstancedBufferAttribute(new Float32Array(a), s).setUsage(THREE.DynamicDrawUsage);
     g.setAttribute("position", new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, -0.5, 1, 0, 0.5, 1, 0], 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2)); g.setIndex([0, 1, 2, 2, 1, 3]); h.cu = at(n * 4, 4); h.co = at(n * 4, 4); h.ro = at(n, 1); g.setAttribute("cu", h.cu); g.setAttribute("co", h.co); g.setAttribute("ro", h.ro);
-    const ma = tela({ nombre: "vida", doble: true, hoja: true, sinFilo: true, hoyo: 0, uniforms: { uHj: { value: tx }, uHt: { value: new THREE.Vector2(W, H) }, uTam: this.uT, uOsc: this.un.uOsc }, vpre: "attribute vec4 cu, co; attribute float ro; uniform vec2 uHt; uniform float uTam;",
+    const ma = tela({ nombre: "vida", doble: true, hoja: true, sinFilo: true, hoyo: (ESPECIES[k]?.r || 0) > 0.3 ? 0.8 : 0, uniforms: { uHj: { value: tx }, uHt: { value: new THREE.Vector2(W, H) }, uTam: this.uT, uOsc: this.un.uOsc }, vpre: "attribute vec4 cu, co; attribute float ro; uniform vec2 uHt; uniform float uTam;",
       vmun: `{ vUv=(cu.xy+vec2(position.x+.5,1.-position.y)*cu.zw)/uHt; vec2 q=vec2((co.x+(position.x+.5)*cu.z)*co.z,co.y+position.y*cu.w);
  if(co.w>0.){ vec2 dp=O.xz-uYo.xz; float cer=1.-smoothstep(.15,.62,length(dp*vec2(1.,.8))); q.x+=position.y*co.w*floor((rafaga(O.xz)*uViento.z*2.6+sin(uT*1.9+O.x*3.1+O.z)*.9*uViento.z)*min(cu.w,46.)*.075+(dp.x<0.?-5.:5.)*cer+.5); }
  if(ro!=0.){ float c=cos(ro), s=sin(ro); vec2 m0=vec2(0.,co.y+cu.w*.5); q-=m0; q=vec2(q.x*c-q.y*s,q.x*s+q.y*c)+m0; } q*=uTam;
@@ -33,7 +33,7 @@ class Hojas {
  w=vec4(O+vec3(q,0.)+uFijo.xyz*(.06+max(0.,-q.y)/uFijo.y*1.1),1.);
 #endif
  N=normalize(vec3(0.,.6,.45)+uSolD*.45); }`,
-      fpre: "uniform sampler2D uHj; uniform float uOsc;", falb: "vec4 di=texture2D(uHj,vUv); if(di.a<.5) discard; alb=di.rgb; ao=1.; dentro=uOsc; copa*=.5; if(di.a<.9) emi=di.rgb*1.2;", fpreS: "uniform sampler2D uHj;", fsom: "if(texture2D(uHj,vUv).a<.5) discard;" });
+      fpre: "uniform sampler2D uHj; uniform float uOsc;", falb: "vec4 di=texture2D(uHj,vUv); if(di.a<.5) discard; alb=di.rgb; ao=1.; dentro=uOsc; copa*=.5; if(di.a<.9) emi=di.rgb*1.2;\n#ifndef PIXEL\n alb*=.6;\n#endif\n", fpreS: "uniform sampler2D uHj;", fsom: "if(texture2D(uHj,vUv).a<.5) discard;" });
     const me = malla(g, ma, { n, sombra: this.sombra }); me.renderOrder = 3; me.visible = false; const A = me.instanceMatrix.array; for (let i = 0; i < n; i++) A[i * 16] = A[i * 16 + 5] = A[i * 16 + 10] = A[i * 16 + 15] = 1; this.E.add(me); Object.assign(h, { me, tx, C, n: 0, max: n, A, D, W, H });
   }
   empieza() { this.uT.value = this.q = TEXEL.q; for (const h of this.M.values()) if (h.me && h.k !== "matas") h.n = 0; }
@@ -50,6 +50,8 @@ const RU = [0, 1, 2, 3, 4, 3, 2, 1], dirDe = (a, an) => { const g = (((a * 180) 
 const PASTA = /vaca|toro|caballo|yegua|burro|borrego|cordero|cabra|venad|cervat|conejo|liebre/, ECHA = /vaca|borrego|cordero|cabra|venad|perro|gato|burro|cerdo|chihua|oso/;
 const BANDA = { campo: ["gorrion", "zopilote", "canario", "garza", "cuervo", "aguila"], camino: ["gorrion", "azulejo", "zopilote", "cuervo"], pueblo: ["paloma", "gorrion", "perico"], rancho: ["gorrion", "zopilote", "garza"], bosque: ["cuervo", "azulejo", "gorrion"], viejo: ["cuervo", "guaca", "tucan", "perico"], playa: ["gaviota", "pelicano", "gaviota", "guaca"], puerto: ["gaviota", "pelicano"], agua: ["pato", "garza"], pantano: ["garza", "pato"], patos: ["pato", "flamenco", "garza"], sierra: ["zopilote", "aguila", "azulejo"] };
 
+/** Los que se montan (así viajan por la red, en vez del coche). */
+export const MONTAS = ["caballo", "yegua", "burro"];
 export class Vida {
   constructor(m) {
     this.m = m; m.vida = this; this.H = new Hojas(m.E, m.m.un, m.nivel > 0); this.A = []; this.B = []; this.P = []; this.cruzan = []; this.ts = 0; this.tb = 4; this.tc = 0; this.ul = 0; this.id = 0; this.bi = new Map(); this.ce = new Map(); this.mt = []; this.flores = []; this.lu = null; if (m.fijo) for (const k of ["matas", "monarca", "gorrion"]) this.H.pide(k);
@@ -79,7 +81,7 @@ export class Vida {
     this.cruzan = []; for (const a of [...this.A, ...this.P]) if (a.est !== "vuela" && a.est !== "pasa" && !a.mio && (a.r || 1) > 0.15 && w.enAsfalto?.(a.x, a.z)) this.cruzan.push(a);
   }
   _punto(ini, w) { const y = w.yo, vx = w.sentado?.coche ? w.sentado.coche.vl * Math.sin(w.sentado.coche.a) : w.c.vx, vz = w.sentado?.coche ? w.sentado.coche.vl * Math.cos(w.sentado.coche.a) : w.c.vz; for (let i = 0; i < 8; i++) { const x = y.x + ent(-this.X, this.X), z = y.z + ent(-this.Z, this.Z); if (ini ? Math.hypot(x - y.x, z - y.z) < 2.4 : this.enVista(x, w.T.alto(x, z) + 0.5, z, 1)) continue; if (!ini && Math.hypot(vx, vz) > 2 && (x - y.x) * vx + (z - y.z) * vz < 0 && Math.random() < 0.8) continue; return [x, z]; } return null; }
-  _peso(E, b, w) { let p = E.bio[b] || 0; if (!p) return 0; const n = w.noche; p *= E.ho === "d" ? 1 - n : E.ho === "n" ? n : 1; if (w.C.lluvia > 0.3) p *= E.llu || (E.tipo === "bicho" ? 0.1 : 0.6); return p; }
+  _peso(E, b, w) { let p = E.bio[b] || 0; if (!p || b === "cueva") return p; /* (adentro no hay día ni lluvia) */ const n = w.noche; p *= E.ho === "d" ? 1 - n : E.ho === "n" ? n : 1; if (w.C.lluvia > 0.3) p *= E.llu || (E.tipo === "bicho" ? 0.1 : 0.6); return p; }
   _elige(L, b, w, si = null) { let s = 0; const P = []; for (const k in L) { const E = L[k]; if (si && !si(E, k)) continue; const p = this._peso(E, b, w); if (p > 0.01) { s += p; P.push([k, s]); } } if (!s) return null; const r = Math.random() * s; return P.find((q) => q[1] >= r)?.[0]; }
   _nace(tipo, ini, w) {
     const p = this._punto(ini, w); if (!p) return false; let b = this.bio(p[0], p[1]); if (b === "mar") return false; if (b === "patio") { if (tipo === "pata") return false; b = "camino"; } const hondo = b === "hondo"; if (hondo) { const l = LAGOS.find((q) => Math.hypot((p[0] - q.x) / q.rx, (p[1] - q.z) / q.rz) < 1.1); b = l?.id || "agua"; }
@@ -185,9 +187,15 @@ export class Vida {
     }
     for (const b of this.B) { this._vueloB(b, dt, w); const h = H.pide(b.k); if (!h) continue; b.dir = dirDe(b.a, b.dir); H.pon(h, (b.pos ? (Math.floor(b.fa) % 4 ? 0 : 1) : Math.floor(b.fa * 4) % 4) * 5 + RU[b.dir], b.x, b.y, b.z, b.dir > 4 ? -1 : 1); if (b.E.son && Math.random() < dt * b.E.son[1] && t - this.ul > 0.7) { this.ul = t; w.suena(b.E.son[0], b.x, b.y, b.z, { volumen: b.E.son[2], tono: b.E.son[3] }); } if (!b._vi && Math.hypot(b.x - y.x, b.z - y.z) < 2.6) { b._vi = true; this.tr.vio(b.k, b.E); } }
     /* El coche se lleva los arbustos. */ if (co && Math.abs(co.vl) > 4 && (this.tc -= dt) < 0) { this.tc = 0.07; const s = Math.sin(co.a) * Math.sign(co.vl), c = Math.cos(co.a) * Math.sign(co.vl); for (const q of this.mt) { const ex = q.x - co.x - s * 1.5, ez = q.z - co.z - c * 1.5; if (ex * ex + ez * ez > 1) continue; if (/arbusto|moras|ramas/.test(q.M.bu || "")) { w.nub.suelta("hoja", q.x, q.y + 0.5, q.z, 12, { esp: 0.7 }); w.suena(q.M.bu === "ramas" ? "mundo-rama" : "mundo-hojas", q.x, q.y + 0.4, q.z, { volumen: 0.8 }); co.vl *= 0.97; this.quitaMata(q); } else if (q.M.k === "nopal" || q.M.k === "girasol") { w.nub.suelta("hoja", q.x, q.y + 0.5, q.z, 8, { esp: 0.5 }); this.quitaMata(q); } } }
-    this.gen.paso(dt, w, vp); this.tr.paso(dt, w, vp); H.acaba();
+    this._suyo(dt, w); this.gen.paso(dt, w, vp); this.tr.paso(dt, w, vp); H.acaba();
+  }
+  /** El caballo de tu pareja, cuando anda montando. */
+  _suyo(dt, w) {
+    const o = w.pareja, k = o?.ve && o.d?.monta; if (!k) { if (this.sc) { this.sc = null; o.m.brazos = null; o.alza = 0; } return; } const E = ESPECIES[k]; let a = this.sc; if (a?.k !== k) a = this.sc = { k, E, a: o.m.rumbo, v: 0, fa: 0, pz: "quieto", dir: 0, est: "calma" };
+    a.x = o.m.pos.x; a.y = o.y; a.z = o.m.pos.z - 0.06; a.v = o.v || 0; a.a = o.m.rumbo; a.fa += (a.v * dt) / (Math.max(0.16, E.alto) * (a.v > E.v[0] * 1.9 ? 2.1 : 1.15)); o.alza = E.monta - 0.46 + (a.v > 0.3 ? Math.abs(Math.sin(a.fa * PI * 2)) * Math.min(0.09, a.v * 0.014) : 0); o.m.brazos = { brazo: 46 + 4 * Math.sin(a.fa * 6), brazoI: 46, brazoD: 46, codo: 40, junta: 4 }; this._pinta1(a);
   }
   tecla(k) { return this.tr.tecla(k); }
+  red() { const a = this.tr.S?.a; return a ? `.c00${Math.max(0, MONTAS.indexOf(a.k))}` : ""; }
   ver(cam, cal, af) { this.H.ve(af && this.m.fijo); }
   soltar() { this.tr.suelta(); this.gen.soltar(); this.H.soltar(); if (this.m.vida === this) this.m.vida = null; }
 }

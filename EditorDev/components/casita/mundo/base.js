@@ -83,7 +83,7 @@ vec2 sombraSol(){ vec3 q=vDirectionalShadowCoord[0].xyz/vDirectionalShadowCoord[
 #endif
  return vec2(s,borde); }
 #endif
-float gSom=1.;
+float gSom=1., gRu=0.;
 /* La luz de todo: el sol (o la luna) con su sombra, la penumbra bajo las copas, el cielo, los faroles y la antorcha. */
 vec3 iluminar(vec3 alb, vec3 N, float ao, float copa, float trans, float dentro){
  float nl=dot(N,uSolD), dif=max(nl,0.), s=1.-copa*.9;
@@ -106,7 +106,7 @@ vec3 iluminar(vec3 alb, vec3 N, float ao, float copa, float trans, float dentro)
   luz+=uAntC*(a*a/(1.+q*.045))*max(dot(N,d/l)*.85+.15,0.)*z*mix(1.,ao,.6); luz+=uAntC*(.05+.035*uDentro)*a*a*ao; } }
  #ifdef PIXEL
  { // La luz por tonos, como en el jardín: lo alumbrado trae su color, la sombra baja de escalón y se va al violeta.
-  vec3 q=luz*uExpo; float l=dot(q,vec3(.34,.48,.18))+1e-5, k=pow(l,.19+.085*uNoche*(1.-dentro))*smoothstep(.0,.034,l); k=min(floor(k*11.+.43+trama(gl_FragCoord.xy)*.14)/11.,1.1); vec3 t=mix(vec3(1.),q/l,.55); t/=max(dot(t,vec3(.34,.48,.18)),.2); vec3 o=alb*pow(k,2.2)*t; float mx=max(o.r,max(o.g,o.b)); if(mx>.5) o*=(.5+(mx-.5)*.42)/mx; return o; }
+  vec3 q=luz*uExpo; float l=dot(q,vec3(.34,.48,.18))+1e-5, k=pow(l,.19+.085*uNoche*(1.-dentro))*smoothstep(.0,.034,l); k=min(floor(k*11.+.43+trama(gl_FragCoord.xy)*.14+gRu)/11.,1.1); vec3 t=mix(vec3(1.),q/l,.55); t/=max(dot(t,vec3(.34,.48,.18)),.2); vec3 o=alb*pow(k,2.2)*t; float mx=max(o.r,max(o.g,o.b)); if(mx>.5) o*=(.5+(mx-.5)*.42)/mx; return o; }
  #endif
  return alb*luz; }
 vec3 acabar(vec3 c, vec3 p){
@@ -177,7 +177,7 @@ uniform sampler2D map;
   const fs = `${o.sinSombra ? "#undef USE_SHADOWMAP\n" : ""}${cabeza}${LUZ}${o.fpre || ""}
 void main(){ ${o.hoyo === 0 ? "" : `if(abierto(vP,${(o.hoyo || 1).toFixed(2)})${o.suelo ? "&&tapaSuelo(vP)" : ""}) discard;`} vec3 alb=vec3(1.), N=normalize(vN), emi=vec3(0.); float a=1., ao=1., trans=0., dentro=0., copa=texture2D(uCopa,vP.xz/1920.+.5).r;
 ${o.suelo ? `#ifdef PIXEL
- if(uFijo.w>.5){ vec2 g=floor(vP.xz*11.)/11.; copa=texture2D(uCopa,(vP.xz+(vec2(texture2D(uRuido,g*.13).r+texture2D(uRuido,g*.41).r*.6,texture2D(uRuido,g*.13+.37).r+texture2D(uRuido,g*.41+.61).r*.6)-.8)*7.)/1920.+.5).r; } // Orilla de hojas, no de regla.
+ if(uFijo.w>.5){ vec2 g=floor(vP.xz*11.)/11.; copa=texture2D(uCopa,(vP.xz+(vec2(texture2D(uRuido,g*.13).r+texture2D(uRuido,g*.41).r*.6,texture2D(uRuido,g*.13+.37).r+texture2D(uRuido,g*.41+.61).r*.6)-.8)*7.)/1920.+.5).r; gRu=(texture2D(uRuido,g*.13).r*.55+texture2D(uRuido,g*.61).r*.45-.5)*1.1+(azar21(g)-.5)*.34; } // Orilla de hojas, no de regla; y el escalón de luz del relieve, también.
 #endif` : ""}
 #ifdef DOBLE
  if(!gl_FrontFacing) N=-N;

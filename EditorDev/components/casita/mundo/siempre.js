@@ -46,6 +46,8 @@ export class Siempre {
   centra() { this.libre = false; }
   _meta(y) { this.mx = y.x; this.mz = y.z; this.mv = y.y + 1.05 - y.z * K; }
   /** Un punto del mundo, en la pantalla. */
+  /** Lo que se ve, para centrar ahí las sombras. */
+  marco() { const q = this.cam.q, m = (this.mc ||= {}); m.x = this.f.x; m.y = this.f.y; m.z = this.f.z; m.r = Math.hypot((this.cw * q) / 2, (this.ch * q) / 2 / K) / 0.8; return m; }
   punto(p, r = {}) { const q = this.cam.q; const Z = this.z, [zx, zy] = this.z < 1 ? CERO : this.zc; r.x = this.w / 2 + zx + (((p.x - this.f.x) / q) * this.lado - zx) * Z; r.y = this.hh / 2 + zy + (-((p.y - p.z * K - this.fv) / q) * this.lado - zy) * Z; r.d = 9; r.ve = r.x > -60 && r.x < this.w + 60 && r.y > -60 && r.y < this.hh + 90; return r; }
   /** Del dedo al mundo: por dónde entra la línea de la vista (se recorre con t en metros hacia el norte). */
   rayo(x, y) { const q = this.cam.q, [zx, zy] = this.z < 1 ? CERO : this.zc; x = this.w / 2 + zx + (x - this.w / 2 - zx) / this.z; y = this.hh / 2 + zy + (y - this.hh / 2 - zy) / this.z; return { x: this.f.x + ((x - this.w / 2) / this.lado) * q, v: this.fv + ((this.hh / 2 - y) / this.lado) * q }; }

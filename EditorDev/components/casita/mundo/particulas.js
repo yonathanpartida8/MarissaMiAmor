@@ -68,12 +68,12 @@ export class Nubecitas {
 #ifdef PIXEL
  s=max(s,(uFijo.w>.5?9.:-v.z)*uCuad*.6);
 #endif
- v.xy+=position.xy*s; vT=tinte; gl_Position=projectionMatrix*v; }`,
+ v.xy+=position.xy*s; if(uFijo.w>.5) v.z+=s+.1; vT=tinte; gl_Position=projectionMatrix*v; }`,
       fragmentShader: `varying vec2 vE; varying vec4 vT; void main(){ float r=length(vE); if(r>1.) discard; float a=smoothstep(1.,.1,r)*abs(vT.a);
 #ifdef PIXEL
- a=(r<.55?1.:.6)*floor(min(abs(vT.a)*1.25,1.)*5.+.5)/5.; if(a<.05) discard;
+ r*=1.+.15*sin(atan(vE.y,vE.x)*5.+vT.g*37.); if(r>1.) discard; a=(r<.6?1.:.55)*floor(min(abs(vT.a)*1.25,1.)*5.+.5)/5.; if(a<.05) discard;
 #endif
- gl_FragColor=vec4(vT.rgb,1.);${FIN} gl_FragColor=vec4(gl_FragColor.rgb*a,vT.a<0.?0.:a); }` })); this.m.frustumCulled = false; this.m.renderOrder = 19; escena.add(this.m);
+ gl_FragColor=vec4(vT.rgb*(vT.a<0.?1.:vE.y>.15?1.06:vE.y<-.45?.8:.94),1.);${FIN} gl_FragColor=vec4(gl_FragColor.rgb*a,vT.a<0.?0.:a); }` })); this.m.frustumCulled = false; this.m.renderOrder = 19; escena.add(this.m);
   }
   suelta(clase, x, y, z, n = 1, { esp = 0.15, vx = 0, vy = 0, vz = 0, k = 1, osc = 0 } = {}) { const c = CLASES[clase]; if (!c) return; for (let i = 0; i < n; i++) { if (this.L.length >= this.max) this.L.shift(); const q = () => Math.random() - 0.5; this.L.push({ c, x: x + q() * esp * 2, y: y + Math.random() * esp * 0.5, z: z + q() * esp * 2, vx: vx + q() * c.sube * 1.2, vy: vy + c.sube * (0.4 + Math.random() * 0.8), vz: vz + q() * c.sube * 1.2, t: 0, v: c.v * (0.7 + Math.random() * 0.6), k: k * (0.75 + Math.random() * 0.5), osc }); } }
   paso(dt) {

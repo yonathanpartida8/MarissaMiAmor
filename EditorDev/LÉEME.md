@@ -2737,6 +2737,63 @@ vez, que se ven, se hablan y se tocan; y que sin WebGL 2 avise y la casita siga 
 **Pendiente**: no se ha probado en un teléfono de verdad. En la máquina de pruebas, que no tiene tarjeta gráfica, la cámara de siempre tarda
 entre 15 y 45 % más por cuadro que la de atrás. Si va lento: Ajustes → Gráficos, un nivel menos.
 
+### Fase 133: un mundo vivo, más grande y con coches que sí se manejan
+
+Todo esto es para **la cámara de siempre**. La cámara de atrás y el estilo realista se quedaron como estaban.
+
+**El mapa** mide ahora 1,920 × 1,920 m (antes 1,200): más de dos veces y media el terreno, con **16 lugares nuevos**. El **Bosque Viejo**,
+al poniente, es para explorarse: la osera, el gigante caído, la troca que se tragó el bosque, el claro de los hongos, el pantano, la torre del
+vigía, el campamento de los leñadores y la casa del árbol. Además: la playa del poniente, **Puerto Farolito**, el **Rancho El Encino**, la
+laguna de los patos, el deshuesadero, el mirador de la sierra, más carretera, y en la cueva dos cuartos (los cristales y el río de abajo) con
+otra salida.
+
+**La vida**
+
+- **69 animales e insectos** en pixel art, con ocho rumbos y sus movimientos: andan, pastan, corren, se echan, vuelan, planean, nadan y se
+  trepan a los árboles. Los dibuja el propio juego (no son imágenes), en un obrero aparte para no trabar nada.
+- Siempre hay alguien cerca, según **el lugar, la hora y el clima**: búhos, mapaches, murciélagos y luciérnagas de noche; sapos y caracoles con la
+  lluvia; gaviotas y cangrejos en la playa; patos y libélulas en el agua. Las crías siguen a su mamá y las parvadas levantan el vuelo juntas.
+- **Acariciar** (los perros y los gatos luego los siguen) y **montar a caballo**: primero acarícienlo; luego trota, galopa y brinca.
+- **Buscar** entre ramas, arbustos, hojas, piedras, hongos y conchas: salen animales, cosas de comer o uno de los diez tesoros del cuaderno.
+- El oso dormido y el toro se enojan si corren junto a ellos.
+- **Gente** que camina, corre, pasea a su perro o va en pareja. Saluda, platica según dónde anda y se quita de los coches.
+- **El álbum de animales**, en el cuaderno: se llena solo con lo que van viendo.
+
+**Los coches**
+
+- Manejar con **física**: motor por velocidades, agarre distinto en asfalto, tierra, arena, lodo y agua, derrape, peso, choques que abollan y
+  cristales que se rompen. En el teléfono, el dedo hacia donde quieren ir; en la computadora, W A S D y Espacio; también con control.
+- **Gasolina**: se acaba. Se carga en la gasolinera, se lleva un bidón o se empuja el coche a pie. En el taller lo arreglan.
+- **Llevarse uno**: a los estacionados se les rompe el vidrio y se juntan los cables; a los que van pasando se les baja al conductor. A
+  veces suena la alarma o el conductor se les escapa.
+- **Patrullas**: de una a cinco estrellas según lo que hagan y quién los vea. Si se esconden, los pierden; si los alcanzan, multa y a la calle.
+
+**Golpes y caídas**: puños y patadas (botón de la mano; Q y Z), gente que se defiende o corre, y caídas con física (*ragdoll*) al tumbarlos,
+atropellarlos o si un coche les pega a ustedes. Sin sangre: todos se levantan. A los niños y a su pareja no se les puede hacer daño.
+
+**Dónde está cada cosa** (en `components/casita/mundo/`)
+
+- `esculpe.js` (el escultor de figuras en pixel art) · `especies.js` (cada animal, insecto y mata) · `obrero.js` (las dibuja aparte).
+- `vida.js` (quién sale y cómo se porta) · `trato.js` (acariciar, buscar, montar, álbum) · `caminantes.js` (la gente).
+- `manejo.js` (coches) · `robo.js` (llevárselos y patrullas) · `golpes.js` (golpes y ragdoll) · `viejo.js`, `lejos.js` (lugares nuevos).
+
+**Corregido**
+
+- En la cámara de siempre los árboles echaban la sombra de todo su recuadro; ahora es su silueta. Y la luz del pasto cambiaba en línea recta.
+- Las sombras se centran en lo que se ve y alcanzan toda la pantalla cuando la cámara se abre.
+
+- El caballo y la moto de la pareja se ven bien desde el otro teléfono (salía hundida), y empujar el coche a pie ya no se frenaba solo.
+
+**Probado** en celular y computadora simulados: romper el vidrio, juntar los cables, bajar al conductor y la moto; manejar con dedo y con
+teclado; quedarse sin gasolina, el bidón, la gasolinera y el taller; la alarma, escaparse de la patrulla y que los detengan; atropellar gente,
+vacas, caballos, perros y gallinas; golpes, patadas y levantarse; acariciar, buscar, montar y brincar; el álbum; la cueva, la playa, el pantano, el rancho y el
+bosque de noche. También lo de antes: el portón, el pueblo, los cafés, los viajes, dos personas a la vez, las otras cámaras y estilos (sin
+cambios) y sin WebGL 2.
+
+**Pendiente**: no se ha probado en un teléfono de verdad ni con un control de verdad. En la máquina de pruebas (sin tarjeta gráfica) lo vivo
+agrega entre 5 y 7 % por cuadro. Los animales y los peatones son de cada aparato: su pareja ve su coche o su caballo, pero no los mismos animales ni
+a quién tumbaron. Si va lento: Ajustes → Gráficos, un nivel menos.
+
 ## Cómo está hecho
 
 ```
