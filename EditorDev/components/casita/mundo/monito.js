@@ -112,7 +112,7 @@ export class Monito {
     if (P.sienta > 0.01) p = mezclaPose(p, { ...POSES.sentado, respira: re * 0.5, tronco: 4 + Math.sin(this.t * 0.5), ladeo: Math.sin(this.t * 0.37) * 1.2 }, P.sienta);
     let ga = 0; const g = this._clip(dt); if (g?.pose) { p = mezclaPose(p, P.sienta > 0.5 || P.anda > 0.5 ? { ...g.pose, muslo: p.muslo, rodilla: p.rodilla, musloD: p.musloD ?? p.muslo, rodillaD: p.rodillaD ?? p.rodilla, tobillo: p.tobillo, tobilloI: p.tobilloI, tobilloD: p.tobilloD } : g.pose, g.w); ga = (g.alza || 0) * g.w; }
     if (e.antorcha) { p.brazoD = mix(p.brazoD ?? p.brazo, 74 + 3 * Math.sin(this.t * 2.1), 0.92); p.codoD = mix(p.codoD ?? p.codo ?? 0, 44, 0.92); p.juntaD = -10; } if (e.carga) { p.brazoI = p.brazoD = 46; p.codoI = p.codoD = 62; p.juntaI = p.juntaD = 9; }
-    if (this.porte && !(g && !g.fin && g.w > 0.4)) Object.assign(p, this.porte.p); if (this.brazos) Object.assign(p, this.brazos); this.pose = p;
+    if (this.porte && !(g && !g.fin && g.w > 0.4)) Object.assign(p, this.porte.p); if (this.brazos) Object.assign(p, this.brazos); if (this.monta && di) { /* (Fase 134) montado en la moto: su postura sale de la moto (moto.js) */ p = { ...this.monta.p, respira: re * 0.5 }; ga = 0; } this.pose = p;
     // La cabeza: mira hacia donde se le pide (o se distrae tantito), con su propio tiempo.
     const C = this.cab; let og = 0, oi = 0; if (this.ojos) { const dx = this.ojos[0] - this.pos.x, dz = this.ojos[2] - this.pos.z, d = Math.hypot(dx, dz); const a = giroCorto(this.rumbo, Math.atan2(dx, dz)); if (Math.abs(a) < 2.1) { og = lim(a, -1.05, 1.05); oi = lim(Math.atan2(this.ojos[1] - this.pos.y - 1.35, d), -0.5, 0.6); } } else if (vel < 0.2) { og = 0.35 * Math.sin(this.t * 0.31) * Math.sin(this.t * 0.17 + 1) ; oi = 0.06 * Math.sin(this.t * 0.4); }
     C.g = hacia(C.g, og, 6, dt); C.i = hacia(C.i, oi, 6, dt); this._huesos(p, baja, ga, e);
@@ -129,7 +129,9 @@ export class Monito {
   _dibuja(dt, p, cara, e, m, alza) {
     const si = TAMANO.q > 0; if (si !== this._di) { this._di = si; if (si && !this.dib) { this.dib = new Dibujado(this.M, this.un, { tono: this.tono, sombra: this._sombra }); this.g.add(this.dib.m); } if (this.dib) this.dib.m.visible = si; this.m.visible = !si; this._td = 0; } if (!si || !this.g.visible) return;
     const P = this.peso; if (!this.fino && P.anda > 0.5 && P.sienta < 0.5 && P.aire < 0.5 && P.nada < 0.5 && !this.gest && !this.brazos) { /* (Fase 134) Los vecinos andando: el cuadro que toca, siempre. */ if (this.dib.anda(m, (Math.round((this.fase * m.N) / 2) * 2) % m.N, { cara: this.habla > 0 ? cara : this.humor || "normal", rumbo: this.rumbo, porte: e.antorcha ? MANOS.antorcha : e.carga ? MANOS.carga : this.porte, esc: this.esc, cm: CM })) { this._td = 0; return; } }
-    if ((this._td -= dt) > 0) return; const an = P.anda > 0.5 && P.sienta < 0.5 && P.aire < 0.5 && P.nada < 0.5, c = an ? m.cuadros[Math.round(this.fase * m.N) % m.N] : null, giro = (p.cabezaGiro || 0) - (this.cab.g * 180) / Math.PI;
+    const MO = this.monta; if (!!MO !== !!this.dib.hondo) { const o = this.dib; this.dib = this._dO || new Dibujado(this.M, this.un, { tono: this.tono, sombra: this._sombra, hondo: !!MO }); if (!this._dO) this.g.add(this.dib.m); this._dO = o; o.m.visible = false; this.dib.m.visible = true; this.dib.dir = o.dir; this._td = 0; }
+    if ((this._td -= dt) > 0) return; if (MO) { const ok = this.dib.pon({ ...p, cabezaGiro: (p.cabezaGiro || 0) - (Math.abs(this.cab.g) > 0.3 ? (this.cab.g * 180) / Math.PI : 0) }, { cara, rumbo: this.rumbo, sienta: MO.alto, alza: 0, esc: this.esc, fino: true, primero: this.fino }); this._td = ok ? 0.04 : 0; return; }
+    const an = P.anda > 0.5 && P.sienta < 0.5 && P.aire < 0.5 && P.nada < 0.5, c = an ? m.cuadros[Math.round(this.fase * m.N) % m.N] : null, giro = (p.cabezaGiro || 0) - (this.cab.g * 180) / Math.PI;
     const ok = this.dib.pon({ ...p, cabezaGiro: Math.abs(giro) < 9 ? 0 : giro, ...(an && c.pelo ? { peloX: Math.round(-Math.sin(this.rumbo) * c.pelo) } : {}) }, { cara, rumbo: this.rumbo, anda: an, suelo: c ? (c.suelo / CM) * 2 : null, sienta: P.sienta > 0.5 ? (e.sienta === true ? 0.45 : e.sienta || 0.45) : null, aire: P.aire > 0.5 || P.nada > 0.5, alza, esc: this.esc, fino: this.fino, primero: this.fino }); this._td = ok ? (this.fino ? (an ? 0.045 : 0.068) : 0.11) : 0;
   }
   _huesos(p, baja, alza, e) {
@@ -149,9 +151,9 @@ export class Monito {
     const M = this.M, i = hueso * 3, q = hueso === 12 ? [12.5, this.h.men - 14, M.zc] : [hueso === 5 ? M.hxD : M.hxI, M.codo + M.ante, M.zc], a = this.uH, d = (v) => v.x * q[0] + v.y * q[1] + v.z * q[2] + v.w; r.set((d(a[i]) - 12.5) * CM, (M.pie - d(a[i + 1])) * CM, -(d(a[i + 2]) - M.zc) * CM); return r.multiplyScalar(TAMANO.v * this.esc).applyAxisAngle(ARR, TAMANO.v > 1 ? deFrente(this.rumbo) : this.rumbo).add(this.pos);
   }
   /** Cambiarse de ropa sin dejar de existir. */
-  viste(M, ropa, extra) { this.M = M; this.dib?.viste(M); if (ropa) M._pelo = ropa.pelo; this.h = hecho(M); this.m.geometry = this.h.geo; this.un.uDib.value = this.h.tx; const g = this.h.g; this.un.uTela2.value.set(g.falda ? g.hy - 0.4 : g.hy - 3, g.bajo, g.falda ? 1 : 0.3, M.zc); this.marchas = {}; if (extra) carasExtra(M, ropa).then(() => this.h.caras()).catch(() => {}); }
+  viste(M, ropa, extra) { this.M = M; this.dib?.viste(M); this._dO?.viste(M); if (ropa) M._pelo = ropa.pelo; this.h = hecho(M); this.m.geometry = this.h.geo; this.un.uDib.value = this.h.tx; const g = this.h.g; this.un.uTela2.value.set(g.falda ? g.hy - 0.4 : g.hy - 3, g.bajo, g.falda ? 1 : 0.3, M.zc); this.marchas = {}; if (extra) carasExtra(M, ropa).then(() => this.h.caras()).catch(() => {}); }
   ver(v) { this.g.visible = v; }
-  quitar() { this.escena.remove(this.g); this.mat.dispose(); this.mat.sombra?.dispose(); this.dib?.soltar(); this.tir?.soltar(); }
+  quitar() { this.escena.remove(this.g); this.mat.dispose(); this.mat.sombra?.dispose(); this.dib?.soltar(); this._dO?.soltar(); this.tir?.soltar(); }
 }
 const ARR = new THREE.Vector3(0, 1, 0);
 /** Como en el jardín: de lado se ve de tres cuartos (a 68°), para que siempre se le vea la carita. */

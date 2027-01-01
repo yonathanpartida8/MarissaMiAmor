@@ -230,7 +230,7 @@ export class Mundo {
 
   /* ═══════════ Dibujar ═══════════ */
   _pinta() {
-    if (this._camb) return; this.m.g.visible = !this.sinYo; this.px.un.uVelo.value = this.fijo ? suave(0.3, 0.85, this.noche) * (1 - this.prof) * (this.dentroDe ? 0 : 1) : 0; if (this._foto) this.px.un.uMas.value.w = 0;
+    if (this._camb) return; this.m.g.visible = !this.sinYo && !(this.fijo && this.sentado?.oculto); this.px.un.uVelo.value = this.fijo ? suave(0.3, 0.85, this.noche) * (1 - this.prof) * (this.dentroDe ? 0 : 1) : 0; if (this._foto) this.px.un.uMas.value.w = 0;
     const R = this.R, cam = this.cam, cu = this.prof > 0.93, cal = this.cal ?? 1; _f.setFromProjectionMatrix(_m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const af = !cu; this.T.visible !== undefined && (this.T.visible = af); this.T.ver(cam, _f, cal, af ? undefined : 0); this.P.ver(cam, this.yo, cal, af); this.A.ver(cam, cu); this.A.pozas.visible = this.prof > 0 || this.lejosDe(-60, -400) < 60; for (const k in this.reg) this.reg[k]?.ver?.(cam, cal, af, _f);
     this._n = (this._n || 0) + 1; const cada = this.nivel > 1 ? 1 : this.nivel > 0 ? 2 : 3; this.C.sol.shadow.autoUpdate = !cu; if (this._n % cada === 0 || this._sombraYa > 0) { R.shadowMap.needsUpdate = true; if (this._sombraYa > 0) this._sombraYa--; } R.info.reset(); this.C.m.visible = !this.fijo; if (this.fijo) this.C.nub.visible = false; if (esPixel()) this.px.pinta(this.E, cam); else { R.render(this.E, cam); const g = R.getContext(), B = R.state.buffers.color; B.setClear(0, 0, 0, 1); g.colorMask(false, false, false, true); g.clear(g.COLOR_BUFFER_BIT); g.colorMask(true, true, true, true); }   // (El lienzo puede ser transparente: aquí, nunca.)
     if (this._foto) { this._foto = false; this._guardaFoto(); }

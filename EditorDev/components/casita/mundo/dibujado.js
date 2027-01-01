@@ -15,7 +15,7 @@ const CP = CEL / 2, LW = 96, LH = 132, PX = 48, PY = 114, ANILLO = ["S", "SE", "
  * pintar, caben de uno a tres; y el que va caminando tiene preferencia sobre el que está parado (si no, parecía que se arrastraba).
  */
 export const PINCEL = { n: 0, max: 1, ms: 5, faltan: 0, antes: 0, abre() { this.n = 0; this.antes = this.faltan; this.faltan = 0; this.max = this.ms < 1.7 ? 3 : this.ms < 3.2 ? 2 : 1; } };
-const pinta = (M, q, dir, cara) => { const t = performance.now(), im = pintar(M, resolver(M, q, huesosEn), { clave: "mu", g: 0, yaw: YAW[dir], ancla: [0, 0, 0], ancla3d: "cadera", cel: CEL, cara, sinUrl: true, efimero: true, manos: true, pies: true }); PINCEL.n++; PINCEL.ms += (Math.min(20, performance.now() - t) - PINCEL.ms) * 0.08; return im; };
+const pinta = (M, q, dir, cara, hondo) => { const t = performance.now(), im = pintar(M, resolver(M, q, huesosEn), { clave: "mu", g: 0, yaw: YAW[dir], ancla: [0, 0, 0], ancla3d: "cadera", cel: CEL, cara, sinUrl: true, efimero: true, manos: true, pies: true, hondo }); PINCEL.n++; PINCEL.ms += (Math.min(20, performance.now() - t) - PINCEL.ms) * 0.08; return im; };
 /** (Fase 134) Los cuadros de la marcha de cada quien, aparte y completos: M → "dirección|marcha|manos|cara" → [cuadro 0, 2, 4…]. */
 const PASOS = new WeakMap();
 /** Lo que no son grados: de a cuánto cambia. */
@@ -24,22 +24,32 @@ const pareja = (p, paso) => { const r = {}; for (const k of Object.keys(p).sort(
 let geo = null;
 const TONOS = { sombra: "c=vec3(.0025,.003,.005)+.004*uAmbA;", luz: "{ float ho=.62+.38*sin(vP.y*9.-uT*1.3)*texture2D(uRuido,vec2(vP.x+vP.z,vP.y)*.35-uT*.03).r; c=(alb*.35+vec3(.30,.40,.62))*.62*ho*(.35+.9*uNoche); }" };
 
-const cuadro = (im) => ({ cv: im.cv, x: Math.round(im.x / CP), y: im.y / CP, pie: Math.max(im.pieI?.[2] ?? -1e9, im.pieD?.[2] ?? -1e9) / CP, D: im.manoD, I: im.manoI });
+/** (Fase 134) Lo hondo de cada cuadrito, como imagen (128 = a la altura de la cadera, 2.5 por cuadrito). */
+const fondo = (im) => { const c = document.createElement("canvas"), W = (c.width = im.cv.width), H = (c.height = im.cv.height), D = new ImageData(W, H); for (let k = 0; k < W * H; k++) { const v = im.hz[k]; D.data[k * 4] = Math.max(1, Math.min(255, 128 + (v / CP) * 2.5)); D.data[k * 4 + 3] = 255; } c.getContext("2d").putImageData(D, 0, 0); return c; };
+const cuadro = (im) => ({ hz: im.hz && fondo(im), cv: im.cv, x: Math.round(im.x / CP), y: im.y / CP, pie: Math.max(im.pieI?.[2] ?? -1e9, im.pieD?.[2] ?? -1e9) / CP, D: im.manoD, I: im.manoI });
 export class Dibujado {
-  constructor(M, un, { tono = "", sombra = true } = {}) {
-    this.M = M; this.dir = "S"; this.k = ""; this.c = null; const cv = (this.cv = document.createElement("canvas")); cv.width = LW; cv.height = LH; this.g = cv.getContext("2d"); const t = (this.tx = new THREE.CanvasTexture(cv)); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
+  constructor(M, un, { tono = "", sombra = true, hondo = false } = {}) {
+    this.hondo = hondo; this.M = M; this.dir = "S"; this.k = ""; this.c = null; const cv = (this.cv = document.createElement("canvas")); cv.width = LW; cv.height = LH; this.g = cv.getContext("2d"); const t = (this.tx = new THREE.CanvasTexture(cv)); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
     if (!geo) { geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, -0.5, 1, 0, 0.5, 1, 0], 3)); geo.setAttribute("normal", new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3)); geo.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2)); geo.setIndex([0, 1, 2, 2, 1, 3]); }
     this.un = { uDibu: { value: t }, uTam: { value: TEXEL.q }, uOsc: un.uOsc };
-    this.mat = tela({ nombre: "dibujado" + tono, doble: true, hoja: true, sinFilo: true, hoyo: 0, uniforms: this.un, vpre: "uniform float uTam;",
+    // (Fase 134) Montado en la moto: cada cuadrito a su hondura de verdad (los pies y las manos, adelante o atrás del tanque según toque).
+    if (hondo) { const c2 = (this.cz = document.createElement("canvas")); c2.width = LW; c2.height = LH; this.gz = c2.getContext("2d"); const q = (this.tz = new THREE.CanvasTexture(c2)); q.colorSpace = THREE.NoColorSpace; q.magFilter = q.minFilter = THREE.NearestFilter; q.generateMipmaps = false; this.un.uHz = { value: q }; }
+    this.mat = tela({ nombre: "dibujado" + tono + (hondo ? "z" : ""), defs: hondo ? { HONDO: 1 } : {}, doble: true, hoja: true, sinFilo: true, hoyo: 0, uniforms: this.un, vpre: "uniform float uTam;",
       // (De pie sobre sus suelas; lo que el dibujo baja de la raya del piso —el pie de adelante— se acerca lo justo para que el piso no se lo coma.)
       vmun: `{ vec2 q=vec2(position.x*${LW}.,position.y*${LH}.-${LH - PY}.)*uTam;
 #ifdef SOMBRA
  vec2 f=normalize(uSolD.xz+.0001); w=vec4(O+vec3(f.y,0.,-f.x)*q.x+vec3(0.,q.y,0.),1.);
 #else
- w=vec4(O+vec3(q,0.)+uFijo.xyz*(.06+max(0.,-q.y)/uFijo.y*1.1),1.);
+ w=vec4(O+vec3(q,0.)+uFijo.xyz*
+#ifdef HONDO
+ .02
+#else
+ (.06+max(0.,-q.y)/uFijo.y*1.1)
+#endif
+ ,1.);
 #endif
  N=normalize(vec3(0.,.6,.45)+uSolD*.45); }`,
-      fpre: "uniform sampler2D uDibu; uniform float uOsc;", falb: "vec4 di=texture2D(uDibu,vUv); if(di.a<.5) discard; alb=di.rgb; ao=1.; dentro=uOsc; copa*=.55;", fpreS: "uniform sampler2D uDibu;", fsom: "if(texture2D(uDibu,vUv).a<.5) discard;", ffin: TONOS[tono] || "" });
+      fpre: "uniform sampler2D uDibu; uniform float uOsc;" + (hondo ? " uniform sampler2D uHz; uniform float uTam;" : ""), falb: "vec4 di=texture2D(uDibu,vUv); if(di.a<.5) discard; alb=di.rgb; ao=1.; dentro=uOsc; copa*=.55;", fpreS: "uniform sampler2D uDibu;", fsom: "if(texture2D(uDibu,vUv).a<.5) discard;", ffin: (TONOS[tono] || "") + (hondo ? "gl_FragDepth=gl_FragCoord.z-(texture2D(uHz,vUv).r*255.-128.)/2.5*uTam/uFijo.z/580.;" : "") });
     this.m = malla(geo, this.mat, { sombra }); this.m.frustumCulled = false; this.m.renderOrder = 3;
   }
   viste(M) { this.M = M; this.k = ""; this.c = null; }
@@ -51,10 +61,10 @@ export class Dibujado {
    */
   pon(p, o) {
     const M = this.M, antes = this.dir, dir = this._dir(o.rumbo); let q = p; if (o.anda) { const g = GIRO_CENTRO[dir] || 0; if (g) q = { ...p, pelvis: (p.pelvis || 0) + g, torsion: (p.torsion || 0) + Math.round(g * 0.3) }; } q = pareja(q, o.fino ? 3 : 5);
-    const k = dir + "|" + o.cara + "|" + JSON.stringify(q); let G = GUARDA.get(M); if (!G) GUARDA.set(M, (G = new Map())); let c = G.get(k);
+    const k = (this.hondo ? "z" : "") + dir + "|" + o.cara + "|" + JSON.stringify(q); let G = GUARDA.get(M); if (!G) GUARDA.set(M, (G = new Map())); let c = G.get(k);
     if (!c) {
       if (!o.primero && PINCEL.antes && this.c && (this.pasa = (this.pasa || 0) + 1) < 14) { this.dir = antes; return false; }
-      if (PINCEL.n >= PINCEL.max && this.c && !(o.primero && dir !== antes)) { this.dir = antes; return false; } this.pasa = 0; c = cuadro(pinta(M, q, dir, o.cara)); G.set(k, c); if (G.size > (o.fino ? TOPE : TOPE / 3)) G.delete(G.keys().next().value);
+      if (PINCEL.n >= PINCEL.max && this.c && !(o.primero && dir !== antes)) { this.dir = antes; return false; } this.pasa = 0; c = cuadro(pinta(M, q, dir, o.cara, this.hondo)); G.set(k, c); if (G.size > (o.fino ? TOPE : TOPE / 3)) G.delete(G.keys().next().value);
     } else { G.delete(k); G.set(k, c); }
     return this._pega(c, k, o);
   }
@@ -73,11 +83,11 @@ export class Dibujado {
   _pega(c, k, o) {
     const dir = this.dir, M = this.M; // ¿En qué renglón queda la cadera? (Sentado: a la altura del asiento; en el aire: donde va; si no, lo que haga falta para que las suelas toquen el piso.)
     const t = TEXEL.q * o.esc, hip = Math.round(o.sienta != null ? PY - o.sienta / t - 2.4 : PY - (o.aire ? (M.pie - M.cadera) * 2 : o.suelo != null ? o.suelo : c.pie)) - Math.round((o.alza || 0) * 2), x = PX + c.x, y = hip + Math.round(c.y); this.un.uTam.value = t; this.hip = hip;
-    this.mano = { D: c.D && [(c.D[0] / CP) * t, (PY - hip - c.D[1] / CP) * t], I: c.I && [(c.I[0] / CP) * t, (PY - hip - c.I[1] / CP) * t], atras: /N/.test(dir) }; const id = k + "|" + y; if (id === this.k) return true; this.k = id; this.c = c; this.g.clearRect(0, 0, LW, LH); this.g.drawImage(c.cv, x, y); this.tx.needsUpdate = true; return true;
+    this.mano = { D: c.D && [(c.D[0] / CP) * t, (PY - hip - c.D[1] / CP) * t], I: c.I && [(c.I[0] / CP) * t, (PY - hip - c.I[1] / CP) * t], atras: /N/.test(dir) }; const id = k + "|" + y; if (id === this.k) return true; this.k = id; this.c = c; this.g.clearRect(0, 0, LW, LH); this.g.drawImage(c.cv, x, y); this.tx.needsUpdate = true; if (this.hondo && c.hz) { this.gz.clearRect(0, 0, LW, LH); this.gz.drawImage(c.hz, x, y); this.tz.needsUpdate = true; } return true;
   }
   /** (Fase 133) Su dibujo de perfil (para cuando anda por los suelos): el cuadro ya pintado, o null si hay que esperar turno. */
   perfil(p, cara, dir) { const M = this.M, q = pareja(p, 8), k = "R" + dir + "|" + cara + "|" + JSON.stringify(q); let G = GUARDA.get(M); if (!G) GUARDA.set(M, (G = new Map())); let c = G.get(k); if (!c) { if (PINCEL.n >= PINCEL.max + 1) return null; const im = pinta(M, q, dir, cara); c = { cv: im.cv, x: Math.round(im.x / CP), y: Math.round(im.y / CP), k }; G.set(k, c); if (G.size > TOPE) G.delete(G.keys().next().value); } return c; }
-  soltar() { this.tx.dispose(); this.mat.dispose(); this.mat.sombra?.dispose(); }
+  soltar() { this.tx.dispose(); this.tz?.dispose(); this.mat.dispose(); this.mat.sombra?.dispose(); }
 }
 
 /**

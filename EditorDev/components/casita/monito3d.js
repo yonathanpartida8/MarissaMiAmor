@@ -354,7 +354,7 @@ export function huesosEn(M, pose) {
       doblar(p, hy, hz, (pD ? pose.musloD ?? pose.muslo : pose.muslo) + (h[1] === "i" ? z : -z));
       // (Fase 103) Las rodillas hacia afuera (abre) o la derecha cruzada encima de la otra (cruza + alzaD): la pierna
       // gira sobre su cadera, de lado a lado.
-      const a = (pD ? 1 : -1) * (pose.abre || 0) - (pD ? pose.cruza || 0 : 0);
+      const a = (pD ? 1 : -1) * ((pD ? pose.abreD : pose.abreI) ?? pose.abre ?? 0) - (pD ? pose.cruza || 0 : 0);   // (Fase 134: o cada una lo suyo, para ir montado en la moto)
       if (a) { const cx = pD ? 14.5 : 10.5, c = Math.cos(rad(a)), s2 = Math.sin(rad(a)), dx = p[0] - cx, dz = p[2] - hz; p[0] = cx + dx * c - dz * s2; p[2] = hz + dx * s2 + dz * c; }
       if (pD && pose.alzaD) p[1] -= pose.alzaD;
       // (Fase 115) La PELVIS gira (vista desde arriba) con cada paso: la cadera de la pierna que va adelante se adelanta.
@@ -666,7 +666,7 @@ export function pintar(M, pose, o) {
     const q = vec[1] * W + vec[0];
     if (tapa(OX + (i + 0.5) * cp, OY + (j + 0.5) * cp, zb[q])) continue;
     // (Fase 98) Con luz, como el monito de siempre: la orilla de arriba/izquierda más clarita, la de abajo/derecha más honda.
-    borde.push([k, osc([out[q * 4], out[q * 4 + 1], out[q * 4 + 2]], vec[0] > i || vec[1] > j ? 0.56 : 0.37)]);
+    borde.push([k, osc([out[q * 4], out[q * 4 + 1], out[q * 4 + 2]], vec[0] > i || vec[1] > j ? 0.56 : 0.37), q]);
   }
   for (const [k, c] of borde) { out[k * 4] = c[0]; out[k * 4 + 1] = c[1]; out[k * 4 + 2] = c[2]; out[k * 4 + 3] = 255; }
   if (sombras.length) {
@@ -698,6 +698,8 @@ export function pintar(M, pose, o) {
   // (Fase 80) También el lienzo (el cuarto en 3D lo pinta directo, sin esperar a que se lea la imagen).
   const r = { url: o.sinUrl ? "" : cv.toDataURL(), cv, x: OX, y: OY, w: W * cp, h: H * cp };
   if (G) r.pbr = mapasMonito(out, G, zb, W, H, M.telas);
+  // (Fase 134) Lo hondo de cada cuadrito (+ = hacia quien ve), para que una moto tape sólo lo que de veras va atrás de ella.
+  if (o.hondo) { const hz = (r.hz = new Float32Array(W * H)); for (const [k, , q] of borde) zb[k] = zb[q]; for (let k = 0; k < W * H; k++) hz[k] = zb[k] < 1e8 ? -zb[k] : 0; }
   // (Fase 113) Dónde quedaron las manitas (en el mundo, como x/y): para que lo que trae en la mano vaya en su mano.
   // (Fase 115) Dónde quedaron las suelas (para pisar el piso de verdad): lo más bajo de cada pie en el mundo (sin
   // contar lo hondo: así el piso es el mismo de frente que de lado) y su lugar en la pantalla.

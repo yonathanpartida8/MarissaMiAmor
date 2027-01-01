@@ -8,6 +8,7 @@
  */
 import { lim, mix, suave } from "./base.js";
 import { RIO, CASCADA, LAGO, orilla } from "./trazo.js";
+import { MusicaMundo } from "./musica.js";
 /** Cómo se llama cada cosa del mundo entre las grabaciones: [nombre, volumen, tono]. */
 const ES = {
   "mundo-puerta": ["puerta-cuarto", 0.9], "mundo-puerta2": ["cerrar", 0.8, 0.86], "mundo-madera": ["golpe-madera", 0.8], "mundo-metal": ["golpe-metal", 0.7], "mundo-cristal": ["golpe-vidrio", 0.6], "mundo-prende": ["mundo-cerillo", 1], "mundo-apaga": ["soplar", 0.8],
@@ -19,7 +20,9 @@ const PASO = { madera: "paso", piedra: "paso-duro", asfalto: "paso-duro", mosaic
 function silabas(t, tope = 16) { const o = [], s = t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); let c = ""; for (const x of s) { if ("aeiou".includes(x)) { o.push([x, c]); c = ""; } else if (/[a-z]/.test(x)) c = (c + x).slice(-2); else { c = ""; if (/[,.!?…]/.test(x)) o.push(null); } if (o.length >= tope) break; } return o; }
 
 export class SonidoMundo {
-  constructor(s) { this.s = s; this.L = {}; this.M = []; this.w = null; this.calma = 0; this.av = 6; this.kio = null; this.vz = null; this.lug = ""; }
+  constructor(s) { this.s = s; this.L = {}; this.M = []; this.w = null; this.calma = 0; this.av = 6; this.kio = null; this.vz = null; this.lug = ""; this.mus = new MusicaMundo(this); }
+  /** (Fase 134) El radio del coche. */
+  radio(k) { return this.mus.radio(k); }
   toca(n, o = {}) { this.s.sonar(n, o); }
   /** De dónde viene un punto: [cuánto llega, de qué lado, qué tan lejos]. */
   _de(x, y, z, al = 42) {
@@ -27,14 +30,14 @@ export class SonidoMundo {
     return [Math.min(1, (1 - d / al) ** 1.4 * 1.6 / (1 + d * 0.05)), d < 1 ? 0 : lim((l / d) * Math.min(1, d / 5), -1, 1) * 0.85, lim((d - 7) / al, 0, 1)];
   }
   en(n, x, y, z, { volumen = 1, tono = 1, lejos = null, eco = 1 } = {}) {
-    const e = ES[n] || [n, 1]; if (!e[0]) return; const g = /campana|vals|claxon|chirrido|lobo/.test(n), q = lejos ? [0.55, 0, 0.75] : this._de(x, y, z, g ? 190 : /gaviota|cuervo|aleteo|frenoaire|molino|golpes|tarareo|procesion|rama|lamento|vaca|caballo|borrego|choca|choque|arranca/.test(n) ? 80 : 38); if (q[0] < 0.015) return;
+    const e = ES[n] || [n, 1]; if (!e[0]) return; const g = /campana|vals|claxon|chirrido|lobo|bocina|balazo|sirena/.test(n), q = lejos ? [0.55, 0, 0.75] : this._de(x, y, z, g ? 190 : /gaviota|cuervo|aleteo|frenoaire|pistola|escopeta|grito|molino|golpes|tarareo|procesion|rama|lamento|vaca|caballo|borrego|choca|choque|arranca/.test(n) ? 80 : 38); if (q[0] < 0.015) return;
     this.toca(e[0], { volumen: volumen * e[1] * q[0], tono: tono * (e[2] || 1), pan: q[1], lejos: q[2], eco: eco * (this.w?.prof > 0.3 ? 2.4 : 1) });
   }
 
   /* ── Entrar y salir ── */
   entra(w) { this.w = w; this.s.precargar?.(); }
   sale() { this.apaga(); }
-  apaga() { for (const k in this.L) { this.L[k].parar(0.8); } this.L = {}; for (const m of this.M) m.b.parar(0.3); this.M = []; this.motorMio(0, 0, false); this.vz?.parar(0.6); this.vz = null; this.w = null; }
+  apaga() { for (const k in this.L) { this.L[k].parar(0.8); } this.L = {}; for (const m of this.M) m.b.parar(0.3); this.M = []; this.motorMio(0, 0, false); this.bocina(false); this.mus.calla(); this.vz?.parar(0.6); this.vz = null; this.w = null; }
   calla(seg = 8) { this.calma = Math.max(this.calma, seg); }
 
   /* ── El aire de cada lugar ── */
@@ -50,9 +53,9 @@ export class SonidoMundo {
     return B;
   }
   paso(dt, w) {
-    this.w = w; if (this.calma > 0) this.calma -= dt; if ((this._t = (this._t || 0) - dt) > 0) return; this._t = 0.25; const mudo = this.s.callado || this.s.pref?.ambiente === false; const B = mudo ? {} : this._aire(w), l = w.prof > 0.3 ? "cueva" : w.dentroDe ? "sala" : "jardin"; if (l !== this.lug) { this.lug = l; this.s.lugar(l); }
+    this.w = w; if (this.calma > 0) this.calma -= dt; if ((this._t = (this._t || 0) - dt) > 0) return; this._t = 0.25; const mudo = this.s.callado || this.s.pref?.ambiente === false; const B = mudo ? {} : this._aire(w), pz = w.reg.pueblo && !mudo ? Math.hypot(w.yo.x - 340, w.yo.z + 8) : 99; if (pz < 50 && !w.dentroDe) { /* (Fase 134) el mercado de la plaza, por la mañana; y el comal de la taquería, en la noche */ const me = lim(1 - Math.abs(w.h - 11.5) / 4) * lim((50 - pz) / 30) * (1 - w.C.lluvia), co = w.comal?.on ? lim(1 - Math.hypot(w.yo.x - w.comal.x, w.yo.z - w.comal.z) / 11) : 0; if (me > 0.02) B.mercado = [me * 0.55, 0.8, 0]; if (co > 0.02) B.comal = [co * 0.8, 1, this._de(w.comal.x, w.yo.y, w.comal.z, 14)[1]]; } const l = w.prof > 0.3 ? "cueva" : w.dentroDe ? "sala" : "jardin"; if (l !== this.lug) { this.lug = l; this.s.lugar(l); }
     for (const k of new Set([...Object.keys(B), ...Object.keys(this.L)])) { const m = B[k], q = this.L[k]; if (m && m[0] > 0.006) { if (!q) this.L[k] = this.s.bucle(k, { volumen: m[0], brillo: m[1], pan: m[2], entra: 2, espacio: k === "arroyo" || k === "mundo-cascada" }); else { q.nivel(m[0], m[1], 0.7); q.pan(m[2]); q._0 = 0; } } else if (q) { q.nivel(0, undefined, 0.6); if ((q._0 = (q._0 || 0) + 1) > 24) { q.parar(0.5); delete this.L[k]; } } }
-    if (this.vz && w.reg.pueblo) { const e = this._vals ? [1, 0, 0] : this._de(340, w.yo.y, -8, 75); this.vz.nivel(e[0] * (this._vals ? 1 : 0.8), 1 - e[2] * 0.5, 0.5); this.vz.pan(e[1] * 0.6); if (!this._vals && !this.kio) { this.vz.parar(1.2); this.vz = null; } }
+    this.mus.paso(0.25, w, mudo); if (this.vz && w.reg.pueblo) { const e = this._vals ? [1, 0, 0] : this._de(340, w.yo.y, -8, 75); this.vz.nivel(e[0] * (this._vals ? 1 : 0.8), 1 - e[2] * 0.5, 0.5); this.vz.pan(e[1] * 0.6); if (!this._vals && !this.kio) { this.vz.parar(1.2); this.vz = null; } }
     if (!mudo && this.calma <= 0 && (this.av -= 0.25) < 0) { this.av = 7 + Math.random() * 16; this._algo(w); }
   }
   /** De vez en cuando, algo por ahí. */
@@ -76,7 +79,9 @@ export class SonidoMundo {
   }
 
   /** (Fase 133) Tu motor: sube y baja con las vueltas. */
-  motorMio(vol, tono, on) { if (!on) { this.mm?.parar(0.35); this.mm = null; return; } if (this.s.callado) return; this.mm ||= this.s.bucle("mundo-motor", { volumen: 0, canal: "ambiente", entra: 0.2 }); this.mm?.nivel(vol, 0.95, 0.08); this.mm?.tono?.(tono, 0.07); }
+  /** (Fase 134) La bocina suena mientras la aprietes. */
+  bocina(on, n = "bocina-auto", tono = 1) { if (!on) { this.bo?.parar(0.07); this.bo = null; return; } if (this.s.callado || this.bo) return; this.bo = this.s.bucle(n, { volumen: 0.62, canal: "ambiente", entra: 0.015 }); this.bo?.tono?.(tono, 0.01); }
+  motorMio(vol, tono, on, k = "mundo-motor") { if (!on || (this.mm && this.mk !== k)) { this.mm?.parar(0.35); this.mm = null; if (!on) return; } if (this.s.callado) return; this.mk = k; this.mm ||= this.s.bucle(k, { volumen: 0, canal: "ambiente", entra: 0.2 }); this.mm?.nivel(vol, 0.95, 0.08); this.mm?.tono?.(tono, 0.07); }
   /* ── Voces ── */
   voz(q, t, pos) {
     if (!t) return; const e = pos && q !== 0 ? this._de(pos.x, pos.y + 1, pos.z, 24) : [1, 0, 0]; if (e[0] < 0.05) return; const el = this.genero?.[q] ?? null, gr = q === 0 ? el === "Mujer" : q === 1 ? el !== "Hombre" : q === 11 ? true : q === 13 ? false : (q * 7) % 3 !== 0, ro = q > 1 ? 0.88 + ((q * 13) % 9) * 0.035 : 1, hz = (gr ? 218 : 124) * ro, S = silabas(t), aire = q === 11 || q === 13 ? 0.7 : 0.05; let en = 0;

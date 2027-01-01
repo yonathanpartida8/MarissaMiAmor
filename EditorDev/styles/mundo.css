@@ -171,3 +171,13 @@
 .mu-barra[hidden] { display: none; }
 @media (max-width: 400px) { .mu-tab { width: 148px; height: 58px; } .mu .mu-auto .mu-p.grande { width: 62px; height: 62px; } .mu .mu-auto .mu-p { width: 50px; height: 50px; } }
 @media (max-height: 420px) { .mu-auto { bottom: 8px; } .mu-auto-i, .mu-auto-d { flex-direction: row; } .mu-golpe { bottom: 60px; } }
+/* ── (Fase 134) Las luces y el radio, chiquitos, arriba del tablero. ── */
+.mu-auto-m { display: flex; gap: 8px; justify-content: center; }
+.mu .mu-auto .mu-p.chica { width: 44px; height: 38px; }
+.mu .mu-auto .mu-p.chica svg { width: 22px; height: 22px; }
+.mu .mu-auto .mu-p.chica span { display: none; }
+.mu .mu-auto .mu-p.chica[hidden] { display: none; }
+.mu-guia { position: absolute; left: -18px; top: -18px; width: 36px; height: 36px; pointer-events: none; opacity: .85; filter: drop-shadow(1px 2px 0 rgba(42, 32, 48, .45)); }
+.mu-guia svg { width: 36px; height: 36px; fill: #fff3dc; }
+.mu-guia.atras svg { fill: #ffb35c; }
+.mu-guia[hidden] { display: none; }
