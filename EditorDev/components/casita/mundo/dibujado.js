@@ -10,14 +10,21 @@ import { YAW, GIRO_CENTRO } from "../animador.js";
 import { TEXEL } from "./siempre.js";
 
 const CP = CEL / 2, LW = 96, LH = 132, PX = 48, PY = 114, ANILLO = ["S", "SE", "E", "NE", "N", "NW", "W", "SW"], GUARDA = new WeakMap(), TOPE = 420;
-/** Lo que se pinta de nuevo en este cuadro (tu monito va primero). */
-export const PINCEL = { n: 0, max: 1 };
+/**
+ * Lo que se pinta de nuevo en este cuadro (tu monito va primero). (Fase 134) Ya no es siempre uno: según lo que de veras tarda este aparato en
+ * pintar, caben de uno a tres; y el que va caminando tiene preferencia sobre el que está parado (si no, parecía que se arrastraba).
+ */
+export const PINCEL = { n: 0, max: 1, ms: 5, faltan: 0, antes: 0, abre() { this.n = 0; this.antes = this.faltan; this.faltan = 0; this.max = this.ms < 1.7 ? 3 : this.ms < 3.2 ? 2 : 1; } };
+const pinta = (M, q, dir, cara) => { const t = performance.now(), im = pintar(M, resolver(M, q, huesosEn), { clave: "mu", g: 0, yaw: YAW[dir], ancla: [0, 0, 0], ancla3d: "cadera", cel: CEL, cara, sinUrl: true, efimero: true, manos: true, pies: true }); PINCEL.n++; PINCEL.ms += (Math.min(20, performance.now() - t) - PINCEL.ms) * 0.08; return im; };
+/** (Fase 134) Los cuadros de la marcha de cada quien, aparte y completos: M → "dirección|marcha|manos|cara" → [cuadro 0, 2, 4…]. */
+const PASOS = new WeakMap();
 /** Lo que no son grados: de a cuánto cambia. */
 const DE_A = { cabezaX: 0.5, cabezaY: 0.5, peloX: 1, ladoX: 0.5, respira: 1, faldaX: 0.5, faldaZ: 0.5, faldaV: 0.25, melena: 1, hunde: 0.2, cabezaGiro: 15, uX: 0.1, uY: 0.1, uZ: 0.1, tX: 0.1, tY: 0.1, tZ: 0.1, agD: 0.05, agI: 0.05, mDX: 0.1, mDY: 0.1, mDZ: 0.1, mIX: 0.1, mIY: 0.1, mIZ: 0.1 };
 const pareja = (p, paso) => { const r = {}; for (const k of Object.keys(p).sort()) { const v = p[k]; if (typeof v !== "number") { if (v != null) r[k] = v; continue; } const d = DE_A[k] ?? paso, q = Math.round(v / d) * d; if (q) r[k] = +q.toFixed(3); } return r; };
 let geo = null;
 const TONOS = { sombra: "c=vec3(.0025,.003,.005)+.004*uAmbA;", luz: "{ float ho=.62+.38*sin(vP.y*9.-uT*1.3)*texture2D(uRuido,vec2(vP.x+vP.z,vP.y)*.35-uT*.03).r; c=(alb*.35+vec3(.30,.40,.62))*.62*ho*(.35+.9*uNoche); }" };
 
+const cuadro = (im) => ({ cv: im.cv, x: Math.round(im.x / CP), y: im.y / CP, pie: Math.max(im.pieI?.[2] ?? -1e9, im.pieD?.[2] ?? -1e9) / CP, D: im.manoD, I: im.manoI });
 export class Dibujado {
   constructor(M, un, { tono = "", sombra = true } = {}) {
     this.M = M; this.dir = "S"; this.k = ""; this.c = null; const cv = (this.cv = document.createElement("canvas")); cv.width = LW; cv.height = LH; this.g = cv.getContext("2d"); const t = (this.tx = new THREE.CanvasTexture(cv)); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
@@ -46,15 +53,30 @@ export class Dibujado {
     const M = this.M, antes = this.dir, dir = this._dir(o.rumbo); let q = p; if (o.anda) { const g = GIRO_CENTRO[dir] || 0; if (g) q = { ...p, pelvis: (p.pelvis || 0) + g, torsion: (p.torsion || 0) + Math.round(g * 0.3) }; } q = pareja(q, o.fino ? 3 : 5);
     const k = dir + "|" + o.cara + "|" + JSON.stringify(q); let G = GUARDA.get(M); if (!G) GUARDA.set(M, (G = new Map())); let c = G.get(k);
     if (!c) {
-      if (PINCEL.n >= PINCEL.max && this.c && !(o.primero && dir !== antes)) { this.dir = antes; return false; } PINCEL.n++; const im = pintar(M, resolver(M, q, huesosEn), { clave: "mu", g: 0, yaw: YAW[dir], ancla: [0, 0, 0], ancla3d: "cadera", cel: CEL, cara: o.cara, sinUrl: true, efimero: true, manos: true, pies: true });
-      c = { cv: im.cv, x: Math.round(im.x / CP), y: im.y / CP, pie: Math.max(im.pieI?.[2] ?? -1e9, im.pieD?.[2] ?? -1e9) / CP, D: im.manoD, I: im.manoI }; G.set(k, c); if (G.size > TOPE) G.delete(G.keys().next().value);
+      if (!o.primero && PINCEL.antes && this.c && (this.pasa = (this.pasa || 0) + 1) < 14) { this.dir = antes; return false; }
+      if (PINCEL.n >= PINCEL.max && this.c && !(o.primero && dir !== antes)) { this.dir = antes; return false; } this.pasa = 0; c = cuadro(pinta(M, q, dir, o.cara)); G.set(k, c); if (G.size > (o.fino ? TOPE : TOPE / 3)) G.delete(G.keys().next().value);
     } else { G.delete(k); G.set(k, c); }
-    // ¿En qué renglón queda la cadera? (Sentado: a la altura del asiento; en el aire: donde va; si no, lo que haga falta para que las suelas toquen el piso.)
+    return this._pega(c, k, o);
+  }
+  /**
+   * (Fase 134) LA MARCHA, sin patinar: m = el ciclo (cicloMarcha), i = el cuadro que toca según lo que de veras avanzó. Cada cuadro se pinta una sola
+   * vez por dirección; si todavía no está, se usa el más cercano del mismo ciclo (nunca se queda congelado) y se van pintando los que faltan.
+   */
+  anda(m, i, o) {
+    const M = this.M, dir = this._dir(o.rumbo); let W = PASOS.get(M); if (!W) PASOS.set(M, (W = new Map())); const k = dir + "|" + m.id + "|" + (o.porte?.k || "") + "|" + o.cara; let L = W.get(k); if (!L) { W.set(k, (L = { n: 0, c: new Array(m.N) })); if (W.size > 30) W.delete(W.keys().next().value); }
+    const haz = (j) => { const q0 = m.cuadros[j].p, g = GIRO_CENTRO[dir] || 0, q = { ...q0, ...(o.porte?.p || {}), ...(g ? { pelvis: (q0.pelvis || 0) + g, torsion: (q0.torsion || 0) + Math.round(g * 0.3) } : {}) }; L.c[j] = cuadro(pinta(M, pareja(q, 4), dir, o.cara)); L.n++; };
+    if (!L.c[i]) { if (PINCEL.n < PINCEL.max) haz(i); else PINCEL.faltan++; } else if (L.n < m.N / 2 && PINCEL.n < PINCEL.max) for (let d = 2; d < m.N; d += 2) { const j = (i + d) % m.N; if (!L.c[j]) { haz(j); break; } } else if (L.n < m.N / 2) PINCEL.faltan++;
+    let j = i; if (!L.c[i]) { if (!L.n) return false; for (let d = 2; d <= m.N / 2; d += 2) { if (L.c[(i - d + m.N) % m.N]) { j = (i - d + m.N) % m.N; break; } if (L.c[(i + d) % m.N]) { j = (i + d) % m.N; break; } } }
+    return this._pega(L.c[j], k + "|" + j, { suelo: (m.cuadros[j].suelo / o.cm) * 2, alza: 0, esc: o.esc });
+  }
+  /** Pone el cuadro en su lugar. */
+  _pega(c, k, o) {
+    const dir = this.dir, M = this.M; // ¿En qué renglón queda la cadera? (Sentado: a la altura del asiento; en el aire: donde va; si no, lo que haga falta para que las suelas toquen el piso.)
     const t = TEXEL.q * o.esc, hip = Math.round(o.sienta != null ? PY - o.sienta / t - 2.4 : PY - (o.aire ? (M.pie - M.cadera) * 2 : o.suelo != null ? o.suelo : c.pie)) - Math.round((o.alza || 0) * 2), x = PX + c.x, y = hip + Math.round(c.y); this.un.uTam.value = t; this.hip = hip;
     this.mano = { D: c.D && [(c.D[0] / CP) * t, (PY - hip - c.D[1] / CP) * t], I: c.I && [(c.I[0] / CP) * t, (PY - hip - c.I[1] / CP) * t], atras: /N/.test(dir) }; const id = k + "|" + y; if (id === this.k) return true; this.k = id; this.c = c; this.g.clearRect(0, 0, LW, LH); this.g.drawImage(c.cv, x, y); this.tx.needsUpdate = true; return true;
   }
   /** (Fase 133) Su dibujo de perfil (para cuando anda por los suelos): el cuadro ya pintado, o null si hay que esperar turno. */
-  perfil(p, cara, dir) { const M = this.M, q = pareja(p, 8), k = "R" + dir + "|" + cara + "|" + JSON.stringify(q); let G = GUARDA.get(M); if (!G) GUARDA.set(M, (G = new Map())); let c = G.get(k); if (!c) { if (PINCEL.n >= PINCEL.max + 1) return null; PINCEL.n++; const im = pintar(M, resolver(M, q, huesosEn), { clave: "mu", g: 0, yaw: YAW[dir], ancla: [0, 0, 0], ancla3d: "cadera", cel: CEL, cara, sinUrl: true, efimero: true, manos: true, pies: true }); c = { cv: im.cv, x: Math.round(im.x / CP), y: Math.round(im.y / CP), k }; G.set(k, c); if (G.size > TOPE) G.delete(G.keys().next().value); } return c; }
+  perfil(p, cara, dir) { const M = this.M, q = pareja(p, 8), k = "R" + dir + "|" + cara + "|" + JSON.stringify(q); let G = GUARDA.get(M); if (!G) GUARDA.set(M, (G = new Map())); let c = G.get(k); if (!c) { if (PINCEL.n >= PINCEL.max + 1) return null; const im = pinta(M, q, dir, cara); c = { cv: im.cv, x: Math.round(im.x / CP), y: Math.round(im.y / CP), k }; G.set(k, c); if (G.size > TOPE) G.delete(G.keys().next().value); } return c; }
   soltar() { this.tx.dispose(); this.mat.dispose(); this.mat.sombra?.dispose(); }
 }
 

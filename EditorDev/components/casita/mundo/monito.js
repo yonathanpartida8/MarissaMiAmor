@@ -62,7 +62,18 @@ void piel(inout vec3 p, inout vec3 n){ vec4 q=vec4(p,1.); vec3 P=vec3(0.), M=vec
  p=vec3(P.x-12.5,uTela.w-P.y,-(P.z-uTela2.w))*${CM.toFixed(5)}; n=normalize(vec3(M.x,-M.y,-M.z)); }
 `;
 
+/* (Fase 134) Cada quien camina a su manera: los mayores encorvados y con los brazos cortitos, los niños brincando, el que trae prisa echado para adelante,
+   y el que está herido cojea, se agarra la panza y se ladea cada que carga la pierna mala. */
+const MODOS = {
+  mayor: (p) => { p.tronco -= 9; p.cabezaY = (p.cabezaY || 0) + 0.3; for (const k of ["brazoI", "brazoD"]) p[k] = p[k] * 0.55 + 4; p.codoI += 12; p.codoD += 12; p.torsion *= 0.5; },
+  nino: (p, u) => { p.brazoI *= 1.25; p.brazoD *= 1.25; p.juntaI -= 5; p.juntaD -= 5; p.ladeo *= 1.6; p.cabezaY = (p.cabezaY || 0) - 0.35 * Math.abs(Math.sin(2 * Math.PI * u)); },
+  prisa: (p) => { p.tronco -= 5; p.codoI += 22; p.codoD += 22; p.brazoI *= 1.1; p.brazoD *= 1.1; },
+  tranquilo: (p) => { p.tronco += 2; p.brazoI *= 0.72; p.brazoD *= 0.72; p.ladeo *= 1.3; },
+  herido: (p, u) => { const mala = Math.max(0, Math.sin(2 * Math.PI * (u + 0.03))); p.tronco -= 11 + 7 * mala; p.ladeo += 5 * mala; p.ladoX = (p.ladoX || 0) + 0.5 * mala; p.cabezaY = (p.cabezaY || 0) + 0.8 * mala; p.brazoI = 30; p.codoI = 104; p.juntaI = 16; p.brazoD = p.brazoD * 0.5 - 6 * mala; p.codoD = 18 + 22 * mala; p.torsion = p.torsion * 0.4 + 5; p.rodillaD += 6; p.musloD += 3; },
+};
+function conModo(m, k) { const f = MODOS[k]; if (f) m.cuadros.forEach((c, i) => { f(c.p, i / m.N); for (const q in c.p) if (typeof c.p[q] === "number") c.p[q] = Math.round(c.p[q] * 20) / 20; }); return m; }
 const mov = matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+const MANOS = { antorcha: { k: "a", p: { brazoD: 74, codoD: 44, juntaD: -10 } }, carga: { k: "c", p: { brazoI: 46, brazoD: 46, codoI: 62, codoD: 62, juntaI: 9, juntaD: 9 } } };
 /** Un monito vivo en el mundo. */
 export class Monito {
   constructor(escena, M, { ropa = null, extra = false, sombra = true, tono = "", fino = false } = {}) {
@@ -75,7 +86,7 @@ export class Monito {
     this.m = malla(this.h.geo, this.mat, { sombra }); this.m.frustumCulled = false; const di = new THREE.MeshDistanceMaterial(); di.onBeforeCompile = (s) => { Object.assign(s.uniforms, { uH: this.un.uH, uTela: this.un.uTela, uTela2: this.un.uTela2 }); s.vertexShader = s.vertexShader.replace("void main() {", PIEL + "void main() {").replace("#include <begin_vertex>", "vec3 transformed=position; vec3 nq=normal; piel(transformed,nq);"); }; di.customProgramCacheKey = () => "monito"; this.m.customDistanceMaterial = di;
     this.g = new THREE.Group(); this.g.add(this.m); escena.add(this.g); this.marchas = {}; if (extra) carasExtra(M, ropa).then(() => this.h.caras()).catch(() => {}); this.paso(0.016, {});
   }
-  marcha(e) { const k = e < 0.25 ? 0 : e < 0.75 ? 0.5 : 1; return (this.marchas[k] ||= cicloMarcha(this.M, CM, k, 16, k ? 1.22 : 1.06)); }
+  marcha(e) { const k = e < 0.25 ? 0 : e < 0.75 ? 0.5 : 1, md = this.herido ? "herido" : this.modo || "", id = k + md; return (this.marchas[id] ||= Object.assign(conModo(cicloMarcha(this.M, CM, k, 16, md === "herido" ? 0.86 : k ? 1.22 : 1.06), md), { id })); }
   /** Un gesto de los de siempre (saluda, baila, piensa…). Los que tienen ciclo se repiten `veces`. */
   gesto(k, { veces = 1, sigue = false } = {}) { const c = CLIPS[k]; if (!c) return false; this.gest = { k, c, f: "entrada", i: 0, t: 0, veces, sigue, w: this.gest ? this.gest.w : 0, fin: false }; return true; }
   suelta() { if (this.gest) this.gest.sigue = false, this.gest.veces = 0; }
@@ -89,8 +100,10 @@ export class Monito {
   /** Avanza la animación. e: { vel (m/s), aire (bool), vy, nada, sienta (alto del asiento o null), agacha, antorcha, lejos } */
   paso(dt, e = {}) {
     if (this.rag && TAMANO.q) return this._trapo(dt); if (this.tir?.m.visible) { this.tir.m.visible = false; this._di = null; }
-    this.t += dt; const P = this.peso, M = this.M, vel = e.vel ?? this.vel; P.anda = hacia(P.anda, vel > 0.12 && !e.sienta ? 1 : 0, 11, dt); P.corre = hacia(P.corre, vel > 4 ? 1 : vel > 2.3 ? 0.5 : 0, 7, dt); P.aire = hacia(P.aire, e.aire ? 1 : 0, e.aire ? 16 : 12, dt); P.nada = hacia(P.nada, e.nada ? 1 : 0, 6, dt); P.sienta = hacia(P.sienta, e.sienta != null && e.sienta !== false ? 1 : 0, 7, dt); P.agacha = hacia(P.agacha, e.agacha ? 1 : 0, 9, dt);
-    const di = TAMANO.q > 0; if (di && !this.fino) for (const k in P) P[k] = P[k] > 0.5 ? 1 : 0; const m = this.marcha(P.corre), pasoA = Math.floor(this.fase * 2); this.fase = (this.fase + (vel * dt) / (m.D * TAMANO.v)) % 1; this.piso = Math.floor(this.fase * 2) !== pasoA && vel > 0.3;
+    this.t += dt; const P = (this._pe ||= { ...this.peso }), M = this.M, vel = e.vel ?? this.vel; P.anda = hacia(P.anda, vel > 0.12 && !e.sienta ? 1 : 0, 11, dt); P.corre = hacia(P.corre, vel > 4 ? 1 : vel > 2.3 ? 0.5 : 0, 7, dt); P.aire = hacia(P.aire, e.aire ? 1 : 0, e.aire ? 16 : 12, dt); P.nada = hacia(P.nada, e.nada ? 1 : 0, 6, dt); P.sienta = hacia(P.sienta, e.sienta != null && e.sienta !== false ? 1 : 0, 7, dt); P.agacha = hacia(P.agacha, e.agacha ? 1 : 0, 9, dt);
+    const di = TAMANO.q > 0; for (const k in P) this.peso[k] = di && !this.fino ? (k === "corre" ? (P[k] > 0.75 ? 1 : P[k] > 0.25 ? 0.5 : 0) : P[k] > 0.5 ? 1 : 0) : P[k]; return this._figura(dt, e, vel, di); }
+  _figura(dt, e, vel, di) {
+    const P = this.peso, M = this.M, m = this.marcha(P.corre), pasoA = Math.floor(this.fase * 2); this.fase = (this.fase + ((vel * dt) / (m.D * TAMANO.v)) * (this.herido ? 1 - 0.5 * Math.sin(2 * Math.PI * this.fase) : 1) + 1) % 1; this.piso = Math.floor(this.fase * 2) !== pasoA && vel > 0.3;
     const re = Math.sin(this.t * 1.7) * 0.5 + 0.5; let p = { ...POSES.parado, brazo: 2 + re * 1.5, codo: 9 + re * 3, junta: -1, tronco: 0.6 * Math.sin(this.t * 0.6), ladoX: 0.35 * Math.sin(this.t * 0.43), ladeo: 0.9 * Math.sin(this.t * 0.43), respira: re * 0.55, faldaX: 0.12 * Math.sin(this.t * 1.1), melena: 0 }, baja = 0;
     if (P.anda > 0.01) { const cu = this.fino ? 1 : 2, f = di ? (Math.round((this.fase * m.N) / cu) * cu) % m.N : this.fase * m.N, i = f | 0, a = m.cuadros[i % m.N], b = m.cuadros[(i + 1) % m.N], q = mezclaPose(a.p, b.p, f - i); p = P.anda > 0.99 ? q : mezclaPose(p, q, P.anda); baja = (M.pie - M.cadera - mix(a.alto, b.alto, f - i)) * P.anda; }
     if (P.agacha > 0.01) p = mezclaPose(p, { ...p, muslo: 62, rodilla: 74, musloD: 62, rodillaD: 74, tobillo: 10, tronco: -22, brazo: 24, codo: 30 }, P.agacha);
@@ -99,7 +112,7 @@ export class Monito {
     if (P.sienta > 0.01) p = mezclaPose(p, { ...POSES.sentado, respira: re * 0.5, tronco: 4 + Math.sin(this.t * 0.5), ladeo: Math.sin(this.t * 0.37) * 1.2 }, P.sienta);
     let ga = 0; const g = this._clip(dt); if (g?.pose) { p = mezclaPose(p, P.sienta > 0.5 || P.anda > 0.5 ? { ...g.pose, muslo: p.muslo, rodilla: p.rodilla, musloD: p.musloD ?? p.muslo, rodillaD: p.rodillaD ?? p.rodilla, tobillo: p.tobillo, tobilloI: p.tobilloI, tobilloD: p.tobilloD } : g.pose, g.w); ga = (g.alza || 0) * g.w; }
     if (e.antorcha) { p.brazoD = mix(p.brazoD ?? p.brazo, 74 + 3 * Math.sin(this.t * 2.1), 0.92); p.codoD = mix(p.codoD ?? p.codo ?? 0, 44, 0.92); p.juntaD = -10; } if (e.carga) { p.brazoI = p.brazoD = 46; p.codoI = p.codoD = 62; p.juntaI = p.juntaD = 9; }
-    if (this.brazos) Object.assign(p, this.brazos); this.pose = p;
+    if (this.porte && !(g && !g.fin && g.w > 0.4)) Object.assign(p, this.porte.p); if (this.brazos) Object.assign(p, this.brazos); this.pose = p;
     // La cabeza: mira hacia donde se le pide (o se distrae tantito), con su propio tiempo.
     const C = this.cab; let og = 0, oi = 0; if (this.ojos) { const dx = this.ojos[0] - this.pos.x, dz = this.ojos[2] - this.pos.z, d = Math.hypot(dx, dz); const a = giroCorto(this.rumbo, Math.atan2(dx, dz)); if (Math.abs(a) < 2.1) { og = lim(a, -1.05, 1.05); oi = lim(Math.atan2(this.ojos[1] - this.pos.y - 1.35, d), -0.5, 0.6); } } else if (vel < 0.2) { og = 0.35 * Math.sin(this.t * 0.31) * Math.sin(this.t * 0.17 + 1) ; oi = 0.06 * Math.sin(this.t * 0.4); }
     C.g = hacia(C.g, og, 6, dt); C.i = hacia(C.i, oi, 6, dt); this._huesos(p, baja, ga, e);
@@ -115,8 +128,9 @@ export class Monito {
   /** (Fase 132) Con la cámara de siempre, el mismo dibujo del jardín en la pose de ahorita (a unos 14 cuadros por segundo). */
   _dibuja(dt, p, cara, e, m, alza) {
     const si = TAMANO.q > 0; if (si !== this._di) { this._di = si; if (si && !this.dib) { this.dib = new Dibujado(this.M, this.un, { tono: this.tono, sombra: this._sombra }); this.g.add(this.dib.m); } if (this.dib) this.dib.m.visible = si; this.m.visible = !si; this._td = 0; } if (!si || !this.g.visible) return;
-    if ((this._td -= dt) > 0) return; const P = this.peso, an = P.anda > 0.5 && P.sienta < 0.5 && P.aire < 0.5 && P.nada < 0.5, c = an ? m.cuadros[Math.round(this.fase * m.N) % m.N] : null, giro = (p.cabezaGiro || 0) - (this.cab.g * 180) / Math.PI;
-    const ok = this.dib.pon({ ...p, cabezaGiro: Math.abs(giro) < 9 ? 0 : giro, ...(an && c.pelo ? { peloX: Math.round(-Math.sin(this.rumbo) * c.pelo) } : {}) }, { cara, rumbo: this.rumbo, anda: an, suelo: c ? (c.suelo / CM) * 2 : null, sienta: P.sienta > 0.5 ? (e.sienta === true ? 0.45 : e.sienta || 0.45) : null, aire: P.aire > 0.5 || P.nada > 0.5, alza, esc: this.esc, fino: this.fino, primero: this.fino }); this._td = ok ? (this.fino ? 0.068 : 0.11) : 0;
+    const P = this.peso; if (!this.fino && P.anda > 0.5 && P.sienta < 0.5 && P.aire < 0.5 && P.nada < 0.5 && !this.gest && !this.brazos) { /* (Fase 134) Los vecinos andando: el cuadro que toca, siempre. */ if (this.dib.anda(m, (Math.round((this.fase * m.N) / 2) * 2) % m.N, { cara: this.habla > 0 ? cara : this.humor || "normal", rumbo: this.rumbo, porte: e.antorcha ? MANOS.antorcha : e.carga ? MANOS.carga : this.porte, esc: this.esc, cm: CM })) { this._td = 0; return; } }
+    if ((this._td -= dt) > 0) return; const an = P.anda > 0.5 && P.sienta < 0.5 && P.aire < 0.5 && P.nada < 0.5, c = an ? m.cuadros[Math.round(this.fase * m.N) % m.N] : null, giro = (p.cabezaGiro || 0) - (this.cab.g * 180) / Math.PI;
+    const ok = this.dib.pon({ ...p, cabezaGiro: Math.abs(giro) < 9 ? 0 : giro, ...(an && c.pelo ? { peloX: Math.round(-Math.sin(this.rumbo) * c.pelo) } : {}) }, { cara, rumbo: this.rumbo, anda: an, suelo: c ? (c.suelo / CM) * 2 : null, sienta: P.sienta > 0.5 ? (e.sienta === true ? 0.45 : e.sienta || 0.45) : null, aire: P.aire > 0.5 || P.nada > 0.5, alza, esc: this.esc, fino: this.fino, primero: this.fino }); this._td = ok ? (this.fino ? (an ? 0.045 : 0.068) : 0.11) : 0;
   }
   _huesos(p, baja, alza, e) {
     const M = this.M, H = esqueleto(M, huesosEn(M, p)), T = H[1], C = this.cab, ny = this.h.men + 0.6, nz = M.zc; let dy = 0;

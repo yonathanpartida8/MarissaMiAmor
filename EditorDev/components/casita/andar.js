@@ -19,6 +19,8 @@
  *     y más alta en el aire, la rodilla de atrás sube con el talón hacia la pompa y luego se adelanta, el torso más
  *     inclinado, los codos a 90° que bombean.
  *   · Entre caminar y correr hay un trote (la mezcla de los dos) para no cambiar de golpe.
+ * (Fase 134) Pasos con más vida: el pie que va en el aire se despega de veras del piso (antes apenas 0.85 cuadritos: de frente
+ * parecía que se arrastraba), pisa con el talón y empuja con la punta, los brazos y los hombros acompañan, y corriendo hay vuelo.
  * Cada ciclo es la distancia de dos pasos: el animador avanza la fase con lo que de veras avanzó el monito (así el pie
  * no se resbala aunque vaya frenando).
  */
@@ -38,8 +40,8 @@ export function medidasPierna(M) {
 /** Las marchas: caminar, trotar (la mezcla) y correr. D: lo que avanza en un ciclo (dos pasos), en largos de pierna.
  *  (La pelvis gira poquito: gira toda la pierna sobre el centro del cuerpo, y más que eso movería el pie de apoyo.) */
 const MARCHAS = {
-  camina: { D: 1.7, duty: 0.56, alza: 0.85, rodillaApoyo: 0.995, adelante: 0.5, carga: 0.25, inclina: 4, brazo: 19, codo: [12, 34], junta: [-4, 4], torsion: 6, pelvis: 1.5, ladeo: 1.3, lado: 0.32, golpe: 0, vuelo: 0, cabeza: 0.45, pelo: 0.6, hs: 13, toe: -36 },
-  corre: { D: 2.5, duty: 0.36, alza: 5, rodillaApoyo: 0.995, adelante: 0.38, carga: 1.4, inclina: 12, brazo: 36, codo: [76, 100], junta: [-3, 9], torsion: 11, pelvis: 2.5, ladeo: 0.7, lado: 0.14, golpe: 1, vuelo: 0.9, cabeza: 0.5, pelo: 1.6, hs: 6, toe: -48 },
+  camina: { D: 1.78, duty: 0.56, alza: 2.1, rodillaApoyo: 0.995, adelante: 0.5, carga: 0.5, inclina: 4, brazo: 26, codo: [10, 40], junta: [-4, 5], torsion: 9, pelvis: 2.2, ladeo: 1.9, lado: 0.45, golpe: 0, vuelo: 0, cabeza: 0.5, pelo: 0.9, hs: 20, toe: -42 },
+  corre: { D: 2.6, duty: 0.35, alza: 5.7, rodillaApoyo: 0.995, adelante: 0.38, carga: 1.7, inclina: 15, brazo: 47, codo: [72, 108], junta: [-3, 10], torsion: 14, pelvis: 3.2, ladeo: 1, lado: 0.18, golpe: 1, vuelo: 1.5, cabeza: 0.55, pelo: 1.9, hs: 7, toe: -52 },
 };
 /** El trote: la mitad entre caminar y correr. */
 function marcha(e) {
