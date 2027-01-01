@@ -14,8 +14,8 @@ let _t = null; export const muros = () => (_t ||= Promise.all([tira("muro.webp")
 export const RELIEVE = /* glsl */`
 vec3 relieve(vec3 N, vec3 p, vec2 uv, vec3 m){ vec3 a=dFdx(p), b=dFdy(p); vec2 c=dFdx(uv), d=dFdy(uv); vec3 q=cross(b,N), r=cross(N,a); vec3 T=q*c.x+r*d.x, B=q*c.y+r*d.y; float k=inversesqrt(max(dot(T,T),dot(B,B))+1e-9); return normalize(T*k*m.x+B*k*m.y+N*m.z); }`;
 /** El material de la obra. prende: qué tanto se ven prendidas las ventanas. */
-export async function matObra({ doble = false, prende = 1 } = {}) {
-  const { a, n } = await muros(); return tela({ nombre: "obra", uv: true, doble, hoyo: 1.9, uniforms: { muro: { value: a }, muroN: { value: n }, uPrende: { value: prende } },
+export async function matObra({ doble = false, prende = 1, hoyo = 1.9 } = {}) {
+  const { a, n } = await muros(); return tela({ nombre: "obra", uv: true, doble, hoyo, uniforms: { muro: { value: a }, muroN: { value: n }, uPrende: { value: prende } },
     vpre: "attribute vec4 capa; attribute vec3 tinte; varying vec4 vK; varying vec3 vTi;", vloc: "vK=capa; vTi=tinte;",
     fpre: `uniform highp sampler2DArray muro, muroN; uniform float uPrende; varying vec4 vK; varying vec3 vTi; ${RELIEVE}`,
     falb: /* glsl */`float k=floor(vK.x+.5); dentro=vK.y; ao=vK.z; float L=lejosDe(vP), brillo=0.;

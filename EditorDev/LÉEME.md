@@ -2795,6 +2795,55 @@ agrega entre 5 y 11 % por cuadro (la medición varía), y la cámara de siempre 
 bosque. Los animales y los peatones son de cada aparato: su pareja ve su coche o su caballo, pero no los mismos animales ni
 a quién tumbaron. Si va lento: Ajustes → Gráficos, un nivel menos.
 
+### Fase 134: México en cada rincón, gente con quehaceres y un mundo que se defiende
+
+Todo esto es para **la cámara de siempre**. Las otras cámaras y el estilo realista se quedaron como estaban, y **las canciones que ya estaban
+no se tocaron** (`musica-baile`, `musica-cuna`, `musica-fiesta` y el vals del quiosco).
+
+**Música y ambiente**
+
+- **Nueve canciones nuevas** de estilo mexicano (son, marimba, organillo, bolero, danzón, norteña, banda, jarocho y cempasúchil), compuestas
+  para el juego y repartidas **por lugar y hora**: el organillo al mediodía, la marimba en la tarde, el mariachi en la noche, el bolero en la fonda…
+  Se oyen más fuerte conforme se acercan. **Radio** en los coches, con cinco estaciones.
+- **Campanas** nuevas (la hora, el repique y el toque de duelo) y sonidos de calle grabados: el mercado, el comal, el gas, el afilador, el camotero.
+
+**El pueblo**: murales, macetas de talavera, la fuente con azulejos, el puesto de **tacos de Lalo** (se puede cenar ahí), aguas frescas, el
+**dominó** (se puede jugar), la canchita, un alebrije, la **piñata** (se le pega hasta romperla), el **camposanto con su ofrenda** y los músicos
+(se les puede echar una moneda). Con **menos** animales, insectos y matas que antes: nada crece sobre el empedrado.
+
+**La gente** camina y corre con pasos que sí coinciden con lo que avanza, y cada quien a su modo. Tienen **mandados de varias paradas**: Ramón
+reparte el pan, Ana lleva flores a la iglesia y a la ofrenda, Nico repara, Fermín toca la campana, los niños juegan pelota, otros van al dominó
+o por tacos, y otros nomás pasan el rato.
+
+**Los coches y la moto**: adentro del coche ya no se ve el monito. En la moto, las manos van en el manubrio y los pies en los estribos, se
+inclina en las curvas y baja el pie al parar. Bocina distinta para cada uno, luces bajas y altas, direccionales, luz de freno y un control más firme.
+
+**Armas, vida y policías**
+
+- **Dónde están**: el bate y la pistola junto a la gasolinera; la escopeta en el Rancho El Encino. Botón de las flechas (o teclas 1 a 4) para
+  cambiar, botón de la mira (o Q) para disparar y R para recargar. Apunta solo a quien tengan enfrente.
+- **Su vida** sale arriba a la izquierda. Con poca, el monito cojea, se agarra la herida, gotea y se oye el corazón. Se cura descansando,
+  comiendo o **con un abrazo**. Si se acaba, despiertan en el lugar más cercano con la mitad de los cartuchos.
+- **La gente** levanta las manos, se tira al piso o corre; puede quedar herida o morir, y regresa al rato.
+- **La policía**, según las estrellas: con una quiere detenerlos; si se resisten, macana; si traen arma, o con cuatro estrellas, dispara. Se
+  abren en abanico, buscan línea de tiro, se cubren para recargar y no disparan si un niño o su pareja está en medio.
+- A **los niños y a su pareja no se les puede hacer daño**. Cerca de la casa y adentro de los lugares no se dispara.
+
+**Dónde está cada cosa** (en `components/casita/mundo/`): `armas.js` (armas, vida, heridas y cabeza de los policías) · `mexico.js` (el pueblo y
+los músicos) · `musica.js` (qué suena, dónde y a qué hora) · `moto.js` (la postura en la moto) · `gente.js` y `pueblo-textos.js` (mandados y horarios).
+Las canciones se hacen con `herramientas/sonidos-reales/mexico.py`.
+
+**Corregido**: las gorras salían siempre rosas; la luz de los faros no se veía; la moto casi no se inclinaba y se barría sola; el coche de la
+pareja se quedaba atrás; y una piedra podía ganarle el botón a las cosas importantes.
+
+**Probado** en celular y computadora simulados: recoger, cambiar, disparar sosteniendo y recargar con toques y teclas de verdad; civiles
+heridos, con las manos arriba y muertos; niños a salvo; policías con 1, 2, 3, 4 y 5 estrellas; morir a pie y adentro del coche; curarse; la
+rutina de los vecinos a las 7, 11, 16 y 18 h sin que nadie se atore; los músicos a su hora; la piñata; dos personas a la vez (arma, herida,
+moto y coche de la pareja); los juegos y cuartos de antes, las otras cámaras y sin WebGL 2.
+
+**Pendiente**: no se ha probado en un teléfono de verdad, y los sonidos no los ha oído una persona en esta fase, sólo se revisó que suenen
+cuando toca. Los heridos y los policías son de cada aparato: su pareja ve el arma, los disparos y las heridas del otro, pero no a los mismos policías.
+
 ## Cómo está hecho
 
 ```
