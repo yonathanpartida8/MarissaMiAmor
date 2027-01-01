@@ -11,7 +11,7 @@ import { RIO, CASCADA, LAGO, orilla } from "./trazo.js";
 /** Cómo se llama cada cosa del mundo entre las grabaciones: [nombre, volumen, tono]. */
 const ES = {
   "mundo-puerta": ["puerta-cuarto", 0.9], "mundo-puerta2": ["cerrar", 0.8, 0.86], "mundo-madera": ["golpe-madera", 0.8], "mundo-metal": ["golpe-metal", 0.7], "mundo-cristal": ["golpe-vidrio", 0.6], "mundo-prende": ["mundo-cerillo", 1], "mundo-apaga": ["soplar", 0.8],
-  "mundo-columpio": ["mundo-molino", 0.9, 1.7], "mundo-gotera": ["mundo-gota", 0.7], "mundo-hojas": ["hojas", 1], "mundo-reja": ["mundo-reja", 1], "mundo-taza": ["mesa", 0.9], "mundo-toc": ["mundo-golpes", 0.8], "mundo-barre": ["barrer", 0.8], "mundo-choca": ["pum", 0.8], "mundo-arena": ["paso-arena", 1.4, 0.8], "mundo-pasohoja": ["paso-hojas", 1.1], "mundo-aire": ["mundo-suspiro", 1],
+  "mundo-columpio": ["mundo-molino", 0.9, 1.7], "mundo-gotera": ["mundo-gota", 0.7], "mundo-hojas": ["hojas", 1], "mundo-reja": ["mundo-reja", 1], "mundo-taza": ["mesa", 0.9], "mundo-toc": ["mundo-golpes", 0.8], "mundo-barre": ["barrer", 0.8], "mundo-choca": ["mundo-choque", 0.9], "pum": ["pum", 0.7], "mundo-arena": ["paso-arena", 1.4, 0.8], "mundo-pasohoja": ["paso-hojas", 1.1], "mundo-aire": ["mundo-suspiro", 1],
   "mundo-vals": ["", 0],
 };
 const PASO = { madera: "paso", piedra: "paso-duro", asfalto: "paso-duro", mosaico: "paso-duro", losa: "paso-duro", metal: "paso-duro", tela: "paso-alfombra", alfombra: "paso-alfombra", tierra: "pasto", pasto: "pasto", hojas: "paso-hojas", grava: "paso-grava", empedrado: "paso-duro", arena: "paso-arena", arenaMojada: "paso-arena", agua: "paso-agua", roca: "paso-duro", cueva: "paso-duro" };
@@ -27,14 +27,14 @@ export class SonidoMundo {
     return [Math.min(1, (1 - d / al) ** 1.4 * 1.6 / (1 + d * 0.05)), d < 1 ? 0 : lim((l / d) * Math.min(1, d / 5), -1, 1) * 0.85, lim((d - 7) / al, 0, 1)];
   }
   en(n, x, y, z, { volumen = 1, tono = 1, lejos = null, eco = 1 } = {}) {
-    const e = ES[n] || [n, 1]; if (!e[0]) return; const g = /campana|vals|claxon|chirrido|lobo/.test(n), q = lejos ? [0.55, 0, 0.75] : this._de(x, y, z, g ? 190 : /gaviota|cuervo|aleteo|frenoaire|molino|golpes|tarareo|procesion|rama|lamento/.test(n) ? 80 : 38); if (q[0] < 0.015) return;
+    const e = ES[n] || [n, 1]; if (!e[0]) return; const g = /campana|vals|claxon|chirrido|lobo/.test(n), q = lejos ? [0.55, 0, 0.75] : this._de(x, y, z, g ? 190 : /gaviota|cuervo|aleteo|frenoaire|molino|golpes|tarareo|procesion|rama|lamento|vaca|caballo|borrego|choca|choque|arranca/.test(n) ? 80 : 38); if (q[0] < 0.015) return;
     this.toca(e[0], { volumen: volumen * e[1] * q[0], tono: tono * (e[2] || 1), pan: q[1], lejos: q[2], eco: eco * (this.w?.prof > 0.3 ? 2.4 : 1) });
   }
 
   /* ── Entrar y salir ── */
   entra(w) { this.w = w; this.s.precargar?.(); }
   sale() { this.apaga(); }
-  apaga() { for (const k in this.L) { this.L[k].parar(0.8); } this.L = {}; for (const m of this.M) m.b.parar(0.3); this.M = []; this.vz?.parar(0.6); this.vz = null; this.w = null; }
+  apaga() { for (const k in this.L) { this.L[k].parar(0.8); } this.L = {}; for (const m of this.M) m.b.parar(0.3); this.M = []; this.motorMio(0, 0, false); this.vz?.parar(0.6); this.vz = null; this.w = null; }
   calla(seg = 8) { this.calma = Math.max(this.calma, seg); }
 
   /* ── El aire de cada lugar ── */
@@ -75,6 +75,8 @@ export class SonidoMundo {
     for (const c of L) { let m = this.M.find((q) => q.c === c); if (!m) { if (this.M.length > 4) continue; m = { c, z: 0, d0: c.d, b: this.s.bucle("mundo-motor", { volumen: 0, canal: "ambiente", entra: 0.3 }) }; this.M.push(m); } const e = this._de(c.x, c.y, c.z, 62), a = lim((m.d0 - c.d) / 0.1, -26, 26); m.d0 = c.d; m.b.nivel(e[0] * (0.42 + Math.min(1, c.v / 13) * 0.75) * (w.dentroDe ? 0.35 : 1), (w.dentroDe ? 0.4 : 0.62) + 0.35 * (1 - e[2]), 0.12); m.b.pan(e[1]); m.b.tono?.((c.T?.son || 1) * (0.72 + Math.min(1.1, c.v / 14) * 0.62) * (343 / (343 - a)), 0.15); }
   }
 
+  /** (Fase 133) Tu motor: sube y baja con las vueltas. */
+  motorMio(vol, tono, on) { if (!on) { this.mm?.parar(0.35); this.mm = null; return; } if (this.s.callado) return; this.mm ||= this.s.bucle("mundo-motor", { volumen: 0, canal: "ambiente", entra: 0.2 }); this.mm?.nivel(vol, 0.95, 0.08); this.mm?.tono?.(tono, 0.07); }
   /* ── Voces ── */
   voz(q, t, pos) {
     if (!t) return; const e = pos && q !== 0 ? this._de(pos.x, pos.y + 1, pos.z, 24) : [1, 0, 0]; if (e[0] < 0.05) return; const el = this.genero?.[q] ?? null, gr = q === 0 ? el === "Mujer" : q === 1 ? el !== "Hombre" : q === 11 ? true : q === 13 ? false : (q * 7) % 3 !== 0, ro = q > 1 ? 0.88 + ((q * 13) % 9) * 0.035 : 1, hz = (gr ? 218 : 124) * ro, S = silabas(t), aire = q === 11 || q === 13 ? 0.7 : 0.05; let en = 0;

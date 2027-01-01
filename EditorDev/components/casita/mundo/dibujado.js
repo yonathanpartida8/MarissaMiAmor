@@ -53,5 +53,30 @@ export class Dibujado {
     const t = TEXEL.q * o.esc, hip = Math.round(o.sienta != null ? PY - o.sienta / t - 2.4 : PY - (o.aire ? (M.pie - M.cadera) * 2 : o.suelo != null ? o.suelo : c.pie)) - Math.round((o.alza || 0) * 2), x = PX + c.x, y = hip + Math.round(c.y); this.un.uTam.value = t; this.hip = hip;
     this.mano = { D: c.D && [(c.D[0] / CP) * t, (PY - hip - c.D[1] / CP) * t], I: c.I && [(c.I[0] / CP) * t, (PY - hip - c.I[1] / CP) * t], atras: /N/.test(dir) }; const id = k + "|" + y; if (id === this.k) return true; this.k = id; this.c = c; this.g.clearRect(0, 0, LW, LH); this.g.drawImage(c.cv, x, y); this.tx.needsUpdate = true; return true;
   }
+  /** (Fase 133) Su dibujo de perfil (para cuando anda por los suelos): el cuadro ya pintado, o null si hay que esperar turno. */
+  perfil(p, cara, dir) { const M = this.M, q = pareja(p, 8), k = "R" + dir + "|" + cara + "|" + JSON.stringify(q); let G = GUARDA.get(M); if (!G) GUARDA.set(M, (G = new Map())); let c = G.get(k); if (!c) { if (PINCEL.n >= PINCEL.max + 1) return null; PINCEL.n++; const im = pintar(M, resolver(M, q, huesosEn), { clave: "mu", g: 0, yaw: YAW[dir], ancla: [0, 0, 0], ancla3d: "cadera", cel: CEL, cara, sinUrl: true, efimero: true, manos: true, pies: true }); c = { cv: im.cv, x: Math.round(im.x / CP), y: Math.round(im.y / CP), k }; G.set(k, c); if (G.size > TOPE) G.delete(G.keys().next().value); } return c; }
+  soltar() { this.tx.dispose(); this.mat.dispose(); this.mat.sombra?.dispose(); }
+}
+
+/**
+ * (Fase 133) EL MONITO TIRADO: el mismo dibujo de perfil, girado alrededor de la cadera (de a 11°, sin suavizar) — para las caídas con
+ * física. La cadera va donde diga la física; lo demás cuelga de ahí.
+ */
+const LT = 148, CT = LT / 2;
+export class Tirado {
+  constructor(un, { sombra = true } = {}) {
+    const cv = (this.cv = document.createElement("canvas")); cv.width = cv.height = LT; this.g = cv.getContext("2d"); this.g.imageSmoothingEnabled = false; const t = (this.tx = new THREE.CanvasTexture(cv)); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; this.un = { uDibu: { value: t }, uTam: { value: TEXEL.q }, uAlto: { value: 0 }, uOsc: un.uOsc }; this.k = "";
+    this.mat = tela({ nombre: "tirado", doble: true, hoja: true, sinFilo: true, hoyo: 0, uniforms: this.un, vpre: "uniform float uTam, uAlto;",
+      vmun: `{ vec2 q=vec2(position.x*${LT}.,position.y*${LT}.-${CT}.)*uTam; q.y+=uAlto;
+#ifdef SOMBRA
+ vec2 f=normalize(uSolD.xz+.0001); w=vec4(O+vec3(f.y,0.,-f.x)*q.x+vec3(0.,q.y,0.),1.);
+#else
+ w=vec4(O+vec3(q,0.)+uFijo.xyz*(.12+max(0.,-q.y)/uFijo.y*1.1),1.);
+#endif
+ N=normalize(vec3(0.,.6,.45)+uSolD*.45); }`,
+      fpre: "uniform sampler2D uDibu; uniform float uOsc;", falb: "vec4 di=texture2D(uDibu,vUv); if(di.a<.5) discard; alb=di.rgb; ao=1.; dentro=uOsc; copa*=.55;", fpreS: "uniform sampler2D uDibu;", fsom: "if(texture2D(uDibu,vUv).a<.5) discard;" }); this.m = malla(geo, this.mat, { sombra }); this.m.frustumCulled = false; this.m.renderOrder = 3;
+  }
+  /** c: el cuadro (Dibujado.perfil); an: cuánto va girado (radianes, + = hacia la derecha); alto: la cadera sobre el piso (metros). */
+  pon(c, an, alto, esc) { const t = (this.un.uTam.value = TEXEL.q * esc); this.un.uAlto.value = Math.round(alto / TEXEL.q) * TEXEL.q; void t; const pa = Math.PI / 16, a = Math.round(an / pa), id = c.k + "|" + a; if (id === this.k) return; this.k = id; const g = this.g; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, LT, LT); g.translate(CT, CT); g.rotate(a * pa); g.drawImage(c.cv, c.x, c.y); this.tx.needsUpdate = true; }
   soltar() { this.tx.dispose(); this.mat.dispose(); this.mat.sombra?.dispose(); }
 }

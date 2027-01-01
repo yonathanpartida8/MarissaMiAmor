@@ -167,6 +167,17 @@ La lista de qué hay en cada carpeta (`indice.json`) se rehace sola en GitHub al
 | `mundo-cuervo/` | Los cuervos | de fábrica |
 | `mundo-gallina/` | Las gallinas | de fábrica |
 | `mundo-cabra/` | Las cabras | de fábrica |
+| `mundo-vaca/` | Las vacas del rancho | de fábrica |
+| `mundo-caballo/` | Los caballos | de fábrica |
+| `mundo-resopla/` | Un caballo que resopla | de fábrica |
+| `mundo-borrego/` | Los borregos | de fábrica |
+| `mundo-cerdo/` | Los cochinitos | de fábrica |
+| `mundo-galope/` | El galope (se repite) | de fábrica |
+| `mundo-arranca/` | Un coche que arranca | de fábrica |
+| `mundo-alarma/` | La alarma de un coche (se repite) | de fábrica |
+| `mundo-sirena/` | La sirena de la patrulla (se repite) | de fábrica |
+| `mundo-choque/` | Un choque fuerte | de fábrica |
+| `golpe-puno/` | Un puñetazo | de fábrica |
 | `mundo-venado/` | El resoplido del venado | de fábrica |
 | `mundo-lobo/` | Un aullido muy lejos | de fábrica |
 | `mundo-aleteo/` | Pájaros grandes que salen volando | de fábrica |

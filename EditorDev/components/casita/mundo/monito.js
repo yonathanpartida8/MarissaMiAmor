@@ -7,7 +7,7 @@ import { mallaDe, esqueleto } from "../malla.js";
 import { huesosEn, mezclaPose, POSES, carasExtra, CEL } from "../monito3d.js";
 import { cicloMarcha } from "../andar.js";
 import { CLIPS } from "../animador.js";
-import { Dibujado } from "./dibujado.js";
+import { Dibujado, Tirado } from "./dibujado.js";
 
 /** (Fase 132) Con la cámara de siempre los monitos miden lo mismo que en el jardín (y cada cuadrito de su dibujo cae en uno de la pantalla). */
 export const TAMANO = { v: 1, q: 0, k: 0.5625 };
@@ -88,6 +88,7 @@ export class Monito {
   }
   /** Avanza la animación. e: { vel (m/s), aire (bool), vy, nada, sienta (alto del asiento o null), agacha, antorcha, lejos } */
   paso(dt, e = {}) {
+    if (this.rag && TAMANO.q) return this._trapo(dt); if (this.tir?.m.visible) { this.tir.m.visible = false; this._di = null; }
     this.t += dt; const P = this.peso, M = this.M, vel = e.vel ?? this.vel; P.anda = hacia(P.anda, vel > 0.12 && !e.sienta ? 1 : 0, 11, dt); P.corre = hacia(P.corre, vel > 4 ? 1 : vel > 2.3 ? 0.5 : 0, 7, dt); P.aire = hacia(P.aire, e.aire ? 1 : 0, e.aire ? 16 : 12, dt); P.nada = hacia(P.nada, e.nada ? 1 : 0, 6, dt); P.sienta = hacia(P.sienta, e.sienta != null && e.sienta !== false ? 1 : 0, 7, dt); P.agacha = hacia(P.agacha, e.agacha ? 1 : 0, 9, dt);
     const di = TAMANO.q > 0; if (di && !this.fino) for (const k in P) P[k] = P[k] > 0.5 ? 1 : 0; const m = this.marcha(P.corre), pasoA = Math.floor(this.fase * 2); this.fase = (this.fase + (vel * dt) / (m.D * TAMANO.v)) % 1; this.piso = Math.floor(this.fase * 2) !== pasoA && vel > 0.3;
     const re = Math.sin(this.t * 1.7) * 0.5 + 0.5; let p = { ...POSES.parado, brazo: 2 + re * 1.5, codo: 9 + re * 3, junta: -1, tronco: 0.6 * Math.sin(this.t * 0.6), ladoX: 0.35 * Math.sin(this.t * 0.43), ladeo: 0.9 * Math.sin(this.t * 0.43), respira: re * 0.55, faldaX: 0.12 * Math.sin(this.t * 1.1), melena: 0 }, baja = 0;
@@ -105,6 +106,11 @@ export class Monito {
     // La carita: la del momento, la del gesto o la suya; y parpadea.
     this._parp -= dt; if (this._parp < -0.13) this._parp = 1.8 + Math.random() * 3.6; let k = this._cara?.k || (g && !g.fin && g.cara) || this.humor || "normal"; if (this._cara && (this._cara.t -= dt) <= 0) this._cara = null; if (this.habla > 0) { this.habla -= dt; if (Math.sin(this.t * 19) > 0) k = "come"; } else if (this._parp < 0 && (k === "normal" || k === "sonriente")) k = this._parp < -0.03 && this._parp > -0.1 ? "dormido" : "medio"; this.un.uCara.value = this.h.ranuras[k] ?? this.h.ranuras.normal;
     this._dibuja(dt, p, k, e, m, ga); this.g.position.copy(this.pos); this.g.scale.setScalar(TAMANO.v * this.esc); if (TAMANO.q) { const q = TAMANO.q, g = this.g.position; g.x = Math.round(g.x / q) * q; g.y = Math.round((g.y - g.z * TAMANO.k) / q) * q + g.z * TAMANO.k; } this.g.rotation.set(P.nada * 0.95, TAMANO.q || TAMANO.v > 1 ? deFrente(this.rumbo) : this.rumbo, 0, "YXZ");
+  }
+  /** (Fase 133) Por los suelos: la física dice la pose, cuánto va girado y a qué altura trae la cadera (this.rag: { p, an, alto, dir, cara }). */
+  _trapo(dt) {
+    const r = this.rag; this.t += dt; if (!this.dib) { this.dib = new Dibujado(this.M, this.un, { tono: this.tono, sombra: this._sombra }); this.g.add(this.dib.m); } if (!this.tir) { this.tir = new Tirado(this.un, { sombra: this._sombra }); this.g.add(this.tir.m); this.tir.m.visible = false; } this._di = null; const q = TAMANO.q, g = this.g.position; g.copy(this.pos); g.x = Math.round(g.x / q) * q; g.y = Math.round((g.y - g.z * TAMANO.k) / q) * q + g.z * TAMANO.k; this.g.scale.setScalar(TAMANO.v * this.esc); this.g.rotation.set(0, 0, 0); if (!this.g.visible) return;
+    if ((this._td -= dt) <= 0 || !this.tir.m.visible) { const c = this.dib.perfil(r.p, r.cara || "sorpresa", r.dir); if (c) { this._cT = c; this._td = 0.05; } } if (this._cT) { this.tir.pon(this._cT, r.an, r.alto, this.esc); this.tir.m.visible = true; this.dib.m.visible = this.m.visible = false; }
   }
   /** (Fase 132) Con la cámara de siempre, el mismo dibujo del jardín en la pose de ahorita (a unos 14 cuadros por segundo). */
   _dibuja(dt, p, cara, e, m, alza) {
@@ -131,7 +137,7 @@ export class Monito {
   /** Cambiarse de ropa sin dejar de existir. */
   viste(M, ropa, extra) { this.M = M; this.dib?.viste(M); if (ropa) M._pelo = ropa.pelo; this.h = hecho(M); this.m.geometry = this.h.geo; this.un.uDib.value = this.h.tx; const g = this.h.g; this.un.uTela2.value.set(g.falda ? g.hy - 0.4 : g.hy - 3, g.bajo, g.falda ? 1 : 0.3, M.zc); this.marchas = {}; if (extra) carasExtra(M, ropa).then(() => this.h.caras()).catch(() => {}); }
   ver(v) { this.g.visible = v; }
-  quitar() { this.escena.remove(this.g); this.mat.dispose(); this.mat.sombra?.dispose(); this.dib?.soltar(); }
+  quitar() { this.escena.remove(this.g); this.mat.dispose(); this.mat.sombra?.dispose(); this.dib?.soltar(); this.tir?.soltar(); }
 }
 const ARR = new THREE.Vector3(0, 1, 0);
 /** Como en el jardín: de lado se ve de tres cuartos (a 68°), para que siempre se le vea la carita. */

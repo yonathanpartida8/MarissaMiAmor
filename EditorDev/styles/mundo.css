@@ -138,10 +138,33 @@
 .mu.con-casa .mu-hace { max-width: min(78vw, 420px); }
 .mu.con-casa .mu-pista { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
 .mu.con-casa .mu-aviso { top: calc(150px + env(safe-area-inset-top, 0px)); }
-.mu.con-casa .mu-aviso + .mu-aviso { top: calc(250px + env(safe-area-inset-top, 0px)); }
+.mu.con-casa .mu-aviso ~ .mu-aviso { top: calc(250px + env(safe-area-inset-top, 0px)); }
 .mu-punto { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; pointer-events: none; }
 .mu-punto[hidden] { display: none; }
 .mu-punto.pareja .ca-mono-nombre { color: #7d5bd0; }
 .ca.escribiendo .mu-casa > .ca-nec { visibility: hidden; }
 @media (max-height: 420px) { .mu.con-casa .mu-aviso { top: 76px; } .mu.con-casa .mu-abajo { bottom: 12px; } }
 .ca.afuera > .ca-chat { z-index: 42; }
+
+/* ── (Fase 133) Al volante: los botones de manejar y el tablero (sólo con la cámara de siempre). ── */
+.mu-auto { position: absolute; left: 0; right: 0; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; padding: 0 calc(14px + env(safe-area-inset-right, 0px)) 0 calc(14px + env(safe-area-inset-left, 0px)); pointer-events: none; }
+.mu-auto[hidden], .mu-auto .mu-hace[hidden] { display: none; }
+.mu-auto-i, .mu-auto-d { display: flex; flex-direction: column-reverse; gap: 12px; align-items: flex-start; }
+.mu-auto-d { align-items: flex-end; }
+.mu-auto-c { display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 0; }
+.mu .mu-auto .mu-p { width: 54px; height: 54px; touch-action: none; user-select: none; -webkit-user-select: none; pointer-events: auto; }
+.mu .mu-auto .mu-p.grande { width: 68px; height: 68px; }
+.mu .mu-auto .mu-hace { pointer-events: auto; }
+.mu-tab { width: 177px; height: 69px; image-rendering: pixelated; filter: drop-shadow(2px 3px 0 rgba(74, 51, 70, .3)); }
+.mu.maneja .mu-abajo, .mu.maneja .mu-casa > .ca-nec, .mu.maneja .mu-golpe { display: none; }
+.mu.maneja .mu-pista { bottom: calc(190px + env(safe-area-inset-bottom, 0px)); }
+.mu-golpe { position: absolute; right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(96px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 10px; }
+.mu .mu-golpe .mu-b { width: 52px; height: 52px; touch-action: none; }
+.mu-golpe[hidden], .mu:not(.siempre) .mu-golpe, .mu:has(.mu-panel) .mu-golpe, .ca.escribiendo .mu-golpe { display: none; }
+.mu-estre { position: absolute; top: calc(112px + env(safe-area-inset-top, 0px)); right: 14px; image-rendering: pixelated; width: 130px; height: 26px; pointer-events: none; }
+.mu-estre[hidden] { display: none; }
+.mu-barra { position: absolute; left: 0; top: 0; width: 72px; height: 10px; border: 2px solid #4a3346; border-radius: 3px; background: #2a2030; pointer-events: none; }
+.mu-barra i { display: block; height: 100%; width: 0; background: #ffc85c; }
+.mu-barra[hidden] { display: none; }
+@media (max-width: 400px) { .mu-tab { width: 148px; height: 58px; } .mu .mu-auto .mu-p.grande { width: 62px; height: 62px; } .mu .mu-auto .mu-p { width: 50px; height: 50px; } }
+@media (max-height: 420px) { .mu-auto { bottom: 8px; } .mu-auto-i, .mu-auto-d { flex-direction: row; } .mu-golpe { bottom: 60px; } }
