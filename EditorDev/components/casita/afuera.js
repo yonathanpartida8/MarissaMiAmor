@@ -33,6 +33,8 @@ export class Afuera {
   /** Cómo se dibuja el mundo: "pixel" (como la casita) o "real". Se recuerda en este aparato. */
   estilo() { try { return localStorage.getItem(ESTILO) === "real" ? "real" : "pixel"; } catch (e) { return this._est || "pixel"; } }
   async ponEstilo(v) { if (this.ab && this.m) return this.m.ponEstilo(v); this._est = v; try { localStorage.setItem(ESTILO, v); } catch (e) { /* nada */ } if (this.m) { const m = this.m; this.m = null; clearTimeout(this._tS); try { m.soltar(); } catch (e) { /* nada */ } } return true; }
+  /** Una sola vez: dónde se cambia cómo se ve el mundo. */
+  _cuenta() { const k = ESTILO + "-aviso"; try { if (localStorage.getItem(k)) return; } catch (e) { return; } setTimeout(() => { const m = this.m; if (!this.ab || !m?.vivo) return; try { localStorage.setItem(k, "1"); } catch (e) { /* nada */ } m.aviso(m.estilo === "pixel" ? "El mundo, en pixel art" : "El mundo, realista", m.estilo === "pixel" ? "En su cuaderno lo pueden cambiar a Realista cuando quieran" : "En su cuaderno lo pueden cambiar a Pixel art cuando quieran"); }, 9000); }
   _nivel() { const n = nivel(leerGfx()); return Math.max(0, (n >= 3 ? 2 : n >= 1 ? 1 : 0) - (this.baja || 0)); }
 
   /** Caminar hasta el portón y salir. */
@@ -48,7 +50,7 @@ export class Afuera {
     try {
       await new Promise((r) => setTimeout(r, 330)); if (!this.m) { const { Mundo } = await import("./mundo/index.js"); if (!j.vivo) return; this.son = new SonidoMundo(j.son); this.son.genero = [j.yo?.genero, j.suyo?.genero]; this.m = new Mundo(this._puente()); }
       await this.m.cargar((q) => v.va(q)); if (!j.vivo || !this.m) return; v.va(1);
-      this.ab = true; this._duerme(true); const s = this.lej, h = s ? s.hora : num(j.horaDelDia?.() ?? 0.42) * 24; Object.assign(this.m.descubierto, this._lee()); await this.m.entrar({ x: 0, z: 26.4, rumbo: 0, hora: h }); this.desde = Date.now(); if (s) this.m.ponPareja(s); this.manda({}, true);
+      this.ab = true; this._duerme(true); const s = this.lej, h = s ? s.hora : num(j.horaDelDia?.() ?? 0.42) * 24; Object.assign(this.m.descubierto, this._lee()); await this.m.entrar({ x: 0, z: 26.4, rumbo: 0, hora: h }); this.desde = Date.now(); if (s) this.m.ponPareja(s); this.manda({}, true); this._cuenta();
       if (!this.vez) { this.vez = true; setTimeout(() => this.ab && this.m?.pista(matchMedia("(pointer: coarse)").matches ? "Lado izquierdo: caminar · Lado derecho: mirar" : "W A S D para caminar · Mayús para correr · arrastra para mirar"), 1500); }
     } catch (e) { console.error("[mundo]", e); this._falla(); } finally { this._abre = false; v.quita(); }
   }

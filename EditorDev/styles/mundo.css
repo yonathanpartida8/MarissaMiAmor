@@ -117,3 +117,6 @@
 .mu.px :is(.mu-chip, .mu-x, .mu-decir input) { border-radius: 8px; }
 .ca.pixel .mu.px :is(.mu-lugar b, .mu-chip, .mu-aviso b, .mu-hojas h2, .mu-hojas h3, .mu-hace span) { font-family: var(--ca-px-letra); font-weight: 400; letter-spacing: .02em; font-size-adjust: ex-height .52; }
 @media (max-width: 640px) { .mu.px .mu-arriba { gap: 8px; } .mu.px .mu-b { width: 42px; height: 42px; } .mu.px .mu-brinca { width: 62px; height: 62px; } .mu.px .mu-lugar { max-width: calc(100% - 232px); } .mu.px:has(.mu-luz:not([hidden])) .mu-lugar { max-width: calc(100% - 282px); } .mu.px .mu-lugar b { font-size: 15px; } }
+/* Con el cuaderno abierto no se encima nada sobre él (ni su tachita). */
+.mu-panel { z-index: 3; }
+.mu:has(.mu-cuaderno) :is(.mu-arriba, .mu-lugar) { visibility: hidden; }

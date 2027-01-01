@@ -2645,6 +2645,58 @@ faltante, roto y sin señal; interruptores; cerrar la casita; sin WebGL 2. Los c
 **Pendiente**: nadie los ha oído con oídos humanos ni en un teléfono de verdad. Los más flojos para el reconocedor son los de
 tela (cobija, abrazo, sentarse), el libro y las hojas. Los truenos, como los de verdad, sí se parecen un poco a una explosión.
 
+### Fase 131: el mundo de afuera (y dos maneras de verlo)
+
+El portón del jardín ya se abre: se sale **caminando** a un mundo de 1.2 × 1.2 km, sin pantallas de carga entre un lugar y otro.
+
+**Cómo se ve: pixel art o realista**
+
+- **Pixel art** (como viene de fábrica): el mundo se dibuja como la casita y el jardín, con los mismos verdes, los mismos árboles
+  del patio, luz por escalones, contorno del color de cada cosa y cuadritos parejos en toda la pantalla.
+- **Realista**: el estilo que se hizo primero, **guardado completo**, con sus texturas, sus luces y sus árboles.
+- Se cambia al momento, sin salir: en el **cuaderno** (botón de arriba) → «Cómo se ve»; en la casita, **Ajustes → Gráficos → El mundo
+  de afuera**; o con la tecla **V** en la computadora. Cada aparato recuerda el suyo. Las fotos salen en el estilo que esté puesto.
+- Si no hay señal para bajar el otro estilo, avisa y se queda como estaba. En pixel art se bajan unos 9.5 MB; en realista, unos 13.6.
+
+**Qué hay**
+
+- **Nuestra casa** en 3D con su patio, su cerca y su buzón, y el camino de tierra que sale de ahí.
+- **El bosque**: pinos, abetos, jacarandas, flores y helechos que se mecen; venados, zorro, pájaros y mariposas. Mientras más
+  adentro y más noche, más raro se pone: ruidos, sombras, hojas de un diario, una historia con su final.
+- **La cueva**: seis cuartos unidos por túneles, con agua, estalactitas y pinturas de manos. La antorcha se recoge en la entrada.
+- **Pueblo Luciérnaga**: iglesia, librería, correos, café, panadería, florería, abarrotes, fonda, antigüedades, taller y casas,
+  todas con interior. Su gente tiene horarios, trabajo y cosas que contar, y saluda por turnos sin repetir lo que otro dijo.
+- **Carreteras** con puentes, letreros y doce modelos de coche que respetan su carril, frenan y prenden sus luces.
+- **La costa**: playa, muelle, faro al que se sube, galeón, caleta, pozas, delfines y tortugas.
+- **Cuaderno** con mapa que se va dibujando, 27 lugares y 43 secretos. Hora y clima iguales a los de la casita.
+- **De a dos**: si los dos salen, se ven, se hablan, se hacen gestos y se toman de la mano.
+
+**Los controles**: lado izquierdo para caminar, derecho para mirar (o WASD y ratón); brincar; el botón de la mano para usar lo que
+esté cerca (E). «Atrás» dos veces regresa a casa.
+
+**Dónde está cada cosa**
+
+- `components/casita/afuera.js` (la puerta entre la casita y el mundo) y `components/casita/mundo/`: `index.js` (todo junto), `trazo.js`
+  (dónde está cada cosa), `base.js` (materiales, luz y **el cambio de estilo**), `pixel.js` (la pantalla en pixel art).
+- En cada material, lo de pixel art va entre `#ifdef PIXEL` y lo realista queda en el `#else`, intacto.
+- Imágenes: `assets/mundo/` (realista) y `assets/mundo/px/` (pixel art). Autores en `assets/mundo/CREDITOS.md`.
+- Para rehacer las de pixel art, desde `herramientas/mundo/` y después de `npm install`: `node pixel-arboles.mjs`, `pixel-plantas.mjs`,
+  `pixel-suelos.mjs` y `pixel-nubes.mjs` con la carpeta de salida; y `pixel-pinturas.mjs <assets/mundo> <salida>`.
+
+**Corregido al final**
+
+- En el celular, cuando el juego bajaba la resolución para ir fluido, el mundo en pixel art se encogía en una esquina.
+- La lluvia y la nieve casi no se veían. Dos vecinos podían decir la misma frase a la vez.
+- En el celular, los botones de arriba tapaban la tachita del cuaderno.
+
+**Probado** en celular y computadora simulados: salir y volver por el portón; los dos juntos; cambiar de estilo de ida y vuelta, con y
+sin internet; las 183 cosas que se pueden tocar; entrar a las 21 casas; las fotos; el cuaderno, los gestos y el botón «atrás»; y que sin
+WebGL 2 avise y la casita siga igual. El estilo realista se comparó en
+seis lugares con el de antes y salió igual.
+
+**Pendiente**: no se ha probado en un teléfono de verdad, así que falta saber qué tan fluido va en cada uno (si va lento: Ajustes →
+Gráficos, un nivel menos). Los letreros de las tiendas se escriben con letra normal en los dos estilos.
+
 ## Cómo está hecho
 
 ```
