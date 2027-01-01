@@ -206,8 +206,42 @@ R = {
     "paso-hojas": (E([62591, 421791], 9, max=.4, hp=180, lp=9000), -30, dict(t=.09, r=.05)),
     "paso-arena": (E([335181, 376797], 8, max=.36, hp=180, lp=6500, um=-16), -32, dict(t=.08, r=.03)),
     "paso-agua": (E([249911, 249930, 398038], 7, max=.55, hp=160, lp=8000), -28, dict(t=.09, r=.1)),
+    # ── (Fase 134) Campanas, calle mexicana, armas, heridas, moto y bocinas ──
+    "campana-hora": (S([(0, C(402382, .25, 3.35, hp=90, lp=6500, sale=1.6, eq=[(240, 2)]), 1), (0, C(76405, 0, 4.2, hp=90, lp=5000, sale=2.2, st=-3), .5), (.01, C(144494, 0, 6, hp=300, lp=6000, sale=3.5, st=-15), .22)]), -25, dict(t=0, r=.5, l=1)),
+    "campana-repique": (V(S([(0, C(430300, 0, 7.6, hp=200, lp=7500, sale=3, ruido=8), .8), (.15, C(402382, 3.6, 12.5, hp=120, lp=5000, sale=3), .5)]), S([(0, C(426217, 0, 11, hp=140, lp=6500, sale=4, ruido=8), 1), (.4, C(430300, .8, 7.6, hp=300, lp=7500, sale=3, ruido=8), .3)])), -28, dict(t=.01, r=.4, l=1)),
+    "campana-duelo": (C(329324, .3, 12, hp=120, lp=5000, sale=4, ruido=8), -30, dict(t=.01, r=.6, l=1)),
+    "campanilla": (S([(.0, C(391905, 0, .5, hp=900, st=-5, lp=9000), .8), (.19, C(391905, 0, .5, hp=900, st=-5, lp=9000), .6), (.4, C(391905, 0, .5, hp=900, st=-5, lp=9000), .8), (.58, C(391905, 0, 1.6, hp=900, st=-5, lp=9000), .6)]), -33, dict(t=.03, r=.2)),
+    "pregon-gas": (V(C(210734, 0, 3.5, hp=220, lp=6000, sale=.2), C(210734, 4, 7.5, hp=220, lp=6000, sale=.2)), -31, dict(t=.02, r=.4)),
+    "silbato-camotes": (V(C(71778, 0, 3.1, hp=300, lp=5000, sale=.9, st=5), C(162817, .2, 4.4, hp=300, lp=5000, sale=1, st=8)), -33, dict(t=.03, r=.4)),
+    "afilador": (V(S([(k * .062, C(379378, 3.2, 3.2 + (.1 if k < 11 else .75) * 2 ** (n / 12), hp=300, st=n, sale=.03 if k < 11 else .4, entra=.008), .8) for k, n in enumerate([-5, -3, -1, 0, 2, 4, 5, 7, 9, 11, 12, 14])] + [(1.35 + k * .075, C(379378, 3.2, 3.2 + (.12 if k < 9 else .9) * 2 ** (n / 12), hp=300, st=n, sale=.03 if k < 9 else .5, entra=.008), .8) for k, n in enumerate([14, 12, 11, 9, 7, 5, 4, 2, 0, -1])])), -33, dict(t=.03, r=.45)),
+    "mercado": (L([346960, 27071], 20, hp=180, lp=5200, plano=1), -41, dict(l=1)),
+    "comal": (L([319017, 351277], 12, hp=300, lp=9000), -41, dict(l=1)),
+    "taquero": (V(C(101733, 0, 1.9, hp=140, lp=7000, sale=.1), C(101733, 1.8, 3.7, hp=140, lp=7000, sale=.1)), -33, dict(t=.05, r=.15)),
+    "pistola": (V(C(427592, .1, 1.5, hp=60, lp=11000, sale=.6), C(391328, 0, 1.1, hp=60, lp=11000, sale=.5), C(392229, 0, 1.1, hp=60, lp=11000, sale=.5)), -21, dict(t=.05, r=.45)),
+    "escopeta": (V(C(163455, 0, .7, hp=50, lp=10000, sale=.3), C(257963, 0, 1.4, hp=55, lp=10000, sale=.6)), -20, dict(t=.05, r=.5)),
+    "balazo-lejos": (V(C(431825, .5, 1.5, hp=140, lp=5000, sale=.5), C(386842, 0, 2.2, hp=180, lp=2600, sale=1)), -30, dict(t=.06, r=.6)),
+    "recarga": (S([(0, C(149177, .78, 1.12, hp=250, sale=.05), .8), (.42, C(149177, 1.36, 1.5, hp=250, sale=.04), 1)]), -28, dict(t=.04, r=.15)),
+    "casquillo": (E([337233], 6, max=.4, hp=1800), -35, dict(t=.08, r=.2)),
+    "bala-metal": (V(C(267893, .2, 1.1, hp=200, lp=9000, sale=.4), C(267893, .2, .9, hp=300, lp=9000, sale=.4, st=3)), -27, dict(t=.08, r=.3)),
+    "bala-pega": (V(C(267341, .08, .5, hp=120, lp=8000, sale=.2), C(267341, .08, .4, hp=160, lp=8000, sale=.15, st=3)), -27, dict(t=.08, r=.2)),
+    "bala-zumba": (V(*[C(390302, a, a + .34, hp=700, lp=11000, forma="sube") for a in (1.6, 2.4, 3.1)]), -31, dict(t=.1, r=.1)),
+    "quejido-el": (V(E([218894], 4, max=.6, hp=120, lp=8000), E([218895], 4, max=.6, hp=110, lp=8000)), -27, dict(t=.05, r=.25)),
+    "quejido-ella": (V(E([218894], 4, max=.7, hp=220, lp=9000, st=6), E([218894], 3, max=.7, hp=220, lp=9000, st=7.5, salta=4)), -28, dict(t=.05, r=.25)),
+    "grito-el": (V(C(345450, .05, 1.2, hp=150, lp=7000, sale=.3), C(396799, 0, 1, hp=150, lp=7000, sale=.3)), -27, dict(t=.05, r=.3)),
+    "grito-ella": (V(C(391358, .05, 1.1, hp=250, lp=7000, sale=.2), C(249791, .45, 1.5, hp=250, lp=7000, sale=.3)), -29, dict(t=.05, r=.3)),
+    "latido": (S([(0, C(388553, 0, .22, hp=45, lp=420, sale=.12, eq=[(110, 5)]), 1), (.2, C(388553, 0, .2, hp=45, lp=340, sale=.12, st=-2, eq=[(110, 4)]), .7)]), -27, dict(t=.01, r=0)),
+    "jadeo": (C(396048, .2, 2.4, hp=250, lp=8000, sale=.5), -33, dict(t=.05, r=.1)),
+    "moto-motor": (L([432304], 5, hp=150, lp=7000, plano=1, cruce=.5, eq=[(420, 8), (950, 11), (2300, 9)]), -29, dict(l=1)),
+    "moto-arranca": (C(412435, .2, 3.6, hp=70, lp=7000, sale=1.2, eq=[(900, 3)]), -26, dict(t=.03, r=.1)),
+    "moto-acelera": (V(C(338121, .2, 2.6, hp=70, lp=7000, sale=.9, eq=[(900, 4)]), C(404993, 2.4, 5, hp=70, lp=7000, sale=1, entra=.3, eq=[(900, 3)])), -29, dict(t=.05, r=.15)),
+    "bocina-auto": (L([331542], 1.2, de=(15.95, 17.55), hp=250, lp=6000, cruce=.12, seco=1), -29, dict(l=1)),
+    "bocina-troca": (L([431841], 1.4, de=(5.2, 6.9), hp=200, lp=6000, cruce=.12, seco=1), -29, dict(l=1)),
+    "bocina-moto": (L([164627], .7, de=(.5, 1.34), hp=400, lp=7000, cruce=.12, seco=1), -31, dict(l=1)),
+    "bocina-cucaracha": (S([(t, C(431841, 5.3, 5.3 + d * 2 ** (n / 12), hp=250, lp=6500, st=n, sale=.03, entra=.006), .8) for t, n, d in [(0, 2, .11), (.14, 2, .11), (.28, 2, .11), (.42, 7, .24), (.72, 11, .2), (.98, 2, .11), (1.12, 2, .11), (1.26, 2, .11), (1.4, 7, .24), (1.7, 11, .42)]]), -29, dict(t=0, r=.15)),
 }
 R.pop("timbre")
 # Los que tocan los instrumentos (orquesta.py)
 AVISOS = {"ding": -24, "nop": -26, "campanita": -27, "mensaje": -25, "mensaje-llega": -23, "carta-llega": -23, "regalo": -21, "regalito": -23, "juntos": -22, "crecer": -23, "necesidad": -25, "telescopio": -26, "traes": -24, "voz": -30}
 CANCIONES = {"musica-baile": ("baile", -24), "musica-cuna": ("cuna", -26), "musica-fiesta": ("fiesta", -23), "mundo-vals": ("vals", -25)}
+# (Fase 134) Las que dan ambiente en el pueblo, el rancho, la playa… (mexico.py)
+from mexico import PIEZAS

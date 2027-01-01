@@ -24,6 +24,11 @@
 "propthis",
 "dev"
 ],
+"27071": [
+"marché nouméa.wav",
+"philippe b",
+"eval"
+],
 "28326": [
 "sheep_1-2.aif",
 "ftha",
@@ -94,6 +99,11 @@
 "Bidone",
 "dev"
 ],
+"71778": [
+"Steam Whistle.mp3",
+"Bidone",
+"dev"
+],
 "72619": [
 "cupboard_open_closing.wav",
 "j1987",
@@ -107,6 +117,11 @@
 "75195": [
 "Seagull trill and whine.wav",
 "nigelcoop",
+"eval"
+],
+"76405": [
+"Old Church Bell.wav",
+"dsp9000",
 "eval"
 ],
 "87682": [
@@ -153,6 +168,11 @@
 "rain, sm57.wav",
 "nialldoran",
 "dev"
+],
+"101733": [
+"chopping_meat.wav",
+"helenacm",
+"eval"
 ],
 "102697": [
 "record static 2.wav",
@@ -244,6 +264,11 @@
 "loisgwenllian",
 "dev"
 ],
+"144494": [
+"Medieval Bell D4",
+"wuola",
+"dev"
+],
 "146008": [
 "Babbling Brook",
 "thedogryan420",
@@ -253,6 +278,11 @@
 "119132__esperri__footsteps-on-hardwood-Denoised.wav",
 "hubyduby",
 "eval"
+],
+"149177": [
+"shot and reload",
+"deathnsorrow",
+"dev"
 ],
 "150231": [
 "Female Sneeze",
@@ -284,8 +314,23 @@
 "martats",
 "dev"
 ],
+"162817": [
+"Toy Train Whistle Soft.aif",
+"timgormly",
+"eval"
+],
+"163455": [
+"Shotgun Shot",
+"LeMudCrab",
+"dev"
+],
 "164595": [
 "Water splash 6.wav",
+"Adam_N",
+"dev"
+],
+"164627": [
+"Car_horn_long.wav",
 "Adam_N",
 "dev"
 ],
@@ -419,6 +464,11 @@
 "Soundscape_Leuphana",
 "eval"
 ],
+"210734": [
+"'Gas' seller screaming in Mexico City",
+"felix.blume",
+"eval"
+],
 "212143": [
 "SPLASH (by blaukreuz)",
 "qubodup",
@@ -442,6 +492,16 @@
 "215049": [
 "oink.wav",
 "vumseplutten1709",
+"dev"
+],
+"218894": [
+"human grunts 2",
+"Halgrimm",
+"dev"
+],
+"218895": [
+"human grunts 3",
+"Halgrimm",
 "dev"
 ],
 "221515": [
@@ -498,6 +558,11 @@
 "Paper Crumpling",
 "vmgraw",
 "eval"
+],
+"237308": [
+"Cajones.wav",
+"nmarciniegasm",
+"dev"
 ],
 "238040": [
 "!rm_tree_wind.wav",
@@ -569,6 +634,11 @@
 "blukotek",
 "eval"
 ],
+"249791": [
+"Scream.wav",
+"FngerSounds",
+"dev"
+],
 "249911": [
 "footsteps in a water puddle",
 "hintringer",
@@ -609,6 +679,11 @@
 "Kane53126",
 "dev"
 ],
+"257963": [
+"Shotgun 001 - Single shot",
+"pgi",
+"dev"
+],
 "262001": [
 "Frogs.aif",
 "olliehahn12",
@@ -647,6 +722,16 @@
 "265627": [
 "Rain-Atmo.WAV",
 "director89",
+"dev"
+],
+"267341": [
+"Bullet hit",
+"coolguy244e",
+"dev"
+],
+"267893": [
+"Bullet Hit Metal",
+"coolguy244e",
 "dev"
 ],
 "268955": [
@@ -729,6 +814,11 @@
 "feelander",
 "dev"
 ],
+"319017": [
+"BaconFryingInPan.flac",
+"edenicholas",
+"eval"
+],
 "319154": [
 "Index Card Flips (handle business paper mvmt) 02.wav",
 "cmorris035",
@@ -769,6 +859,11 @@
 "dauser",
 "eval"
 ],
+"329324": [
+"funeral bell-cloche funèbre.wav",
+"aoristos",
+"eval"
+],
 "329961": [
 "Topf 3.wav",
 "soundjoao",
@@ -779,9 +874,89 @@
 "maycuddlepie",
 "dev"
 ],
+"331542": [
+"2013 Dodge Charger Car Horn .wav",
+"jmpeeples",
+"dev"
+],
 "333084": [
 "check.wav",
 "granconill",
+"dev"
+],
+"333711": [
+"c3.wav",
+"hammondman",
+"dev"
+],
+"333712": [
+"adz3.wav",
+"hammondman",
+"dev"
+],
+"333713": [
+"a4.wav",
+"hammondman",
+"dev"
+],
+"333714": [
+"a2.wav",
+"hammondman",
+"dev"
+],
+"333715": [
+"d4.wav",
+"hammondman",
+"dev"
+],
+"333716": [
+"cdz3.wav",
+"hammondman",
+"dev"
+],
+"333717": [
+"c5.wav",
+"hammondman",
+"dev"
+],
+"333718": [
+"c4.wav",
+"hammondman",
+"dev"
+],
+"333719": [
+"e4.wav",
+"hammondman",
+"dev"
+],
+"333720": [
+"e3.wav",
+"hammondman",
+"dev"
+],
+"333721": [
+"f4.wav",
+"hammondman",
+"dev"
+],
+"333722": [
+"e5.wav",
+"hammondman",
+"dev"
+],
+"333723": [
+"fdz3.wav",
+"hammondman",
+"dev"
+],
+"333724": [
+"gdz3.wav",
+"hammondman",
+"dev"
+],
+"333725": [
+"g4.wav",
+"hammondman",
 "dev"
 ],
 "334201": [
@@ -797,6 +972,16 @@
 "335754": [
 "door_close.wav",
 "j1987",
+"dev"
+],
+"337233": [
+"bullet shells - single - consolidated.wav",
+"Anthousai",
+"dev"
+],
+"338121": [
+"Motorcycle Ducati Monster.wav",
+"akoros",
 "dev"
 ],
 "339414": [
@@ -844,6 +1029,16 @@
 "thearxx08",
 "eval"
 ],
+"345450": [
+"Male_Death_03",
+"Artmasterrich",
+"dev"
+],
+"346960": [
+"people talking at street market",
+"andrebola",
+"eval"
+],
 "347036": [
 "horse's whinny",
 "Kubuzz",
@@ -878,6 +1073,11 @@
 "quick giggle.wav",
 "Reitanna",
 "dev"
+],
+"351277": [
+"Frying Fat",
+"Kinoton",
+"eval"
 ],
 "352066": [
 "Glassy bits 07",
@@ -1304,6 +1504,21 @@
 "Samulis",
 "dev"
 ],
+"373751": [
+"Solo Violin - vibrato sustain - A6 (LLVln_ArcoVib_A6_p.wav)",
+"Samulis",
+"dev"
+],
+"373760": [
+"Solo Violin - vibrato sustain - F#4 (LLVln_ArcoVib_G4_p.wav)",
+"Samulis",
+"dev"
+],
+"373769": [
+"Solo Violin - vibrato sustain - C6 (LLVln_ArcoVib_C6_f.wav)",
+"Samulis",
+"dev"
+],
 "374061": [
 "Trumpet - staccato - A#4 (Sum_SHTrumpet_stac_A#3_v1_rr1.wav)",
 "Samulis",
@@ -1431,6 +1646,226 @@
 ],
 "374125": [
 "Trumpet - staccato - E#5 (Sum_SHTrumpet_stac_F4_v3_rr2.wav)",
+"Samulis",
+"dev"
+],
+"374164": [
+"Trumpet - vibrato sustain - A3 (Sum_SHTrumpet_susvib_A2_v1_rr1.wav)",
+"Samulis",
+"dev"
+],
+"374165": [
+"Trumpet - vibrato sustain - A5 (Sum_SHTrumpet_susvib_A4_v1_rr1.wav)",
+"Samulis",
+"dev"
+],
+"374168": [
+"Trumpet - vibrato sustain - D#4 (Sum_SHTrumpet_susvib_D#3_v1_rr1.wav)",
+"Samulis",
+"dev"
+],
+"374169": [
+"Trumpet - vibrato sustain - D5 (Sum_SHTrumpet_susvib_D4_v1_rr1.wav)",
+"Samulis",
+"dev"
+],
+"374170": [
+"Trumpet - vibrato sustain - E#3 (Sum_SHTrumpet_susvib_F2_v1_rr1.wav)",
+"Samulis",
+"dev"
+],
+"374171": [
+"Trumpet - vibrato sustain - E#4 (Sum_SHTrumpet_susvib_F3_v1_rr1.wav)",
+"Samulis",
+"dev"
+],
+"374173": [
+"Trumpet - vibrato sustain - F#4 (Sum_SHTrumpet_susvib_G3_v1_rr1.wav)",
+"Samulis",
+"dev"
+],
+"374174": [
+"Trumpet - vibrato sustain - A#4 (Sum_SHTrumpet_susvib_A#3_v2_rr1.wav)",
+"Samulis",
+"dev"
+],
+"374175": [
+"Trumpet - vibrato sustain - A3 (Sum_SHTrumpet_susvib_A2_v2_rr1.wav)",
+"Samulis",
+"dev"
+],
+"374176": [
+"Trumpet - vibrato sustain - A5 (Sum_SHTrumpet_susvib_A4_v2_rr1.wav)",
+"Samulis",
+"dev"
+],
+"374177": [
+"Trumpet - vibrato sustain - C4 (Sum_SHTrumpet_susvib_C3_v2_rr1.wav)",
+"Samulis",
+"dev"
+],
+"374179": [
+"Trumpet - vibrato sustain - D#4 (Sum_SHTrumpet_susvib_D#3_v2_rr1.wav)",
+"Samulis",
+"dev"
+],
+"374181": [
+"Trumpet - vibrato sustain - E#3 (Sum_SHTrumpet_susvib_F2_v2_rr1.wav)",
+"Samulis",
+"dev"
+],
+"374182": [
+"Trumpet - vibrato sustain - E#4 (Sum_SHTrumpet_susvib_F3_v2_rr1.wav)",
+"Samulis",
+"dev"
+],
+"374183": [
+"Trumpet - vibrato sustain - E#5 (Sum_SHTrumpet_susvib_F4_v2_rr1.wav)",
+"Samulis",
+"dev"
+],
+"374184": [
+"Trumpet - vibrato sustain - F#4 (Sum_SHTrumpet_susvib_G3_v2_rr1.wav)",
+"Samulis",
+"dev"
+],
+"374193": [
+"Tuba - staccato - A#1 (Tuba3_stac_A#0_v2_rr1_Sum.wav)",
+"Samulis",
+"dev"
+],
+"374196": [
+"Tuba - staccato - D#2 (Tuba3_stac_D#1_v2_rr1_Sum.wav)",
+"Samulis",
+"dev"
+],
+"374197": [
+"Tuba - staccato - D3 (Tuba3_stac_D2_v2_rr1_Sum.wav)",
+"Samulis",
+"dev"
+],
+"374198": [
+"Tuba - staccato - D4 (Tuba3_stac_D3_v2_rr1_Sum.wav)",
+"Samulis",
+"dev"
+],
+"374200": [
+"Tuba - staccato - E#3 (Tuba3_stac_F2_v2_rr1_Sum.wav)",
+"Samulis",
+"dev"
+],
+"374209": [
+"Tuba - staccato - A#1 (Tuba3_stac_A#0_v2_rr2_Sum.wav)",
+"Samulis",
+"dev"
+],
+"374211": [
+"Tuba - staccato - A#3 (Tuba3_stac_A#2_v2_rr2_Sum.wav)",
+"Samulis",
+"dev"
+],
+"374212": [
+"Tuba - staccato - D#2 (Tuba3_stac_D#1_v2_rr2_Sum.wav)",
+"Samulis",
+"dev"
+],
+"374214": [
+"Tuba - staccato - D4 (Tuba3_stac_D3_v2_rr2_Sum.wav)",
+"Samulis",
+"dev"
+],
+"374225": [
+"Tuba - staccato - A#1 (Tuba3_stac_A#0_v2_rr3_Sum.wav)",
+"Samulis",
+"dev"
+],
+"374226": [
+"Tuba - staccato - A#2 (Tuba3_stac_A#1_v2_rr3_Sum.wav)",
+"Samulis",
+"dev"
+],
+"374231": [
+"Tuba - staccato - E#2 (Tuba3_stac_F1_v2_rr3_Sum.wav)",
+"Samulis",
+"dev"
+],
+"374242": [
+"Tuba - staccato - A#2 (Tuba3_stac_A#1_v2_rr4_Sum.wav)",
+"Samulis",
+"dev"
+],
+"374243": [
+"Tuba - staccato - A#3 (Tuba3_stac_A#2_v2_rr4_Sum.wav)",
+"Samulis",
+"dev"
+],
+"374248": [
+"Tuba - staccato - E#3 (Tuba3_stac_F2_v2_rr4_Sum.wav)",
+"Samulis",
+"dev"
+],
+"374250": [
+"Tuba - sustain - A#2 (Tuba3_sus_A#1_v1_rr1_Mid.wav)",
+"Samulis",
+"dev"
+],
+"374251": [
+"Tuba - sustain - A#3 (Tuba3_sus_A#2_v1_rr1_Mid.wav)",
+"Samulis",
+"dev"
+],
+"374252": [
+"Tuba - sustain - D#2 (Tuba3_sus_D#1_v1_rr1_Mid.wav)",
+"Samulis",
+"dev"
+],
+"374256": [
+"Tuba - sustain - E#2 (Tuba3_sus_F1_v1_rr1_Mid.wav)",
+"Samulis",
+"dev"
+],
+"374259": [
+"Tuba - sustain - A#2 (Tuba3_sus_A#1_v2_rr1_Mid.wav)",
+"Samulis",
+"dev"
+],
+"374261": [
+"Tuba - sustain - D#2 (Tuba3_sus_D#1_v2_rr1_Mid.wav)",
+"Samulis",
+"dev"
+],
+"374263": [
+"Tuba - sustain - E#2 (Tuba3_sus_F1_v2_rr1_Mid.wav)",
+"Samulis",
+"dev"
+],
+"374265": [
+"Tuba - sustain - A#1 (Tuba3_sus_A#0_v3_rr1_Mid.wav)",
+"Samulis",
+"dev"
+],
+"374266": [
+"Tuba - sustain - A#2 (Tuba3_sus_A#1_v3_rr1_Mid.wav)",
+"Samulis",
+"dev"
+],
+"374267": [
+"Tuba - sustain - A#3 (Tuba3_sus_A#2_v3_rr1_Mid.wav)",
+"Samulis",
+"dev"
+],
+"374269": [
+"Tuba - sustain - D3 (Tuba3_sus_D2_v3_rr1_Mid.wav)",
+"Samulis",
+"dev"
+],
+"374270": [
+"Tuba - sustain - E#2 (Tuba3_sus_F1_v3_rr1_Mid.wav)",
+"Samulis",
+"dev"
+],
+"374271": [
+"Tuba - sustain - E#3 (Tuba3_sus_F2_v3_rr1_Mid.wav)",
 "Samulis",
 "dev"
 ],
@@ -1569,8 +2004,38 @@
 "Samulis",
 "dev"
 ],
+"375365": [
+"Snare (snare1_f_2.wav)",
+"Samulis",
+"dev"
+],
+"375422": [
+"Snare (snare2_p_1.wav)",
+"Samulis",
+"dev"
+],
 "375627": [
 "Windchimes (windchimes_desc1.wav)",
+"Samulis",
+"dev"
+],
+"375707": [
+"Maraca (maraca_shake.wav)",
+"Samulis",
+"dev"
+],
+"375715": [
+"Tambourine (tambourine_Down.wav)",
+"Samulis",
+"dev"
+],
+"375716": [
+"Tambourine (tambourine_down_2.wav)",
+"Samulis",
+"dev"
+],
+"375722": [
+"Tambourine (tambourine_shake.wav)",
 "Samulis",
 "dev"
 ],
@@ -1592,6 +2057,11 @@
 "378334": [
 "Howling wolves",
 "Kingcornz",
+"dev"
+],
+"379378": [
+"Dry Ocarina in C.wav",
+"TheDCHeck",
 "dev"
 ],
 "380156": [
@@ -1824,6 +2294,11 @@
 "ken788",
 "eval"
 ],
+"386842": [
+"M1 Garand Rifle",
+"nioczkus",
+"dev"
+],
 "387926": [
 "Pencil Drawing on Paper",
 "rylandbrooks",
@@ -1842,6 +2317,16 @@
 "388512": [
 "TypingOnKeyboard.wav",
 "singingmonk02",
+"dev"
+],
+"388553": [
+"bmb0.wav",
+"suzenako",
+"dev"
+],
+"388558": [
+"caja1.wav",
+"suzenako",
 "dev"
 ],
 "388692": [
@@ -1894,6 +2379,11 @@
 "krnash",
 "dev"
 ],
+"390302": [
+"052916 speeding bullet.mp3",
+"pflanigan",
+"eval"
+],
 "390558": [
 "aleteo 2.wav",
 "jos1964",
@@ -1914,9 +2404,29 @@
 "nickyg11p",
 "dev"
 ],
+"391328": [
+"Single Pistol Gunshot 4.wav",
+"morganpurkis",
+"dev"
+],
+"391358": [
+"Scream NO - Female.wav",
+"guamorims",
+"dev"
+],
+"391905": [
+"Campana.wav",
+"Trancox",
+"eval"
+],
 "392154": [
 "ChewingGum.wav",
 "vsipereck",
+"dev"
+],
+"392229": [
+"Single Pistol Gunshot 3.3.wav",
+"morganpurkis",
 "dev"
 ],
 "392396": [
@@ -1984,6 +2494,11 @@
 "ihitokage",
 "dev"
 ],
+"396048": [
+"hard breath.wav",
+"rezidentevil",
+"dev"
+],
 "396488": [
 "Cars driving on a wet road (3).MP3",
 "macdaddyno1",
@@ -1993,6 +2508,11 @@
 "Cars driving on a wet road (2).MP3",
 "macdaddyno1",
 "eval"
+],
+"396799": [
+"Male Death 2",
+"scorpion67890",
+"dev"
 ],
 "397236": [
 "Horse Snort.wav",
@@ -2089,6 +2609,11 @@
 "s-cheremisinov",
 "dev"
 ],
+"402382": [
+"Bells Bong",
+"freemaster2",
+"dev"
+],
 "403294": [
 "Crickets",
 "bruce965",
@@ -2102,6 +2627,11 @@
 "404477": [
 "Glass Clink.wav",
 "Trainscough5407",
+"dev"
+],
+"404993": [
+"motorcycle pass bys sharp and throaty Saravena, Colombia 2016.flac",
+"kyles",
 "dev"
 ],
 "405135": [
@@ -2228,6 +2758,11 @@
 "Pop.mp3",
 "Yin_Yang_Jake007",
 "eval"
+],
+"412435": [
+"Lenznbua Motorbike starting 4.mp3",
+"lenznbua",
+"dev"
 ],
 "412550": [
 "deck of cards.wav",
@@ -2384,6 +2919,11 @@
 "HoBoTrails",
 "dev"
 ],
+"426217": [
+"Churchbell 1",
+"derjuli",
+"dev"
+],
 "426736": [
 "DOOR KNOCKING",
 "SamuelGremaud",
@@ -2409,6 +2949,11 @@
 "crazyadamos",
 "dev"
 ],
+"427592": [
+"9mm pistol shot",
+"michorvath",
+"dev"
+],
 "427893": [
 "Bird Chirps",
 "smokeyvw",
@@ -2429,15 +2974,35 @@
 "SamuelGremaud",
 "dev"
 ],
+"430300": [
+"campanas.wav",
+"citeyo1",
+"dev"
+],
 "430600": [
 "door closing",
 "Juandamb",
+"dev"
+],
+"431825": [
+"Medium distance shotgun 1.wav",
+"moosegravy",
+"dev"
+],
+"431841": [
+"Car Horn",
+"Audy_Leonard",
 "dev"
 ],
 "431980": [
 "Ghost sigh2.wav",
 "DissingCreeps",
 "eval"
+],
+"432304": [
+"XSR700 tickover loop.wav",
+"richwise",
+"dev"
 ],
 "433578": [
 "Nissan Altima car horn honk (raw)",

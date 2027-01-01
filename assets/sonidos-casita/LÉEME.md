@@ -206,6 +206,46 @@ La lista de qué hay en cada carpeta (`indice.json`) se rehace sola en GitHub al
 | `paso-hojas/` | Los pasos en las hojas secas | de fábrica |
 | `paso-arena/` | Los pasos en la arena | de fábrica |
 | `paso-agua/` | Los pasos en el agua | de fábrica |
+| `mexico-son/` | El son del mariachi en la plaza (se repite) | de fábrica |
+| `mexico-bolero/` | El bolero de la fonda (se repite) | de fábrica |
+| `mexico-norteno/` | La polka norteña del rancho (se repite) | de fábrica |
+| `mexico-jarocho/` | El son jarocho de la playa (se repite) | de fábrica |
+| `mexico-marimba/` | La marimba del mercado (se repite) | de fábrica |
+| `mexico-cempasuchil/` | Guitarra y violín del camposanto (se repite) | de fábrica |
+| `mexico-organillo/` | El organillero (se repite) | de fábrica |
+| `mexico-banda/` | La banda del pueblo (se repite) | de fábrica |
+| `mexico-danzon/` | El danzón del puerto (se repite) | de fábrica |
+| `campana-hora/` | La campana grande que da la hora | de fábrica |
+| `campana-repique/` | El repique de campanas (llaman a misa) | de fábrica |
+| `campana-duelo/` | La campana del camposanto | de fábrica |
+| `campanilla/` | La campanita del paletero | de fábrica |
+| `pregon-gas/` | El señor del gas | de fábrica |
+| `silbato-camotes/` | El silbato de los camotes | de fábrica |
+| `afilador/` | El silbato del afilador | de fábrica |
+| `mercado/` | La gente en el mercado (se repite) | de fábrica |
+| `comal/` | El comal de los tacos (se repite) | de fábrica |
+| `taquero/` | El taquero picando carne | de fábrica |
+| `pistola/` | Un balazo de pistola | de fábrica |
+| `escopeta/` | Un balazo de escopeta | de fábrica |
+| `balazo-lejos/` | Un balazo a lo lejos | de fábrica |
+| `recarga/` | Recargar | de fábrica |
+| `casquillo/` | El casquillo que cae | de fábrica |
+| `bala-metal/` | Una bala en lámina | de fábrica |
+| `bala-pega/` | Una bala que pega | de fábrica |
+| `bala-zumba/` | Una bala que pasa zumbando | de fábrica |
+| `quejido-el/` | Un quejido de él | de fábrica |
+| `quejido-ella/` | Un quejido de ella | de fábrica |
+| `grito-el/` | Un grito de él | de fábrica |
+| `grito-ella/` | Un grito de ella | de fábrica |
+| `latido/` | El corazón cuando queda poca vida | de fábrica |
+| `jadeo/` | Respirar muy cansado | de fábrica |
+| `moto-motor/` | El motor de la moto (se repite) | de fábrica |
+| `moto-arranca/` | La moto que arranca | de fábrica |
+| `moto-acelera/` | Una moto que pasa | de fábrica |
+| `bocina-auto/` | La bocina del coche (se repite) | de fábrica |
+| `bocina-troca/` | La bocina de la camioneta (se repite) | de fábrica |
+| `bocina-moto/` | La bocina de la moto (se repite) | de fábrica |
+| `bocina-cucaracha/` | La bocina que toca «La cucaracha» | de fábrica |
 | `musica-baile/` | Canción del tocadiscos (se repite) | de fábrica |
 | `musica-cuna/` | Canción de la cajita musical (se repite) | de fábrica |
 | `musica-fiesta/` | Canción de la bocina (se repite) | de fábrica |

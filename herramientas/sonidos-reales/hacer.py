@@ -9,11 +9,12 @@ Necesita ffmpeg y: pip install numpy scipy soundfile pyworld
 import json, os, re, subprocess, sys, tempfile, time, urllib.request, concurrent.futures as cf
 import numpy as np, soundfile as sf
 AQUI = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, AQUI)
-from taller import *; from recetas import R, AVISOS, CANCIONES; import orquesta, voces
+from taller import *; from recetas import R, AVISOS, CANCIONES, PIEZAS; import mexico, orquesta, voces
 TALLER = os.environ.get("SONIDOS_TALLER", os.path.join(AQUI, ".grabaciones")); SALE = os.environ.get("SONIDOS_SALE", os.path.join(AQUI, "..", "..", "EditorDev", "assets", "sonidos"))
 FUENTE = "https://huggingface.co/datasets/Fhrozen/FSD50k/resolve/main/clips/%s/%s.wav"
 FICHAS = json.load(open(os.path.join(AQUI, "fichas.json")))   # número → [título, autor, dev|eval], todas CC0
 USADAS = {}
+BASICOS = (361576, 361580, 361573, 361579, 361578, 361584, 352735, 361585, 388692, 388693, 44865, 330296, 392398, 392402, 392403, 392396, 316041, 409435, 316016, 316010, 316084)
 
 
 def baja(i):
@@ -33,7 +34,7 @@ def trae(i): USADAS.setdefault(ACTUAL[0], set()).add(str(i)); return lee(baja(i)
 
 ACTUAL = [""]
 # Lo más alto que puede llegar un pico al tocarse (los demás, 0.42; los pasitos, 0.16).
-TECHO = {"trueno": .5, "trueno-lejos": .3, "pum": .5, "vidrio": .4, "correr": .2, "pasto": .14, "brinco": .28, "clic": .22, "tic": .18, "interruptor": .26, "pop": .3, "teclado": .2, "laptop": .22, "hoja": .24, "libro": .28, "carta": .3, "cerrar": .32, "puerta-cuarto": .36, "tele": .24, "beso": .34, "comer": .26, "soltar": .34, "aleteo": .3, "tostador": .34, "achis": .38, "chocalas": .5, "golpe-suave": .36, "almohada": .32, "bebida": .32}
+TECHO = {"pistola": .5, "escopeta": .55, "casquillo": .2, "trueno": .5, "trueno-lejos": .3, "pum": .5, "vidrio": .4, "correr": .2, "pasto": .14, "brinco": .28, "clic": .22, "tic": .18, "interruptor": .26, "pop": .3, "teclado": .2, "laptop": .22, "hoja": .24, "libro": .28, "carta": .3, "cerrar": .32, "puerta-cuarto": .36, "tele": .24, "beso": .34, "comer": .26, "soltar": .34, "aleteo": .3, "tostador": .34, "achis": .38, "chocalas": .5, "golpe-suave": .36, "almohada": .32, "bebida": .32}
 
 
 def forma(x, f):
@@ -104,12 +105,12 @@ def ambiente(r):
     """Un bucle redondo: el final ya trae el principio encima."""
     _, ids, dura, k = r; xs = []
     for i in ids:
-        x = trae(i); x = x[int(SR * .4): -int(SR * .4)]
+        x = trae(i); x = x[int(SR * .4): -int(SR * .4)] if not k.get("de") else x[int(SR * k["de"][0]): int(SR * k["de"][1])]
         if k.get("hp"): x = filtro(x, "high", k["hp"])
         if k.get("lp"): x = filtro(x, "low", k["lp"])
         for f, g in k.get("eq", []): x = campana(x, f, g)
-        x = plana(x, 1.5 if k.get("plano") else 3); xs.append(x / np.sqrt(np.mean(x ** 2)) * .1)
-    c = int(SR * k.get("cruce", 3)); N = int(SR * dura); y = cama(xs, dura + 3); n = min(N, len(y) - c); f = np.linspace(0, np.pi / 2, c)[:, None]; o = y[:n].copy(); o[:c] = o[:c] * np.sin(f) + y[n: n + c] * np.cos(f); return o
+        x = plana(x, 1.5 if k.get("plano") else 3) if not k.get("seco") else x; xs.append(x / np.sqrt(np.mean(x ** 2)) * .1)
+    c = int(SR * k.get("cruce", 3)); N = int(SR * dura); y = cama(xs, dura + 3) if not k.get("seco") else np.stack([xs[0], xs[0]], 1); n = min(N, len(y) - c); f = np.linspace(0, np.pi / 2, c)[:, None]; o = y[:n].copy(); o[:c] = o[:c] * np.sin(f) + y[n: n + c] * np.cos(f); return o
 
 
 def guarda(nombre, partes, lufs, ex, lazo=False):
@@ -129,7 +130,7 @@ def guarda(nombre, partes, lufs, ex, lazo=False):
     if not lazo: a = np.abs(y).max(1) if y.ndim > 1 else np.abs(y); info["o"] = round(float(np.argmax(a >= .012)) / SR, 4)
     with tempfile.TemporaryDirectory() as d:
         w = os.path.join(d, "x.wav"); sf.write(w, y, SR, subtype="PCM_24"); est = y.ndim > 1
-        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", w, "-c:a", "libmp3lame", "-b:a", ("160k" if est else "112k"), "-map_metadata", "-1", os.path.join(SALE, nombre + ".mp3")], check=True)
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", w, "-c:a", "libmp3lame", "-b:a", ("128k" if nombre.startswith("mexico-") else "160k" if est else "112k"), "-map_metadata", "-1", os.path.join(SALE, nombre + ".mp3")], check=True)
     return info, y, lufs
 
 
@@ -139,9 +140,13 @@ def uno(n):
         r, lufs, ex = R[n]
         if r[0] == "L": i, y, _ = guarda(n, [ambiente(r)], lufs, ex, True)
         else: i, y, _ = guarda(n, [p for p in cocina(r) if len(p) > 200], lufs, ex)
+    elif n in PIEZAS:
+        ids = {str(k) for k in FICHAS if re.match(r"(Harp|Marimba|Glockenspiel|Violin Section|Cello Section|Viola Section|Flute|Trumpet|Tuba) - |Standup_Bass|Celesta", FICHAS[k][0])} | {str(k) for k in BASICOS} | set(mexico.IDS)
+        with cf.ThreadPoolExecutor(5) as e: list(e.map(baja, ids))
+        USADAS.setdefault("instrumentos", set()).update(ids); i, y, _ = guarda(n, [getattr(mexico.Mexico(TALLER, {k: FICHAS[k][0] for k in ids}), PIEZAS[n][0])()], PIEZAS[n][1], {"l": 1}, True)
     elif n in voces.VOCES: i, y, _ = guarda(n, voces.hace(trae, n), -24, dict(t=0, r=.3, hz=voces.VOCES[n][0]))
     else:
-        ids = {str(k) for k in FICHAS if re.match(r"(Harp|Marimba|Glockenspiel|Violin Section|Cello Section|Viola Section|Flute|Trumpet) - |Standup_Bass|Celesta", FICHAS[k][0])} | {str(k) for k in (361576, 361580, 361573, 361579, 361578, 361584, 352735, 361585, 388692, 388693, 44865, 330296, 392398, 392402, 392403, 392396, 316041, 409435, 316016, 316010, 316084)}
+        ids = {str(k) for k in FICHAS if re.match(r"(Harp|Marimba|Glockenspiel|Violin Section|Cello Section|Viola Section|Flute|Trumpet) - |Standup_Bass|Celesta", FICHAS[k][0])} | {str(k) for k in BASICOS}
         with cf.ThreadPoolExecutor(5) as e: list(e.map(baja, ids))
         O = orquesta.Orquesta(TALLER, {k: FICHAS[k][0] for k in ids}); USADAS.setdefault("instrumentos", set()).update(ids)
         if n in CANCIONES: i, y, _ = guarda(n, [getattr(O, CANCIONES[n][0])()], CANCIONES[n][1], {"l": 1}, True)
@@ -153,7 +158,7 @@ def uno(n):
 
 
 if __name__ == "__main__":
-    os.makedirs(SALE, exist_ok=True); todos = list(R) + list(AVISOS) + list(CANCIONES) + ["guitarra", "piano"] + list(voces.VOCES); pide = sys.argv[1:] or todos
+    os.makedirs(SALE, exist_ok=True); todos = list(R) + list(AVISOS) + list(CANCIONES) + list(PIEZAS) + ["guitarra", "piano"] + list(voces.VOCES); pide = sys.argv[1:] or todos
     j = os.path.join(SALE, "indice.json"); I = json.load(open(j)) if os.path.exists(j) else {}; c = os.path.join(AQUI, "usadas.json"); U = json.load(open(c)) if os.path.exists(c) else {}
     with cf.ProcessPoolExecutor(3) as e:
         for f in cf.as_completed({e.submit(uno, n): n for n in pide}):
@@ -164,6 +169,6 @@ if __name__ == "__main__":
     for n, l in U.items():
         for i in l: A.setdefault(i, []).append(n)
     with open(os.path.join(SALE, "CREDITOS.md"), "w") as f:
-        f.write("# De dónde salen estos sonidos\n\nGrabaciones reales de **dominio público (CC0 1.0)**, reunidas en el conjunto FSD50K (Universitat Pompeu Fabra) a partir de Freesound. No hace falta dar crédito, pero aquí va, con cariño, para quienes las grabaron. Se recortaron, limpiaron y nivelaron con `herramientas/sonidos-reales/`. Los avisos y las tres canciones son composiciones propias tocadas con esos instrumentos.\n\n| Grabación | Quién la hizo | Dónde suena |\n|---|---|---|\n")
+        f.write("# De dónde salen estos sonidos\n\nGrabaciones reales de **dominio público (CC0 1.0)**, reunidas en el conjunto FSD50K (Universitat Pompeu Fabra) a partir de Freesound. No hace falta dar crédito, pero aquí va, con cariño, para quienes las grabaron. Se recortaron, limpiaron y nivelaron con `herramientas/sonidos-reales/`. Los avisos y las canciones son composiciones propias tocadas con esos instrumentos (en el organillo, además, «La cucaracha», y en la banda, el arranque del «Jarabe tapatío»: tradicionales).\n\n| Grabación | Quién la hizo | Dónde suena |\n|---|---|---|\n")
         for i in sorted(A, key=int): t, u, _ = FICHAS[i]; f.write(f"| [{t.replace('|', '/')}](https://freesound.org/s/{i}/) | {u} | {', '.join(sorted(A[i]))} |\n")
     print(len(pide), "sonidos;", round(sum(os.path.getsize(os.path.join(SALE, x)) for x in os.listdir(SALE)) / 1e6, 2), "MB")
