@@ -2791,7 +2791,8 @@ bosque de noche. También lo de antes: el portón, el pueblo, los cafés, los vi
 cambios) y sin WebGL 2.
 
 **Pendiente**: no se ha probado en un teléfono de verdad ni con un control de verdad. En la máquina de pruebas (sin tarjeta gráfica) lo vivo
-agrega entre 5 y 7 % por cuadro. Los animales y los peatones son de cada aparato: su pareja ve su coche o su caballo, pero no los mismos animales ni
+agrega entre 5 y 11 % por cuadro (la medición varía), y la cámara de siempre tarda ya entre 39 y 64 % más que la de atrás; lo más pesado es el
+bosque. Los animales y los peatones son de cada aparato: su pareja ve su coche o su caballo, pero no los mismos animales ni
 a quién tumbaron. Si va lento: Ajustes → Gráficos, un nivel menos.
 
 ## Cómo está hecho
