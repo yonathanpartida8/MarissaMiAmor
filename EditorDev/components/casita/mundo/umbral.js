@@ -21,7 +21,7 @@ export class Umbral {
   mira(sl, st) { const s = this.m.sie, k = this.p.k(), S = this.S; return [(sl + s.w / 2 - X0 * k) / S, this.alto + (this.p.offY() + Y0 * k - s.hh / 2 - st) / S]; }
   /** ¿Se alcanza a ver el jardín, y sin que se asome el cielo pintado que tiene arriba? */
   _toca() {
-    const m = this.m, s = m.sie; if (!m.fijo || !esPixel() || m.dentroDe || m.prof > 0.3 || s.z < 0.995 || s.chico) return false; const S = this.S, hz = s.hh / 2 / (S * K), zc = (this.alto - s.fv) / K, f = this.on ? 0.6 : 0;
+    const m = this.m, s = m.sie; if (!m.fijo || !esPixel() || m.dentroDe || m.prof > 0.3 || s.zp < 0.995 || Math.abs(s.k - 1) > 0.004) return false; const S = this.S, hz = s.hh / 2 / (S * K), zc = (this.alto - s.fv) / K, f = this.on ? 0.6 : 0;
     return Math.abs(s.f.x) < MEDIO + s.w / 2 / S + 0.5 && zc - hz < ORILLA + 3 && zc - hz > 0.2 - f;
   }
   paso(dt) {
@@ -36,7 +36,7 @@ export class Umbral {
   _limpia() { this._tr = ""; const e = this.p.todo.style; e.transform = e.transformOrigin = ""; }
   _mascara() { const s = this.m.sie, c = s.cam, M = this.m.px.un, q = c.q; if (!(this.k > 0)) { M.uMas.value.w = 0; return; } const SI = Math.sin(Math.atan(K)), CO = Math.cos(Math.atan(K)); M.uMas.value.set((-MEDIO - c.position.x) / q + c.w / 2, (MEDIO - c.position.x) / q + c.w / 2, -K * q * CO, this.k); M.uMasA.value = -c.near - (ORILLA - c.position.z) / CO + K * (c.h / 2) * q * CO; }
   /** Te pasas al mundo: la cámara empieza exactamente donde estaba la del jardín. */
-  empieza(sl, st) { const s = this.m.sie, [x, v] = this.mira(sl, st); s.libre = false; s.px = s.pv = s.ade = s.vx = s.vv = 0; s.f.x = x; s.fv = v; this.k = 1; this.m._camara(0.0001, { cx: 0, cy: 0, zoom: 0 }); this.paso(0); }
+  empieza(sl, st) { const s = this.m.sie, [x, v] = this.mira(sl, st); s.desde(x, v); this.k = 1; this.m._camara(0.0001, { cx: 0, cy: 0, zoom: 0 }); this.paso(0); }
   /** Regresas: la cámara va a donde la tendría el jardín; al llegar, avisa. */
   acaba(sl, st) { const [x, v] = this.mira(sl, st); this.m.sie.libre = false; this.m.sie.meta = [x, v]; return new Promise((r) => { const t0 = performance.now(), ve = () => { const s = this.m.sie; if (!this.m.vivo || performance.now() - t0 > 2200 || (Math.abs(s.f.x - x) < 0.01 && Math.abs(s.fv - v) < 0.01)) { s.meta = null; r(); } else requestAnimationFrame(ve); }; ve(); }); }
   suelta() { this.k = 0; this.on = this.ya = false; for (const b of this.m.barda || []) b.on = false; if (this.ve) { this.ve = false; this.p.cerca(false); this.m.raiz.classList.remove("jardin"); } this._limpia(); this.m.px.un.uMas.value.w = 0; }

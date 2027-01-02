@@ -35,10 +35,12 @@ export const U = {
   uNoche: { value: 0 }, uGris: { value: 0 }, uExpo: { value: 0.3 }, uCuad: { value: 0.003 },
   /* (Fase 132) La cámara de siempre: xyz = hacia dónde está (la misma dirección para todo), w = 1 si es la que se usa; uHoyo = lo que se vuelve transparente para que no se tape tu monito. */
   uFijo: { value: new THREE.Vector4(0, 0.5, 0.87, 0) }, uHoyo: { value: new THREE.Vector4(0, 0, 0, 0) }, uPar: { value: new THREE.Vector4(0, -999, 0, 0) },
+  /* (Fase 135) El cuarto en el que estás (centro y giro; medio ancho, medio fondo, piso y techo) y hasta dónde se ha descubierto; y si vas manejando (los coches ya no se abren). */
+  uCasa: { value: new THREE.Vector4(0, 0, 1, 0) }, uCasaT: { value: new THREE.Vector4(1, 1, 0, 1) }, uCorte: { value: 0 }, uEnAuto: { value: 0 },
 };
 const COMUN = /* glsl */`
 uniform float uT, uDentro, uMojado, uSomR, uNoche, uGris, uAntS, uExpo, uCuad; uniform vec4 uViento, uNie, uBruma, uAnt; uniform vec3 uSolD, uSolC, uAmbA, uAmbB, uCieZ, uCieH, uCieS, uYo, uAntC;
-uniform sampler2D uCopa, uRuido; uniform highp sampler2D uAltL; uniform vec4 uFijo, uHoyo, uPar;
+uniform sampler2D uCopa, uRuido; uniform highp sampler2D uAltL; uniform vec4 uFijo, uHoyo, uPar, uCasa, uCasaT; uniform float uCorte, uEnAuto;
 vec3 haciaOjo(vec3 p){ return uFijo.w>.5?uFijo.xyz:normalize(cameraPosition-p); }
 float lejosDe(vec3 p){ return uFijo.w>.5?9.:length(p-cameraPosition); }
 vec3 ojoC(){ return uFijo.w>.5?uYo+vec3(0.,2.,-1.5):cameraPosition; }
@@ -67,6 +69,11 @@ float enfrente(vec3 p, vec3 c, float R){ float dz=p.z-c.z, h=p.y-c.y; if(dz<.38|
 // (El cerro sólo se abre donde de veras tapa: si detrás no hay aire, se quedaría un hueco negro.)
 bool tapaSuelo(vec3 p){ vec3 c=uYo; if(uPar.w>.5&&enfrente(p,uPar.xyz,1.15)>enfrente(p,uYo,1.9)) c=uPar.xyz; float y=p.y-(p.z-c.z)*uHoyo.z, h=texture2D(uAltL,(vec2(p.x,c.z)+961.)/1922.).r, h2=texture2D(uAltL,(vec2(p.x,mix(c.z,p.z,.35))+961.)/1922.).r; return y>h-.05&&y+(p.z-c.z)*.35*uHoyo.z>h2-.05; }
 bool abierto(vec3 p, float R){ if(uHoyo.w<.5) return false; float d=max(enfrente(p,uYo,R),uPar.w>.5?enfrente(p,uPar.xyz,min(R,1.15)):0.); return d>0.&&d>trama(gl_FragCoord.xy)*.42*uHoyo.w; }
+/* (Fase 135) ¿Tapa el cuarto en el que estás? Se sigue la línea de la vista hacia el fondo: si por ahí entra al cuarto, este cuadrito estorba. */
+uniform float uPegado;
+bool corta(vec3 p){ if(uCorte<.05||uFijo.w<.5) return false; vec2 d=p.xz-uCasa.xy; vec3 o=vec3(d.x*uCasa.z-d.y*uCasa.w,p.y,d.x*uCasa.w+d.y*uCasa.z), v=vec3(uCasa.w,-uHoyo.z,-uCasa.z); v+=vec3(equal(v,vec3(0.)))*1e-4;
+ vec3 a=(vec3(-uCasaT.x,uCasaT.z,-uCasaT.y)-o)/v, b=(vec3(uCasaT.x,uCasaT.w,uCasaT.y)-o)/v, n=min(a,b), f=max(a,b); float e=max(n.x,max(n.y,n.z)), s=min(f.x,min(f.y,f.z)); if(e<.04||s<=e) return e<0.&&s>e&&e>-uPegado&&n.y<max(n.x,n.z)&&p.y>uCasaT.z+.4&&length((p.xz-uYo.xz)*vec2(1.,.8))<uCorte-trama(gl_FragCoord.xy)*1.3;
+ return length(vec2(p.x-uYo.x,(p.z-e-uYo.z)*.8))<uCorte-trama(gl_FragCoord.xy)*1.3; }
 float densidad(vec3 p, vec3 v, float L){ float b=uNie.z, y0=(uFijo.w>.5?uYo.y+4.:cameraPosition.y)-uNie.y, k=b*v.y; float q=abs(k)>.001?(1.-exp(-k))/k:1.; float f=uNie.x*L*.35+uNie.x*L*.65*min(exp(-b*y0)*q,4.); return f+uNie.w*L; }
 vec3 niebla(vec3 c, vec3 p){ vec3 v=rumboA(p); float L=length(v); vec3 d=v/max(L,.001); float f=1.-exp(-densidad(p,v,L)); vec3 a=mix(uCieH,uCieZ,smoothstep(.0,.5,d.y)*.4); float s=max(dot(d,uSolD),0.); a+=uCieS*pow(s,5.)*.2; a=mix(a,uBruma.rgb,uBruma.w); return mix(c,a*(1.-gDen*.985),f); }
 #include <common>
@@ -126,7 +133,7 @@ let FINA = false; export const ponFina = (v) => { FINA = v; };
  */
 export function tela(o) {
   const defs = { ...(o.defs || {}), ...(o.col ? { CON_COL: 1 } : {}), ...(o.mapa ? { CON_MAPA: 1 } : {}), ...(o.alfa ? { ALFA: o.alfa.toFixed(2) } : {}), ...(o.uv === false ? {} : { CON_UV: 1 }), ...(FINA ? { SOMBRA_FINA: 1 } : {}) };
-  const un = { ...luces0(), ...U, ...(o.mapa ? { map: { value: o.mapa } } : {}), ...(o.uniforms || {}) };
+  const un = { ...luces0(), ...U, ...(o.mapa ? { map: { value: o.mapa } } : {}), ...(o.uniforms || {}), uPegado: { value: o.pegado || 0 } };
   const vs = /* glsl */`${o.sinSombra ? "#undef USE_SHADOWMAP\n" : ""}
 ${COMUN}${VIENTO}
 varying vec3 vN, vP; varying float vAlto;
@@ -175,7 +182,7 @@ uniform sampler2D map;
 #endif
 `;
   const fs = `${o.sinSombra ? "#undef USE_SHADOWMAP\n" : ""}${cabeza}${LUZ}${o.fpre || ""}
-void main(){ ${o.hoyo === 0 ? "" : `if(abierto(vP,${(o.hoyo || 1).toFixed(2)})${o.suelo ? "&&tapaSuelo(vP)" : ""}) discard;`} vec3 alb=vec3(1.), N=normalize(vN), emi=vec3(0.); float a=1., ao=1., trans=0., dentro=0., copa=texture2D(uCopa,vP.xz/1920.+.5).r;
+void main(){ ${o.corte === 0 ? "" : "if(corta(vP)) discard;"} ${o.hoyo === 0 ? "" : `if(${o.coche ? "uEnAuto<.5&&" : ""}abierto(vP,${(o.hoyo || 1).toFixed(2)})${o.suelo ? "&&tapaSuelo(vP)" : ""}) discard;`} vec3 alb=vec3(1.), N=normalize(vN), emi=vec3(0.); float a=1., ao=1., trans=0., dentro=0., copa=texture2D(uCopa,vP.xz/1920.+.5).r;
 ${o.suelo ? `#ifdef PIXEL
  if(uFijo.w>.5){ vec2 g=floor(vP.xz*11.)/11.; copa=texture2D(uCopa,(vP.xz+(vec2(texture2D(uRuido,g*.13).r+texture2D(uRuido,g*.41).r*.6,texture2D(uRuido,g*.13+.37).r+texture2D(uRuido,g*.41+.61).r*.6)-.8)*7.)/1920.+.5).r; gRu=(texture2D(uRuido,g*.13).r*.55+texture2D(uRuido,g*.61).r*.45-.5)*1.1+(azar21(g)-.5)*.34; } // Orilla de hojas, no de regla; y el escalón de luz del relieve, también.
 #endif` : ""}
