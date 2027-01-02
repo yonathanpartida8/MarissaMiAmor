@@ -2844,6 +2844,62 @@ moto y coche de la pareja); los juegos y cuartos de antes, las otras cámaras y 
 **Pendiente**: no se ha probado en un teléfono de verdad, y los sonidos no los ha oído una persona en esta fase, sólo se revisó que suenen
 cuando toca. Los heridos y los policías son de cada aparato: su pareja ve el arma, los disparos y las heridas del otro, pero no a los mismos policías.
 
+### Fase 135: cámara que se acomoda, diez armas y vecinos que reaccionan
+
+Todo esto es para **la cámara de siempre**, en pixel art. Las otras cámaras y el estilo realista se quedaron como estaban.
+
+**Cámara y pantalla**
+
+- El encuadre cambia según lo que pasa: paseando, adentro de un lugar, manejando (se abre con la velocidad) o con un arma de tiro en la mano.
+- **Acostado** se ve más lejos: el cuarto completo en la casita y unos 20 metros del mundo afuera.
+- Hambre, sed, baño, higiene, sueño y ánimo en una fila compacta; al tocarla salen los detalles.
+
+**Cómo se mueve tu monito**: en «Más», **«Cómo te mueves»**: *tocar* (camina a donde toquen), *palanca* en pantalla, o *arrastrar el dedo*
+(te sigue). Sirve igual en la casita, el jardín y el mundo. En computadora también con WASD o las flechas, adentro y afuera.
+
+**Coches e interiores**: coches completos por fuera, con vidrios, rines, luces y sombra; **flechas en pantalla** para manejar, que se pueden
+combinar; y una física más firme. Las casas y locales tienen sus muebles, su papel tapiz y su luz, y se descubren completos al entrar.
+
+**Diez armas, listas desde que salen**: puños, bate, pistola, escopeta, macana, machete, revólver, treinta-treinta, metralleta y resortera. Se
+escogen con el botón de las flechas, con **X** o con las teclas **1 a 0** (mientras escogen, todo va en cámara lenta). Las cajas de tiros
+surten a todas.
+
+**Golpes y daño**
+
+- Combo de cinco golpes, tres tajos con las armas de mano y golpes al que está en el piso. La gente se cubre, esquiva y contesta.
+- Importa dónde pega: se mancha la ropa, cojean, se agarran el brazo y dejan rastro. Quien queda muy mal **agoniza** en el piso: lo pueden
+  salvar con el botón **Ayudar**, o se muere. Llega un conocido a hincarse y queda una cruz con su veladora.
+- A **los niños y a su pareja no se les puede hacer daño**. Cerca de la casa y adentro de los lugares no se dispara.
+
+**Los vecinos**
+
+- Traen cosas en la mano según el lugar, la hora y el clima (azadón, escoba, canasta, ramo, caña, leña, café, celular, periódico, bastón…) y
+  las usan: cavan, barren, pescan, jalan la red. Con lluvia sacan la sombrilla y de noche la linterna.
+- **Platican** cuando se topan; las parejas, mientras caminan; y algunos van hablando por teléfono.
+- Si alguien los ve hacer algo malo, se aparta y **marca a la patrulla**. Si se le acercan o le apuntan antes de que termine, no llega nadie.
+- A veces un vecino corre a **auxiliar** al herido y lo salva.
+- Se defienden con lo que traen; unos cuantos sacan un machete o un bate. Con el susto se les cae lo que cargan.
+- Quien los vio **se acuerda** como un minuto y se aparta. Con un arma en la mano, los ponen nerviosos.
+
+**La policía** se cubre tras la patrulla, se asoma por turnos, rodea, busca donde los vio por última vez y se regresa si los pierde. Su puntería
+depende de la distancia, la luz, el movimiento y cuánto lleva apuntando, y no dispara desde donde no se alcanza a ver.
+
+**Animales y gente en su lugar**: nada amontonado al salir de casa; caballos y burros en ranchos y potreros.
+
+**Rendimiento**: el mundo se suelta completo de la memoria al salir, la gente se arma por partes, las sombras y el pasto sólo se hacen donde se
+ven y la calidad se ajusta sola.
+
+**Dónde está cada cosa** (en `components/casita/mundo/`): `siempre.js` (encuadres) · `armas.js`, `arsenal.js`, `armeria.js` (armas, selector y
+dibujos) · `golpes.js` y `heridas.js` (golpes y daño) · `enseres.js` (lo que trae la gente) · `animo.js` (llamar, auxiliar, acordarse) ·
+`caminantes.js` (quehaceres y pláticas) · `robo.js` (patrullas). Los dibujos se hacen con `herramientas/armas-pixel.py` y `herramientas/enseres-pixel.py`.
+
+**Probado** en celular (parado y acostado), tableta y computadora simulados: las diez armas con toques y teclas de verdad, el selector, los tres
+modos de moverse, las flechas con varios dedos, heridos, auxilio y muertes, la llamada completa y cortada, policías con pocas y muchas estrellas, dos
+personas a la vez, la casita de siempre, el estilo realista, sin WebGL 2, y un rato largo de pleitos y cambios de lugar sin errores.
+
+**Pendiente**: no se ha probado en un teléfono de verdad. Los vecinos, los heridos y los policías son de cada aparato: su pareja ve el arma y
+los disparos del otro, pero no a los mismos vecinos.
+
 ## Cómo está hecho
 
 ```
