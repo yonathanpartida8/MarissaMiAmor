@@ -54,6 +54,7 @@ import { Gatitos } from "./gatito.js";
 import { Vecinas } from "./vecina.js";
 import { monitoSVG, ropaDe } from "./monito.js";
 import { Animador } from "./animador.js";
+import { Andar } from "./mover.js";   // (Fase 135) cómo mueves a tu monito
 import { pistaSentarse, pistaPararse, vidaSentado } from "./sentarse.js";
 import { crearSonidos } from "./sonidos.js";
 import { Ambiente, panDe } from "./ambiente.js";
@@ -281,7 +282,7 @@ export class Casita {
       },
     });
     cargarCodigo().then((n) => { if (n > 0 && this.vivo && this.casa) this._pintarCasa(this.casa); }, () => {});
-    this._enlazar();
+    this._enlazar(); this.andar = new Andar(this);
     this._medir();
     this._ro = new ResizeObserver(() => { this._medir(); this._ajustaNombre(); });
     this._ro.observe(this.vistaN);
@@ -351,7 +352,7 @@ export class Casita {
     this.app.audio?.mantenerDespierto?.("casita", false);
     this.app.audio?.pausarParaVista?.(false, "casita");
     document.removeEventListener("fullscreenchange", this._fs);
-    removeEventListener("keydown", this._esc);
+    removeEventListener("keydown", this._esc); this.andar?.soltar();
     document.removeEventListener("webkitfullscreenchange", this._fs);
     window.removeEventListener("orientationchange", this._gira);
     document.removeEventListener("visibilitychange", this._vis);
@@ -438,6 +439,7 @@ export class Casita {
       !fuera && this.vista3d?.puede() ? ["girar", "Darle la vuelta al cuarto (3D)", () => this.vista3d.abrir()] : null,
       [{ sol: "sol", lluvia: "lluvia", tormenta: "rayo", extra: "extra" }[cl] || "sol", "El clima y la hora", () => P.clima(this)],
       puedeVoz() && !this.solo ? ["mic", this.vozB.classList.contains("en-vivo") || this.vozB.classList.contains("llamando") ? "Colgar la voz" : "Hablar en vivo", () => this.voz.alternar()] : null,
+      ["mover", "Cómo te mueves", () => P.mover(this)],
       ["sonido", "Sonido y ajustes", () => P.ajustes(this)],
       [completa ? "salirCompleta" : "completa", completa ? "Salir de pantalla completa" : "Pantalla completa", () => this._completa()],
       ["salir", "Salir del juego", () => this._volver()],
@@ -872,7 +874,7 @@ export class Casita {
     this.k = lim(Math.min((vh - abajo - arriba) / H, vw / (this.editando ? 400 : 350)), 0.42, 1.45);
     // (Fase 135) Con el teléfono acostado el cuarto entero salía chiquito: jugando se ve más de cerca y la cámara también sigue para
     // arriba y para abajo (como en el jardín). Al acomodar, cabe completo como siempre.
-    const cv = cuarto(this.vistaCuarto || "sala"), acostado = !this.editando && vw > vh * 1.2 && vh < 560; if (acostado) this.k = lim(Math.max(this.k, Math.min(this.k * (cv.mapa ? 1.3 : 1.62), cv.mapa ? 1.45 : (vw * 0.86) / cv.w)), 0.42, 1.45);
+    const cv = cuarto(this.vistaCuarto || "sala"), acostado = !this.editando && vw > vh * 1.2 && vh < 560; if (acostado) this.k = lim(Math.max(this.k, Math.min(this.k * (cv.mapa ? 1.12 : 1.2), cv.mapa ? 1.45 : (vw * 0.86) / cv.w)), 0.42, 1.45);
     // (Fase 70) Pixel parejo: que cada cuadrito (4 del mundo) mida un número ENTERO de pixeles de la pantalla. Si no,
     // unos cuadritos salen de 2 y otros de 3 pixeles y las cosas se ven chuecas. Se ajusta poquito (a lo más 12 %),
     // primero para abajo (para que quepa).
@@ -3125,10 +3127,11 @@ export class Casita {
       // (Fase 98) Jugando, si el dedo cae en una almohada de un mueble de código (el sofá), la arrastras tú (con su física).
       if (!this.editando && !g.mono && g.obj?.d.codigo?.almohadas && this.codigo?.almohadaEn(g.obj.o.id, e.clientX, e.clientY)) { g.alm = true; this._agarrando = true; try { m.setPointerCapture(e.pointerId); } catch (er) { /* nada */ } }
       // (Fase 64) Con el mouse, arrastrar el piso mueve la cámara (como deslizar con el dedo).
-      if (e.pointerType === "mouse" && !this.editando && !g.mono && !g.obj) g.pan = { sl: this.vistaN.scrollLeft, st: this.vistaN.scrollTop };
+      /* (Fase 135) «Seguir tu dedo»: lo que arrastras en el piso no mueve la vista, lleva a tu monito. */ g.sigue = !this.editando && !g.mono && !g.jugando && !g.alm && this.andar?.k === "arrastra";
+      if (e.pointerType === "mouse" && !this.editando && !g.mono && !g.obj && !g.sigue) g.pan = { sl: this.vistaN.scrollLeft, st: this.vistaN.scrollTop };
       // (Fase 79) Si este dedo va a arrastrar algo (lo elegido al acomodar, una cosa portátil jugando) o a cargar a tu
       // monito, el navegador ya no puede usarlo para deslizar la vista (el escucha de touchmove al principio de _enlazar).
-      this._agarrando = !!(g.obj && (g.jugando || (this.editando && (e.pointerType === "mouse" || this.sel === g.obj)))) || (!this.editando && g.mono === this.yo);
+      this._agarrando = g.sigue || !!(g.obj && (g.jugando || (this.editando && (e.pointerType === "mouse" || this.sel === g.obj)))) || (!this.editando && g.mono === this.yo);
       if (this.editando || g.jugando) {
         if (g.obj) g.off = { dx: (g.obj.v?.x ?? g.obj.gx) - p.X, dy: (g.obj.v?.y ?? g.obj.o.y) - p.y };   // (Fase 75: desde el pie que se ve)
         // (Fase 73) Acomodando con el dedo, lo que NO está elegido no se mueve al deslizar (deslizar mueve la vista):
@@ -3148,7 +3151,7 @@ export class Casita {
     // (Fase 77) Si empieza un pellizco (dos dedos), el gesto del primer dedo se cancela: lo que iba arrastrando regresa a
     // su lugar y tu monito se queda donde estaba (antes el primer dedo seguía arrastrando o cargando mientras hacías zoom).
     this._cancelarGesto = () => {
-      const G = g; if (!G) return;
+      const G = g; if (!G) return; if (G.sigue) this.andar?.dedo(null);
       g = null; clearTimeout(G.tl); this._levantando = false; this._agarrando = false;
       if (G.arrastra && G.obj) this._cancelarArrastre(G);
       if (G.cargando) { const mo = this.yo; mo.n.classList.remove("cargado"); mo.n.style.transitionDuration = "0s"; this._ponerMono(mo); }
@@ -3156,11 +3159,12 @@ export class Casita {
     };
     m.addEventListener("pointermove", (e) => {
       if (!g || e.pointerId !== g.id) return;
-      if (this._pellizcando) { if (g.arrastra || g.cargando) this._cancelarGesto(); else g.deslizo = true; return; }
+      if (this._pellizcando) { if (g.arrastra || g.cargando || g.sigue) this._cancelarGesto(); else g.deslizo = true; return; }
       g.mov = Math.max(g.mov, Math.hypot(e.clientX - g.x0, e.clientY - g.y0));
       if (g.espera) { if (g.mov > 9) { clearTimeout(g.tl); g.espera = false; g.obj = null; g.deslizo = true; } return; }
       if (g.mov < 7) return;
       g.ultimo = e;
+      if (g.sigue) { g.deslizo = true; this.andar.dedo(e.clientX, e.clientY); if (e.cancelable) e.preventDefault(); return; }
       if (g.alm) { if (!g.almIba) { g.almIba = true; this.codigo?.puntero(g.obj.o.id, "down", g.x0, g.y0); this.sonar("pop", { volumen: 0.4 }); } this.codigo?.puntero(g.obj.o.id, "move", e.clientX, e.clientY); e.preventDefault(); return; }
       if (g.pan) { this.vistaN.scrollLeft = g.pan.sl - (e.clientX - g.x0); this.vistaN.scrollTop = g.pan.st - (e.clientY - g.y0); this._libreCam?.(); return; }
       if ((this.editando || g.jugando) && g.obj) { this._arrastrarObj(g, e); e.preventDefault(); }
@@ -3178,6 +3182,7 @@ export class Casita {
           (ev) => { cancelAnimationFrame(this._rqAuto); if (G.arrastra) this._soltarObj(G, ev); else this._soltarMono(G, ev); });
         return;
       }
+      if (G.sigue) this.andar?.dedo(null);
       if (G.almIba) { this.codigo?.puntero(G.obj.o.id, "up", e.clientX, e.clientY); return; }
       if (G.deslizo) return;
       cancelAnimationFrame(this._rqAuto);
@@ -3230,7 +3235,7 @@ export class Casita {
     const suelta = () => { this._dedoAbajo = false; ult = null; cancelAnimationFrame(rqMira); rqMira = 0; this._mirarDedo(null); };
     v.addEventListener("pointerdown", (e) => { this._dedoAbajo = true; this._dedo0 = [e.clientX, e.clientY]; cancelAnimationFrame(this._rqCam); this._rqCam = 0; mira(e.clientX, e.clientY); }, { passive: true });
     // (Fase 64) Si deslizas la vista con el dedo (o la rueda del mouse), la cámara te deja explorar: ya no regresa sola.
-    const libre = () => { if (this.arrastrandoId || this.yo.n.classList.contains("cargado") || this._mirando || this.editando) return; if (!this._camLibre) { this._camLibre = true; cancelAnimationFrame(this._rqCam); this._rqCam = 0; } this._verEnfocar(); };
+    const libre = () => { if (this._agarrando || this.arrastrandoId || this.yo.n.classList.contains("cargado") || this._mirando || this.editando) return; if (!this._camLibre) { this._camLibre = true; cancelAnimationFrame(this._rqCam); this._rqCam = 0; } this._verEnfocar(); };
     v.addEventListener("touchmove", (e) => { const t = e.touches[0], d0 = this._dedo0; if (t && d0 && Math.hypot(t.clientX - d0[0], t.clientY - d0[1]) > 14) libre(); }, { passive: true });
     v.addEventListener("wheel", () => libre(), { passive: true });
     this._libreCam = libre;
@@ -3247,6 +3252,7 @@ export class Casita {
       const o = e.target.closest?.(".ca-obj");
       if (o && this.objs.get(o.dataset.id)?.d.portatil) return;
       x0 = e.clientX; y0 = e.clientY;
+      if (this.andar?.k === "arrastra") return;
       tMira = setTimeout(() => { tMira = 0; this._mirando = true; this.raiz?.classList.add("mirando"); vibrar(6); }, 320);
     }, { passive: true });
     const movio = (x, y) => { if (tMira && Math.hypot(x - x0, y - y0) > 10) { clearTimeout(tMira); tMira = 0; } };

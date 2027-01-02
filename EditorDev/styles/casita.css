@@ -2941,3 +2941,42 @@ html.ca-abierta .jt-capa, html.ca-abierta .jt-capa > .jt-secpanel { background: 
 /* (Fase 135) Acostado en el teléfono: los cuartos se ven más de cerca y la cámara sube y baja contigo. */
 .ca.hondo .ca-vista { overflow-y: auto; touch-action: pan-x pan-y; overscroll-behavior: contain; } .ca.hondo.mirando .ca-vista { touch-action: none; }
 @media (orientation: landscape) and (max-height: 560px) { .ca .ca-hud .ca-hud-cuarto:not(.dos) { font-size: min(var(--hud-letra, 21px), 19px) !important; line-height: 1.1; margin: 1px 0 -2px; padding-bottom: 3px; } }
+
+/* ═══════════ (Fase 135) Cómo mueves a tu monito: la palanca y su hojita ═══════════ */
+.ca-palo { position: absolute; z-index: 22; left: calc(18px + env(safe-area-inset-left, 0px)); bottom: calc(28px + env(safe-area-inset-bottom, 0px)); width: 122px; height: 122px; display: none; place-items: center; touch-action: none; user-select: none; -webkit-user-select: none; opacity: .78; transition: opacity .25s; cursor: grab; }
+.ca.con-palanca .ca-palo { display: grid; }
+.ca-palo.usa { opacity: 1; cursor: grabbing; }
+.ca-palo > * { grid-area: 1 / 1; image-rendering: pixelated; pointer-events: none; }
+.ca-palo i { width: 106px; height: 106px; background: url("../assets/mover/palanca.png") center / 100% 100% no-repeat; transition: filter .15s; }
+.ca-palo.corre i { filter: brightness(1.25) drop-shadow(0 0 4px rgba(255, 196, 216, .9)); }
+.ca-palo b { width: 50px; height: 50px; background: url("../assets/mover/perilla.png") center / 100% 100% no-repeat; transition: transform .12s cubic-bezier(.3, 1.4, .5, 1); }
+.ca-palo.usa b { transition: none; }
+.ca:is(.editando, .escribiendo, .con-chat, .vista3d-quieta) .ca-palo, .ca:has(> .mu) .ca-palo, .ca:has(.ca-hoja) .ca-palo { display: none; }
+@media (orientation: landscape) and (max-height: 560px) { .ca-palo { left: calc(16px + env(safe-area-inset-left, 0px)); bottom: calc(10px + env(safe-area-inset-bottom, 0px)); } }
+.ca-mover { display: grid; gap: 10px; }
+.ca-mover-b { display: grid; grid-template-columns: 116px 1fr; gap: 14px; align-items: center; padding: 8px; border: 2px solid transparent; border-radius: 16px; background: var(--ca-rosa); color: var(--ca-tinta); text-align: left; cursor: pointer; }
+.ca.pixel .ca-mover-b { border-radius: 6px; }
+.ca-mover-b.on { border-color: var(--ca-acento); box-shadow: 0 0 0 2px rgba(229, 103, 154, .18); }
+.ca-mover-t { display: grid; gap: 3px; }
+.ca-mover-t b { font: 800 16px/1.2 "Nunito", sans-serif; } .ca.pixel .ca-mover-t b { font-family: var(--ca-px-letra); font-weight: 400; letter-spacing: .03em; }
+.ca-mover-t small { font: 600 12.5px/1.35 "Nunito", sans-serif; color: var(--ca-suave); }
+.ca-mover-v { position: relative; display: block; width: 116px; height: 88px; overflow: hidden; border-radius: 6px; background: linear-gradient(#7fb56a, #6aa35c); box-shadow: inset 0 0 0 2px rgba(74, 51, 70, .55); }
+.ca-mover-v u { position: absolute; inset: 0; background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .07) 0 8px, transparent 8px 16px), repeating-linear-gradient(0deg, rgba(40, 70, 40, .1) 0 8px, transparent 8px 16px); }
+.ca-mover-v .mono { position: absolute; left: 14px; bottom: 12px; width: 32px; height: 56px; animation: caMvMono 3.2s steps(16) infinite; } .ca-mover-v .mono svg { width: 100%; height: 100%; overflow: visible; }
+.ca-mover-v .mano, .ca-mover-v .pal { position: absolute; image-rendering: pixelated; }
+.ca-mover-v .mano { width: 30px; height: 36px; left: 74px; top: 44px; background: url("../assets/mover/mano.png") center / 100% 100% no-repeat; }
+.ca-mover-v.toca .mano { animation: caMvToca 3.2s steps(16) infinite; }
+.ca-mover-v.toca::after { content: ""; position: absolute; left: 73px; top: 40px; width: 18px; height: 10px; border: 2px solid #fff6ea; border-radius: 50%; opacity: 0; animation: caMvAro 3.2s linear infinite; }
+.ca-mover-v.arrastra .mano { animation: caMvDedo 3.2s steps(20) infinite; }
+.ca-mover-v .pal { right: 6px; bottom: 6px; width: 42px; height: 42px; display: grid; place-items: center; background: url("../assets/mover/palanca.png") center / 100% 100% no-repeat; }
+.ca-mover-v .pal i { width: 20px; height: 20px; background: url("../assets/mover/perilla.png") center / 100% 100% no-repeat; image-rendering: pixelated; animation: caMvPal 3.2s steps(12) infinite; }
+.ca-mover-v.palanca .mono { animation-name: caMvMono2; }
+@keyframes caMvMono { 0%, 22% { transform: translateX(0); } 70%, 92% { transform: translateX(44px); } 100% { transform: translateX(0); } }
+@keyframes caMvMono2 { 0%, 12% { transform: translateX(0); } 46%, 56% { transform: translateX(26px); } 92%, 100% { transform: translateX(0); } }
+@keyframes caMvPal { 0%, 8% { transform: none; } 14%, 44% { transform: translateX(11px); } 52% { transform: none; } 60%, 90% { transform: translateX(-11px); } 100% { transform: none; } }
+@keyframes caMvToca { 0% { transform: translateY(12px); } 14%, 22% { transform: none; } 36%, 100% { transform: translateY(12px); } }
+@keyframes caMvAro { 0%, 13% { opacity: 0; transform: scale(.4); } 18% { opacity: 1; } 34% { opacity: 0; transform: scale(1.3); } 100% { opacity: 0; } }
+@keyframes caMvDedo { 0%, 10% { transform: translateX(-30px); } 55%, 80% { transform: translateX(0); } 100% { transform: translateX(-30px); } }
+@media (prefers-reduced-motion: reduce) { .ca-mover-v * , .ca-mover-v::after { animation: none !important; } }
+.ca .ca-menu.ca-menu-mas { max-height: min(76vh, 560px); }
+@media (orientation: landscape) and (max-height: 560px) { .ca .ca-menu.ca-menu-mas { max-height: calc(100vh - 84px); max-height: calc(100dvh - 84px); width: min(92vw, 520px); max-width: none; } .ca-menu-mas .ca-menu-lista { grid-template-columns: 1fr 1fr; } .ca-menu-mas .ca-menu-lista [data-k="salir"] { grid-column: 1 / -1; } .ca-mover { grid-template-columns: repeat(3, minmax(0, 1fr)); } .ca-mover-b { grid-template-columns: 1fr; justify-items: center; text-align: center; align-content: start; } }

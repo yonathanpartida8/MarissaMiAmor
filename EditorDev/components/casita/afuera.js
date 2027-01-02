@@ -7,6 +7,7 @@
  *   · Lo que descubren se guarda en su casita (cada quien escribe lo suyo y se juntan solos).
  * Si el teléfono no puede con el 3D, el portón se queda como un mirador: nada truena.
  */
+import { consejo as consejoMover } from "./mover.js";
 import { el, aviso } from "../ui.js";
 import { nivel, leerGfx } from "./graficos.js";
 import { PORTON } from "./exterior.js";
@@ -69,7 +70,7 @@ export class Afuera {
       // (Camina por debajo del arco hasta la orilla del jardín; de ahí en adelante lo lleva el mundo.)
       yo._cruza = true; await new Promise((r) => { const [, y] = aPatio(0, ORILLA + 0.1); j._caminar(yo, x0 + PORTON.x, y, r, false, true, { corre: false, pasos: 1 }); setTimeout(r, 2200); }); yo._cruza = false; if (!j.vivo || this.m !== m) return;
       this.ab = this._pasa = true; this._duerme(true, true); const L = j.vistaN; m.umbral.empieza(L.scrollLeft, L.scrollTop); m._pinta(); m.raiz.classList.remove("oculto"); this.barra(true); this._pasa = false; m.mando.pausa(false); m.irA(0, ORILLA + 2.5, { v: 2.1 }); this.desde = Date.now(); if (s) m.ponPareja(s); this.manda({}, true); this._cuenta();
-      if (!this.vez) { this.vez = true; setTimeout(() => this.ab && this.m?.pista("Toca para caminar, como en casa · deja el dedo puesto y te sigue"), 1800); }
+      if (!this.vez) { this.vez = true; setTimeout(() => this.ab && this.m?.pista(consejoMover()), 1800); }
     } catch (e) { console.error("[mundo]", e); this._falla(); } finally { this._abre = this._pasa = false; yo._cruza = false; clearTimeout(tv); v?.quita(); this.m?.raiz?.classList.remove("oculto"); }
   }
   async _regresa() {
@@ -91,7 +92,7 @@ export class Afuera {
       await new Promise((r) => setTimeout(r, 330)); if (!this.m) { const { Mundo } = await import("./mundo/index.js"); if (!j.vivo) return; this.son = new SonidoMundo(j.son); this.son.genero = [j.yo?.genero, j.suyo?.genero]; this.m = new Mundo(this._puente()); }
       await this.m.cargar((q) => v.va(q)); if (!j.vivo || !this.m) return; v.va(1);
       this.ab = true; this._duerme(true); const s = this.lej, h = s ? s.hora : num(j.horaDelDia?.() ?? 0.42) * 24; Object.assign(this.m.descubierto, this._lee()); await this.m.entrar({ x: 0, z: 26.4, rumbo: 0, hora: h }); this.desde = Date.now(); if (s) this.m.ponPareja(s); this.manda({}, true); this._cuenta(); this.barra(this.m.fijo);
-      if (!this.vez) { this.vez = true; setTimeout(() => this.ab && this.m?.pista(this.m.fijo ? "Toca para caminar, como en casa · deja el dedo puesto y te sigue" : matchMedia("(pointer: coarse)").matches ? "Lado izquierdo: caminar · Lado derecho: mirar" : "W A S D para caminar · Mayús para correr · arrastra para mirar"), 1500); }
+      if (!this.vez) { this.vez = true; setTimeout(() => this.ab && this.m?.pista(this.m.fijo ? consejoMover() : matchMedia("(pointer: coarse)").matches ? "Lado izquierdo: caminar · Lado derecho: mirar" : "W A S D para caminar · Mayús para correr · arrastra para mirar"), 1500); }
     } catch (e) { console.error("[mundo]", e); this._falla(); } finally { this._abre = false; v.quita(); }
   }
   _puente() {

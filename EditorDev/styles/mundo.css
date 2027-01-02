@@ -135,7 +135,7 @@
 .mu-casa { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
 .mu-casa > * { pointer-events: auto; }
 .mu-casa > .ca-hud { pointer-events: none; }
-.mu.con-casa :is(.mu-lugar, .mu-arriba, .mu-brinca), .mu.siempre .mu-palo, .mu:has(.mu-cuaderno) .mu-casa { display: none; }
+.mu.con-casa :is(.mu-lugar, .mu-arriba, .mu-brinca), .mu.siempre:not(.palanca) .mu-palo, .mu.maneja .mu-palo, .mu:has(.mu-cuaderno) .mu-casa { display: none; }
 .mu.siempre .mu-lienzo { right: auto; bottom: auto; transform-origin: 0 0; }
 .mu.con-casa .mu-abajo { left: 0; right: 0; justify-content: center; pointer-events: none; bottom: calc(26px + env(safe-area-inset-bottom, 0px)); }
 .mu.con-casa .mu-hace { max-width: min(78vw, 420px); }
@@ -187,7 +187,7 @@
 @media (max-width: 350px) { .mu-auto { --f: 2px; } }
 @media (max-height: 560px) { /* acostado: todo pegado abajo y el tablero en una tirita */
   .mu-auto { bottom: calc(4px + env(safe-area-inset-bottom, 0px)); --f: 2.5px; } .mu-auto-i { flex-direction: row; align-items: flex-end; gap: 4px; } .mu-auto-m.lado { flex-direction: column; padding: 0 0 11px; }
-  .mu-auto-c { flex-direction: row; align-items: flex-end; flex-wrap: wrap; justify-content: center; padding-bottom: 8px; } .mu-auto-c .mu-hace { order: -1; flex-basis: auto; } .mu.maneja .mu-pista { bottom: calc(72px + env(safe-area-inset-bottom, 0px)); } .mu-golpe { bottom: 60px; } }
+  .mu-auto-c { flex-direction: row; align-items: flex-end; flex-wrap: wrap; justify-content: center; padding-bottom: 8px; } .mu-auto-c .mu-hace { order: -1; flex-basis: auto; } .mu-golpe { bottom: 60px; } }
 @media (max-height: 340px) { .mu-auto { --f: 2px; } }
 @media (min-height: 700px) and (min-width: 900px) { .mu-tab { width: 177px; height: 69px; } }
 /* ── (Fase 134) Las luces y el radio, chiquitos, arriba del tablero. ── */
@@ -218,3 +218,13 @@
   .mu-vida { top: calc(62px + env(safe-area-inset-top, 0px)); } .mu-estre { top: calc(62px + env(safe-area-inset-top, 0px)); }
   .mu-golpe:not([hidden]) { display: grid; grid-template: "r r" auto "c g" auto / auto auto; gap: 8px; align-items: end; justify-items: end; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); } .mu-golpe .mu-b { grid-area: c; } .mu-golpe .mu-b:last-child { grid-area: g; } .mu-golpe .mu-b:nth-last-child(3) { grid-area: r; }
   .mu-arma { top: auto; right: calc(140px + env(safe-area-inset-right, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); } .mu.maneja .mu-arma { display: none; } .mu-casa > .ca-enfocar { bottom: calc(14px + env(safe-area-inset-bottom, 0px)); } }
+
+/* (Fase 135) La palanca, en pixel art (herramientas/mover-pixel.py), igual que en la casita. */
+.mu.px .mu-palo::before { left: -53px; top: -53px; width: 106px; height: 106px; border-radius: 0; background: url("../assets/mover/palanca.png") center / 100% 100% no-repeat; image-rendering: pixelated; box-shadow: none; }
+.mu.px .mu-palo b { width: 50px; height: 50px; border-radius: 0; background: url("../assets/mover/perilla.png") center / 100% 100% no-repeat; image-rendering: pixelated; box-shadow: none; }
+.mu.palanca .mu-palo-pista { opacity: .9; } .mu.palanca .mu-palo-pista.ya { opacity: .55; }
+@media (orientation: landscape) and (max-height: 560px) { .mu.palanca .mu-palo-pista { left: calc(78px + env(safe-area-inset-left, 0px)); bottom: calc(72px + env(safe-area-inset-bottom, 0px)); } }
+/* (Fase 135) Con la palanca puesta, los letreritos van arriba de ella, nunca encima. */
+.mu.palanca:not(.maneja) .mu-pista { bottom: calc(178px + env(safe-area-inset-bottom, 0px)); }
+@media (orientation: landscape) and (max-height: 560px) { .mu.palanca:not(.maneja) .mu-pista { bottom: auto; } }
+.mu .mu-pista { height: fit-content; }

@@ -60,16 +60,16 @@ export class Siempre {
   /* ═══════════ Qué está pasando ═══════════ */
   /** La distancia y el encuadre que pide el momento: { k, red, x, v (a dónde mirar; o dx, dv: cuánto correrse), w (qué tan pronto) }. */
   _plan(y, c, E) {
-    const m = this.m, al = this.al, P = { k: 1, dx: 0, dv: 0, w: 3, wk: 3.4, n: "anda" }, A = m.armas, T = m.dentroDe, alto = (1.72 * this.B) / this.hh, cerca = al ? lim(0.232 / alto, 1, 1.5) : 1;
+    const m = this.m, al = this.al, P = { k: 1, dx: 0, dv: 0, w: 3, wk: 3.4, n: "anda" }, A = m.armas, T = m.dentroDe, alto = (1.72 * this.B) / this.hh, cer = al ? lim(0.175 / alto, 0.85, 1.3) : 1, cerca = Math.abs(cer - 1) < 0.13 ? 1 : cer; /* (acostado: tu monito, como una sexta parte del alto, para que se vea mucho mundo a los lados) */
     /* Junto al portón mide lo mismo que el patio, para cruzar sin corte. */
     if (m.umbral && !T && (m.umbral.ve || Math.hypot(y.x, y.z - PORTON) < (this.sit === "porton" ? 13 : 10.5))) { P.n = "porton"; P.red = [this.n0, this.q0, 1]; this._anda(P, c, E); return P; }
-    if (A?.muerto) { P.n = "cae"; P.k = al ? 1.6 : 1.3; P.wk = 1.1; P.w = 1.6; return P; }
+    if (A?.muerto) { P.n = "cae"; P.k = 1.3; P.wk = 1.1; P.w = 1.6; return P; }
     if (T && m.prof < 0.3 && Math.abs(y.x - T.x) + Math.abs(y.z - T.z) < T.w + T.d) { /* Un interior: el cuarto entero, hasta donde quepa, y sin asomarse de más por las paredes. */
-      const g = T.gi || 0, co = Math.abs(Math.cos(g)), si = Math.abs(Math.sin(g)), hx = (T.w * co + T.d * si) / 2 + 0.35, hz = (T.w * si + T.d * co) / 2 + 0.25, v0 = T.piso - (T.z + hz) * K - 0.45, v1 = T.piso + T.al - (T.z - hz) * K + 0.35, [ar, ab] = this._orilla(), W = this.w - 12, H = this.hh - ar - ab; P.n = "casa"; P.k = lim(Math.min(W / (2 * hx), H / (v1 - v0)) / this.B, al ? lim(0.19 / alto, 0.9, 1.3) : 0.62, al ? 1.5 : 1.2); P.red = this._red(P.k, 0.2); P.wk = 2.6; P.w = 3.2;
+      const g = T.gi || 0, co = Math.abs(Math.cos(g)), si = Math.abs(Math.sin(g)), hx = (T.w * co + T.d * si) / 2 + 0.35, hz = (T.w * si + T.d * co) / 2 + 0.25, v0 = T.piso - (T.z + hz) * K - 0.45, v1 = T.piso + T.al - (T.z - hz) * K + 0.35, [ar, ab] = this._orilla(), W = this.w - 12, H = this.hh - ar - ab; P.n = "casa"; P.k = lim(Math.min(W / (2 * hx), H / (v1 - v0)) / this.B, al ? lim(0.15 / alto, 0.6, 1.1) : 0.62, 1.2); P.red = this._red(P.k, 0.2); P.wk = 2.6; P.w = 3.2;
       const Ep = P.red[2] * this.B, a = W / 2 / Ep, b = H / 2 / Ep, x = T.x, va = (v0 + v1) / 2, v = y.y + 1.05 - y.z * K; P.x = hx <= a ? x : lim(y.x, x - hx + a, x + hx - a); P.v = ((v1 - v0) / 2 <= b ? va : lim(v, v0 + b, v1 - b)) + (ar - ab) / 2 / Ep; return P; }
     if (m.prof > 0.3) { P.n = "cueva"; P.k = al ? cerca * 0.9 : 0.86; this._anda(P, c, E); return P; }
-    const pe = A?.pelea?.(); if (pe) { /* Un pleito: se abre tantito y deja lugar para quien tienes enfrente. */ P.n = "pleito"; P.k = al ? Math.max(0.95, cerca * 0.82) : 0.7; P.wk = 3; P.w = 2.6; P.dx = lim(pe.x * 0.5, (-this.w * 0.2) / E, (this.w * 0.2) / E); P.dv = lim(pe.v * 0.5, (-this.hh * 0.14) / E, (this.hh * 0.14) / E); return P; }
-    const ch = m.charla; if (ch && ch.t > U.uT.value && c.vel < 0.4 && !m.sentado) { /* Platicando: más de cerca, y los dos a cuadro. */ P.n = "platica"; P.k = cerca * (al ? 1.18 : 1.2); P.wk = 2; P.w = 2.2; P.dx = lim((ch.x - y.x) / 2, -1.2, 1.2); P.dv = lim((-(ch.z - y.z) * K) / 2, -0.7, 0.7); return P; }
+    const pe = A?.pelea?.(); if (pe) { /* Un pleito: se abre tantito y deja lugar para quien tienes enfrente. */ P.n = "pleito"; P.k = al ? cerca * 0.84 : 0.7; P.wk = 3; P.w = 2.6; P.dx = lim(pe.x * 0.5, (-this.w * 0.2) / E, (this.w * 0.2) / E); P.dv = lim(pe.v * 0.5, (-this.hh * 0.14) / E, (this.hh * 0.14) / E); return P; }
+    const ch = m.charla; if (ch && ch.t > U.uT.value && c.vel < 0.4 && !m.sentado) { /* Platicando: más de cerca, y los dos a cuadro. */ P.n = "platica"; P.k = cerca * 1.2; P.wk = 2; P.w = 2.2; P.dx = lim((ch.x - y.x) / 2, -1.2, 1.2); P.dv = lim((-(ch.z - y.z) * K) / 2, -0.7, 0.7); return P; }
     P.k = cerca; if (m.sentado && !this.man) { P.n = "sentado"; P.w = 2.2; return P; } this._anda(P, c, E); return P;
   }
   /** Caminando: deja lugar hacia donde vas (más, si corres). */
@@ -81,7 +81,7 @@ export class Siempre {
   /** Qué tanto se ve al manejar: de cerca para verlo bien y, mientras más rápido, tantito más lejos (nunca demasiado). */
   _auto(M, dt) {
     if (M.pel) { M.u = lim((M.u || 1) / M.pel.k, 0.72, 1.45); M.pel = null; } const v = Math.pow(lim(M.v || 0), 0.8), al = this.al, chi = lim((Math.min(this.w, this.hh) - 380) / 500), W = this.w / this.B, H = this.hh / this.B, gr = M.gr || 1;
-    const k = al ? H / ((7.5 + 2.3 * chi + (3.1 + 0.6 * chi) * v) * gr) : Math.min(W / ((8.4 + 2.4 * chi + 3.6 * v) * gr), H / (13 * gr)), sube = M.sube > 0 ? 1.16 : 1; /* (al subirse se acerca; al arrancar se abre) */ M.sube = Math.max(0, (M.sube || 0) - dt);
+    const k = al ? H / ((9.6 + 1.6 * chi + (3.4 + 0.8 * chi) * v) * gr) : Math.min(W / ((8.4 + 2.4 * chi + 3.6 * v) * gr), H / (13 * gr)), sube = M.sube > 0 ? 1.16 : 1; /* (al subirse se acerca; al arrancar se abre) */ M.sube = Math.max(0, (M.sube || 0) - dt);
     /* El tirón: al acelerar fuerte la cámara se abre tantito y se queda atrás; al frenar, se acerca. */ M.ja = (M.ja || 0) + (lim((M.ac || 0) / 7, -1, 1) - (M.ja || 0)) * (1 - Math.exp(-dt * 2.6)); return (k * sube * (1 - 0.045 * M.ja)) / (M.u || 1);
   }
   _planAuto(M, E) {

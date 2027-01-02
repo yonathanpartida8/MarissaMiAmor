@@ -12,6 +12,7 @@ import { SONIDOS } from "./sonidos.js";
 import { segundosDe } from "./cocina.js";
 import { PERFILES } from "./graficos.js";
 import { VOCES } from "./dialogo.js";
+import { MODOS, modo as modoMover, ponModo } from "./mover.js";
 import { limpiarTexto } from "./catalogo/colgar120.js";
 
 /** Una hojita que sube desde abajo (se cierra con la ✕, jalando su pestañita o con Atrás). */
@@ -151,6 +152,15 @@ export function clima(j) {
     sec("Hora", ops([["dia", "Día", "sol"], ["tarde", "Tarde", "tarde"], ["noche", "Noche", "noche"], ["real", "La de verdad", "reloj"]], j.casa?.cuartos?.jardin?.hora || "real", (k) => j.ponerHora(k))),
     j.solo ? null : el("p.ca-nota", { text: `${j.pareja} ve el mismo clima y la misma hora.` }),
   ]), "clima");
+}
+
+/** (Fase 135) Tocar, palanca o seguir tu dedo: cada opción con su muestra (tu monito de verdad, la mano y la palanca). */
+export function mover(j) {
+  const svg = monitoSVG(j.yo?.ropa || {}), lista = el("div.ca-mover", { role: "radiogroup", "aria-label": "Cómo mueves a tu monito" }, MODOS.map(([k, t, d]) => {
+    const act = modoMover() === k, b = el("button.ca-mover-b" + (act ? ".on" : ""), { type: "button", role: "radio", "aria-checked": String(act), dataset: { k }, onClick: () => { for (const x of b.parentElement.children) { x.classList.toggle("on", x === b); x.setAttribute("aria-checked", String(x === b)); } ponModo(k); j.sonar("pop", { volumen: 0.6 }); } }, [
+      el("span.ca-mover-v." + k, { "aria-hidden": "true" }, [el("u"), el("i.mono", { html: svg }), k === "palanca" ? el("i.pal", {}, [el("i")]) : el("i.mano")]), el("span.ca-mover-t", {}, [el("b", { text: t }), el("small", { text: d })]) ]); return b;
+  }));
+  hoja(j, "Cómo te mueves", el("div.ca-deco", {}, [lista, el("p.ca-nota", { text: matchMedia?.("(pointer: fine)")?.matches ? "Con teclado: WASD o las flechas, y Mayús para correr. Vale en la casita, en el jardín y allá afuera." : "Vale en la casita, en el jardín y allá afuera. Tocar las cosas y a las personas funciona igual en los tres." })]), "mover");
 }
 
 /** Vaciar (al acomodar): este cuarto o toda la casa; se puede deshacer. */
