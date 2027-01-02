@@ -70,6 +70,7 @@ export class Siempre {
     if (m.prof > 0.3) { P.n = "cueva"; P.k = al ? cerca * 0.9 : 0.86; this._anda(P, c, E); return P; }
     const pe = A?.pelea?.(); if (pe) { /* Un pleito: se abre tantito y deja lugar para quien tienes enfrente. */ P.n = "pleito"; P.k = al ? cerca * 0.84 : 0.7; P.wk = 3; P.w = 2.6; P.dx = lim(pe.x * 0.5, (-this.w * 0.2) / E, (this.w * 0.2) / E); P.dv = lim(pe.v * 0.5, (-this.hh * 0.14) / E, (this.hh * 0.14) / E); return P; }
     const ch = m.charla; if (ch && ch.t > U.uT.value && c.vel < 0.4 && !m.sentado) { /* Platicando: más de cerca, y los dos a cuadro. */ P.n = "platica"; P.k = cerca * 1.2; P.wk = 2; P.w = 2.2; P.dx = lim((ch.x - y.x) / 2, -1.2, 1.2); P.dv = lim((-(ch.z - y.z) * K) / 2, -0.7, 0.7); return P; }
+    if (A?.fuego && !m.sentado && c.vel < 4.6) { /* (Fase 135) Con un arma de tiro en la mano: se ve un poco más, y más hacia donde miras. */ P.n = "armado"; P.k = cerca * (al ? 0.92 : 0.84); P.wk = 2; P.w = 2; P.dx = (Math.sin(m.m.rumbo) * Math.min(150, this.w * 0.17)) / E; P.dv = (-Math.cos(m.m.rumbo) * Math.min(70, this.hh * 0.07)) / E; return P; }
     P.k = cerca; if (m.sentado && !this.man) { P.n = "sentado"; P.w = 2.2; return P; } this._anda(P, c, E); return P;
   }
   /** Caminando: deja lugar hacia donde vas (más, si corres). */

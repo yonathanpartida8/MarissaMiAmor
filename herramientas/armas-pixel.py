@@ -193,6 +193,167 @@ def macana():
     for x in range(20, 27): b.pon(x, 3, '5', 3)
     b.contorno(); return {'cuerpo': b}, dict(mano=[8, 4], boca=[32, 4])
 
+def revolver():
+    """Seis tiros, pavonado, con su tambor acanalado, el martillo suelto y cachas de mezquite."""
+    W, H = 25, 15; cu, ta, ma = Hoja(W, H), Hoja(W, H), Hoja(W, H)
+    for x in range(12, 24):
+        cu.pon(x, 3, '6' if x % 6 else '5', 3); cu.pon(x, 4, '4', 3); cu.pon(x, 5, '2', 3)
+        if x < 21: cu.pon(x, 6, '3' if x % 5 else '5', 2); cu.pon(x, 7, '1', 2)
+    cu.pon(22, 2, 'z', 1); cu.pon(21, 2, 'y', 1); cu.pon(23, 4, 'n', 3)
+    for x in range(5, 13): cu.pon(x, 2, '5' if x < 11 else '4', 3); cu.pon(x, 8, '3' if x < 10 else '2', 3)
+    for y in range(3, 8): cu.pon(5, y, '43322'[y - 3], 3); cu.pon(12, y, '54321'[y - 3], 3); [cu.pon(x, y, 'n', 2) for x in range(6, 12)]
+    for x, y, c in [(8, 9, '4'), (8, 10, '3'), (9, 11, '3'), (10, 11, '3'), (11, 11, '3'), (12, 10, '3'), (12, 9, '4')]: cu.pon(x, y, c, 1)
+    cu.pon(10, 9, '5', 1); cu.pon(10, 10, '4', 1)
+    for y, f in enumerate(['cdd.', 'bedd', 'beed', 'cded', 'bdec', 'cddc', 'bccb']):
+        for i, c in enumerate(f): cu.pon(4 - y // 2 + i, 7 + y, c, 3)
+    cu.pon(4, 10, 'z', 3); cu.contorno()
+    for x in range(6, 12):
+        for y in range(3, 8): ta.pon(x, y, ('56432' if x % 2 else '34221')[y - 3], 5 if 3 < y < 7 else 3)
+    for x in (6, 11): ta.pon(x, 5, '5', 5)
+    for x, y, c in [(3, 1, '5'), (4, 1, '4'), (4, 2, '3'), (2, 1, 'K'), (3, 0, 'K'), (4, 0, 'K'), (3, 2, 'K'), (5, 1, 'K')]: ma.pon(x, y, c, 1)
+    return {'cuerpo': cu, 'tambor': ta, 'martillo': ma}, dict(mano=[8, 7], boca=[23, 4], izq=[5, 9], mag=[8, 5])
+
+def revolver_hud():
+    """El mismo, para la tarjeta: con el grabado del armazón, las estrías del tambor y la veta de las cachas."""
+    W, H = 52, 31; cu, ta, ma = Hoja(W, H), Hoja(W, H), Hoja(W, H)
+    for x in range(26, 50):
+        for y in range(6, 12): cu.pon(x, y, '665432'[y - 6] if x % 13 else '554321'[y - 6], 4)
+        cu.pon(x, 5, '4' if x % 3 else '2', 2)
+        if x < 44:
+            for y in range(12, 16): cu.pon(x, y, '1443'[y - 12] if x < 43 else '1332'[y - 12], 3)
+    for x, y, c in [(45, 4, '4'), (46, 3, '5'), (47, 3, 'z'), (47, 4, '4'), (46, 4, '5'), (48, 4, '3')]: cu.pon(x, y, c, 1)
+    for y in range(7, 11): cu.pon(49, y, 'n' if 7 < y < 10 else '3', 4)
+    for x in range(11, 27):
+        for y in range(4, 7): cu.pon(x, y, '654'[y - 4], 4)
+        for y in range(17, 20): cu.pon(x, y, '432'[y - 17], 4)
+    for y in range(7, 17):
+        for x in range(9, 13): cu.pon(x, y, rampa('5443322', (y - 7) / 10), 4)
+        for x in range(25, 28): cu.pon(x, y, rampa('6543321', (y - 7) / 10), 4)
+        for x in range(13, 25): cu.pon(x, y, 'n', 2)
+    for x, y, c in [(10, 9, '6'), (11, 12, '5'), (10, 14, '5'), (11, 10, '2'), (10, 12, '2'), (14, 18, '5'), (17, 18, '5'), (20, 18, '5')]: cu.pon(x, y, c, 4)
+    for x, y in [(16, 20), (16, 21), (17, 22), (18, 23), (19, 24), (20, 24), (21, 24), (22, 24), (23, 24), (24, 23), (25, 22), (26, 21), (26, 20), (26, 19)]: cu.pon(x, y, '5' if y < 21 else '4' if y < 24 else '3', 2)
+    for x, y, c in [(21, 20, '6'), (21, 21, '5'), (20, 22, '4')]: cu.pon(x, y, c, 1)
+    for y in range(13, 29):
+        t = (y - 13) / 15; x0 = round(7.5 - 6.2 * t ** .8 + 2 * max(0, t - .7)); x1 = round(14.6 - 4.6 * t ** 1.1 + 2.4 * max(0, t - .6))
+        for x in range(x0, x1 + 1):
+            u = (x - x0) / max(1, x1 - x0); c = '4' if x == x0 else rampa('efeddcccbba', (u - .08) / .92); n = ruido(x // 3, y, 8)
+            if x > x0 and n > .76 and c in 'edcb': c = {'e': 'f', 'd': 'e', 'c': 'd', 'b': 'c'}[c]
+            elif x > x0 and 15 < y < 26 and 0 < x - x0 < x1 - x0 and (x * 2 + y) % 4 == 0 and c in 'edcb': c = {'e': 'd', 'd': 'c', 'c': 'b', 'b': 'a'}[c]
+            cu.pon(x, y, c, 4)
+    for x, y in [(7, 18), (5, 25)]: cu.pon(x, y, 'z', 4); cu.pon(x + 1, y, 'y', 4); cu.pon(x, y + 1, 'x', 4)
+    cu.contorno()
+    for x in range(13, 25):
+        for y in range(6, 18):
+            if x in (13, 24) and y in (6, 17): continue
+            c = rampa('5664433221', (y - 6) / 12); e = 15 <= x <= 20 and y in (8, 9, 12, 13, 15); ta.pon(x, y, {'5': '3', '6': '3', '4': '1', '3': '1', '2': 'n', '1': 'n'}[c] if e else c, 5)
+    for y in (7, 11, 16): ta.pon(22, y, 'n', 5); ta.pon(23, y, '6', 5)
+    for x, y, c in [(7, 1, '5'), (6, 1, '6'), (5, 2, '5'), (6, 2, '4'), (7, 2, '4'), (8, 2, '3'), (7, 3, '4'), (8, 3, '3'), (8, 4, '3'), (9, 4, '2'), (9, 5, '2'), (8, 5, '3')]: ma.pon(x, y, c, 2)
+    ma.contorno(); return {'cuerpo': cu, 'tambor': ta, 'martillo': ma}, dict(mag=[1, 10])
+
+def rifle():
+    """La treinta-treinta: culata y guardamano de nogal, caja de latón grabada, cañón largo y su palanca."""
+    W, H = 68, 18; cu, pa = Hoja(W, H), Hoja(W, H)
+    for x in range(1, 20):
+        t = (19 - x) / 18; ya = 4.2 + 3.4 * t ** .9; yb = 7.8 + 6.4 * t ** .85
+        for y in range(round(ya), round(yb) + 1):
+            v = (y - ya) / max(1, yb - ya); c = rampa('edddccbbaa', v); n = ruido(x // 5, y, 12)
+            if .15 < v < .9 and n > .7: c = {'e': 'f', 'd': 'e', 'c': 'd', 'b': 'c', 'a': 'b'}[c]
+            elif .15 < v < .9 and n < .2: c = {'e': 'd', 'd': 'c', 'c': 'b', 'b': 'a', 'a': 'a'}[c]
+            if x < 3: c = 'z' if v < .25 else 'y' if v < .7 else 'x'
+            cu.pon(x, y, c, 3 if .1 < v < .92 else 2)
+    for x in range(18, 32):
+        for y in range(3, 10):
+            if x == 18 and y in (3, 9): continue
+            c = 'gzzyyxx'[y - 3] if x not in (18, 31) else 'zyyxxxb'[y - 3]; cu.pon(x, y, c, 4)
+    for x, y, c in [(21, 5, 'x'), (22, 6, 'x'), (23, 5, 'x'), (24, 6, 'x'), (25, 5, 'x'), (22, 5, 'g'), (24, 5, 'g'), (20, 8, 'g'), (29, 8, 'g'), (20, 9, 'b'), (27, 5, 'n'), (28, 5, 'n'), (29, 5, '1'), (27, 6, 'y'), (28, 6, 'z'), (29, 6, 'n')]: cu.pon(x, y, c, 4)
+    for x, y, c in [(19, 2, '4'), (18, 1, '5'), (17, 1, '4'), (19, 1, '3')]: cu.pon(x, y, c, 1)
+    for x in range(32, 66):
+        cu.pon(x, 3, '6' if x % 13 else '5', 2); cu.pon(x, 4, '4', 3); cu.pon(x, 5, '2', 3)
+        if x < 62 and x > 46: cu.pon(x, 6, '5' if x % 7 else '4', 2); cu.pon(x, 7, '2', 2)
+    for x in range(32, 47):
+        for y in range(5, 10):
+            if x == 46 and y == 9: continue
+            c = 'fedcb'[y - 5]; n = ruido(x // 4, y, 21); c = {'f': 'f', 'e': 'f', 'd': 'e', 'c': 'd', 'b': 'c'}[c] if n > .72 else c; cu.pon(x, y, c, 4)
+    for y in range(3, 9): cu.pon(47, y, 'zzyyxx'[y - 3], 4); cu.pon(59, y, 'zyyxxx'[y - 3], 3)
+    for x, y, c in [(64, 2, 'z'), (63, 2, 'y'), (36, 2, '4'), (37, 2, '5'), (37, 1, '3'), (65, 4, 'n'), (62, 6, '3'), (62, 7, '1')]: cu.pon(x, y, c, 1)
+    cu.contorno()
+    for x, y in [(27, 10), (27, 11), (26, 12), (25, 13), (24, 13), (23, 13), (22, 12), (21, 12), (20, 13), (18, 14), (19, 14), (17, 14), (16, 14), (15, 13), (14, 12), (15, 11), (16, 11), (17, 11), (18, 11), (19, 11), (20, 11), (21, 10), (28, 10)]: pa.pon(x, y, 'z' if y < 12 else 'y' if y < 14 else 'x', 2)
+    cu.pon(24, 10, '5', 1); cu.pon(24, 11, '4', 1); cu.pon(23, 12, '3', 1)
+    pa.contorno(); ba = Hoja(9, 5).txt(1, 1, ['zzzzy65', 'yyyyx43', 'xxxxx32'], 2); ba.contorno()
+    return {'cuerpo': cu, 'palanca': pa, 'cartucho': ba}, dict(mano=[22, 8], boca=[66, 4], izq=[40, 9], carga=[26, 9])
+
+def subfusil():
+    """La metralleta corta: lámina negra, cargador largo, culata doblada y boca con ranuras."""
+    W, H = 42, 24; cu, ce = Hoja(W, H), Hoja(W, H)
+    for x in range(5, 31):
+        for y in range(3, 10):
+            if x == 5 and y in (3, 9): continue
+            c = '5433221'[y - 3]
+            if y == 6 and x % 2 == 0 and 7 < x < 28: c = '1'
+            cu.pon(x, y, c, 4)
+    for x in range(8, 20): cu.pon(x, 4, '6' if x % 4 else '5', 4)
+    for x in range(20, 27): cu.pon(x, 5, 'n', 4); cu.pon(x, 4, '1', 4)
+    for x in range(31, 40):
+        for y in range(4, 8): cu.pon(x, y, ('5431' if x % 3 else '2nn1')[y - 4], 3)
+    for x, y, c in [(30, 1, '4'), (30, 2, '3'), (31, 2, '5'), (29, 2, '5'), (7, 2, '4'), (8, 1, '5'), (9, 2, '4'), (39, 5, 'n'), (6, 5, 'R'), (28, 8, '5'), (11, 8, '5'), (11, 9, 'n')]: cu.pon(x, y, c, 2)
+    for x in range(1, 6): cu.pon(x, 4, '4', 1); cu.pon(x, 8, '3', 1)
+    for y in range(5, 15): cu.pon(1, y, '4' if y < 10 else '3', 2); cu.pon(0 if y > 12 else 1, y, '3', 2)
+    for y in range(10, 19):
+        x0 = 8 - (y - 10) // 3
+        for x in range(x0, x0 + 6): cu.pon(x, y, ('o' if x - x0 < 2 else 'm') if (x + y) % 3 else ('3' if x - x0 < 3 else 'n'), 3)
+    for x, y in [(14, 10), (15, 11), (16, 12), (17, 12), (18, 12), (19, 11), (19, 10)]: cu.pon(x, y, '4' if y < 12 else '3', 1)
+    cu.pon(16, 10, '5', 1); cu.pon(16, 11, '4', 1); cu.contorno()
+    for x, y, c in [(22, 4, '6'), (23, 4, '5'), (22, 5, '4'), (23, 5, '3'), (24, 5, '2')]: ce.pon(x, y, c, 6)
+    ca = Hoja(9, 17)
+    for y in range(1, 15):
+        x0 = 2 + y // 5
+        for x in range(x0, x0 + 5): ca.pon(x, y, '4321n'[x - x0] if y % 3 else '5432n'[x - x0], 2)
+    for x in range(4, 8): ca.pon(x, 15, '4', 2)
+    ca.pon(3, 1, 'z', 2); ca.pon(4, 1, 'y', 2); ca.contorno()
+    return {'cuerpo': cu, 'cerrojo': ce, 'cargador': ca}, dict(mano=[13, 12], boca=[40, 5], izq=[26, 9], mag=[20, 9])
+
+def machete():
+    """De campo: hoja ancha con su filo brillante, tantita herrumbre, cachas con tres remaches y su correa de cuero."""
+    W, H = 50, 14; b = Hoja(W, H)
+    for x in range(14, 48):
+        t = (x - 14) / 33; ya = 3.6 + max(0, (t - .7) / .3) ** 2 * 4.6; yb = 6.7 + 2.7 * t ** 1.4 - max(0, (t - .86) / .14) ** 2 * .9
+        for y in range(round(ya), round(yb) + 1):
+            v = (y - ya) / max(1, yb - ya); c = '3' if v < .12 else '4' if v < .3 else '5' if v < .72 else '7' if x % 7 else '6'; n = ruido(x // 2, y, 4)
+            if .2 < v < .7 and n > .86: c = '4'
+            if .1 < v < .5 and n < .07: c = 'e'
+            b.pon(x, y, c, 1 if v > .7 else 2)
+    for x in range(20, 38): b.pon(x, 5, '4' if x % 2 else '5', 2)
+    for x in range(2, 14):
+        for y in range(4, 8 if x > 3 else 9):
+            b.pon(x, y, 'edcb'[min(3, y - 4)] if ruido(x // 2, y, 6) < .7 else 'dcba'[min(3, y - 4)], 3)
+    for x in (5, 8, 11): b.pon(x, 5, 'z', 4); b.pon(x, 6, 'x', 4)
+    for y in range(3, 9): b.pon(13, y, '432211'[y - 3], 3)
+    for x, y, c in [(1, 8, 'S'), (1, 9, 'R'), (2, 10, 'R'), (1, 11, 'S'), (3, 11, 'r'), (2, 12, 'R')]: b.pon(x, y, c, 1)
+    b.contorno(); return {'cuerpo': b}, dict(mano=[8, 6], boca=[47, 6])
+
+def resortera():
+    """Horqueta de guayabo con la corteza a medias, ligas de cámara de bici y su cuerito."""
+    W, H = 30, 24; cu, l0, l1 = Hoja(W, H), Hoja(W, H), Hoja(W, H)
+    for y in range(11, 23):
+        for x in range(19, 23): cu.pon(x, y, ('edcb' if y < 14 or y > 20 else 'cbba')[x - 19] if ruido(x, y // 2, 3) < .8 else 'd', 4)
+    for x0, L in ((16, [(18, 10), (17, 9), (16, 8), (16, 7), (15, 6), (15, 5), (15, 4), (15, 3)]), (25, [(21, 10), (22, 9), (23, 8), (23, 7), (24, 6), (24, 5), (24, 4), (24, 3)])):
+        for x, y in L: cu.pon(x, y, 'f', 3); cu.pon(x + 1, y, 'd', 3); cu.pon(x + 2, y, 'b', 3) if y > 6 else None
+    for x in (15, 24): cu.pon(x, 4, 'R', 3); cu.pon(x + 1, 4, 'r', 3)
+    for y in (15, 17, 19): [cu.pon(x, y, 'n' if x % 2 else 'o', 4) for x in range(19, 23)]
+    cu.contorno()
+    for x, y in [(16, 5), (17, 6), (18, 7), (19, 8), (24, 5), (23, 6), (22, 7), (21, 8)]: l0.pon(x, y, 'S' if y < 7 else 'R', 1)
+    for x in range(19, 22): l0.pon(x, 9, 'c', 2); l0.pon(x, 10, 'b', 2)
+    for i in range(20):
+        x = 24 - i; l1.pon(x, round(4 + i * .2), 'S' if i % 5 else 'f', 1)
+        if x < 16: l1.pon(x, round(5 + (16 - x) * .25), 'R', 1)
+    for x, y, c in [(3, 7, 'c'), (4, 7, 'd'), (3, 8, 'b'), (4, 8, 'c'), (3, 9, 'a'), (5, 8, '4'), (6, 8, '5'), (5, 7, '5'), (6, 7, '6'), (5, 9, '3')]: l1.pon(x, y, c, 2)
+    pi = Hoja(5, 5).txt(1, 1, ['54.', '543', '.32'], 2); pi.contorno()
+    return {'cuerpo': cu, 'liga0': l0, 'liga1': l1, 'piedra': pi}, dict(mano=[21, 15], boca=[24, 4])
+
+def punos():
+    """Para el cinturón de armas: un puño cerrado."""
+    f = Hoja(20, 16).txt(1, 1, ["....gg.gg.gg......", "...gffgffgffgg....", "..gffeffeffeffg...", "..gfeefeefeefefx..", ".gffefeefeefeeex..", ".gfffffeeeeeeeex..", "gffggffffeeeeexx..", "gfffffffeeeeeex...", ".gffffffeeeeexx...", "..xffeeeeeeexx....", "...xxeeeeeexx.....", "....SRRRRRRr......", "....RRRRRRRr......"], 3); f.contorno(); return {'cuerpo': f}, dict(mano=[9, 7])
+
 def chispazo():
     """Los fogonazos (dos cuadros para la pistola y dos para la escopeta) y el casquillo de latón."""
     def flor(w, h, pu, s=0):
@@ -209,7 +370,7 @@ def chispazo():
     return {'p0': flor(13, 9, [(.5, 8), (-.5, 8), (1.1, 4), (-1.1, 4)]), 'p1': flor(8, 7, [(.7, 6), (-.7, 6)], 1), 'e0': flor(19, 15, [(.45, 14), (-.45, 14), (.95, 8), (-.95, 8), (1.8, 4), (-1.8, 4)]), 'e1': flor(12, 11, [(.6, 9), (-.6, 9)], 1), 'casquillo': c}, dict(mano=[0, 0])
 
 def junta(vista=None):
-    A = {'pistola': pistola(), 'pistolaG': pistola_hud(), 'escopeta': escopeta(), 'bate': bate(), 'macana': macana(), 'fuego': chispazo()}; L = []; W = 128; x = y = al = 0; J = {}
+    A = {'pistola': pistola(), 'pistolaG': pistola_hud(), 'escopeta': escopeta(), 'bate': bate(), 'macana': macana(), 'fuego': chispazo(), 'revolver': revolver(), 'revolverG': revolver_hud(), 'rifle': rifle(), 'subfusil': subfusil(), 'machete': machete(), 'resortera': resortera(), 'punos': punos()}; L = []; W = 128; x = y = al = 0; J = {}
     for k, (pz, info) in A.items():
         J[k] = {**info, 'p': {}}
         for n, h in pz.items():

@@ -228,3 +228,20 @@
 .mu.palanca:not(.maneja) .mu-pista { bottom: calc(178px + env(safe-area-inset-bottom, 0px)); }
 @media (orientation: landscape) and (max-height: 560px) { .mu.palanca:not(.maneja) .mu-pista { bottom: auto; } }
 .mu .mu-pista { height: fit-content; }
+/* ── (Fase 135) El cinturón: todas las armas, en cámara lenta mientras escoges. ── */
+.mu-arma { pointer-events: auto; cursor: pointer; touch-action: none; }
+.mu-cinto { position: absolute; inset: 0; z-index: 30; display: grid; align-items: end; justify-items: center; padding: 12px 10px calc(14px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(transparent 20%, rgba(29, 22, 35, .5)); pointer-events: auto; touch-action: none; }
+.mu-cinto[hidden], .mu:not(.siempre) .mu-cinto { display: none; }
+.mu-cinto-r { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; width: min(100%, 430px); animation: muCinto .2s cubic-bezier(.2, 1.2, .4, 1); }
+.mu-cinto-b { position: relative; display: grid; grid-template-rows: 50px auto auto; justify-items: center; align-content: end; gap: 1px; min-width: 0; padding: 6px 4px 7px; border: 0; border-radius: 8px; background: rgba(255, 252, 248, .97); color: #4a3346; box-shadow: 0 0 0 2px #4a3346, 3px 3px 0 2px rgba(74, 51, 70, .3); cursor: pointer; }
+.mu-cinto-b:active { transform: translate(1px, 2px); } .mu-cinto-b.on { background: #ffd7e4; box-shadow: 0 0 0 2px #4a3346, 0 0 0 4px #ff9cbe; } .mu-cinto-b.vacia { opacity: .6; }
+.mu-cinto-b:focus-visible { outline: 2.5px solid #ffd7a0; outline-offset: 3px; }
+.mu-cinto-b canvas { width: 105px; max-width: 100%; height: auto; align-self: center; image-rendering: pixelated; }
+.mu-cinto-b b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 800 13px/1.15 "Nunito", sans-serif; } .ca.pixel .mu-cinto-b b { font-family: var(--ca-px-letra); font-weight: 400; letter-spacing: .02em; }
+.mu-cinto-b small { font: 700 11px/1.2 "Nunito", sans-serif; color: #8a6478; white-space: nowrap; }
+.mu-cinto-b i { position: absolute; left: 5px; top: 4px; font: 700 10px/1 "Nunito", sans-serif; font-style: normal; color: #a98a9b; } @media (pointer: coarse) { .mu-cinto-b i { display: none; } }
+@keyframes muCinto { from { transform: translateY(26px); opacity: 0; } }
+@media (orientation: landscape), (min-width: 700px) { .mu-cinto-r { grid-template-columns: repeat(5, minmax(0, 1fr)); width: min(100%, 680px); } }
+@media (prefers-reduced-motion: reduce) { .mu-cinto-r { animation: none; } }
+@media (orientation: portrait) and (max-width: 699px) { .mu-cinto-b:last-child { grid-column: 2; } }
+.mu:has(.mu-cinto:not([hidden])) :is(.mu-pista, .mu-golpe, .mu-hace) { visibility: hidden; }
