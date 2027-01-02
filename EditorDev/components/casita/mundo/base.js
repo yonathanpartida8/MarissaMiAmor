@@ -231,7 +231,7 @@ export const url = (n) => rutaAUrl(DIR + n);
 export async function bin(n) { const r = await fetch(url(n)); if (!r.ok) throw new Error(`${n}: ${r.status}`); return r.arrayBuffer(); }
 export async function json(n) { const r = await fetch(url(n)); if (!r.ok) throw new Error(`${n}: ${r.status}`); return r.json(); }
 const bajo = { v: 1 }; export const ponEscala = (v) => { bajo.v = v; };
-async function imagen(n) { const r = await fetch(url(n)); if (!r.ok) throw new Error(`${n}: ${r.status}`); const b = await r.blob(); try { return await createImageBitmap(b, { premultiplyAlpha: "none", colorSpaceConversion: "none" }); } catch (e) { const i = new Image(); i.src = URL.createObjectURL(b); await i.decode(); return i; } }
+export async function imagen(n) { const r = await fetch(url(n)); if (!r.ok) throw new Error(`${n}: ${r.status}`); const b = await r.blob(); try { return await createImageBitmap(b, { premultiplyAlpha: "none", colorSpaceConversion: "none" }); } catch (e) { const i = new Image(); i.src = URL.createObjectURL(b); await i.decode(); return i; } }
 /** Las que tienen su dibujo en pixel art (px/…); las demás son las mismas en los dos estilos. */
 const PX = new Set(["suelo.webp", "muro.webp", "matas.webp", "rocas.webp", "bosque.webp", "pueblo.webp", "interior.webp", "costa.webp", "coches.webp"]), enPx = (n) => esPixel() && PX.has(n);
 /** Una textura (en los teléfonos sencillos, a la mitad). */

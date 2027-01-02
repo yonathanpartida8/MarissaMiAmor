@@ -16,6 +16,8 @@ export class Fisica {
   caja(x, z, giro, w, d, y0 = -99, y1 = 999, o = {}) { const c = Math.cos(giro), s = Math.sin(giro), r = Math.hypot(w, d) / 2 + 0.6; return this._mete(this.B, { x, z, c, s, w: w / 2, d: d / 2, y0, y1, on: true, ...o }, x - r, z - r, x + r, z + r); }
   redondo(x, z, r, y0 = -99, y1 = 999, o = {}) { return this._mete(this.R, { x, z, r, y0, y1, on: true, ...o }, x - r - 0.6, z - r - 0.6, x + r + 0.6, z + r + 0.6); }
   quita(o) { if (o) this._saca(o); }
+  /** (Fase 135) Lo redondo (árboles, postes) que hay cerca. */
+  redondos(x, z, r) { const S = new Set(); for (let i = Math.floor((x - r) / C); i <= Math.floor((x + r) / C); i++) for (let j = Math.floor((z - r) / C); j <= Math.floor((z + r) / C); j++) for (const o of this.R.get(llave(i, j)) || []) if (o.on) S.add(o); return [...S]; }
   ponCueva(buf, inf) { const [X0, Z0, p, PX, PZ, y0, al, at = 40] = inf.bajo; this.cueva = { P: new Uint8Array(buf), X0, Z0, p, PX, PZ, y0, al, at }; }
   /** El piso de la cueva en (x, z), o null si hay pared. */
   bajo(x, z) { const q = this.cueva; if (!q) return null; const u = (x - q.X0) / q.p - 0.5, v = (z - q.Z0) / q.p - 0.5, i = Math.floor(u), j = Math.floor(v); if (i < 0 || j < 0 || i >= q.PX - 1 || j >= q.PZ - 1) return null; const P = q.P, k = j * q.PX + i, a = u - i, b = v - j, w = [(1 - a) * (1 - b), a * (1 - b), (1 - a) * b, a * b], V = [P[k], P[k + 1], P[k + q.PX], P[k + q.PX + 1]]; let s = 0, t = 0; for (let e = 0; e < 4; e++) if (V[e]) { s += w[e] * V[e]; t += w[e]; } return t < 0.5 ? null : q.y0 + ((s / t - 1) / 254) * q.al; }

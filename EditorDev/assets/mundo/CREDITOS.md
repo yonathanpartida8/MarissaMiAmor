@@ -67,6 +67,9 @@ No piden crédito; se los damos con gusto.
   sparse_grass, terracotta_floor_tiles, thatch_roof_angled, weathered_plank_siding, white_plaster_02, wood_planks,
   worn_plaster_wall, yellow_plaster.
 
+- **Referencia para dibujar** (no va en el juego): las proporciones de la pistola se estudiaron en «Service Pistol», de Mateusz Sadek
+  (Poly Haven, CC0). Los dibujos de las armas son propios (`herramientas/armas-pixel.py`).
+
 ## Programas
 
 - **three.js** (MIT), en `vendor/three/`.

@@ -200,9 +200,11 @@
 .mu-guia.atras svg { fill: #ffb35c; }
 .mu-guia[hidden] { display: none; }
 /* ── (Fase 134) Tu vida, el arma que traes y el rojo de las heridas. ── */
-.mu-vida { position: absolute; left: calc(14px + env(safe-area-inset-left, 0px)); top: calc(148px + env(safe-area-inset-top, 0px)); width: 148px; height: 54px; image-rendering: pixelated; pointer-events: none; filter: drop-shadow(2px 3px 0 rgba(74, 51, 70, .28)); }
+.mu-vida { position: absolute; left: calc(14px + env(safe-area-inset-left, 0px)); top: calc(148px + env(safe-area-inset-top, 0px)); width: 148px; height: 22px; image-rendering: pixelated; pointer-events: none; filter: drop-shadow(2px 3px 0 rgba(74, 51, 70, .28)); }
+.mu-arma { position: absolute; right: calc(14px + env(safe-area-inset-right, 0px)); top: calc(182px + env(safe-area-inset-top, 0px)); width: 140px; height: 84px; image-rendering: pixelated; pointer-events: none; }
+.mu-arma[hidden], .mu:not(.siempre) .mu-arma, .mu:has(.mu-panel) .mu-arma { display: none; }
 .mu-vida[hidden], .mu:not(.siempre) .mu-vida, .mu:has(.mu-panel) .mu-vida { display: none; }
 .mu-herida { position: absolute; inset: 0; opacity: 0; pointer-events: none; image-rendering: pixelated; background: radial-gradient(ellipse at center, transparent 52%, rgba(150, 16, 34, .5) 82%, rgba(96, 6, 22, .8)); }
 .mu:not(.siempre) .mu-herida { display: none; }
 @media (max-width: 640px) { .mu-estre { top: calc(150px + env(safe-area-inset-top, 0px)); } }
-@media (max-height: 420px) { .mu-vida { width: 111px; height: 41px; } }
+@media (max-height: 420px) { .mu-vida { width: 111px; height: 17px; } }
