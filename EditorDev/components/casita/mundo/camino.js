@@ -2,7 +2,7 @@
  * (Fase 131) LAS CARRETERAS: asfalto con su raya, acotamiento, cunetas, los dos puentes de piedra sobre el río, guardarrieles en las
  * curvas, señales, faroles, postes de luz con sus cables, la gasolinera y el paradero. Todo sigue al terreno.
  */
-import { THREE, U, tela, malla, json, lim, mix, suave } from "./base.js";
+import { THREE, U, tela, malla, json, lim, mix, suave, AL_SOLTAR } from "./base.js";
 import { CARRETERAS, VEREDAS, PUENTES, RIO, SUELTOS, GASOLINERAS, curva, cercaDe, azar } from "./trazo.js";
 import { Obra, M, matObra, letrero, RELIEVE, muros } from "./obra.js";
 import { TINTE, barandal, levanta } from "./casa.js";
@@ -82,7 +82,7 @@ function verdePx(txt, w, h) {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x, e = Math.min(x, y, W - 1 - x, H - 1 - y); pin(i, e === 0 ? [22, 52, 42] : e === 1 || e === 2 ? (y < H / 2 ? [244, 248, 240] : [206, 222, 208]) : B[i] ? [246, 250, 240] : y > 0 && B[i - W] ? [16, 62, 46] : (x * 7 + y * 13) % 41 === 0 ? [44, 122, 88] : y < 9 ? [40, 114, 82] : y > H - 8 ? [26, 86, 62] : [33, 101, 72]); }
   g.putImageData(d, 0, 0); const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.magFilter = tx.minFilter = THREE.NearestFilter; tx.generateMipmaps = false; return malla(new THREE.PlaneGeometry(w, h), tela({ nombre: "letrero", mapa: tx, falb: "ao=.95; emi=alb*uNoche*.10;" }), { sombra: false });
 }
-const CACHE = new Map(); function letrero2(tipo, txt, w, h) {
+const CACHE = new Map(); AL_SOLTAR.add(() => { for (const t of CACHE.values()) t.dispose?.(); CACHE.clear(); }); function letrero2(tipo, txt, w, h) {
   if (tipo === "verde") return letrero(txt, w, h, { fondo: "#1f5c43", tinta: "#f4f7f2", borde: "#e8efe8", fuente: "700 {} 'Nunito', Arial, sans-serif" }); let tx = CACHE.get(tipo); if (!tx) { const c = document.createElement("canvas"); c.width = c.height = 160; const g = c.getContext("2d"); g.lineJoin = "round"; g.textAlign = "center"; g.textBaseline = "middle"; const rombo = () => { g.fillStyle = "#e8b51e"; g.strokeStyle = "#16130c"; g.lineWidth = 7; g.beginPath(); g.moveTo(80, 6); g.lineTo(154, 80); g.lineTo(80, 154); g.lineTo(6, 80); g.closePath(); g.fill(); g.lineWidth = 5; g.save(); g.translate(80, 80); g.scale(0.9, 0.9); g.translate(-80, -80); g.stroke(); g.restore(); g.fillStyle = g.strokeStyle = "#16130c"; g.lineWidth = 11; g.lineCap = "round"; };
     if (tipo === "alto") { g.fillStyle = "#b3201c"; g.strokeStyle = "#fff"; g.lineWidth = 7; g.beginPath(); for (let i = 0; i < 8; i++) { const a = Math.PI / 8 + (i * Math.PI) / 4; g.lineTo(80 + Math.cos(a) * 74, 80 + Math.sin(a) * 74); } g.closePath(); g.fill(); g.save(); g.translate(80, 80); g.scale(0.9, 0.9); g.translate(-80, -80); g.stroke(); g.restore(); g.fillStyle = "#fff"; g.font = "800 46px Arial, sans-serif"; g.fillText("ALTO", 80, 84); }
     else if (/^\d+$/.test(tipo)) { g.fillStyle = "#f7f6f1"; g.beginPath(); g.arc(80, 80, 74, 0, 7); g.fill(); g.lineWidth = 15; g.strokeStyle = "#b3201c"; g.beginPath(); g.arc(80, 80, 64, 0, 7); g.stroke(); g.fillStyle = "#17150f"; g.font = "800 58px Arial, sans-serif"; g.fillText(tipo, 80, 78); g.font = "700 17px Arial, sans-serif"; g.fillText("km/h", 80, 114); }

@@ -6,7 +6,7 @@
  *   · Tirados: los casquillos, cartuchos y cargadores que caen, rebotan y se quedan en el piso.
  *   · Estela: el arco que deja el bate. · Tarjeta: el arma y sus balas en la pantalla.
  */
-import { THREE, json, imagen, tela, malla, lim, suave, U } from "./base.js";
+import { THREE, json, imagen, tela, malla, lim, suave, U, AL_SOLTAR } from "./base.js";
 import { CUADRO, K } from "./siempre.js";
 
 const PI = Math.PI, C = CUADRO, PIEL = [246, 211, 184], ent = (a, b) => a + Math.random() * (b - a), _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion(), _c = new THREE.Color();
@@ -61,7 +61,7 @@ export class Armeria {
   /** Pinta una pieza de la hoja en la pantalla. */
   dibuja(c, k, n, x, y) { const [a, b, w, h] = this.J[k].p[n]; c.drawImage(this.hoja, a, b, w, h, x, y, w, h); }
 }
-let lista = null;
+let lista = null; AL_SOLTAR.add(() => { lista?.then((a) => a.soltar?.()).catch(() => {}); lista = null; dedosDe.clear(); });
 export function armeria() { return (lista ||= (async () => { const [J, i] = await Promise.all([json("px/armas.json"), imagen("px/armas.png")]), W = i.width, H = i.height, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d", { willReadFrequently: true }); g.drawImage(i, 0, 0); i.close?.(); return [J, g.getImageData(0, 0, W, H).data, W, cv]; })().catch((e) => { lista = null; throw e; })).then((q) => new Armeria(...q)); }
 
 /** Los dedos que cierran sobre la empuñadura, del color de su piel. */

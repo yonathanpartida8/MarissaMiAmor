@@ -16,14 +16,22 @@ const CARAS = ["normal", "dormido", "feliz", "come", "medio", "sonriente", "enam
 
 /** Los que no son de aquí: una silueta que no refleja nada, o alguien hecho de luz fría. */
 const TONOS = { sombra: "c=vec3(.0025,.003,.005)+ri*.012*uAmbA;", luz: "{ float ho=.62+.38*sin(vP.y*9.-uT*1.3)*texture2D(uRuido,vec2(vP.x+vP.z,vP.y)*.35-uT*.03).r; c=(alb*.35+vec3(.30,.40,.62))*(.30+1.25*ri)*ho*(.35+.9*uNoche); }" };
-/** La geometría y el dibujo (atlas) de un modelo: se hacen una vez. */
+/**
+ * Lo de un modelo, que se hace una vez. (Fase 135) Con la cámara de siempre se ve su dibujo, no el bulto: el cuerpo en 3D y su hoja de caras
+ * (unos 25 ms y más de medio mega por persona) se arman hasta que de veras se van a ver, con las otras cámaras.
+ */
+let VACIA = null; const LLENA = { t: -1e6 };
 function hecho(M) {
-  let h = HECHOS.get(M); if (h) return h;
-  const g = mallaDe(M), P = [], N = [], B = [], W = [], R = [], I = [], Q = []; const FR = { t: [0, 1], bi: [2, 2], bd: [3, 3], pi: [4, 4], pd: [5, 5] }, de = new Uint8Array(g.n); for (let i = 0; i < g.parte.length; i++) for (let k = 0; k < 3; k++) de[g.idx[i * 3 + k]] = g.parte[i];
+  let h = HECHOS.get(M); if (h) return h; VACIA ||= new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(9, 3));
+  const F = M.cabezas.frente.normal; let men = 0, fr = -1; for (let r = 0; r < RH; r++) { if (F[r * CW + 25] && r * 0.5 < M.cuello + 2) men = r; if (fr < 0) for (let c = 0; c < CW; c++) if (F[r * CW + c] || M.cabezas.espalda.normal[r * CW + c]) { fr = r; break; } }
+  h = { geo: VACIA, tx: null, g: mallaDe(M), men: men * 0.5, alto: M.pie - (Math.max(0, fr) * 0.5 + 0.25), ranuras: {}, M, lleno: false, caras() {} }; HECHOS.set(M, h); return h;
+}
+function llena(h) {
+  if (h.lleno) return h; const M = h.M, g = h.g, P = [], N = [], B = [], W = [], R = [], I = [], Q = []; const FR = { t: [0, 1], bi: [2, 2], bd: [3, 3], pi: [4, 4], pd: [5, 5] }, de = new Uint8Array(g.n); for (let i = 0; i < g.parte.length; i++) for (let k = 0; k < 3; k++) de[g.idx[i * 3 + k]] = g.parte[i];
   for (let i = 0; i < g.n; i++) { P.push(g.x[i], g.y[i], g.z[i]); Q.push(g.x[i], g.y[i]); N.push(g.nx[i], g.ny[i], g.nz[i]); B.push(g.b[i * 3], g.b[i * 3 + 1], g.b[i * 3 + 2]); W.push(g.w[i * 3], g.w[i * 3 + 1], g.w[i * 3 + 2]); R.push(...FR[g.tex[de[i]].p]); }
   for (let i = 0; i < g.idx.length; i += 3) I.push(g.idx[i], g.idx[i + 1], g.idx[i + 2]);
   /* La cabeza: un anillo por renglón de su dibujo (de frente y de espaldas juntos). */
-  const F = M.cabezas.frente.normal, A = M.cabezas.espalda.normal, zc = M.zc, S = 22, fil = [], PI_ = M.pielRGB || [246, 211, 184]; let men = 0; for (let r = 0; r < RH; r++) { if (F[r * CW + 25] && r * 0.5 < M.cuello + 2) men = r; }
+  const F = M.cabezas.frente.normal, A = M.cabezas.espalda.normal, zc = M.zc, S = 22, fil = [], PI_ = M.pielRGB || [246, 211, 184]; const men = h.men * 2;
   for (let r = 0; r <= men; r++) { let a = 99, b = -1; for (let c = 0; c < CW; c++) if (F[r * CW + c] || A[r * CW + c]) { a = Math.min(a, c); b = Math.max(b, c); } if (b < 0) continue; const f = { y: r * 0.5 + 0.25, cx: (a + b + 1) / 4, rx: (b - a + 1) / 4 }; let i = 99, d = -1; for (let c = 0; c < CW; c++) { const v = F[r * CW + c]; if (v && Math.abs(v[0] - PI_[0]) + Math.abs(v[1] - PI_[1]) + Math.abs(v[2] - PI_[2]) < 105) { i = Math.min(i, c); d = Math.max(d, c); } }
     f.pc = d - i > 5 ? (i + d + 1) / 4 : null; f.pr = (d - i + 1) / 4; fil.push(f); }
   // (Con coletas, lo que cuelga a los lados no es cabeza: se hace aparte, en mechones.)
@@ -43,7 +51,7 @@ function hecho(M) {
   { let s = 0; for (let i = 0; i < 600 && i < I.length; i += 3) { const [a, b, c] = [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3], u = [0, 1, 2].map((k) => P[b + k] - P[a + k]), w = [0, 1, 2].map((k) => P[c + k] - P[a + k]); s += (u[1] * w[2] - u[2] * w[1]) * N[a] + (u[2] * w[0] - u[0] * w[2]) * N[a + 1] + (u[0] * w[1] - u[1] * w[0]) * N[a + 2]; } if (s < 0) for (let i = 0; i < I.length; i += 3) { const t = I[i]; I[i] = I[i + 1]; I[i + 1] = t; } }
   geo.setIndex(I); geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.8, 0), 1.6);
   const cv = document.createElement("canvas"); cv.width = COL * CW; cv.height = FIL * RH; const tx = new THREE.CanvasTexture(cv); tx.flipY = false; tx.colorSpace = THREE.SRGBColorSpace; tx.magFilter = THREE.NearestFilter; tx.minFilter = THREE.LinearMipmapLinearFilter; tx.generateMipmaps = true; tx.anisotropy = 2;
-  h = { geo, tx, cv, g, men: men * 0.5, alto: M.pie - fil[0].y, ranuras: {}, M }; const ctx = (h.ctx = cv.getContext("2d")), TI = M._tinte; h.pon = (n, leer) => { const im = ctx.createImageData(CW, RH), D = im.data, hay = new Uint8Array(CW * RH); for (let r = 0; r < RH; r++) for (let c = 0; c < CW; c++) { let v = leer(r, c); if (!v) continue; if (TI && v[0] > 150 && v[0] - v[1] > 88 && v[2] - v[1] > 24 && (n > 5)) { const l = (v[0] * 0.5 + v[1] * 0.2 + v[2] * 0.3) / 190; v = TI.map((q) => Math.min(255, q * l)); } const o = (r * CW + c) * 4; D[o] = v[0]; D[o + 1] = v[1]; D[o + 2] = v[2]; D[o + 3] = 255; hay[r * CW + c] = 1; }
+  Object.assign(h, { geo, tx, cv, alto: M.pie - fil[0].y }); const ctx = (h.ctx = cv.getContext("2d")), TI = M._tinte; h.pon = (n, leer) => { const im = ctx.createImageData(CW, RH), D = im.data, hay = new Uint8Array(CW * RH); for (let r = 0; r < RH; r++) for (let c = 0; c < CW; c++) { let v = leer(r, c); if (!v) continue; if (TI && v[0] > 150 && v[0] - v[1] > 88 && v[2] - v[1] > 24 && (n > 5)) { const l = (v[0] * 0.5 + v[1] * 0.2 + v[2] * 0.3) / 190; v = TI.map((q) => Math.min(255, q * l)); } const o = (r * CW + c) * 4; D[o] = v[0]; D[o + 1] = v[1]; D[o + 2] = v[2]; D[o + 3] = 255; hay[r * CW + c] = 1; }
     // (La orilla se corre hacia afuera: así de lado no se ve lo vacío del dibujo.)
     for (let v = 1; v < 12; v++) { const L = []; for (let r = 0; r < RH; r++) for (let c = 0; c < CW; c++) { const k = r * CW + c; if (hay[k]) continue; for (const [dr, dc] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) { const a = r + dr, b = c + dc; if (a >= 0 && b >= 0 && a < RH && b < CW && hay[a * CW + b]) { L.push(k, a * CW + b); break; } } } for (let i = 0; i < L.length; i += 2) { for (let e = 0; e < 4; e++) D[L[i] * 4 + e] = D[L[i + 1] * 4 + e]; } for (let i = 0; i < L.length; i += 2) hay[L[i]] = 1; }
     ctx.putImageData(im, (n % COL) * CW, ((n / COL) | 0) * RH); };
@@ -54,7 +62,7 @@ function hecho(M) {
   // (Atrás y en los mechones sólo pelo: lo que sea piel toma el pelo de junto.)
   const esPiel = (v) => v && Math.abs(v[0] - PI_[0]) + Math.abs(v[1] - PI_[1]) + Math.abs(v[2] - PI_[2]) < 120, puroPelo = (L) => (r, c) => { const v = L[r * CW + c]; if (v && !esPiel(v)) return v; if (!v && !(c > 12 && c < 38 && r < men + 2)) return null; for (let k = 1; k < 26; k++) for (const q of c < 25 ? [c + k, c - k] : [c - k, c + k]) { const w = q >= 0 && q < CW && L[r * CW + q]; if (w && !esPiel(w)) return w; } for (let k = 1; k < 20 && r - k >= 0; k++) { const w = L[(r - k) * CW + c]; if (w && !esPiel(w)) return w; } return v; };
   h.pon(6, puroPelo(A)); h.pon(26, puroPelo(F)); h.caras = () => { CARAS.forEach((k, i) => { const L = M.cabezas.frente[k]; if (L && h.ranuras[k] == null) { const lim_ = limpia(L); h.pon(7 + i, (r, c) => lim_(r, c)); h.ranuras[k] = 7 + i; } }); tx.needsUpdate = true; }; h.caras();
-  HECHOS.set(M, h); return h;
+  h.lleno = true; return h;
 }
 const PIEL = /* glsl */`attribute vec3 hueso, peso; attribute vec2 ranura, dib; uniform vec4 uH[39]; uniform vec4 uTela, uTela2;
 void piel(inout vec3 p, inout vec3 n){ vec4 q=vec4(p,1.); vec3 P=vec3(0.), M=vec3(0.); for(int k=0;k<3;k++){ float w=k==0?peso.x:k==1?peso.y:peso.z; if(w<=0.) continue; int b=int(k==0?hueso.x:k==1?hueso.y:hueso.z)*3; P+=w*vec3(dot(uH[b],q),dot(uH[b+1],q),dot(uH[b+2],q)); M+=w*vec3(dot(uH[b].xyz,n),dot(uH[b+1].xyz,n),dot(uH[b+2].xyz,n)); }
@@ -84,7 +92,7 @@ export class Monito {
       falb: `if(uAlfa<.999&&azar21(floor(gl_FragCoord.xy))>uAlfa) discard; float ra=vR.z>.02?vS.y:vS.x; if(vS.x>6.5&&vS.x<7.5&&vR.z<=.02) ra=uCara; ra=floor(ra+.5); vec2 q=vR.xy*2., sz=vec2(${COL * CW}.,${FIL * RH}.); vec2 u=(vec2(mod(ra,${COL}.),floor(ra/${COL}.))*vec2(${CW}.,${RH}.)+clamp(q,vec2(.6),vec2(${CW}.-.6,${RH}.-.6)))/sz; alb=textureGrad(uDib,u,dFdx(q)/sz,dFdy(q)/sz).rgb; ao=.86+.14*N.y; dentro=uOsc; copa*=.75; trans=.0;`,
       ffin: "float ri=pow(1.-max(dot(N,haciaOjo(vP)),0.),3.); c+=alb*ri*(uAmbA*.7+uSolC*.10*gSom)*(1.-dentro);" + (TONOS[tono] || "") });
     this.m = malla(this.h.geo, this.mat, { sombra }); this.m.frustumCulled = false; const di = new THREE.MeshDistanceMaterial(); di.onBeforeCompile = (s) => { Object.assign(s.uniforms, { uH: this.un.uH, uTela: this.un.uTela, uTela2: this.un.uTela2 }); s.vertexShader = s.vertexShader.replace("void main() {", PIEL + "void main() {").replace("#include <begin_vertex>", "vec3 transformed=position; vec3 nq=normal; piel(transformed,nq);"); }; di.customProgramCacheKey = () => "monito"; this.m.customDistanceMaterial = di;
-    this.g = new THREE.Group(); this.g.add(this.m); escena.add(this.g); this.marchas = {}; if (extra) carasExtra(M, ropa).then(() => this.h.caras()).catch(() => {}); this.paso(0.016, {});
+    this.g = new THREE.Group(); this.g.add(this.m); escena.add(this.g); this.marchas = {}; if (extra) carasExtra(M, ropa, { calma: !fino }).then(() => this.h.caras()).catch(() => {}); this.paso(0.016, {});
   }
   marcha(e) { const k = e < 0.25 ? 0 : e < 0.75 ? 0.5 : 1, md = this.herido ? "herido" : this.modo || "", id = k + md; return (this.marchas[id] ||= Object.assign(conModo(cicloMarcha(this.M, CM, k, 16, md === "herido" ? 0.86 : k ? 1.22 : 1.06), md), { id })); }
   /** Un gesto de los de siempre (saluda, baila, piensa…). Los que tienen ciclo se repiten `veces`. */
@@ -118,7 +126,7 @@ export class Monito {
     const C = this.cab; let og = 0, oi = 0; if (this.ojos) { const dx = this.ojos[0] - this.pos.x, dz = this.ojos[2] - this.pos.z, d = Math.hypot(dx, dz); const a = giroCorto(this.rumbo, Math.atan2(dx, dz)); if (Math.abs(a) < 2.1) { og = lim(a, -1.05, 1.05); oi = lim(Math.atan2(this.ojos[1] - this.pos.y - 1.35, d), -0.5, 0.6); } } else if (vel < 0.2) { og = 0.35 * Math.sin(this.t * 0.31) * Math.sin(this.t * 0.17 + 1) ; oi = 0.06 * Math.sin(this.t * 0.4); }
     C.g = hacia(C.g, og, 6, dt); C.i = hacia(C.i, oi, 6, dt); this._huesos(p, baja, ga, e);
     // La carita: la del momento, la del gesto o la suya; y parpadea.
-    this._parp -= dt; if (this._parp < -0.13) this._parp = 1.8 + Math.random() * 3.6; let k = this._cara?.k || (g && !g.fin && g.cara) || this.humor || "normal"; if (this._cara && (this._cara.t -= dt) <= 0) this._cara = null; if (this.habla > 0) { this.habla -= dt; if (Math.sin(this.t * 19) > 0) k = "come"; } else if (this._parp < 0 && (k === "normal" || k === "sonriente")) k = this._parp < -0.03 && this._parp > -0.1 ? "dormido" : "medio"; this.un.uCara.value = this.h.ranuras[k] ?? this.h.ranuras.normal;
+    this._parp -= dt; if (this._parp < -0.13) this._parp = 1.8 + Math.random() * 3.6; let k = this._cara?.k || (g && !g.fin && g.cara) || this.humor || "normal"; if (this._cara && (this._cara.t -= dt) <= 0) this._cara = null; if (this.habla > 0) { this.habla -= dt; if (Math.sin(this.t * 19) > 0) k = "come"; } else if (this._parp < 0 && (k === "normal" || k === "sonriente")) k = this._parp < -0.03 && this._parp > -0.1 ? "dormido" : "medio"; this.un.uCara.value = this.h.ranuras[k] ?? this.h.ranuras.normal ?? 7;
     this._dibuja(dt, p, k, e, m, ga); this.g.position.copy(this.pos); this.g.scale.setScalar(TAMANO.v * this.esc); if (TAMANO.q) { const q = TAMANO.q, g = this.g.position; g.x = Math.round(g.x / q) * q; g.y = Math.round((g.y - g.z * TAMANO.k) / q) * q + g.z * TAMANO.k; } this.g.rotation.set(P.nada * 0.95, TAMANO.q || TAMANO.v > 1 ? deFrente(this.rumbo) : this.rumbo, 0, "YXZ");
   }
   /** (Fase 133) Por los suelos: la física dice la pose, cuánto va girado y a qué altura trae la cadera (this.rag: { p, an, alto, dir, cara }). */
@@ -126,9 +134,11 @@ export class Monito {
     const r = this.rag; this.t += dt; if (!this.dib) { this.dib = new Dibujado(this.M, this.un, { tono: this.tono, sombra: this._sombra }); this.g.add(this.dib.m); } if (!this.tir) { this.tir = new Tirado(this.un, { sombra: this._sombra }); this.g.add(this.tir.m); this.tir.m.visible = false; } this._di = null; const q = TAMANO.q, g = this.g.position; g.copy(this.pos); g.x = Math.round(g.x / q) * q; g.y = Math.round((g.y - g.z * TAMANO.k) / q) * q + g.z * TAMANO.k; this.g.scale.setScalar(TAMANO.v * this.esc); this.g.rotation.set(0, 0, 0); if (!this.g.visible) return;
     if ((this._td -= dt) <= 0 || !this.tir.m.visible) { const c = this.dib.perfil(r.p, r.cara || "sorpresa", r.dir); if (c) { this._cT = c; this._td = 0.05; } } if (this._cT) { this.tir.pon(this._cT, r.an, r.alto, this.esc); this.tir.m.visible = true; this.dib.m.visible = this.m.visible = false; }
   }
+  /** (Fase 135) Arma el cuerpo de bulto si hace falta: el tuyo en el acto; los demás, de uno en uno para que no se trabe. */
+  _bulto() { if (!this.h.lleno) { if (!this.fino && performance.now() - LLENA.t < 20) return false; llena(this.h); LLENA.t = performance.now(); } this.m.geometry = this.h.geo; this.un.uDib.value = this.h.tx; return true; }
   /** (Fase 132) Con la cámara de siempre, el mismo dibujo del jardín en la pose de ahorita (a unos 14 cuadros por segundo). */
   _dibuja(dt, p, cara, e, m, alza) {
-    const si = TAMANO.q > 0; if (si !== this._di) { this._di = si; if (si && !this.dib) { this.dib = new Dibujado(this.M, this.un, { tono: this.tono, sombra: this._sombra }); this.g.add(this.dib.m); } if (this.dib) this.dib.m.visible = si; this.m.visible = !si; this._td = 0; } if (!si || !this.g.visible) return;
+    const si = TAMANO.q > 0; if (!si && !(this.h.lleno && this.m.geometry === this.h.geo) && !this._bulto()) { this.m.visible = false; if (this.dib) this.dib.m.visible = false; this._di = null; return; } if (si !== this._di) { this._di = si; if (si && !this.dib) { this.dib = new Dibujado(this.M, this.un, { tono: this.tono, sombra: this._sombra }); this.g.add(this.dib.m); } if (this.dib) this.dib.m.visible = si; this.m.visible = !si; this._td = 0; } if (!si || !this.g.visible) return;
     const P = this.peso; if (!this.fino && P.anda > 0.5 && P.sienta < 0.5 && P.aire < 0.5 && P.nada < 0.5 && !this.gest && !this.brazos) { /* (Fase 134) Los vecinos andando: el cuadro que toca, siempre. */ if (this.dib.anda(m, (Math.round((this.fase * m.N) / 2) * 2) % m.N, { cara: this.habla > 0 ? cara : this.humor || "normal", rumbo: this.rumbo, porte: e.antorcha ? MANOS.antorcha : e.carga ? MANOS.carga : this.porte, esc: this.esc, cm: CM })) { this._td = 0; return; } }
     const MO = this.monta; if (!!MO !== !!this.dib.hondo) { const o = this.dib; this.dib = this._dO || new Dibujado(this.M, this.un, { tono: this.tono, sombra: this._sombra, hondo: !!MO }); if (!this._dO) this.g.add(this.dib.m); this._dO = o; o.m.visible = false; this.dib.m.visible = true; this.dib.dir = o.dir; this._td = 0; }
     if ((this._td -= dt) > 0) return; if (MO) { const ok = this.dib.pon({ ...p, cabezaGiro: (p.cabezaGiro || 0) - (Math.abs(this.cab.g) > 0.3 ? (this.cab.g * 180) / Math.PI : 0) }, { cara, rumbo: this.rumbo, sienta: MO.alto, alza: 0, esc: this.esc, fino: true, primero: this.fino }); this._td = ok ? 0.04 : 0; return; }
@@ -152,7 +162,7 @@ export class Monito {
     const M = this.M, i = hueso * 3, q = hueso === 12 ? [12.5, this.h.men - 14, M.zc] : [hueso === 5 ? M.hxD : M.hxI, M.codo + M.ante, M.zc], a = this.uH, d = (v) => v.x * q[0] + v.y * q[1] + v.z * q[2] + v.w; r.set((d(a[i]) - 12.5) * CM, (M.pie - d(a[i + 1])) * CM, -(d(a[i + 2]) - M.zc) * CM); return r.multiplyScalar(TAMANO.v * this.esc).applyAxisAngle(ARR, TAMANO.v > 1 ? deFrente(this.rumbo) : this.rumbo).add(this.pos);
   }
   /** Cambiarse de ropa sin dejar de existir. */
-  viste(M, ropa, extra) { this.M = M; this.dib?.viste(M); this._dO?.viste(M); if (ropa) M._pelo = ropa.pelo; this.h = hecho(M); this.m.geometry = this.h.geo; this.un.uDib.value = this.h.tx; const g = this.h.g; this.un.uTela2.value.set(g.falda ? g.hy - 0.4 : g.hy - 3, g.bajo, g.falda ? 1 : 0.3, M.zc); this.marchas = {}; if (extra) carasExtra(M, ropa).then(() => this.h.caras()).catch(() => {}); }
+  viste(M, ropa, extra) { this.M = M; this.dib?.viste(M); this._dO?.viste(M); if (ropa) M._pelo = ropa.pelo; this.h = hecho(M); this.m.geometry = this.h.geo; this.un.uDib.value = this.h.tx; this._di = null; const g = this.h.g; this.un.uTela2.value.set(g.falda ? g.hy - 0.4 : g.hy - 3, g.bajo, g.falda ? 1 : 0.3, M.zc); this.marchas = {}; if (extra) carasExtra(M, ropa).then(() => this.h.caras()).catch(() => {}); }
   ver(v) { this.g.visible = v; }
   quitar() { this.escena.remove(this.g); this.mat.dispose(); this.mat.sombra?.dispose(); this.dib?.soltar(); this._dO?.soltar(); this.tir?.soltar(); }
 }

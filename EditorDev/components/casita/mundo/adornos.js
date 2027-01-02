@@ -3,7 +3,7 @@
  * (herramientas/adornos-pixel.py → px/adornos.png) y puestos en su lugar de verdad: el frente parado, la tapa acostada y su respaldo atrás,
  * así uno pasa por delante y por detrás. Cada cuarto es una sola malla. Sólo se ven en pixel art; en realista están los modelos de siempre.
  */
-import { THREE, tela, malla, json, imagen } from "./base.js";
+import { THREE, tela, malla, json, imagen, AL_SOLTAR } from "./base.js";
 import { CUADRO as C, K } from "./siempre.js";
 let hoja = null;
 export function adornos() {
@@ -15,6 +15,7 @@ export function adornos() {
   })().catch((e) => { hoja = null; throw e; }));
 }
 export function olvidaAdornos() { hoja?.then((h) => { h.t.dispose(); h.mat.dispose(); h.som.dispose(); }).catch(() => {}); hoja = null; }
+AL_SOLTAR.add(olvidaAdornos);
 
 /** Lo de un cuarto. c: la casa que devuelve `levanta` (con su `plano`: x a la derecha y z hacia la cámara, midiendo desde el centro). */
 export class Adornos {

@@ -253,6 +253,8 @@ export async function tira(n, { srgb = true, lado = 0, aniso = 4 } = {}) {
   await viste(); TEX.add({ viste }); await viste(); return t;
 }
 export const respira = () => new Promise((r) => setTimeout(r, 0));
+/** (Fase 135) Lo que cada archivo tiene guardado y hay que soltar cuando se cierra el mundo. */
+export const AL_SOLTAR = new Set();
 let carg = null;
 /** Un glb: { nombreDeMalla: geometría } con sus medidas reales (sin nodos), más lo que trae anotado y sus animaciones. */
 export async function modelo(n, { crudo = false } = {}) {

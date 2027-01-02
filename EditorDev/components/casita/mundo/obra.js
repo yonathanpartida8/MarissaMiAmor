@@ -3,12 +3,13 @@
  * Cada cara lleva su material escaneado (aplanado, teja, madera, piedra…) a su tamaño real, con relieve, tinte y su sombrita de
  * rincón. Los vidrios reflejan el cielo y de noche dejan ver que hay luz adentro.
  */
-import { THREE, U, tela, malla, tira, lim } from "./base.js";
+import { THREE, U, tela, malla, tira, lim, AL_SOLTAR } from "./base.js";
+import { soloGPU } from "./ritmo.js";
 /** Las capas de muro.webp, y los especiales. */
 export const M = { blanco: 0, amarillo: 1, rojo: 2, azul: 3, viejo: 4, teja: 5, piso: 6, tablones: 7, barro: 8, piedra: 9, musgosa: 10, ladrillo: 11, lamina: 12, tablas: 13, palma: 14, concreto: 15, asfalto: 16, banqueta: 17, roca: 18, mosaico: 19, liso: 20, clara: 21, vidrio: 30, color: 31, brilla: 32, tela: 33, fierro: 34 };
 /** Cada cuántos metros se repite cada capa. */
 const ESC = [2.6, 2.6, 2.6, 2.6, 2.6, 2.2, 1.9, 1.8, 1.6, 2.4, 2.6, 1.8, 2, 2, 2, 2.6, 3.4, 2.2, 3, 1.5, 2.4, 1.6];
-let _t = null; export const muros = () => (_t ||= Promise.all([tira("muro.webp"), tira("muroN.webp", { srgb: false })]).then(([a, n]) => ({ a, n }))); export const olvidaMuros = () => { _t?.then(({ a, n }) => { a.dispose(); n.dispose(); }); _t = null; };
+let _t = null; export const muros = () => (_t ||= Promise.all([tira("muro.webp"), tira("muroN.webp", { srgb: false })]).then(([a, n]) => ({ a, n }))); export const olvidaMuros = () => { _t?.then(({ a, n }) => { a.dispose(); n.dispose(); }); _t = null; }; AL_SOLTAR.add(olvidaMuros);
 
 /** El relieve de una textura sobre cualquier cara (sin tangentes). */
 export const RELIEVE = /* glsl */`
@@ -76,9 +77,10 @@ export class Obra {
     const rec = (a, b, c, d) => { if (b - a < 0.01 || d - c < 0.01) return; const corta = c < y0 + 0.01 && d > y0 + 0.75 ? y0 + 0.6 : null, T = corta ? [[c, corta], [corta, d]] : [[c, d]]; for (const [p, q] of T) this.cara(en(a, p), en(b, p), en(b, q), en(a, q), k, { t, ao: [so(p), so(p), so(q), so(q)] }); };
     for (let i = 0; i < U3.length - 1; i++) { const a = U3[i], b = U3[i + 1], m = (a + b) / 2, H = huecos.filter((h) => m > h.u - h.w / 2 && m < h.u + h.w / 2).sort((p, q) => p.y - q.y); let y = y0; for (const h of H) { rec(a, b, y, h.y); y = Math.max(y, h.y + h.h); } rec(a, b, y, y1); } return this;
   }
-  get vacia() { return !this.I.length; }
+  get vacia() { return !this.hecha && !this.I.length; }
   geo() { const g = new THREE.BufferGeometry(), n = this.P.length / 3; g.setAttribute("position", new THREE.Float32BufferAttribute(this.P, 3)); const N8 = new Int8Array(n * 4); for (let i = 0; i < n; i++) for (let e = 0; e < 3; e++) N8[i * 4 + e] = this.N[i * 3 + e] * 127; g.setAttribute("normal", new THREE.BufferAttribute(N8, 4, true)); g.setAttribute("uv", new THREE.Float32BufferAttribute(this.T, 2)); const c = new Uint8Array(n * 4); for (let i = 0; i < n; i++) for (let e = 0; e < 3; e++) c[i * 4 + e] = lim(this.C[i * 3 + e]) * 255; g.setAttribute("tinte", new THREE.BufferAttribute(c, 4, true)); g.setAttribute("capa", new THREE.Float32BufferAttribute(this.K, 4)); g.setIndex(this.I); g.computeBoundingSphere(); g.computeBoundingBox(); return g; }
-  malla(mat, o) { return malla(this.geo(), mat, o); }
+  /** (Fase 135) Ya hecha, suelta sus listas (muchas se quedaban guardadas toda la partida). */
+  malla(mat, o) { if (this.hecha) console.warn("cosa: obra repetida"); const g = soloGPU(this.geo()); this.hecha = true; this.P = []; this.N = []; this.T = []; this.C = []; this.K = []; this.I = []; return malla(g, mat, o); }
 }
 /** Un letrero pintado con sus letras (se dibuja al vuelo; el texto sólo se escribe en un lienzo). */
 export function letrero(txt, w, h, { fondo = "#5b3a24", tinta = "#f6e7c8", borde = "#c99a5b", chico = "", fuente = "700 {} Georgia, 'Times New Roman', serif", alto = 128 } = {}) {

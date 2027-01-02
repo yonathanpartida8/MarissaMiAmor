@@ -23,7 +23,7 @@ const INC = Math.atan(K), SI = Math.sin(INC), CO = Math.cos(INC), OJO = 9, V3 = 
 
 /** Una cámara sin perspectiva que se coloca por el punto que mira. `fov` sólo sirve para ensancharla tantito (lo usa el reparto). */
 export class CamSiempre extends THREE.OrthographicCamera {
-  constructor() { super(-1, 1, 1, -1, -260, 320); this.fov = 50; this.w = this.h = 2; this.q = CUADRO; this.rotation.set(-INC, 0, 0); }
+  constructor() { super(-1, 1, 1, -1, -260, 320); this.K = K; this.fov = 50; this.w = this.h = 2; this.q = CUADRO; this.rotation.set(-INC, 0, 0); }
   /** w × h cuadritos de q metros. */
   mide(w, h, q = CUADRO) { this.w = w; this.h = h; this.q = q; this.updateProjectionMatrix(); }
   updateProjectionMatrix() { if (this.w) { const k = (this.fov || 50) / 50; this.right = (this.w / 2) * this.q * k; this.left = -this.right; this.top = (this.h / 2) * this.q * CO * k; this.bottom = -this.top; } super.updateProjectionMatrix(); }
@@ -136,6 +136,8 @@ export class Siempre {
   get ty() { return this.zp === 1 || this.zp < 1 ? 0 : this.zc[1] * (1 - this.zp); }
   /** Lo que se ve, para centrar ahí las sombras. */
   marco() { const m = (this.mc ||= {}), E = this.E; m.x = this.f.x; m.y = this.f.y; m.z = this.f.z; m.r = Math.hypot(this.w / 2 / E, this.hh / 2 / E / K) / 0.8; return m; }
+  /** (Fase 135) ¿Eso cae en lo que se ve? (r: lo que mide, en metros) */
+  cabe(x, y, z, r = 1) { const E = this.E; return Math.abs(x - this.f.x) < this.w / 2 / E + r && Math.abs(y - z * K - this.fv) < this.hh / 2 / E + r; }
   /** Un punto del mundo, en la pantalla. */
   punto(p, r = {}) { const E = this.E; r.x = this.w / 2 + this.tx + (p.x - this.f.x) * E; r.y = this.hh / 2 + this.ty - (p.y - p.z * K - this.fv) * E; r.d = 9; r.ve = r.x > -60 && r.x < this.w + 60 && r.y > -60 && r.y < this.hh + 90; return r; }
   /** Del dedo al mundo: por dónde entra la línea de la vista (se recorre con t en metros hacia el norte). */

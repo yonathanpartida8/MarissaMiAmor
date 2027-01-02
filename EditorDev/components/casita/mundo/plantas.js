@@ -22,7 +22,7 @@ export class Plantas {
   async armar(escena, T, render) {
     this.T = T; this.escena = escena; this.render = render; this.lista = []; this.piedras = []; this.choques = [];
     for (const [x, z, t, g, e] of this.siembra) { const k = SIEMBRA[t], y = T.alto(x, z); if (t < ARBOLES.length) { this.lista.push([x, y - 0.12, z, g, e, t]); this.choques.push([x, z, (/palma|seco/.test(k) ? 0.22 : /viejo/.test(k) ? 0.6 : 0.36) * e]); } else this.piedras.push([k, x, y, z, g, e]); }
-    for (const q of this.extra || []) this.planta(...q); this.extra = null; this._pasto(escena); this._matas(escena); this._siembra();
+    for (const q of this.extra || []) this.planta(...q); this.extra = null; this._pasto(escena); this._matas(escena); this._siembra(); this.siembra = null;
   }
   _modelos(escena, render) {
     const mat = (this.mat = tela({ nombre: "arbol", hoyo: 1.45, mapa: this.ta, alfa: 0.42, col: true, doble: true, hoja: true, vmun: "w.xyz=mecer(w.xyz,O,vC.r,vC.g,1.15);", falb: "float ho=smoothstep(.02,.16,vC.r)*smoothstep(-.01,.05,alb.g-alb.r*.92); alb.g=mix(alb.g,min(alb.g,max(alb.r,alb.b)*1.42+.012),ho); alb=mix(alb,alb*vec3(.92,1.12,.80),ho); ao=mix(.42,1.,vC.b); trans=ho*.55; copa*=1.-smoothstep(2.5,10.,vAlto); alb*=1.12; { float lc=lejosDe(vP); if(lc<3.2&&azar21(floor(gl_FragCoord.xy))>smoothstep(.9,3.2,lc)) discard; }" }));
@@ -55,6 +55,7 @@ export class Plantas {
     const J = this.jp, n = this.lista.length, g = new THREE.InstancedBufferGeometry(), A = new Float32Array(n * 4), B = new Float32Array(n * 4), C = new Float32Array(n * 4);
     this.lista.forEach(([x, y, z, gi, e, t, px], i) => { const q = J.t[px ? px[0] : ARBOLES[t]], es = px ? px[1] : e, v = q.v[Math.floor(azar(x * 3.1, z * 2.7, 5) * q.v.length)]; A.set([x, y, z, azar(x, z, 9)], i * 4); B.set(v, i * 4); C.set([q.w * es, q.h * es, azar(x * 1.7, z, 3) < 0.5 ? -1 : 1, px ? 1 : 0], i * 4); });
     g.setAttribute("position", new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, -0.5, 1, 0, 0.5, 1, 0], 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2)); g.setIndex([0, 1, 2, 2, 1, 3]); g.setAttribute("donde", new THREE.InstancedBufferAttribute(A, 4)); g.setAttribute("celda", new THREE.InstancedBufferAttribute(B, 4)); g.setAttribute("mide", new THREE.InstancedBufferAttribute(C, 4)); g.instanceCount = n;
+    for (const k of ["donde", "celda", "mide"]) g.attributes[k].setUsage(THREE.DynamicDrawUsage); { /* (Fase 135) por cuadras de 32 m, para mandar sólo los que se alcanzan a ver */ const Q = new Map(); for (let i = 0; i < n; i++) { const c = Math.floor(A[i * 4] / 32) * 4096 + Math.floor(A[i * 4 + 2] / 32); let L = Q.get(c); if (!L) Q.set(c, (L = [])); L.push(i); } this.arD = { A: A.slice(), B: B.slice(), C: C.slice(), Q, n, todo: true }; }
     const m = malla(g, tela({ nombre: "dibujos", hoyo: 1.45, sinSombra: true, doble: true, hoja: true, uniforms: { uTex: { value: this.tp }, uTam: { value: new THREE.Vector2(J.w, J.h) } }, vpre: "attribute vec4 donde, celda, mide; varying vec4 vCel; varying vec3 vQ;",
       vmun: `vec2 f=uFijo.w>.5?vec2(0.,-1.):normalize(donde.xz-cameraPosition.xz+.0001); vec3 su=vec3(0.,1.,0.);
 #ifdef SOMBRA
@@ -100,7 +101,7 @@ export class Plantas {
 #else
  alb=vTi*mix(.55,1.5,vAlto); ao=mix(.35,1.,smoothstep(0.,.6,vAlto)); trans=.45;
 #endif
-`, sombra: false }), { sombra: false }); m.frustumCulled = false; m.renderOrder = 6; escena.add(m); this.pasto = m;
+`, sombra: false }), { sombra: false }); m.frustumCulled = false; m.renderOrder = 6; escena.add(m); this.pasto = m; g.attributes.celda.setUsage(THREE.DynamicDrawUsage); this.paD = { K, s, W, n, todo: true };
   }
 
   /* ── Helechos, flores, matas y arbustos: siempre en su mismo lugar, según el terreno ── */
@@ -134,12 +135,30 @@ export class Plantas {
     for (const [q, x, z, t, y] of this.fijas?.get(k) || []) { const id = IX[q]; if (id != null) L.push([x, (y ?? T.alto(x, z)) - 0.03, z, t, id, azar(x * 10, z * 10, 1) * 6.28, azar(x * 10, z * 10, 2), 0.5]); }
     if (this.cache.size > 1600) this.cache.clear(); this.cache.set(k, L); return L;
   }
+  /* ── (Fase 135) La cámara de siempre ve un pedacito: sólo se manda a dibujar lo que cae ahí (con orilla de sobra, por las sombras) ── */
+  olvida() { if (this.paD) this.paD.x = this.paD.todo = null; }
+  _cercaPasto(c, yo) {
+    const D = this.paD, g = this.pasto.geometry, a = g.attributes.celda, A = a.array, { K, s, W } = D; if (!c) { if (D.todo) return; for (let i = 0; i < D.n; i++) { A[i * 2] = (i % K) * s; A[i * 2 + 1] = ((i / K) | 0) * s; } a.clearUpdateRanges(); a.needsUpdate = true; g.instanceCount = D.n; D.todo = true; D.x = null; return; }
+    const f = c.foco, v = f.y - f.z * c.K, X = (c.w * c.q) / 2, H = (c.h * c.q) / 2; if (D.x != null && Math.abs(D.x - f.x) < 0.5 && Math.abs(D.v - v) < 0.3 && Math.abs(D.X - X) < 0.2 && Math.abs(D.H - H) < 0.2 && Math.abs(D.cx - yo.x) + Math.abs(D.cz - yo.z) < 1) return;
+    D.todo = false; D.x = f.x; D.v = v; D.X = X; D.H = H; D.cx = yo.x; D.cz = yo.z; const B = 4 * s, W2 = W / 2, ralo = this.ralo, i0 = Math.floor(Math.max(f.x - X - 1.2, yo.x - W2) / B), i1 = Math.floor(Math.min(f.x + X + 1.2, yo.x + W2) / B), j0 = Math.floor((yo.z - W2) / B), j1 = Math.floor((yo.z + W2) / B), T = this.T; let n = 0;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = (i + 0.5) * B, z = (j + 0.5) * B, w = T.alto(x, z) - z * c.K - v; if (w > H + 2.2 || w < -H - 3) continue; for (let b = 0; b < 4; b++) for (let e = 0; e < 4; e++) { const p = i * 4 + e, q = j * 4 + b; if (ralo && (p + q) & 1) continue; if (n >= D.n) break; A[n * 2] = (((p % K) + K) % K) * s; A[n * 2 + 1] = (((q % K) + K) % K) * s; n++; } }
+    g.instanceCount = n; a.clearUpdateRanges(); a.addUpdateRange(0, n * 2); a.needsUpdate = true;
+  }
+  _cercaArboles(c) {
+    const D = this.arD, g = this.pxA.geometry, L = [g.attributes.donde, g.attributes.celda, g.attributes.mide]; if (!c) { if (D.todo) return; [D.A, D.B, D.C].forEach((q, i) => { L[i].array.set(q); L[i].clearUpdateRanges(); L[i].needsUpdate = true; }); g.instanceCount = D.n; D.todo = true; D.x = null; return; }
+    const f = c.foco, v = f.y - f.z * c.K, X = (c.w * c.q) / 2 + 24, H = (c.h * c.q) / 2 + 13; if (D.x != null && Math.abs(D.x - f.x) < 3 && Math.abs(D.v - v) < 1.7 && Math.abs(D.X - X) < 1.5 && Math.abs(D.H - H) < 1) return;
+    D.todo = false; D.x = f.x; D.v = v; D.X = X; D.H = H; const [a, b, m] = L.map((q) => q.array), Z = H / c.K, i0 = Math.floor((f.x - X) / 32), i1 = Math.floor((f.x + X) / 32), j0 = Math.floor((f.z - Z - 40) / 32), j1 = Math.floor((f.z + Z + 60) / 32); let n = 0;
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const q = D.Q.get(i * 4096 + j); if (q) for (const k of q) { const o = k * 4, w = D.A[o + 1] - D.A[o + 2] * c.K - v; if (Math.abs(D.A[o] - f.x) > X + D.C[o] || w > H || w + D.C[o + 1] < -H) continue; for (let e = 0; e < 4; e++) { a[n * 4 + e] = D.A[o + e]; b[n * 4 + e] = D.B[o + e]; m[n * 4 + e] = D.C[o + e]; } n++; } }
+    g.instanceCount = n; for (const q of L) { q.clearUpdateRanges(); q.addUpdateRange(0, n * 4); q.needsUpdate = true; }
+  }
   _llena(x, z) {
+    const c0 = this.mF; if (c0) { /* (igual las matas: las de lo que se ve) */ const S = 6, f = c0.foco, v = f.y - f.z * c0.K, X = (c0.w * c0.q) / 2 + 10, H = (c0.h * c0.q) / 2 + 6, Z = H / c0.K, A = this.aM.array, B = this.bM.array; let n = 0; for (let j = Math.floor((f.z - Z - 12) / S); j <= Math.floor((f.z + Z + 12) / S); j++) for (let i = Math.floor((f.x - X) / S); i <= Math.floor((f.x + X) / S); i++) { const w = this.T.alto((i + 0.5) * S, (j + 0.5) * S) - (j + 0.5) * S * c0.K - v; if (w > H + 2 || w < -H - 5) continue; for (const q of this._celda(i, j)) { if (n >= this.nM) break; for (let e = 0; e < 4; e++) { A[n * 4 + e] = q[e]; B[n * 4 + e] = q[e + 4]; } n++; } } this.gM.instanceCount = n; for (const q of [this.aM, this.bM]) { q.clearUpdateRanges(); q.addUpdateRange(0, n * 4); q.needsUpdate = true; } return; } for (const q of [this.aM, this.bM]) q.clearUpdateRanges();
     const S = 6, R = this.radM, a = Math.floor((x - R) / S), b = Math.floor((x + R) / S), c = Math.floor((z - R) / S), d = Math.floor((z + R) / S), A = this.aM.array, B = this.bM.array, C = []; for (let j = c; j <= d; j++) for (let i = a; i <= b; i++) { const q = Math.hypot((i + 0.5) * S - x, (j + 0.5) * S - z); if (q < R + 4) C.push([q, i, j]); } C.sort((p, q) => p[0] - q[0]);
     let n = 0; for (const [, i, j] of C) { for (const q of this._celda(i, j)) { if (n >= this.nM) break; A.set(q.slice(0, 4), n * 4); B.set(q.slice(4), n * 4); n++; } if (n >= this.nM) break; } this.gM.instanceCount = n; this.aM.needsUpdate = this.bM.needsUpdate = true;
   }
   ver(cam, yo, calidad, afuera) {
     const v = afuera, p = esPixel(); this.pasto.visible = this.matas.visible = v; if (p) { if (this.pxA) this.pxA.visible = v; this._v = v; if (!v) return; } else if (this.bosque) { this.est.visible = this.bosque.visible = v; this.bosque.ver(cam, calidad, v !== this._v); this._v = v; if (!v) return; this.uE.uDesde.value = 70 * calidad; } this.uP.uCen.value.set(yo.x, yo.z);
+    const fi = cam.isOrthographicCamera && cam.foco ? cam : null; this._cercaPasto(fi, yo); if (p && this.pxA) this._cercaArboles(fi); if (!!fi !== !!this.mF) { this.mF = fi; this.ultM.x = 1e9; }
     if (this.ultM.distanceToSquared(this.uP.uCen.value) > 9) { this.ultM.copy(this.uP.uCen.value); this._llena(yo.x, yo.z); }
   }
 }

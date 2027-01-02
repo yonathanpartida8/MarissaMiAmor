@@ -49,7 +49,7 @@ export async function armar(m) {
   const nG = 26, gG = new THREE.SphereGeometry(0.018, 5, 4), mG = tela({ nombre: "gota", uv: false, falb: "dentro=.6; alb=vec3(.5,.6,.7); emi=vec3(.10,.13,.16);" }), iG = malla(gG, mG, { n: nG, sombra: false }); E.add(iG); const got = inf.goteras.map(([x, y, z, ag]) => ({ x, y: y - 0.1, z, ag, t: Math.random() * 5, cae: null }));
   for (const u of [uR, uP, uI, uB, uC]) u.listo();
   /* ── La antorcha en la mano ── */
-  const an = antorcha3d(mat); an.visible = false; E.add(an); const pl = new THREE.PointLight(0xffffff, 1, 26, 2); pl.castShadow = true; pl.shadow.mapSize.setScalar(m.nivel > 1 ? 768 : m.nivel > 0 ? 512 : 256); pl.shadow.camera.near = 0.12; pl.shadow.camera.far = 26; pl.shadow.bias = -0.006; pl.shadow.autoUpdate = false; E.add(pl); const _v = new THREE.Vector3(), _w = new THREE.Vector3(); let fu = 0, lp = null, av = false, ns = 0;
+  const an = antorcha3d(mat); an.visible = false; E.add(an); const pl = m.luzA; /* (Fase 135: nace con el mundo, ver ritmo.js) */ const _v = new THREE.Vector3(), _w = new THREE.Vector3(); let fu = 0, lp = null, av = false, ns = 0;
   const cerca = (c) => Math.hypot(c.x + 60, c.z + 402) < 55 || Math.hypot(c.x + 207, c.z + 466) < 45 || Math.hypot(c.x + 320, c.z + 503) < 45;
   m._sombraYa = 3; return {
     prende(v) { an.visible = v; },

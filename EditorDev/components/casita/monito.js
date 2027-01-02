@@ -615,6 +615,15 @@ export function monitoSVG(r0, op = {}) {
   FINO = op.fino !== false; PLANO = !!op.plano;
   try { return armarMonito(r0); } finally { FINO = antes; PLANO = antesP; }
 }
+/** (Fase 135) Lo más pesado de armar a alguien (sus tres vistas) se puede ir haciendo por partes, entre cuadro y cuadro, para que no dé tirones. */
+const KIT = { Capa, osc, cla, sombraPiel, rampaDe }, TIBIO = new Map();
+const cuerpoDe = (r) => ({ piel: seguro(r.piel, PIELES[2]), A: seguro(r.arribaColor, "#ff8fb8"), B: seguro(r.abajoColor, "#7aa7ff"), Z: seguro(r.zapatos, "#3a2a35"), arriba: r.arriba, abajo: r.abajo, calzado: r.calzado || "tenis", accesorio: r.accesorio, plano: PLANO });
+const llaveT = (RC, v) => v + FINO + JSON.stringify(RC);
+const vistaT = (RC, v) => { const k = llaveT(RC, v), t = TIBIO.get(k); if (t) { TIBIO.delete(k); return t; } return cuerpoVista(KIT, RC, v); };
+export function entibia(r0, op, v) {
+  const antes = FINO, antesP = PLANO; FINO = op.fino !== false; PLANO = !!op.plano;
+  try { const RC = cuerpoDe({ ...ropaDe(""), ...r0 }); if (TIBIO.size > 24) TIBIO.clear(); TIBIO.set(llaveT(RC, v), cuerpoVista(KIT, RC, v)); } finally { FINO = antes; PLANO = antesP; }
+}
 function armarMonito(r0) {
   const r = { ...ropaDe(""), ...r0 };
   const piel = seguro(r.piel, PIELES[2]), P = seguro(r.peloColor, "#5a3b2e"), I = seguro(r.ojosColor, "#5a3b2e");
@@ -626,9 +635,8 @@ function armarMonito(r0) {
 
   /* (Fase 106) EL CUERPO, CONSTRUIDO DE NUEVO (cuerpo.js): directo en la rejilla fina, con su anatomía, su ropa y su
      volumen, en tres vistas que son el mismo cuerpo (de frente, de espaldas y de tres cuartos). */
-  const KIT = { Capa, osc, cla, sombraPiel, rampaDe };
-  const RC = { piel, A, B, Z, arriba: r.arriba, abajo: r.abajo, calzado: r.calzado || "tenis", accesorio: r.accesorio, plano: PLANO };
-  const VI = { f: cuerpoVista(KIT, RC, "f"), a: cuerpoVista(KIT, RC, "a"), l: cuerpoVista(KIT, RC, "l") };
+  const RC = cuerpoDe(r);
+  const VI = { f: vistaT(RC, "f"), a: vistaT(RC, "a"), l: vistaT(RC, "l") };
   const VISTA_CL = { f: "ca-frente-solo", a: "ca-atras-solo", l: "ca-lado-solo" };
   const corta = (L, f) => { const n = new Capa(2); for (const [c, rr, col] of L.m.values()) if (f(rr)) n.pon(c, rr, col); return n; };
   const vistasDe = (parte, f) => ["f", "a", "l"].map((v) => `<g class="${VISTA_CL[v]}">${svgDe(corta(VI[v][parte].borde, f))}${svgDe(corta(VI[v][parte].capa, f))}</g>`).join("");

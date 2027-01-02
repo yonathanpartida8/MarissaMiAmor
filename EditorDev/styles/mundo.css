@@ -173,6 +173,8 @@
 .mu-tab { width: 118px; height: 46px; image-rendering: pixelated; filter: drop-shadow(2px 3px 0 rgba(74, 51, 70, .3)); }
 .mu.maneja :is(.mu-abajo, .mu-golpe, .mu-casa > .ca-enfocar) { display: none; }
 .mu.maneja .mu-pista { bottom: calc(224px + env(safe-area-inset-bottom, 0px)); }
+/* (Fase 135) Acostado, los avisos salen arriba, debajo de las barras: ya no tapan al monito. */
+@media (orientation: landscape) and (max-height: 560px) { .mu.con-casa .mu-pista, .mu.maneja .mu-pista, .mu .mu-pista { bottom: auto; top: calc(64px + env(safe-area-inset-top, 0px)); padding: 6px 14px; font-size: 12.5px; } }
 .mu:has(.mu-panel) .mu-auto { display: none; }
 .mu-golpe { position: absolute; right: calc(14px + env(safe-area-inset-right, 0px)); bottom: calc(92px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
 .mu .mu-golpe .mu-b { width: 48px; height: 48px; touch-action: none; opacity: .92; } .mu .mu-golpe .mu-b:last-child { width: 62px; height: 62px; border-radius: 14px; } .mu .mu-golpe .mu-b:last-child svg { width: 32px; height: 32px; }

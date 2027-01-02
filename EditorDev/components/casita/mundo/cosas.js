@@ -1,7 +1,7 @@
 /** (Fase 131) LO QUE SE RECOGE Y LO QUE ARDE: la antorcha, las llamas y las páginas sueltas del diario. */
-import { THREE, U, GLSL, malla, lim, viste } from "./base.js";
+import { THREE, U, GLSL, malla, lim, viste, AL_SOLTAR } from "./base.js";
 import { Obra, M } from "./obra.js";
-let geoF = null, matF = null;
+let geoF = null, matF = null; AL_SOLTAR.add(() => { geoF?.dispose(); matF?.dispose(); geoF = matF = null; });
 /** Una llama: lenguas de fuego que suben y se deshacen (viendo siempre a la cámara). */
 function fuego(e = 1) {
   if (!geoF) { geoF = new THREE.PlaneGeometry(1, 1.5); geoF.translate(0, 0.62, 0); matF = viste(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: U, side: THREE.DoubleSide, vertexShader: "uniform vec4 uFijo; varying vec2 vU; varying float vS; void main(){ vU=uv; vec4 o=modelMatrix*vec4(0.,0.,0.,1.); vS=o.x*3.1+o.z*1.7; float e=length(modelMatrix[1].xyz); vec3 d=uFijo.w>.5?uFijo.xyz:cameraPosition-o.xyz; vec3 X=normalize(vec3(d.z,0.,-d.x)); gl_Position=projectionMatrix*viewMatrix*vec4(o.xyz+(X*position.x+vec3(0.,position.y,0.))*e,1.); }",

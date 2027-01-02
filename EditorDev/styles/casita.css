@@ -2894,7 +2894,7 @@ html.ca-abierta .jt-capa, html.ca-abierta .jt-capa > .jt-secpanel { background: 
   .ca .ca-hud.v72 .ca-hud-der .ca-r span { font-size: 9.5px !important; letter-spacing: -.01em; }
   .ca .ca-hud.v72 .ca-hud-izq, .ca.nec-fila .ca-hud.v72 .ca-hud-izq { flex: 1 1 0; padding-left: 7px; padding-right: 9px; gap: 7px; margin-right: 0; }
 }
-.ca .ca-hud .ca-hud-cuarto.dos { white-space: normal; line-height: 1; overflow-wrap: anywhere; display: block; }
+.ca .ca-hud .ca-hud-cuarto.dos { white-space: normal; line-height: 1; padding-bottom: 5px; margin-bottom: -4px; overflow-wrap: anywhere; display: block; }
 @media (max-width: 360px) {
   .ca .ca-hud .ca-hud-mapa { display: none; }
   .ca .ca-hud.v72 { gap: 6px; }

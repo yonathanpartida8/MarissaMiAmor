@@ -987,8 +987,11 @@ export class Casita {
   /** (Fase 123) El nombre del cuarto cabe completo: se mide y se achica la letra (de 21 a 13) sólo lo necesario. */
   _ajustaNombre() {
     const n = this.nombreN; if (!n?.isConnected) return;
-    n.classList.remove("dos"); let t = 21; for (; t >= 13; t--) { n.style.setProperty("--hud-letra", t + "px"); if (n.scrollWidth <= n.clientWidth) break; }
-    if (t < 13) { n.classList.add("dos"); for (t = 14; t >= 11; t--) { n.style.setProperty("--hud-letra", t + "px"); if (n.scrollWidth <= n.clientWidth && n.getBoundingClientRect().height <= t * 2.3) break; } }   // (Fase 132: los nombres largos, en dos renglones)
+    /* (Fase 135) Medir obliga a acomodar toda la pantalla (unos 30 ms de tirón al cambiar de lugar): se calcula de una vez el tamaño y se recuerda. */
+    const ll = n.textContent + "|" + n.parentElement.clientWidth + "|" + innerWidth + "x" + innerHeight, ya = (this._nomT ||= new Map()).get(ll); if (ya) { n.classList.toggle("dos", ya.dos); n.style.setProperty("--hud-letra", ya.t + "px"); return; }
+    n.classList.remove("dos"); n.style.setProperty("--hud-letra", "21px"); const cab = n.clientWidth, anc = n.scrollWidth; let t = anc <= cab ? 21 : Math.min(20, Math.floor((21 * cab) / anc) + 1); for (; t >= 13; t--) { n.style.setProperty("--hud-letra", t + "px"); if (n.scrollWidth <= n.clientWidth) break; }
+    if (t < 13) { n.classList.add("dos"); for (t = 14; t >= 11; t--) { n.style.setProperty("--hud-letra", t + "px"); if (n.scrollWidth <= n.clientWidth && n.getBoundingClientRect().height <= t * 2.3) break; } }
+    if (document.fonts?.status !== "loading") { if (this._nomT.size > 60) this._nomT.clear(); this._nomT.set(ll, { t, dos: n.classList.contains("dos") }); }   // (Fase 132: los nombres largos, en dos renglones)
   }
   irCuarto(k, suave = true) {
     // (Fase 63: cada cuarto se ve solito; esto muestra uno, centrado. Tu monito se mueve de cuarto por las puertas.)

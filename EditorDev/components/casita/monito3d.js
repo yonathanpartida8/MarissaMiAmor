@@ -14,7 +14,7 @@
  *     monito pixel por pixel, y lo que está atrás (el respaldo) queda atrás. Nada se atraviesa ni flota: el asiento
  *     y el colchón se miden del mueble.
  */
-import { monitoSVG, ropaDe, PIELES, CARITAS, cssCarita, OCULTO_CARA } from "./monito.js";
+import { monitoSVG, entibia, ropaDe, PIELES, CARITAS, cssCarita, OCULTO_CARA } from "./monito.js";
 import { rasterizar, ELEV_GIRO as E } from "./girar.js";
 import { rampa } from "./cuerpo.js";
 import { posar, rasterizarMalla, MAT } from "./malla.js";
@@ -46,11 +46,11 @@ for (const c of CARITAS) if (c !== "normal") CARAS[c] = cssCarita(c);
 /** (Fase 113) Las caritas de los gestos para un modelo ya hecho (de frente y de tres cuartos): se hacen aparte, cuando
  *  el animador de pixel las pide, para no tardar más en sentarse la primera vez. */
 const EXTRA = CARITAS.filter((c) => !["normal", "dormido", "feliz", "come", "medio"].includes(c));
-export function carasExtra(M, ropa) {
+export function carasExtra(M, ropa, { calma = false } = {}) {
   if (M._extra) return M._extra;
   M._extra = (async () => {
-    const svgF = monitoSVG(ropa || {});
-    const L = await enFila(EXTRA.flatMap((c) => [() => celdasFinas(svgF, "frente", c), () => celdasFinas(svgF, "lado", c)]));
+    if (calma) for (const v of "fal") { await hueco(); entibia(ropa || {}, {}, v); } const svgF = monitoSVG(ropa || {});
+    const L = await enFila(EXTRA.flatMap((c) => [() => celdasFinas(svgF, "frente", c), () => celdasFinas(svgF, "lado", c)]), calma);
     EXTRA.forEach((c, i) => { M.cabezas.frente[c] = L[i * 2]; M.cabezas.tres[c] = L[i * 2 + 1]; });
     return M;
   })();
@@ -59,7 +59,9 @@ export function carasExtra(M, ropa) {
 /** (Fase 113) Uno por uno, cediendo el turno entre cada uno: hacer el modelo (o sus caritas) ya no congela la pantalla
  *  en un solo golpe (en un teléfono lento eran uno o dos segundos al cambiarse de ropa); sale igualito. */
 const ceder = () => new Promise((r) => setTimeout(r, 0));
-async function enFila(fns) { const out = []; for (const f of fns) { out.push(await f()); await ceder(); } return out; }
+/** (Fase 135) Espera a que el teléfono tenga un huequito entre cuadro y cuadro (donde se puede saber; si no, al siguiente turno). */
+export const hueco = () => new Promise((r) => (typeof requestIdleCallback === "function" ? requestIdleCallback(r, { timeout: 120 }) : setTimeout(r, 0)));
+async function enFila(fns, calma = false) { const out = []; for (const f of fns) { out.push(await f()); await (calma ? hueco() : ceder()); } return out; }
 const VISTAS = { frente: ".ca-lado-solo,.ca-atras-solo", lado: ".ca-frente-solo,.ca-atras-solo", atras: ".ca-lado-solo,.ca-frente-solo" };
 const PARTES = {
   cabeza: "svg>:not(.ca-cabeza):not(.ca-pelo-tras)",
@@ -120,12 +122,13 @@ const telasDe = (R) => {
   const t = Object.fromEntries(Object.entries(R).filter(([, v]) => typeof v === "string").map(([k, v]) => [k, v.toLowerCase()]));
   return { arriba: de([t.arriba, t.top, t.playera, t.torso, t.abrigo].join(" ")), abajo: de([t.abajo, t.pantalon, t.piernas, t.falda].join(" ")) };
 };
-export function modelo(ropa) {
+export function modelo(ropa, { calma = false } = {}) {
   const clave = JSON.stringify(ropa || {});
   if (MODELOS.has(clave)) return MODELOS.get(clave);
   const p = (async () => {
     // (Fase 105) El cuerpo, de la rejilla fina sin las rampas del dibujo (aquí la luz la pone el volumen de verdad).
-    const svgF = monitoSVG(ropa || {}), svgP = monitoSVG(ropa || {}, { plano: true }), R = { ...ropaDe(""), ...(ropa || {}) };
+    if (calma) for (const op of [{}, { plano: true }]) for (const v of "fal") { await hueco(); entibia(ropa || {}, op, v); } if (calma) await hueco();
+    const svgF = monitoSVG(ropa || {}); if (calma) await hueco(); const svgP = monitoSVG(ropa || {}, { plano: true }), R = { ...ropaDe(""), ...(ropa || {}) };
     // (Fase 67) La cabeza ya no es de cubitos: son los dibujos pixel de la cabeza (de frente, de tres cuartos y de
     // espaldas, con su carita y su peinado tal cual), y se escoge el que toca según hacia dónde ve el monito.
     let [hF, hFz, hFf, hL, hLz, hLf, hA, cu, bi, bd, pi, pd, hFc, hLc, hFm, hLm, cuA] = await enFila([
@@ -136,7 +139,7 @@ export function modelo(ropa) {
       () => celdasFinas(svgF, "frente", "come"), () => celdasFinas(svgF, "lado", "come"),
       () => celdasFinas(svgF, "frente", "medio"), () => celdasFinas(svgF, "lado", "medio"),
       () => celdas(svgP, "atras", "cuerpo", "normal", true, F),
-    ]);
+    ], calma);
     const en = (L, c, r) => (c < 0 || r < 0 || c >= CW || r >= FILAS ? null : L[r * CW + c]);
     const enF = (L, c, r) => (c < 0 || r < 0 || c >= CWF || r >= FILASF ? null : L[r * CWF + c]);
     // De tres cuartos por detrás: la nuca de espaldas, con la orilla del cachete y la orejita del lado que se asoma.
