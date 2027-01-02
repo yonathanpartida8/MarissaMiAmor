@@ -28,7 +28,7 @@ const E_BOLSA = { brazoD: 40, codoD: 78, juntaD: 8, brazoI: -6, codoI: 52, junta
 
 /* ═══════════ Del dibujo al bulto ═══════════ */
 const NEGRO = 0x1d1623;
-function bulto(D, W, H, [ax, ay, w, h], [mx, my]) {
+export function bulto(D, W, H, [ax, ay, w, h], [mx, my]) {
   const P = [], N = [], L = [], I = [], en = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? -1 : D[((ay + y) * W + ax + x) * 4 + 3] ? ((ay + y) * W + ax + x) * 4 : -1), gr = (x, y) => { const q = en(x, y); return q < 0 ? 0 : Math.max(1, Math.round(D[q + H * W * 4] / 20)); }, hex = (x, y) => { const q = en(x, y); return q < 0 ? -1 : (D[q] << 16) | (D[q + 1] << 8) | D[q + 2]; }, izq = (g) => -(g >> 1), der = (g) => g - (g >> 1);
   const cara = (a, b, c, d, n, co, br = 1) => { const i = P.length / 3; for (const q of [a, b, c, d]) { P.push(q[0] * C, q[1] * C, q[2] * C); N.push(...n); _c.setHex(co, THREE.SRGBColorSpace); L.push(Math.min(1, _c.r * br), Math.min(1, _c.g * br), Math.min(1, _c.b * br)); } I.push(i, i + 1, i + 2, i, i + 2, i + 3); };
   /* El color de adentro más cercano (para el lomo y la boca, que no salgan negros de puro contorno). */ const adentro = (x, y, vx, vy) => { const c = hex(x, y); if (c !== NEGRO) return c; const o = hex(x + vx, y + vy); return o < 0 ? c : o; };

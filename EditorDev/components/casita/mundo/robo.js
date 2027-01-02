@@ -93,13 +93,16 @@ export class Robo {
 
   /* ═══════════ Las estrellas ═══════════ */
   /** Algo malo que hiciste. Cuenta más si te vieron. */
-  crimen(q, x, z) { const m = this.m; let v = 0; for (const a of m.golpes?.toda() || []) if (!a.m.rag && Math.hypot(a.x - x, a.z - z) < 26) v++; for (const c of this.R.C) if (Math.hypot(c.x - x, c.z - z) < 34) v++; for (const c of this.pat) if (Math.hypot(c.x - x, c.z - z) < 50) v += 3; const g = q * (v ? 1 + Math.min(0.5, v * 0.1) : 0.3), e0 = Math.floor(this.q); this.q = Math.min(5.4, this.q + g); this.oc = 0; if (Math.floor(this.q) > e0) { this.ve = 1; if (e0 === 0) { if (!this.pre) { this.pre = true; POLIS.forEach((r, i) => setTimeout(() => modelo(r), 300 + i * 700)); } m.pista("Alguien llamó a la patrulla"); this.tp = Math.max(this.tp, 4); } m.p.son?.toca?.("nop", { volumen: 0.4 }); } }
+  crimen(q, x, z) { const m = this.m; let v = 0; for (const a of m.golpes?.toda() || []) if (!a.m.rag && Math.hypot(a.x - x, a.z - z) < 26) v++; for (const c of this.R.C) if (Math.hypot(c.x - x, c.z - z) < 34) v++; for (const c of this.pat) if (Math.hypot(c.x - x, c.z - z) < 50) v += 3; const g = q * (v ? 1 + Math.min(0.5, v * 0.1) : 0.3), e0 = Math.floor(this.q); this.q = Math.min(5.4, this.q + g); this.oc = 0; if (Math.floor(this.q) > e0) { this.ve = 1; if (e0 === 0) { if (!this.pre) { this.pre = true; POLIS.forEach((r, i) => setTimeout(() => modelo(r), 300 + i * 700)); } /* (Fase 135) Si hay quien marque, se ve marcando (y se le puede interrumpir). */ if (m.armas?.ani?.testigo()) { m.pista("Están llamando a la patrulla"); this.tp = 30; } else { m.pista("Alguien llamó a la patrulla"); this.tp = Math.max(this.tp, 4); } } if (this.q >= 3) this.tp = Math.min(this.tp, 4); m.p.son?.toca?.("nop", { volumen: 0.4 }); } }
   choque(o, g) { if (o.esPat) this.crimen(0.5, o.x, o.z); else if (g > 4) this.crimen(0.2, o.x, o.z); }
   pita(c) { const g = this.m.golpes; for (const a of g?.toda() || []) if (!a.susto && !a.hace?.al && Math.hypot(a.x - c.x, a.z - c.z) < 7 && Math.random() < 0.6) a.susto = { k: "huye", t: 1.4 }; }
   reclama(o) { this._globo(o, az(["¡Oiga, mi pintura!", "¿Qué le pasa?", "¡Deje mi coche!"])); if (Math.random() < 0.5) { o.huye = 7; o.espera = 0; } this.crimen(0.15, o.x, o.z); }
   _pintaE() {
     const g = this.cv.getContext("2d"), n = Math.floor(this.q), t = U.uT.value, es = this._esc; this.cv.hidden = n < 1; if (n < 1) return; this.cv.setAttribute("aria-label", `Te buscan: ${n} de 5`); g.clearRect(0, 0, 65, 13); const F = ["0000110000", "0000110000", "0001111000", "1111111111", "0111111110", "0011111100", "0011111100", "0111001110", "0110000110"]; for (let i = 0; i < 5; i++) { const on = i >= 5 - n, par = es && Math.sin(t * 7) < 0, x = i * 13 + 1; for (let k = 0; k < 2; k++) { g.fillStyle = k ? (on && !par ? (this.ve > 0 && Math.sin(t * 20) > 0 ? "#ffffff" : "#ffd35c") : "rgba(255,243,220,.28)") : "#4a3346"; for (let y = 0; y < 9; y++) for (let q = 0; q < 10; q++) if (F[y][q] === "1") { if (k) g.fillRect(x + q, y + 2, 1, 1); else if (on) g.fillRect(x + q - 1, y + 1, 3, 3); } } }
   }
+
+  /** Entró la llamada. */
+  llegan() { if (this.q < 1) return; this.m.pista("Ya viene la patrulla"); this.tp = Math.min(this.tp, 2); }
 
   /* ═══════════ Las patrullas ═══════════ */
   async _manda() {
