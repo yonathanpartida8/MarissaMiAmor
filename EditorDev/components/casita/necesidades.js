@@ -10,6 +10,7 @@
  */
 import { el } from "../ui.js";
 import * as SRV from "../../integraciones/servidor.js";
+import { Vasito, dibujito, cuadrito } from "./barritas.js";
 
 export const NECESIDADES = [
   ["hambre", "Hambre", "Come algo: del refri, el frutero o un platillo en la mesa", "#ff9e7a"],
@@ -29,15 +30,6 @@ const DICE = {
   hambre: "Tengo hambre… ¿y si comemos algo?", sed: "Tengo sed", bano: "¡Necesito ir al baño!", ducha: "Me hace falta un bañito",
   sueno: "Tengo sueñito…", diversion: "Me aburro… ¿jugamos a las traes?",
 };
-const ICON = {
-  hambre: '<path d="M7 3v8a3 3 0 0 0 3 3v7M10 3v6M13 3v8M17 3c-2 2-2 7 0 9v9"/>',
-  sed: '<path d="M7 4h10l-1.5 16h-7z"/><path d="M8 9h8"/>',
-  bano: '<path d="M6 4h8v6H6zM4 12h14a6 6 0 0 1-6 6H9z"/><path d="M9 18v3h6v-3"/>',
-  ducha: '<path d="M5 20V8a4 4 0 0 1 8 0"/><path d="M10 9h6M11 13v1M14 13v1M17 13v1M11 17v1M14 17v1M17 17v1"/>',
-  sueno: '<path d="M18 15A7 7 0 0 1 9 6a7 7 0 1 0 9 9z"/><path d="M15 4h4l-4 4h4"/>',
-  diversion: '<circle cx="12" cy="12" r="8"/><path d="M8.5 14a4 4 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/>',
-};
-const ico = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect class="ico-fondo" x="1.2" y="1.2" width="21.6" height="21.6" rx="7.6" fill="currentColor" fill-opacity=".1" stroke="none"/>${ICON[k]}</svg>`;   // (Fase 63: el mismo estilo que los demás iconos)
 const lim = (v) => Math.max(0, Math.min(100, v));
 
 export class Necesidades {
@@ -56,36 +48,25 @@ export class Necesidades {
     this.ultDice = 0; this.llenando = "";
   }
   guardar() { try { localStorage.setItem(this.clave, JSON.stringify({ v: this.v, t: Date.now() })); } catch (e) { /* nada */ } }
-  /** La barrita del HUD (compacta; al tocarla se abre con nombres y consejos). */
+  /** (Fase 135) Seis dibujitos que se llenan, sin recuadro. Tocar uno: a dónde ir por eso. La flechita abre la hoja con nombres, números y «todas». */
   armar() {
-    this.filas = {};
-    this.n = el("div.ca-nec", { role: "group", "aria-label": "Necesidades de tu monito" }, NECESIDADES.map(([k, t, ayuda, c]) => {
-      const barra = el("i.ca-nec-barra", { style: { "--c": c } }, [el("b")]);
-      const f = el("button.ca-nec-f", { type: "button", dataset: { k }, title: `${t}: ${ayuda}`, "aria-label": t, onClick: () => this.j.ayudaNecesidad?.(k) }, [el("i.ca-nec-ico", { html: ico(k) }), barra, el("small", { text: t })]);
-      this.filas[k] = { f, b: barra.firstChild };
-      return f;
+    this.filas = {}; const hoja = el("div.ca-nec-hoja", { hidden: "", role: "group", "aria-label": "Cómo está tu monito" }); this.hoja = hoja;
+    this.n = el("div.ca-nec.ic", { role: "group", "aria-label": "Necesidades de tu monito" }, NECESIDADES.map(([k, t, ayuda, c]) => {
+      const v = new Vasito(k, c), v2 = new Vasito(k, c), va = () => { this.abre(false); this.j.ayudaNecesidad?.(k); }, f = el("button.ca-nec-f", { type: "button", dataset: { k }, title: `${t}: ${ayuda}`, onClick: va }, [v.cv]), nu = el("b"), ba = el("i.ca-nec-t", { style: { "--c": c } }, [el("i")]);
+      hoja.append(el("button.ca-nec-r", { type: "button", title: ayuda, onClick: va }, [v2.cv, el("span", { text: t }), ba, nu])); this.filas[k] = { f, v, v2, nu, ba: ba.firstChild, t }; return f;
     }));
-    // (Fase 111) Llenar o bajar todas de una vez: el botoncito del final abre las dos opciones.
-    const menu = el("div.ca-nec-menu", { hidden: "", role: "menu" }, [
-      el("button", { type: "button", role: "menuitem", text: "Llenar todas", onClick: () => { this.todas(100); menu.hidden = true; } }),
-      el("button", { type: "button", role: "menuitem", text: "Bajar todas", onClick: () => { this.todas(0); menu.hidden = true; } }),
-    ]);
-    const todasB = el("button.ca-nec-todas", { type: "button", "aria-label": "Llenar o bajar todas las barritas", title: "Llenar o bajar todas", "aria-haspopup": "menu", html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 20V8M4 11l3-3 3 3M17 4v12M14 13l3 3 3-3"/></svg>', onClick: (e) => { e.stopPropagation(); menu.hidden = !menu.hidden; } });
-    this.n.append(todasB, menu);
-    this.n.addEventListener("click", (e) => { if (!e.target.closest(".ca-nec-f, .ca-nec-todas, .ca-nec-menu")) this.n.classList.toggle("abierta"); });
-    this.pintar();
-    return this.n;
+    // (Fase 111) Llenar o bajar todas de una vez.
+    hoja.append(el("div.ca-nec-todas", {}, [el("button", { type: "button", text: "Llenar todas", onClick: () => { this.todas(100); this.abre(false); } }), el("button", { type: "button", text: "Bajar todas", onClick: () => { this.todas(0); this.abre(false); } })]));
+    this.abreB = el("button.ca-nec-f.abre", { type: "button", "aria-label": "Ver los indicadores con detalle", title: "Ver con detalle", "aria-expanded": "false", onClick: (e) => { e.stopPropagation(); this.abre(hoja.hidden); } }, [dibujito("abre")]); this.n.append(this.abreB, hoja);
+    this.pintar(); return this.n;
   }
+  abre(si) { const h = this.hoja; if (!h || h.hidden === !si) return; h.hidden = !si; this.n.classList.toggle("abierta", si); this.abreB.setAttribute("aria-expanded", String(si)); if (this._fuera) { document.removeEventListener("pointerdown", this._fuera, true); this._fuera = null; } if (si) { this.pintar(); document.addEventListener("pointerdown", (this._fuera = (e) => { if (!this.n.contains(e.target)) this.abre(false); }), true); } }
   pintar() {
+    if (!this.filas) return; const q = cuadrito(), ab = !this.hoja.hidden; if (q !== this._q) { this._q = q; this.n.style.setProperty("--nq", q + "px"); }
     for (const [k] of NECESIDADES) {
-      const x = this.filas?.[k];
-      if (!x) continue;
-      const v = Math.round(this.v[k]);
-      x.b.style.width = v + "%";
-      x.f.classList.toggle("baja", v < 25);
-      x.f.classList.toggle("muy-baja", v < 12);
-      x.f.classList.toggle("llena", this.llenando === k);
-      x.f.setAttribute("aria-valuenow", String(v));
+      const x = this.filas[k], v = Math.round(this.v[k]), baja = v < 25, an = x.ant; if (ab) { x.v2.pon(v, { baja, ya: true }); x.nu.textContent = v; x.ba.style.width = v + "%"; } if (an === v && x.ll === (this.llenando === k)) continue; x.ant = v; x.ll = this.llenando === k; x.v.pon(v, { baja }); const c = x.f.classList;
+      c.toggle("baja", baja); c.toggle("muy-baja", v < 12); c.toggle("bien", v >= 45 && !x.ll); c.toggle("llena", x.ll); x.f.setAttribute("aria-label", `${x.t}: ${v} de 100`);
+      /* de golpe (comiste, tomaste…): brinca y dice cuánto */ if (an != null && v - an >= 3) { c.remove("sube"); void x.f.offsetWidth; c.add("sube"); x.f.dataset.mas = "+" + (v - an); clearTimeout(x.tm); x.tm = setTimeout(() => c.remove("sube"), 1100); }
     }
   }
   sumar(k, n) {

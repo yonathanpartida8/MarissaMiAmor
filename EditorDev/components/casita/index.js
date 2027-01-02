@@ -305,7 +305,7 @@ export class Casita {
       pausarVistas(1200);
       this._sx = this.vistaN.scrollLeft; this._sy = this.vistaN.scrollTop;
       this.capa?.ya?.();
-      if (this.vistaN.scrollTop && !cuarto(this.vistaCuarto).mapa) this.vistaN.scrollTop = 0;
+      if (this.vistaN.scrollTop && !this._hondo) this.vistaN.scrollTop = 0;
       cancelAnimationFrame(this._rqS); this._rqS = requestAnimationFrame(() => this._alDeslizar());
     }, { passive: true });
     // Pantalla completa, girar el teléfono o volver de otra app: medir y repintar (sin pantalla negra).
@@ -870,6 +870,9 @@ export class Casita {
     const arriba = this.afuera?.pasa && this._med0 ? this._med0.arriba : this._arribaLibre();
     // (Fase 73) Jugando, el cuarto llena el alto (en un teléfono parado se deja ver un poquito menos de ancho).
     this.k = lim(Math.min((vh - abajo - arriba) / H, vw / (this.editando ? 400 : 350)), 0.42, 1.45);
+    // (Fase 135) Con el teléfono acostado el cuarto entero salía chiquito: jugando se ve más de cerca y la cámara también sigue para
+    // arriba y para abajo (como en el jardín). Al acomodar, cabe completo como siempre.
+    const cv = cuarto(this.vistaCuarto || "sala"), acostado = !this.editando && vw > vh * 1.2 && vh < 560; if (acostado) this.k = lim(Math.max(this.k, Math.min(this.k * (cv.mapa ? 1.3 : 1.62), cv.mapa ? 1.45 : (vw * 0.86) / cv.w)), 0.42, 1.45);
     // (Fase 70) Pixel parejo: que cada cuadrito (4 del mundo) mida un número ENTERO de pixeles de la pantalla. Si no,
     // unos cuadritos salen de 2 y otros de 3 pixeles y las cosas se ven chuecas. Se ajusta poquito (a lo más 12 %),
     // primero para abajo (para que quepa).
@@ -879,7 +882,7 @@ export class Casita {
       if (abajoN >= 2 && (this.k - kA) / this.k <= 0.12) this.k = Math.max(0.42, kA);
       // (En pantallas de poca densidad, como la compu, cada escalón es grande: se deja subir un poco más.)
       // (Fase 77: jugando, sin que se corte abajo más de un poquito: con el teléfono acostado se comía el frente del piso.)
-      else if (arribaN >= 2 && Math.abs(kR - this.k) / this.k <= (n < 5 ? 0.1 : 0.06) && kR * H <= vh + 12 && (this.editando || kR * H - (vh - arriba) <= kR * H * 0.04)) this.k = kR;
+      else if (arribaN >= 2 && Math.abs(kR - this.k) / this.k <= (n < 5 ? 0.1 : 0.06) && (acostado || (kR * H <= vh + 12 && (this.editando || kR * H - (vh - arriba) <= kR * H * 0.04)))) this.k = kR;
       // (Fase 72) Si ninguno queda cerca (en la compu, con la barra de arriba y el cajón), al escalón entero de abajo:
       // un poquito más chiquito, pero nítido y sin que nada lo tape.
       else if (abajoN >= 2 && kA >= 0.42) this.k = kA;
@@ -888,18 +891,19 @@ export class Casita {
     // la casita no cambia de tamaño: antes todo se agrandaba y achicaba de golpe y se veía como un parpadeo.
     {
       const m = this._med0, igual = m && m.vw === vw && m.ed === this.editando && Math.abs(m.abajo - abajo) < 2 && Math.abs(m.arriba - arriba) < 2;
-      if (igual && Math.abs(m.vh - vh) < 72 && m.k * H <= vh - abajo - arriba + 72) this.k = m.k;
-      else this._med0 = { vw, vh, ed: this.editando, abajo, arriba, k: this.k };
+      if (igual && Math.abs(m.vh - vh) < 72 && m.ac === acostado && m.cu === (acostado && cv.w) && (acostado || m.k * H <= vh - abajo - arriba + 72)) this.k = m.k;
+      else this._med0 = { vw, vh, ed: this.editando, abajo, arriba, k: this.k, ac: acostado, cu: acostado && cv.w };
     }
     // (Fase 64) En el patio grande el mundo es más hondo: se desliza también para abajo (y se ve un poquito de cielo).
     const mapa = !!cuarto(this.vistaCuarto || "sala").mapa;
     // (Fase 72) Pegadita debajo de la barra: lo que sobre abajo es el subterráneo (antes sobraba arriba, junto al techo).
-    this.offY = mapa ? MAPA.arriba * this.k : arriba;
+    this.offY = mapa ? MAPA.arriba * this.k : arriba; const hondo = mapa || acostado, cambioH = hondo !== this._hondo || (acostado && this._altoK !== this.k); this._hondo = hondo; this._altoK = this.k; this.raiz?.classList.toggle("hondo", hondo && !mapa);
     this._moverMundo();
     this.mundo.style.setProperty("--techo", (-this.offY / this.k).toFixed(1) + "px");
     // (Fase 63) El lienzo mide sólo el cuarto que se ve: no se puede deslizar a los otros (y quedan ocultos).
     this.lienzo.style.width = Math.round(cuarto(this.vistaCuarto || "sala").w * this.k) + "px";
-    this.lienzo.style.height = (mapa ? Math.round((MAPA.alto + MAPA.arriba) * this.k) : vh) + "px";
+    this.lienzo.style.height = (mapa ? Math.round((MAPA.alto + MAPA.arriba) * this.k) : acostado ? Math.round(H * this.k + arriba) : vh) + "px";
+    if (cambioH && !mapa) this.vistaN.scrollTop = hondo && this.yo ? Math.max(0, this._pyDe(this.yo.y || FONDO + 60) - vh / 2) : 0;
     this._ubicarSel();
     this._profundidad();
     this._geo = null;
@@ -942,15 +946,11 @@ export class Casita {
     if (!this.editando) for (const s of [".ca-hud-izq", ".ca-hud-der"]) { const h = this.raiz.querySelector(s); if (h) fondo = Math.max(fondo, h.getBoundingClientRect().bottom); }
     return Math.max(0, Math.min(V.height * 0.3, fondo - V.top + 6));
   }
-  /** (Fase 77) Teléfono acostado (poca altura y mucho ancho): las necesidades van en la misma fila que la barra, entre el
-   *  nombre del cuarto y los botones. Antes ocupaban un renglón entero y el cuarto quedaba chiquito y cortado abajo. */
+  /** (Fase 77, 135) Donde haya ancho (teléfono acostado, tableta, compu), los indicadores van en la misma fila que la barra, entre el
+   *  nombre del cuarto y los botones; si no, en su renglón, a la izquierda. */
   _ubicarNec() {
-    const n = this.necesidades?.n, h = this.hudN, R = this.raiz.getBoundingClientRect();
-    if (!n || !h || !R.height) return;
-    const fila = R.height < 520 && R.width > R.height * 1.5;
-    if (fila && n.parentNode !== h) { this.raiz.classList.add("nec-fila"); h.insertBefore(n, h.querySelector(".ca-hud-der")); }
-    // (Si no cabe bien entre los dos —nombres largos, pantalla angosta—, se queda en su renglón de siempre.)
-    if (n.parentNode === h && (!fila || n.getBoundingClientRect().width < 250)) { this.raiz.classList.remove("nec-fila"); h.after(n); }
+    const n = this.necesidades?.n, h = this.hudN, R = this.raiz.getBoundingClientRect(); if (!n || !h || !R.height) return;
+    const fila = R.width >= 640; this.raiz.classList.toggle("nec-fila", fila); if (fila === (n.parentNode === h)) return; if (fila) h.insertBefore(n, h.querySelector(".ca-hud-der")); else h.after(n);
   }
   /** `_subir`: cuánto se sube la casita para que tu monito y su burbujita se vean arriba del teclado. */
   _moverMundo() { this.mundo.style.transform = `translate(${(-inicioDe(this.vistaCuarto || "sala") * this.k).toFixed(1)}px, ${(this.offY - (this._subir || 0)).toFixed(1)}px) scale(${this.k.toFixed(4)})`; }
@@ -1001,8 +1001,8 @@ export class Casita {
     if (this.afuera?.pasa) return;   // (Fase 132)
     // (Fase 64) Si moviste la cámara con el dedo, ya no lo sigue (hasta que tocas «Ver a mi monito»).
     if (this._camLibre) { this._verEnfocar(); return; }
-    const v = this.vistaN, mapa = !!cuarto(this.vistaCuarto).mapa, k = this.k;
-    const px = (gx - inicioDe(this.vistaCuarto)) * k, py = mapa ? ((this.yo.y || 0) + MAPA.arriba - 70) * k : 0;
+    const v = this.vistaN, mapa = !!this._hondo, k = this.k;
+    const px = (gx - inicioDe(this.vistaCuarto)) * k, py = mapa ? this._pyDe(this.yo.y || 0) : 0;
     const mx = Math.min(90, v.clientWidth * 0.2), my = Math.min(130, v.clientHeight * 0.22);
     const fuera = () => px < v.scrollLeft + mx || px > v.scrollLeft + v.clientWidth - mx || (mapa && (py < v.scrollTop + my || py > v.scrollTop + v.clientHeight - my));
     if (reducido()) { if (fuera()) { v.scrollLeft = px - v.clientWidth / 2; if (mapa) v.scrollTop = py - v.clientHeight / 2; } return; }
@@ -1110,6 +1110,8 @@ export class Casita {
       L.animate(pasos, como).onfinish = () => { if (!this._pellizcando) { L.style.transformOrigin = ""; if (g) g.style.transformOrigin = ""; } };
     } catch (e) { /* nada */ }
   }
+  /** (Fase 135) A qué altura del lienzo (en px) queda la cintura de quien está parado en lo hondo `y`. */
+  _pyDe(y) { return (y - 70) * this.k + this.offY; }
   /** (Fase 64) El botoncito para volver a ver a tu monito: sale si moviste la cámara o si tu monito no se ve. */
   _verEnfocar() {
     const b = this._enfocarB; if (this.afuera?._bar) return;   // (Fase 132: afuera lo lleva la cámara del mundo)
@@ -1123,8 +1125,8 @@ export class Casita {
     this._camLibre = false;
     const m = this.yo, c = enCuarto(m.gx).c;
     if (c !== this.vistaCuarto) { this._mostrarCuarto(c, m.gx, m.y); this._verEnfocar(); return; }
-    const v = this.vistaN, mapa = !!cuarto(c).mapa, k = this.k;
-    v.scrollTo({ left: (m.gx - inicioDe(c)) * k - v.clientWidth / 2, top: mapa ? (m.y + MAPA.arriba - 70) * k - v.clientHeight / 2 : 0, behavior: reducido() ? "auto" : "smooth" });
+    const v = this.vistaN, k = this.k;
+    v.scrollTo({ left: (m.gx - inicioDe(c)) * k - v.clientWidth / 2, top: this._hondo ? this._pyDe(m.y) - v.clientHeight / 2 : 0, behavior: reducido() ? "auto" : "smooth" });
     this._enfocarB?.classList.remove("ver");
     this.sonar("whoosh", { volumen: 0.4 });
     if (m.n.classList.contains("camina") || m._enRuta) setTimeout(() => this.vivo && this._seguir(m.gx), 400);
@@ -1217,7 +1219,7 @@ export class Casita {
     // (Fase 64) En el patio, también a la altura de tu monito (o de la puerta).
     if (cu.mapa) this.patio?.pintarTerreno();
     if (cu.mapa) { const y = gy ?? (enCuarto(this.yo.gx).c === k ? this.yo.y : MAPA.fondo + 160); v.scrollTop = Math.max(0, (y + MAPA.arriba - 70) * this.k - v.clientHeight / 2); }
-    else v.scrollTop = 0;
+    else v.scrollTop = this._hondo ? Math.max(0, this._pyDe(gy ?? (enCuarto(this.yo.gx).c === k ? this.yo.y : FONDO + 60)) - v.clientHeight / 2) : 0;
     this.girar3dB?.classList.toggle("ver", !cu.afuera);   // (Fase 80: el 3D sólo adentro)
     if (cambio) { this._camLibre = false; this._pintado = false; this.puertasN.pintar(); this.suciedad?.pintar(); try { this.luces?.pintar(); } catch (e) { /* nada */ } }
     if (cu.afuera) this.viento?.prender();   // (Fase 77: afuera se prende; adentro se apaga solo)
@@ -1867,8 +1869,8 @@ export class Casita {
     if (enCuarto(m.gx).c !== this.vistaCuarto) return false;
     const v = this.vistaN, px = (m.gx - inicioDe(this.vistaCuarto)) * this.k, mx = dentro ? v.clientWidth * dentro : -40;
     if (px < v.scrollLeft + mx || px > v.scrollLeft + v.clientWidth - mx) return false;
-    if (!cuarto(this.vistaCuarto).mapa) return true;
-    const py = (m.y + MAPA.arriba) * this.k, my = dentro ? v.clientHeight * dentro : -40;
+    if (!this._hondo) return true;
+    const py = this._pyDe(m.y + 70), my = dentro ? v.clientHeight * dentro : -40;
     return py > v.scrollTop + my && py - 140 * this.k < v.scrollTop + v.clientHeight - my;
   }
   /** Caminar hasta (gx, y) (y es lo hondo del piso) y luego `luego()`. */
@@ -3369,7 +3371,7 @@ export class Casita {
   /** Si arrastras cerca de la orilla, la casita se desliza sola hacia ese lado. */
   _autoDeslizar(e) {
     cancelAnimationFrame(this._rqAuto);
-    const v = this.vistaN, R = v.getBoundingClientRect(), borde = Math.min(60, R.width * 0.12), mapa = !!cuarto(this.vistaCuarto).mapa;
+    const v = this.vistaN, R = v.getBoundingClientRect(), borde = Math.min(60, R.width * 0.12), mapa = !!this._hondo;
     const dir = e.clientX < R.left + borde ? -1 : e.clientX > R.right - borde ? 1 : 0;
     // (Fase 64) En el patio, también para arriba y para abajo.
     const fondoV = R.bottom - (this.editando ? (this.cajonN?.offsetHeight || 0) + 12 : 0);

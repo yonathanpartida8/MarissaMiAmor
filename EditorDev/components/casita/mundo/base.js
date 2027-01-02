@@ -36,11 +36,11 @@ export const U = {
   /* (Fase 132) La cámara de siempre: xyz = hacia dónde está (la misma dirección para todo), w = 1 si es la que se usa; uHoyo = lo que se vuelve transparente para que no se tape tu monito. */
   uFijo: { value: new THREE.Vector4(0, 0.5, 0.87, 0) }, uHoyo: { value: new THREE.Vector4(0, 0, 0, 0) }, uPar: { value: new THREE.Vector4(0, -999, 0, 0) },
   /* (Fase 135) El cuarto en el que estás (centro y giro; medio ancho, medio fondo, piso y techo) y hasta dónde se ha descubierto; y si vas manejando (los coches ya no se abren). */
-  uCasa: { value: new THREE.Vector4(0, 0, 1, 0) }, uCasaT: { value: new THREE.Vector4(1, 1, 0, 1) }, uCorte: { value: 0 }, uEnAuto: { value: 0 },
+  uCasa: { value: new THREE.Vector4(0, 0, 1, 0) }, uCasaT: { value: new THREE.Vector4(1, 1, 0, 1) }, uCorte: { value: 0 }, uCasaL: { value: new THREE.Vector3(0.46, 0.37, 0.27) }, uEnAuto: { value: 0 },
 };
 const COMUN = /* glsl */`
 uniform float uT, uDentro, uMojado, uSomR, uNoche, uGris, uAntS, uExpo, uCuad; uniform vec4 uViento, uNie, uBruma, uAnt; uniform vec3 uSolD, uSolC, uAmbA, uAmbB, uCieZ, uCieH, uCieS, uYo, uAntC;
-uniform sampler2D uCopa, uRuido; uniform highp sampler2D uAltL; uniform vec4 uFijo, uHoyo, uPar, uCasa, uCasaT; uniform float uCorte, uEnAuto;
+uniform sampler2D uCopa, uRuido; uniform highp sampler2D uAltL; uniform vec4 uFijo, uHoyo, uPar, uCasa, uCasaT; uniform float uCorte, uEnAuto; uniform vec3 uCasaL;
 vec3 haciaOjo(vec3 p){ return uFijo.w>.5?uFijo.xyz:normalize(cameraPosition-p); }
 float lejosDe(vec3 p){ return uFijo.w>.5?9.:length(p-cameraPosition); }
 vec3 ojoC(){ return uFijo.w>.5?uYo+vec3(0.,2.,-1.5):cameraPosition; }
@@ -72,7 +72,7 @@ bool abierto(vec3 p, float R){ if(uHoyo.w<.5) return false; float d=max(enfrente
 /* (Fase 135) ¿Tapa el cuarto en el que estás? Se sigue la línea de la vista hacia el fondo: si por ahí entra al cuarto, este cuadrito estorba. */
 uniform float uPegado;
 bool corta(vec3 p){ if(uCorte<.05||uFijo.w<.5) return false; vec2 d=p.xz-uCasa.xy; vec3 o=vec3(d.x*uCasa.z-d.y*uCasa.w,p.y,d.x*uCasa.w+d.y*uCasa.z), v=vec3(uCasa.w,-uHoyo.z,-uCasa.z); v+=vec3(equal(v,vec3(0.)))*1e-4;
- vec3 a=(vec3(-uCasaT.x,uCasaT.z,-uCasaT.y)-o)/v, b=(vec3(uCasaT.x,uCasaT.w,uCasaT.y)-o)/v, n=min(a,b), f=max(a,b); float e=max(n.x,max(n.y,n.z)), s=min(f.x,min(f.y,f.z)); if(e<.04||s<=e) return e<0.&&s>e&&e>-uPegado&&n.y<max(n.x,n.z)&&p.y>uCasaT.z+.4&&length((p.xz-uYo.xz)*vec2(1.,.8))<uCorte-trama(gl_FragCoord.xy)*1.3;
+ vec3 a=(vec3(-uCasaT.x,uCasaT.z,-uCasaT.y)-o)/v, b=(vec3(uCasaT.x,uCasaT.w,uCasaT.y)-o)/v, n=min(a,b), f=max(a,b); float e=max(n.x,max(n.y,n.z)), s=min(f.x,min(f.y,f.z)); if(e<.04||s<=e) return uPegado>0.&&s>e&&e>-uPegado&&n.y<max(n.x,n.z)&&p.y>uCasaT.z+.4&&length((p.xz-uYo.xz)*vec2(1.,.8))<uCorte-trama(gl_FragCoord.xy)*1.3;
  return length(vec2(p.x-uYo.x,(p.z-e-uYo.z)*.8))<uCorte-trama(gl_FragCoord.xy)*1.3; }
 float densidad(vec3 p, vec3 v, float L){ float b=uNie.z, y0=(uFijo.w>.5?uYo.y+4.:cameraPosition.y)-uNie.y, k=b*v.y; float q=abs(k)>.001?(1.-exp(-k))/k:1.; float f=uNie.x*L*.35+uNie.x*L*.65*min(exp(-b*y0)*q,4.); return f+uNie.w*L; }
 vec3 niebla(vec3 c, vec3 p){ vec3 v=rumboA(p); float L=length(v); vec3 d=v/max(L,.001); float f=1.-exp(-densidad(p,v,L)); vec3 a=mix(uCieH,uCieZ,smoothstep(.0,.5,d.y)*.4); float s=max(dot(d,uSolD),0.); a+=uCieS*pow(s,5.)*.2; a=mix(a,uBruma.rgb,uBruma.w); return mix(c,a*(1.-gDen*.985),f); }
@@ -113,11 +113,12 @@ vec3 iluminar(vec3 alb, vec3 N, float ao, float copa, float trans, float dentro)
   luz+=uAntC*(a*a/(1.+q*.045))*max(dot(N,d/l)*.85+.15,0.)*z*mix(1.,ao,.6); luz+=uAntC*(.05+.035*uDentro)*a*a*ao; } }
  #ifdef PIXEL
  { // La luz por tonos, como en el jardín: lo alumbrado trae su color, la sombra baja de escalón y se va al violeta.
-  vec3 q=luz*uExpo; float l=dot(q,vec3(.34,.48,.18))+1e-5, k=pow(l,.19+.085*uNoche*(1.-dentro))*smoothstep(.0,.034,l); k=min(floor(k*11.+.43+trama(gl_FragCoord.xy)*.14+gRu)/11.,1.1); vec3 t=mix(vec3(1.),q/l,.55); t/=max(dot(t,vec3(.34,.48,.18)),.2); vec3 o=alb*pow(k,2.2)*t; float mx=max(o.r,max(o.g,o.b)); if(mx>.5) o*=(.5+(mx-.5)*.42)/mx; return o; }
+  vec3 q=luz*uExpo; if(uCorte>.3&&uFijo.w>.5){ /* (Fase 135) La luz pareja del cuarto en el que estás: nada se queda en lo oscuro */ vec2 d=vP.xz-uCasa.xy, e=abs(vec2(d.x*uCasa.z-d.y*uCasa.w,d.x*uCasa.w+d.y*uCasa.z))-uCasaT.xy; if(max(e.x,e.y)<.06&&vP.y<uCasaT.w+.4) q=q*.75+uCasaL*mix(.7,1.,ao)*(.82+.18*N.y)*min(1.,uCorte*.25); } float l=dot(q,vec3(.34,.48,.18))+1e-5, k=pow(l,.19+.085*uNoche*(1.-dentro))*smoothstep(.0,.034,l); k=min(floor(k*11.+.43+trama(gl_FragCoord.xy)*.14+gRu)/11.,1.1); vec3 t=mix(vec3(1.),q/l,.55); t/=max(dot(t,vec3(.34,.48,.18)),.2); vec3 o=alb*pow(k,2.2)*t; float mx=max(o.r,max(o.g,o.b)); if(mx>.5) o*=(.5+(mx-.5)*.42)/mx; return o; }
  #endif
  return alb*luz; }
 vec3 acabar(vec3 c, vec3 p){
 #ifdef PIXEL
+ if(uCorte>.3&&uFijo.w>.5){ /* (Fase 135) Adentro de una casa, lo de afuera baja de luz y el cuarto manda */ vec2 d=p.xz-uCasa.xy, q=abs(vec2(d.x*uCasa.z-d.y*uCasa.w,d.x*uCasa.w+d.y*uCasa.z))-uCasaT.xy; float k=smoothstep(.02,.8,max(q.x,q.y)+trama(gl_FragCoord.xy)*.35)*smoothstep(.5,5.,uCorte); c*=mix(vec3(1.),vec3(.36,.33,.47),k); }
  { vec3 v=rumboA(p); float L=length(v); vec3 d=v/max(L,.001); float f=1.-exp(-densidad(p,v,L)); f=clamp(floor(f*10.+.33+trama(gl_FragCoord.xy)*.34)/10.,0.,1.); vec3 a=mix(uCieH,uCieZ,smoothstep(.0,.5,d.y)*.4); a+=uCieS*pow(max(dot(d,uSolD),0.),5.)*.2; a=mix(a,uBruma.rgb,uBruma.w); c=mix(c,a*(1.-gDen*.985),f); float g=dot(c,vec3(.3,.59,.11)); return mix(c,vec3(g)*vec3(.92,.97,1.12),uGris); }
 #endif
  c=niebla(c,p); float g=dot(c,vec3(.3,.59,.11)); return mix(c,vec3(g)*vec3(.92,.97,1.12),max(uGris,uNoche*.42*(1.-gDen)*smoothstep(.22,.02,g))); }
@@ -287,7 +288,7 @@ export class Reparto {
   ver(cam, calidad = 1, forzar = false) {
     cam.getWorldDirection(_p); if (!forzar && this.ult.distanceToSquared(cam.position) < 1.4 && _p.dot(this.dir) > 0.9985) return; this.ult.copy(cam.position); this.dir.copy(_p);
     const fov = cam.fov; cam.fov = Math.min(fov + 14, 120); cam.updateProjectionMatrix(); _f.setFromProjectionMatrix(_m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); cam.fov = fov; cam.updateProjectionMatrix();
-    const cx = cam.position.x, cz = cam.position.z, cy = cam.position.y; let far = 0; for (const k in this.mallas) { const L = this.tipos[k].lejos; far = Math.max(far, L[L.length - 1]); for (const m of this.mallas[k]) m.count = 0; } far *= Math.max(1, calidad);
+    const { x: cx, y: cy, z: cz } = cam.foco || cam.position; /* (Fase 135) en la cámara de siempre la distancia se mide desde lo que mira: de cerca, todo con su detalle completo */ let far = 0; for (const k in this.mallas) { const L = this.tipos[k].lejos; far = Math.max(far, L[L.length - 1]); for (const m of this.mallas[k]) m.count = 0; } far *= Math.max(1, calidad);
     const R = Math.ceil(far / CASILLA), a = Math.floor(cx / CASILLA), b = Math.floor(cz / CASILLA); if (this.visible) for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) {
       const L = this.K.get(a + i + "," + (b + j)); if (!L) continue; for (const o of L) { if (!o.on) continue; const dx = o.x - cx, dz = o.z - cz, dy = o.y - cy, d = Math.sqrt(dx * dx + dz * dz + dy * dy * 0.5) - o.r * 0.4, T = this.tipos[o.k], Z = T.lejos; let e = 0; while (e < Z.length && d > Z[e] * calidad) e++; if (e >= Z.length) continue;
         if (d > this.ama) { _esf.center.set(o.x, o.y + o.h * 0.5, o.z); _esf.radius = Math.max(o.r, o.h * 0.5); if (!_f.intersectsSphere(_esf)) continue; } const me = this.mallas[o.k][e]; if (!me || me.count >= me.instanceMatrix.count) continue; me.instanceMatrix.array.set(o.m, me.count++ * 16); } }

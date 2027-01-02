@@ -28,7 +28,7 @@ export class CamSiempre extends THREE.OrthographicCamera {
   mide(w, h, q = CUADRO) { this.w = w; this.h = h; this.q = q; this.updateProjectionMatrix(); }
   updateProjectionMatrix() { if (this.w) { const k = (this.fov || 50) / 50; this.right = (this.w / 2) * this.q * k; this.left = -this.right; this.top = (this.h / 2) * this.q * CO * k; this.bottom = -this.top; } super.updateProjectionMatrix(); }
   /** Mira a (x, alto v en la pantalla): cae justo en la cuadrícula; devuelve lo que sobra en cuadritos. */
-  mira(f) { const q = this.q, v = f.y - f.z * K, px = (this.w & 1) / 2, py = (this.h & 1) / 2, a = (Math.round(f.x / q - px) + px) * q, b = (Math.round(v / q - py) + py) * q; this.position.set(a, b + f.z * K + SI * OJO, f.z + CO * OJO); this.updateMatrixWorld(); return [(f.x - a) / q, (v - b) / q]; }
+  mira(f) { this.foco = f; const q = this.q, v = f.y - f.z * K, px = (this.w & 1) / 2, py = (this.h & 1) / 2, a = (Math.round(f.x / q - px) + px) * q, b = (Math.round(v / q - py) + py) * q; this.position.set(a, b + f.z * K + SI * OJO, f.z + CO * OJO); this.updateMatrixWorld(); return [(f.x - a) / q, (v - b) / q]; }
 }
 
 /** Un resorte que llega sin pasarse: [valor, velocidad] → hacia `me`, con su rapidez w. */
@@ -54,7 +54,7 @@ export class Siempre {
     this.lado = this.n / dpr; this.cw = Math.ceil(w / this.lado) + 2; this.ch = Math.ceil(h / this.lado) + 2; this.cam.mide(this.cw, this.ch, this.lado / this.PL); return { w: this.cw, h: this.ch, lado: this.lado };
   }
   /** El acercamiento que más se parece a k y que cae en cuadritos enteros: [cuadrito en puntos, metros que mide, k que resulta]. */
-  _red(k, menos = 0) { if (Math.abs(k - 1) < 0.02) return [this.n0, this.q0, 1]; const n = Math.max(1, Math.round(k * this.B * CUADRO * this.dpr - menos)); return n === this.n0 ? [this.n0, this.q0, 1] : [n, CUADRO, n / this.dpr / CUADRO / this.B]; }
+  _red(k, menos = 0) { if (Math.abs(k - 1) < 0.02) return [this.n0, this.q0, 1]; const n = Math.max(1, Math.round(k * this.B * CUADRO * this.dpr - menos)); if (n === this.n0) return [this.n0, this.q0, 1]; const q = menos < 0 && Math.abs(n / this.n0 - k) < Math.abs(n / this.dpr / CUADRO / this.B - k) ? this.q0 : CUADRO; return [n, q, n / this.dpr / q / this.B]; }
   _pon(L) { this.red = L; this.m._mideFijo(); }
 
   /* ═══════════ Qué está pasando ═══════════ */
@@ -64,7 +64,7 @@ export class Siempre {
     /* Junto al portón mide lo mismo que el patio, para cruzar sin corte. */
     if (m.umbral && !T && (m.umbral.ve || Math.hypot(y.x, y.z - PORTON) < (this.sit === "porton" ? 13 : 10.5))) { P.n = "porton"; P.red = [this.n0, this.q0, 1]; this._anda(P, c, E); return P; }
     if (A?.muerto) { P.n = "cae"; P.k = al ? 1.6 : 1.3; P.wk = 1.1; P.w = 1.6; return P; }
-    if (T && m.prof < 0.3) { /* Un interior: el cuarto entero, hasta donde quepa, y sin asomarse de más por las paredes. */
+    if (T && m.prof < 0.3 && Math.abs(y.x - T.x) + Math.abs(y.z - T.z) < T.w + T.d) { /* Un interior: el cuarto entero, hasta donde quepa, y sin asomarse de más por las paredes. */
       const g = T.gi || 0, co = Math.abs(Math.cos(g)), si = Math.abs(Math.sin(g)), hx = (T.w * co + T.d * si) / 2 + 0.35, hz = (T.w * si + T.d * co) / 2 + 0.25, v0 = T.piso - (T.z + hz) * K - 0.45, v1 = T.piso + T.al - (T.z - hz) * K + 0.35, [ar, ab] = this._orilla(), W = this.w - 12, H = this.hh - ar - ab; P.n = "casa"; P.k = lim(Math.min(W / (2 * hx), H / (v1 - v0)) / this.B, al ? lim(0.19 / alto, 0.9, 1.3) : 0.62, al ? 1.5 : 1.2); P.red = this._red(P.k, 0.2); P.wk = 2.6; P.w = 3.2;
       const Ep = P.red[2] * this.B, a = W / 2 / Ep, b = H / 2 / Ep, x = T.x, va = (v0 + v1) / 2, v = y.y + 1.05 - y.z * K; P.x = hx <= a ? x : lim(y.x, x - hx + a, x + hx - a); P.v = ((v1 - v0) / 2 <= b ? va : lim(v, v0 + b, v1 - b)) + (ar - ab) / 2 / Ep; return P; }
     if (m.prof > 0.3) { P.n = "cueva"; P.k = al ? cerca * 0.9 : 0.86; this._anda(P, c, E); return P; }
@@ -75,7 +75,7 @@ export class Siempre {
   /** Caminando: deja lugar hacia donde vas (más, si corres). */
   _anda(P, c, E) { const v = c.vel; if (v < 0.3) return; const f = 0.55 + 0.45 * lim((v - 2) / 4), u = Math.max(1, v); P.dx = ((c.vx / u) * Math.min(96, this.w * 0.17) * f) / E; P.dv = ((-c.vz / u) * Math.min(70, this.hh * 0.085) * f) / E; P.w = 2.4; }
   /** Lo que tapan los botones de arriba y de abajo (en puntos). */
-  _orilla() { return this.al ? [this.hh < 480 ? 46 : 64, this.hh < 480 ? 10 : 30] : [104, 96]; }
+  _orilla() { return this.al ? [this.hh < 480 ? 54 : 70, this.hh < 480 ? 10 : 30] : [112, 88]; }
 
   /* ═══════════ Al volante ═══════════ */
   /** Qué tanto se ve al manejar: de cerca para verlo bien y, mientras más rápido, tantito más lejos (nunca demasiado). */
@@ -86,7 +86,7 @@ export class Siempre {
   }
   _planAuto(M, E) {
     const P = { n: "auto", w: 2.5, wk: M.sube > 0 ? 3.2 : 1.5 }, gr = M.gr || 1, mx = Math.max(0.2, Math.min((this.w * (this.al ? 0.25 : 0.24)) / E, this.w / 2 / E - (Math.abs(M.dx || 0) * 2.9 + Math.abs(M.dz || 0) * 1.3) * gr - 0.35)), mv = (this.hh * (this.al ? 0.17 : 0.14)) / E, vx = M.vx || 0, vz = M.vz || 0, g = (M.gi || 0) * 0.5; /* en la vuelta, hacia donde va a quedar la trompa */
-    const ax = vx * 0.52 - vz * -g * 0.55, az = vz * 0.52 + vx * -g * 0.55, [ar, ab] = this.al ? [0, 14] : [78, 176]; P.dx = lim(ax - (M.ja || 0) * 0.5 * (M.dx || 0), -mx, mx); P.dv = lim(-(az - (M.ja || 0) * 0.5 * (M.dz || 0)) * K, -mv, mv) + (ar - ab) / 2 / E; return P;
+    const ax = vx * 0.52 - vz * -g * 0.55, az = vz * 0.52 + vx * -g * 0.55, [ar, ab] = this.al ? [0, 14] : [100, 176]; P.dx = lim(ax - (M.ja || 0) * 0.5 * (M.dx || 0), -mx, mx); P.dv = lim(-(az - (M.ja || 0) * 0.5 * (M.dz || 0)) * K, -mv, mv) + (ar - ab) / 2 / E; return P;
   }
 
   /* ═══════════ Cada cuadro ═══════════ */
@@ -112,7 +112,7 @@ export class Siempre {
   /** Sigue a quien toca: lo que se mueve suave es el encuadre. */
   paso(dt, y, c, man) {
     const M = this.man, t = this.B * this.k; if (M) { M.pel = man.pel || M.pel; man.pel = null; this.zp = this.zm = 1; } else this._pellizco(dt, man);
-    /* ¿Qué pide el momento? (Cambia de idea con calma: nada de ir y venir.) */ let P = this._plan(y, c, t); if (P.n !== this.sit) { this.tsit += dt; if (this.tsit > (/casa|cae|porton|cueva/.test(P.n) ? 0.05 : P.n === "pleito" || this.sit === "pleito" ? 0.35 : 0.5) || this.corta) { this.sit = P.n; this.tsit = 0; } else if (this.plan) P = { ...this.plan, dx: P.dx ?? 0, dv: P.dv ?? 0, x: this.plan.x, v: this.plan.v }; } else this.tsit = 0; P.red ||= this._red(P.k); P.kd = P.red[2]; this.plan = P; if (M?.t) P = { ...P, ...this._planAuto(M, t), x: undefined, v: undefined }; this._acerca(dt, P); const E = this.B * this.k * this.zp;
+    /* ¿Qué pide el momento? (Cambia de idea con calma: nada de ir y venir.) */ let P = this._plan(y, c, t); if (P.n !== this.sit) { this.tsit += dt; if (this.tsit > (/casa|cae|porton|cueva/.test(P.n) ? 0.05 : P.n === "pleito" || this.sit === "pleito" ? 0.35 : 0.5) || this.corta) { this.sit = P.n; this.tsit = 0; } else if (this.plan) P = { ...this.plan, dx: P.dx ?? 0, dv: P.dv ?? 0, x: this.plan.x, v: this.plan.v }; } else this.tsit = 0; P.red ||= this._red(P.k, this.al && this.hh < 560 && P.k > 1.2 ? -0.28 : 0); /* (acostado en el teléfono, antes más cerca que lejos) */ P.kd = P.red[2]; this.plan = P; if (M?.t) P = { ...P, ...this._planAuto(M, t), x: undefined, v: undefined }; this._acerca(dt, P); const E = this.B * this.k * this.zp;
     /* A quién sigue, sin brinquitos de alto (un escalón, un salto, un tope). */
     const au = M?.t && M.x != null, X = au ? M.x : y.x, Z = au ? M.z : y.z, Y = au ? M.y : y.y, lla = au ? 0.6 : 1.05, aire = !au && c.aire && Math.abs(Y - (this.ys ?? Y)) < 1.6; if (this.ys == null || Math.abs(Y - this.ys) > 6 || this.corta) { this.ys = Y; this.vys = 0; } else { const s = [this.ys, this.vys]; resorte(s, 0, 1, Y, aire ? 2.2 : au ? 6 : 8, dt); this.ys = s[0]; this.vys = s[1]; }
     const V = this.ys + lla - Z * K, a = this.ant, va = au ? M.vx || 0 : c.vx || 0, vb = au ? M.vz || 0 : c.vz || 0;

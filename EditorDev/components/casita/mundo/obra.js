@@ -21,9 +21,19 @@ export async function matObra({ doble = false, prende = 1, hoyo = 1.9 } = {}) {
     falb: /* glsl */`float k=floor(vK.x+.5); dentro=vK.y; ao=vK.z; float L=lejosDe(vP), brillo=0.;
 #ifdef PIXEL
  ao=mix(1.,ao,.55);
- if(k<29.5){ // Lo pintado (rosa, blanco, azul…) se ve de su color, con las rayas y las juntas de su dibujo.
-  vec3 t=texture(muro,vec3(vUv,k)).rgb, me=textureLod(muro,vec3(.5,.5,k),6.).rgb, ti=vTi; if(vK.w>.5){ float h=floor(vK.w+.5); ti=pow(vec3(floor(h/65536.),mod(floor(h/256.),256.),mod(h,256.))/255.,vec3(2.2)); }
-  float mi=min(ti.r,min(ti.g,ti.b)), pinta=vK.w>.5?1.:(k==6.||k==7.||k==13.)&&mi<.995&&(mi>.78||(ti.b>=ti.g-.02&&ti.r>.6)||ti.b>ti.r+.03||ti.g>ti.r+.05)?1.:0.; alb=pinta>.5?ti*clamp(dot(t,vec3(.4))/max(dot(me,vec3(.4)),.01),.45,1.3)*.92:t*ti; if(k==16.||k==17.||k==8.||k==5.) alb*=mix(1.,.72,uMojado*(1.-dentro)); }
+ float pk=vK.w; bool pap=pk>.5&&dentro>.505&&dentro<.548; if(pap&&uFijo.w<.5) pk=0.;
+ if(pap&&uFijo.w>.5){ /* (Fase 135) Adentro: papel tapiz, lambrín o azulejo, su guarda y su cornisa, cuadrito por cuadrito. */
+  float pa=floor((vK.y-.5)*100.+.5), h1=floor(vK.w/4096.+.0002), h2=mod(vK.w,4096.); dentro=.5; vec3 wa=pow(vec3(floor(h1/256.),mod(floor(h1/16.),16.),mod(h1,16.))/15.,vec3(2.2)), la=pow(vec3(floor(h2/256.),mod(floor(h2/16.),16.),mod(h2,16.))/15.,vec3(2.2)), cr=vec3(.86,.78,.62);
+  vec2 g=floor(vec2(vUv.x,-vUv.y)*109.09+.01); float h=g.y-7., s=fract(sin(dot(floor(g/vec2(4.,2.)),vec2(12.99,78.2)))*437.5); alb=wa*(s<.07?.93:s>.95?1.05:1.);
+  if(pa<1.5){ float q=mod(g.x,16.); alb*=q<8.?1.:.9; if(q<1.||q==8.) alb=mix(alb,la,.3); if(mod(q,8.)==4.&&mod(h,10.)<1.5) alb=mix(alb,cr,.55); }
+  else if(pa<2.5){ vec2 c=mod(g+vec2(mod(floor(h/20.),2.)*10.,-7.),20.)-10., a=abs(c); float e=a.x+a.y; if(e<1.5) alb=mix(wa,cr,.8); else if(e<4.5&&(a.x<1.5&&a.y<3.5||a.y<1.5&&a.x<3.5)) alb=mix(wa,la,.55); else if(a.x<.5&&c.y<-3.) alb=mix(wa,la,.35); else if(c.y==-6.&&a.x<3.5) alb=mix(wa,la,.35); }
+  if(pa>2.5&&pa<3.5&&h<58.){ vec2 q=mod(g,12.), a=abs(q-6.); float e=a.x+a.y; alb=cr*1.05; if(q.x<1.||q.y<1.) alb=cr*.72; else if(e<1.5) alb=vec3(.85,.45,.07); else if(e>2.5&&e<4.5) alb=la; else if(e>8.5) alb=la*.8; else if(q.x==1.||q.y==11.) alb=cr*1.18; if(h>=55.) alb=h>=57.?la*1.5:la; }
+  else if(h<44.&&!(pa>2.5&&pa<3.5)){ float q=mod(g.x,13.); alb=la*(q<1.?.55:q<2.?1.25:s<.12?.9:1.); if(h>=41.) alb=la*(h>=43.?1.7:1.25); else if(h>=40.) alb=la*.5; else if(h<9.) alb=la*(h>=8.?1.35:.78); }
+  if(h>=112.&&h<120.){ float q=mod(g.x,10.); alb=la*1.1; if(h<113.||h>=119.) alb=la*.65; else if(abs(q-5.)+abs(h-116.)<2.5) alb=cr; }
+  if(h>=134.) alb=cr*(h<135.?.55:h<138.?1.15:1.); }
+ else if(k<29.5){ // Lo pintado (rosa, blanco, azul…) se ve de su color, con las rayas y las juntas de su dibujo.
+  vec3 t=texture(muro,vec3(vUv,k)).rgb, me=textureLod(muro,vec3(.5,.5,k),6.).rgb, ti=vTi; if(pk>.5){ float h=floor(pk+.5); ti=pow(vec3(floor(h/65536.),mod(floor(h/256.),256.),mod(h,256.))/255.,vec3(2.2)); }
+  float mi=min(ti.r,min(ti.g,ti.b)), pinta=pk>.5?1.:(k==6.||k==7.||k==13.)&&mi<.995&&(mi>.78||(ti.b>=ti.g-.02&&ti.r>.6)||ti.b>ti.r+.03||ti.g>ti.r+.05)?1.:0.; alb=pinta>.5?ti*clamp(dot(t,vec3(.4))/max(dot(me,vec3(.4)),.01),.45,1.3)*.92:t*ti; if(k==16.||k==17.||k==8.||k==5.) alb*=mix(1.,.72,uMojado*(1.-dentro)); }
  else if(k<30.5){ vec2 q=vUv; float h=fract(sin(dot(floor(vTi.xy*255.+.5),vec2(12.99,78.2)))*437.5), on=step(h,.62)*uNoche*uPrende, di=fract(q.x*.9+q.y*1.1+h); vec3 v=q.y>.55?vec3(.27,.58,.80):vec3(.19,.46,.70); v=mix(v,vec3(.10,.15,.24),uNoche*.8); if(di>.42&&di<.54||di>.60&&di<.64) v=mix(v,vec3(.78,.92,1.),.75-.55*uNoche); alb=mix(v,vec3(.03),dentro); emi=mix(vec3(0.),q.y>.5?vec3(1.,.74,.30):vec3(1.,.60,.20),on)*.9; }
  else if(k<31.5) alb=vTi; else if(k<32.5){ alb=vTi*.6; emi=vTi*(.25+.75*max(uNoche,dentro*.7))*uPrende; } else if(k<33.5){ alb=vTi*(step(.5,fract(vUv.x*9.))*.12+.9); } else { alb=vTi*.5; brillo=.35; }
 #else

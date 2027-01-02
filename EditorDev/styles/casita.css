@@ -1063,23 +1063,9 @@ body.ca-escribiendo .jt-nav { display: none; }
 .ca.lluvia-cv .ca-lluvia::before { display: none; }
 
 /* ═════════════ Fase 58: necesidades, las traes y la voz ═════════════ */
-.ca-nec { position: absolute; z-index: 20; left: 10px; top: calc(84px + env(safe-area-inset-top, 0px)); display: grid; grid-template-columns: repeat(3, auto); gap: 5px 8px; padding: 6px 9px; border-radius: 8px; background: rgba(255, 255, 255, .92); box-shadow: 0 0 0 2px #4a3346, 3px 3px 0 rgba(74, 51, 70, .25); transition: opacity .25s, transform .3s; cursor: pointer; }
-.ca-nec-f { display: flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: #8f7a8c; cursor: pointer; }
-.ca-nec-ico { display: block; width: 15px; height: 15px; }
-.ca-nec-ico svg { width: 100%; height: 100%; }
-.ca-nec-barra { display: block; width: 30px; height: 7px; background: #efe4ea; box-shadow: 0 0 0 1.5px #4a3346; overflow: hidden; }
-.ca-nec-barra b { display: block; height: 100%; width: 80%; background: repeating-linear-gradient(90deg, var(--c) 0 5px, color-mix(in srgb, var(--c) 82%, #000) 5px 6px); transition: width .6s; }
-.ca-nec-f small { display: none; font: 400 13px/1 "Jersey 10", "Nunito", sans-serif; color: #4a3346; }
-.ca-nec.abierta { grid-template-columns: repeat(2, auto); }
-.ca-nec.abierta small { display: inline; }
-.ca-nec.abierta .ca-nec-barra { width: 54px; }
-.ca-nec-f.baja { color: #e5484d; }
-.ca-nec-f.muy-baja .ca-nec-barra { animation: caNecParpadea 1s steps(2) infinite; }
-.ca-nec-f.llena .ca-nec-ico { color: #3faa6b; animation: caNecLatir .8s ease-in-out infinite; }
-@keyframes caNecParpadea { 50% { opacity: .35; } }
 @keyframes caNecLatir { 50% { transform: scale(1.25); } }
 .ca:is(.editando, .escribiendo) .ca-nec { opacity: 0; pointer-events: none; transform: translateY(-8px); }
-@media (max-width: 420px) { .ca-nec { top: calc(80px + env(safe-area-inset-top, 0px)); } }
+
 /* Las traes: el letrerito (abajo, sin tapar a nadie) y una estrellita arriba de quien la trae. */
 .ca-traes { position: absolute; z-index: 25; left: 50%; bottom: calc(118px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; max-width: calc(100% - 20px); padding: 7px 8px 7px 12px; border-radius: 8px; background: #fff; color: #4a3346; box-shadow: 0 0 0 2px #4a3346, 4px 4px 0 rgba(74, 51, 70, .28); animation: caGlobito .3s cubic-bezier(.3, 1.6, .5, 1); }
 .ca-traes.yo-trae { background: #ffe3ec; }
@@ -1407,7 +1393,7 @@ body.ca-escribiendo .jt-nav { display: none; }
 @keyframes caFlashSuave { from { opacity: .42; } to { opacity: 0; } }
 /* (Fase 63) La capa de luz en pixel (sin suavizar) y los iconos con su tono suave (no saturado). */
 .ca-gl { image-rendering: pixelated; }
-.ca :is(.ca-r i, .ca-ajustes-b, .ca-volver i, .ca-nec-ico, .ca-menu-b i, .ca-sel-b, .ca-chat-b, .ca-pu-op i) { color: #84557a; }
+.ca :is(.ca-r i, .ca-ajustes-b, .ca-volver i, .ca-menu-b i, .ca-sel-b, .ca-chat-b, .ca-pu-op i) { color: #84557a; }
 .ca svg .ico-fondo { transition: fill-opacity .2s; }
 .ca :is(.ca-r, .ca-ajustes-b, .ca-sel-b, .ca-menu-b):hover svg .ico-fondo { fill-opacity: .16; }
 .ca :is(.ca-r, .ca-ajustes-b, .ca-sel-b, .ca-menu-b):active svg .ico-fondo { fill-opacity: .22; }
@@ -1961,16 +1947,7 @@ body.ca-escribiendo .jt-nav { display: none; }
 .ca-hud.v72 .ca-r.mudo { color: #d0485f; }
 @media (max-width: 370px) { .ca-hud.v72 .ca-r { width: 42px; } .ca-hud.v72 .ca-r span { display: none; } .ca-hud.v72 .ca-r i svg { width: 22px; height: 22px; } }
 /* Las necesidades: una tira delgadita debajo de la barra (fuera del cuarto), con píldoras de color. */
-.ca-nec { left: 8px; right: 8px; top: calc(60px + env(safe-area-inset-top, 0px)); display: flex; gap: 4px; padding: 4px; border-radius: 16px; background: rgba(255, 255, 255, .9); box-shadow: 0 4px 14px rgba(110, 50, 90, .12); grid-template-columns: none; }
-.ca-nec.abierta { grid-template-columns: none; }
-.ca-nec-f { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 4px; height: 22px; padding: 0 6px 0 4px; border-radius: 11px; background: #fdf3f7; color: #a2899c; }
-.ca-nec-ico { flex: none; width: 15px; height: 15px; }
-.ca-nec-barra, .ca-nec.abierta .ca-nec-barra { flex: 1 1 auto; width: auto; min-width: 12px; height: 8px; border-radius: 6px; background: #efe2ea; box-shadow: inset 0 0 0 1px rgba(74, 51, 70, .12); }
-.ca-nec-barra b { border-radius: 6px; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 82%, #000), var(--c) 55%, color-mix(in srgb, var(--c) 60%, #fff)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5); }
-.ca-nec-f small, .ca-nec.abierta small { display: none; }
-.ca-nec-f.baja { background: #ffe7ea; color: #e5484d; }
-.ca-nec-f.llena { background: #eaf8ef; }
-:root[data-tema="oscuro"] .ca :is(.ca-nec, .ca-nec-f) { background-color: #2a2130; }
+
 /* «Más»: una lista bonita debajo de su botón. */
 .ca-menu.ca-menu-mas { left: auto; min-width: 230px; padding: 8px; grid-template-columns: none; transform-origin: 100% 0; }
 .ca-menu-lista { display: grid; gap: 2px; }
@@ -2036,7 +2013,7 @@ body.ca-escribiendo .jt-nav { display: none; }
 .ca-hud.v72 .ca-hud-guardado[data-k="listo"] { display: none; }
 .ca-hud.v72 .ca-hud-linea:has(.ca-hud-guardado:not([data-k="listo"])) .ca-hud-estado { display: none; }
 .ca-hud.v72 .ca-hud-izq { flex: 0 1 auto; margin-right: auto; }
-@media (min-width: 900px) { .ca-nec { right: auto; width: min(620px, calc(100% - 16px)); } }
+
 
 /* ═══════════ FASE 73: jugando, la pared de enfrente; acomodando, el subterráneo ═══════════ */
 /* Jugando ya no se ve tierra abajo del cuarto: se ve la pared de enfrente cortada bajito (casita de muñecas), en
@@ -2177,7 +2154,6 @@ body.ca-escribiendo .jt-nav { display: none; }
 /* (Fase 77) Teléfono acostado: las necesidades van en la misma fila que la barra (entre el cuarto y los botones) y el
    cuarto se ve más grande. Antes ocupaban un renglón entero y el cuarto quedaba chiquito y cortado abajo. */
 .ca.nec-fila .ca-hud.v72 .ca-hud-izq { flex: 0 1 auto; max-width: 34%; }
-.ca-hud.v72 > .ca-nec { position: relative; left: auto; right: auto; top: auto; z-index: auto; flex: 1 1 0; min-width: 0; align-self: center; }
 /* (Fase 77) «Mensajes» y «Acomodar» tocaban la orilla de su botón: letra un pelito más chica y apretadita, con aire. */
 .ca-hud.v72 .ca-r span { font-size: 9px; letter-spacing: -.2px; max-width: 44px; }
 
@@ -2490,12 +2466,6 @@ html.ca-abierta .jt-capa, html.ca-abierta .jt-capa > .jt-secpanel { background: 
 .ca-vecina-globos { position: absolute; left: 50%; bottom: 168px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; width: 210px; pointer-events: none; }
 
 /* ═══ (Fase 111) Llenar o bajar todas las barritas: el botoncito al final de la tira y sus dos opciones. ═══ */
-.ca-nec-todas { flex: none; display: grid; place-items: center; width: 28px; height: 22px; padding: 0; border: 0; border-radius: 11px; background: #fdf3f7; color: #84557a; cursor: pointer; }
-.ca-nec-todas svg { width: 15px; height: 15px; }
-.ca-nec-menu { position: absolute; right: 4px; top: calc(100% + 6px); z-index: 2; display: flex; gap: 6px; padding: 6px; border-radius: 14px; background: #fff; box-shadow: 0 4px 14px rgba(110, 50, 90, .2); }
-.ca-nec-menu[hidden] { display: none; }
-.ca-nec-menu button { min-height: 36px; padding: 8px 12px; border: 0; border-radius: 10px; background: #fdf3f7; color: #4a3346; font: 700 13px/1 "Nunito", sans-serif; cursor: pointer; }
-.ca-nec-menu button:active { background: #f6dbe8; }
 
 /* ═══ (Fase 113) El animador de pixel de los monitos de siempre (animador.js): cada cuadro se dibuja en pixel art desde
    su esqueleto, en su lienzo (adentro del cuerpo, así lo copian su reflejo y el cuarto en 3D). El dibujo de antes se
@@ -2615,11 +2585,11 @@ html.ca-abierta .jt-capa, html.ca-abierta .jt-capa > .jt-secpanel { background: 
 .ca :is(.ca-ed-t b, .ca-3d-t b) { font-size: 19px !important; }
 
 /* ── El vidrio: lo mismo para todo lo que flota sobre la casita ── */
-.ca :is(.ca-hud-izq, .ca-hud-der, .ca-hud-cuartos, .ca-nec, .ca-menu, .ca-ed-arriba, .ca-cajon, .ca-sel, .ca-girar3d, .ca-enfocar, .ca-canasta-b, .ca-3d-arriba > *, .ca-3d-sel, .ca-3d-b, .ca-3d-sb, .ca-barra, .ca-volver) {
+.ca :is(.ca-hud-izq, .ca-hud-der, .ca-hud-cuartos, .ca-menu, .ca-ed-arriba, .ca-cajon, .ca-sel, .ca-girar3d, .ca-enfocar, .ca-canasta-b, .ca-3d-arriba > *, .ca-3d-sel, .ca-3d-b, .ca-3d-sb, .ca-barra, .ca-volver) {
   background-color: var(--ui-vidrio) !important; color: var(--ui-tinta); border: 1px solid var(--ui-linea); box-shadow: var(--ui-sombra-1);
 }
 .ca :is(.ca-hoja, .ca-menu) { background-color: var(--ui-vidrio-fuerte) !important; color: var(--ui-tinta); border: 1px solid var(--ui-linea); box-shadow: var(--ui-sombra-2); }
-.ca.fx2 :is(.ca-hud-izq, .ca-hud-der, .ca-hud-cuartos, .ca-nec, .ca-menu, .ca-ed-arriba, .ca-cajon, .ca-sel, .ca-girar3d, .ca-enfocar, .ca-canasta-b, .ca-hoja, .ca-3d-sel, .ca-barra) {
+.ca.fx2 :is(.ca-hud-izq, .ca-hud-der, .ca-hud-cuartos, .ca-menu, .ca-ed-arriba, .ca-cajon, .ca-sel, .ca-girar3d, .ca-enfocar, .ca-canasta-b, .ca-hoja, .ca-3d-sel, .ca-barra) {
   -webkit-backdrop-filter: var(--ui-vidrio-filtro); backdrop-filter: var(--ui-vidrio-filtro);
 }
 .ca:not(.fx2) { --ui-vidrio: rgba(255, 250, 247, .96); }
@@ -2654,14 +2624,6 @@ html.ca-abierta .jt-capa, html.ca-abierta .jt-capa > .jt-secpanel { background: 
 .ca .ca-r.primario span { color: #fff !important; }
 
 /* ── Las necesidades: medidores finitos, redondeados, con su brillo ── */
-.ca .ca-nec { top: calc(92px + env(safe-area-inset-top, 0px)); gap: 6px 12px; padding: 8px 12px; border-radius: 16px; }
-.ca .ca-nec-f { color: var(--ui-suave); }
-.ca .ca-nec-ico { width: 14px; height: 14px; }
-.ca .ca-nec-barra { width: 34px; height: 6px; border-radius: 99px; background: var(--ui-linea); box-shadow: none; }
-.ca .ca-nec-barra b { border-radius: 99px; background: linear-gradient(180deg, color-mix(in srgb, var(--c) 70%, #fff) 0 35%, var(--c) 35%); box-shadow: 0 0 6px -1px color-mix(in srgb, var(--c) 70%, transparent); }
-.ca .ca-nec.abierta .ca-nec-barra { width: 58px; }
-.ca .ca-nec-f small { font-size: 11px !important; color: var(--ui-tinta) !important; }
-.ca .ca-nec-f.baja { color: #c8424e; }
 
 /* ── Los botones flotantes (3D, ver a mi monito, la canasta) y los cuartos ── */
 .ca :is(.ca-girar3d, .ca-enfocar, .ca-canasta-b) { border-radius: 999px; color: var(--ui-acento); }
@@ -2746,7 +2708,7 @@ html.ca-abierta .jt-capa, html.ca-abierta .jt-capa > .jt-secpanel { background: 
 
 /* ── Pantallas chiquitas y grandes ── */
 @media (max-width: 360px) { .ca .ca-hud-der .ca-r { width: 48px; } .ca .ca-r span { display: none; } .ca .ca-hud-der .ca-r { height: 44px; } .ca .ca-hud-cuarto { font-size: 18px !important; } }
-@media (min-width: 900px) { .ca .ca-hud-der .ca-r { width: 62px; height: 56px; } .ca .ca-nec { top: calc(98px + env(safe-area-inset-top, 0px)); } }
+@media (min-width: 900px) { .ca .ca-hud-der .ca-r { width: 62px; height: 56px; } }
 
 /* ── Sin movimiento (lo pide el sistema): todo aparece sin animarse ── */
 @media (prefers-reduced-motion: reduce) {
@@ -2757,8 +2719,7 @@ html.ca-abierta .jt-capa, html.ca-abierta .jt-capa > .jt-secpanel { background: 
    vidrio y las necesidades sin cajita por cada una (una sola cápsula). */
 .ca .ca-hud-der .ca-r { width: auto; min-width: 54px; padding: 0 9px; }
 .ca .ca-hud-der .ca-r span { max-width: none; }
-.ca :is(.ca-hud-izq, .ca-hud-der, .ca-hud-cuartos, .ca-nec, .ca-menu, .ca-ed-arriba, .ca-cajon, .ca-sel, .ca-girar3d, .ca-enfocar, .ca-canasta-b, .ca-hoja, .ca-3d-sel) { border: 1px solid var(--ui-linea) !important; outline: 0; }
-.ca .ca-nec-f { background: transparent !important; box-shadow: none !important; border: 0 !important; }
+.ca :is(.ca-hud-izq, .ca-hud-der, .ca-hud-cuartos, .ca-menu, .ca-ed-arriba, .ca-cajon, .ca-sel, .ca-girar3d, .ca-enfocar, .ca-canasta-b, .ca-hoja, .ca-3d-sel) { border: 1px solid var(--ui-linea) !important; outline: 0; }
 
 /* (Fase 123) Lo que está en los cuartos que no se ven (los de lejos ya están escondidos): sus animaciones se pausan
    para no gastar un cuadro tras otro en estrellitas, nubes y cositas que nadie ve. Al volver, siguen donde iban. */
@@ -2941,3 +2902,42 @@ html.ca-abierta .jt-capa, html.ca-abierta .jt-capa > .jt-secpanel { background: 
   .ca .ca-hud.v72 .ca-hud-der .ca-r { min-width: 40px; width: 40px; padding: 0; }
   .ca .ca-hud.v72 .ca-hud-izq, .ca.nec-fila .ca-hud.v72 .ca-hud-izq { flex: 1 1 0; padding: 6px 10px; margin-right: 0; }
 }
+
+/* ── (Fase 135) Los indicadores de supervivencia: seis dibujitos pixel art que se llenan, sin recuadro ni barra. ── */
+.ca .ca-nec { --nq: 1.5px; position: absolute; z-index: 20; left: calc(9px + env(safe-area-inset-left, 0px)); top: calc(78px + env(safe-area-inset-top, 0px)); display: flex; align-items: center; width: max-content; transition: opacity .2s, transform .2s; pointer-events: none; }
+.ca .ca-hud.v72 > .ca-nec { position: relative; left: auto; top: auto; z-index: 2; flex: none; align-self: center; margin: 0 auto 0 0; } .ca.nec-fila .ca-hud.v72 .ca-hud-izq { margin-right: 4px; }
+.ca-nec::before { content: ""; position: absolute; inset: 2px -3px; border-radius: 8px; background: rgba(40, 24, 42, .24); pointer-events: none; }
+.ca-nec-f { position: relative; flex: none; display: grid; place-items: center; width: calc(18 * var(--nq) + 2px); height: 34px; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; -webkit-tap-highlight-color: transparent; }
+.ca-nec canvas { display: block; width: calc(16 * var(--nq)); height: calc(16 * var(--nq)); image-rendering: pixelated; }
+.ca-nec-f canvas { filter: drop-shadow(0 1px 0 rgba(255, 250, 240, .55)) drop-shadow(1px 2px 0 rgba(42, 24, 42, .35)); transition: opacity .4s, transform .16s; }
+.ca-nec-f.bien canvas { opacity: .86; }
+.ca-nec-f.abre { width: 28px; } .ca-nec-f.abre canvas { transition: transform .18s; } .ca-nec.abierta .ca-nec-f.abre canvas { transform: rotate(180deg); }
+.ca-nec-f:active canvas { transform: scale(.88); }
+.ca-nec-f.muy-baja canvas { animation: ca-nec-falta 1.3s ease-in-out infinite; }
+.ca-nec-f.llena canvas { animation: ca-nec-llena 1s ease-in-out infinite; }
+.ca-nec-f.sube canvas { animation: ca-nec-sube .5s cubic-bezier(.3, 1.6, .5, 1); }
+.ca-nec-f.sube::after { content: attr(data-mas); position: absolute; left: 50%; top: 100%; font: 400 15px/1 var(--ca-px-letra, "Jersey 10"), "Nunito", sans-serif; color: #fff6e4; text-shadow: 1px 0 #3a2636, -1px 0 #3a2636, 0 1px #3a2636, 0 -1px #3a2636; animation: ca-nec-mas 1.1s ease-out forwards; pointer-events: none; }
+@keyframes ca-nec-falta { 50% { transform: translateY(-2px) scale(1.1); } }
+@keyframes ca-nec-llena { 50% { transform: translateY(-1.5px); } }
+@keyframes ca-nec-sube { 40% { transform: scale(1.3); } }
+@keyframes ca-nec-mas { from { transform: translate(-50%, 3px); opacity: 0; } 20% { opacity: 1; } to { transform: translate(-50%, -7px); opacity: 0; } }
+.ca-nec-hoja { position: absolute; left: 0; top: calc(100% + 4px); z-index: 30; width: 214px; padding: 7px; border-radius: 10px; background: rgba(255, 252, 248, .97); color: #4a3346; box-shadow: 0 0 0 2px #4a3346, 4px 4px 0 2px rgba(74, 51, 70, .28); pointer-events: auto; animation: ca-nec-abre .16s ease-out; }
+.ca-nec-hoja[hidden] { display: none; }
+@keyframes ca-nec-abre { from { transform: translateY(-6px); opacity: 0; } }
+.ca-nec-r { display: grid; grid-template-columns: auto 62px 1fr 25px; align-items: center; gap: 7px; width: 100%; min-height: 32px; padding: 2px 4px; border: 0; border-radius: 7px; background: none; color: inherit; text-align: left; cursor: pointer; font: 700 12.5px/1.1 "Nunito", sans-serif; }
+.ca-nec-r:is(:hover, :focus-visible) { background: #f5e8ee; }
+.ca-nec-r b { font: 400 16px/1 var(--ca-px-letra, "Jersey 10"), "Nunito", sans-serif; text-align: right; }
+.ca-nec-t { display: block; height: 7px; background: #5e4f63; box-shadow: 0 0 0 1.5px #3a2636; } .ca-nec-t i { display: block; height: 100%; background: linear-gradient(color-mix(in srgb, var(--c) 60%, #fff) 0 2px, var(--c) 2px 5px, color-mix(in srgb, var(--c) 74%, #3a2636) 5px); transition: width .4s; }
+.ca-nec-todas { display: flex; gap: 6px; margin-top: 6px; } .ca-nec-todas button { flex: 1; min-height: 34px; padding: 0 6px; border: 0; border-radius: 7px; background: #f2e0e8; color: #4a3346; font: 800 12px/1 "Nunito", sans-serif; cursor: pointer; } .ca-nec-todas button:active { background: #e6c9d6; }
+:root[data-tema="oscuro"] .ca-nec-hoja { background: #2a2130; color: #f3e6ee; } :root[data-tema="oscuro"] .ca-nec-r:is(:hover, :focus-visible), :root[data-tema="oscuro"] .ca-nec-todas button { background: #3b2f43; color: #f3e6ee; }
+/* El nombre del lugar, sin que se le corten las colitas de la p y la g. */
+.ca .ca-hud .ca-hud-cuarto:not(.dos) { line-height: 1.22; margin: -5px 0 -4px; padding-bottom: 5px; } .ca .ca-hud.v72 .ca-hud-izq .ca-hud-estado { margin-top: -1px; }
+@media (min-width: 900px) and (min-height: 600px) { .ca .ca-nec-f { width: calc(18 * var(--nq) + 6px); } }
+@media (prefers-reduced-motion: reduce) { .ca-nec-f canvas, .ca-nec-f::after, .ca-nec-hoja { animation: none !important; } }
+/* Teléfono acostado: la barra de arriba, delgadita (los botones sin letrero; su nombre sigue ahí para quien usa lector de pantalla). */
+@media (max-height: 480px) and (min-width: 560px) {
+  .ca .ca-hud { padding-top: calc(7px + env(safe-area-inset-top, 0px)); } .ca .ca-hud.v72 .ca-hud-der { padding: 2px; border-radius: 15px; } .ca .ca-hud.v72 .ca-hud-der .ca-r { min-width: 46px; width: 46px; height: 42px; padding: 0; } .ca .ca-hud.v72 .ca-hud-der .ca-r span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .ca .ca-hud.v72 .ca-hud-izq { padding-top: 5px; padding-bottom: 5px; } }
+/* (Fase 135) Acostado en el teléfono: los cuartos se ven más de cerca y la cámara sube y baja contigo. */
+.ca.hondo .ca-vista { overflow-y: auto; touch-action: pan-x pan-y; overscroll-behavior: contain; } .ca.hondo.mirando .ca-vista { touch-action: none; }
+@media (orientation: landscape) and (max-height: 560px) { .ca .ca-hud .ca-hud-cuarto:not(.dos) { font-size: min(var(--hud-letra, 21px), 19px) !important; line-height: 1.1; margin: 1px 0 -2px; padding-bottom: 3px; } }

@@ -59,8 +59,8 @@ export class LluviaFisica {
     // si el cuarto que se ve es de afuera (antes, desde la sala se veía llover encima, como si fuera el jardín).
     const vc = j.vistaCuarto, cv = vc && cuarto(vc), xv = vc ? inicioDe(vc) : 0, mapa = !!cv?.mapa;
     const k = j.k, sx = j.vistaN.scrollLeft, sy = j.vistaN.scrollTop, oy = j.offY - (j._subir || 0), W = this.cv.width, Hc = this.cv.height;
-    const X = (x) => ((x - xv) * k - sx) * d, Y = mapa ? (y) => ((y + MAPA.arriba) * k - sy) * d : (y) => (oy + y * k) * d;
-    const vx0 = xv + sx / k - 60, vx1 = xv + (sx + w) / k + 60, arriba = mapa ? sy / k - MAPA.arriba - 20 : -oy / k - 20;
+    const X = (x) => ((x - xv) * k - sx) * d, Y = mapa ? (y) => ((y + MAPA.arriba) * k - sy) * d : (y) => (oy + y * k - sy) * d;
+    const vx0 = xv + sx / k - 60, vx1 = xv + (sx + w) / k + 60, arriba = mapa ? sy / k - MAPA.arriba - 20 : (sy - oy) / k - 20;
     const piso0 = mapa ? Math.max(MAPA.fondo, arriba + 60) : FONDO, piso1 = mapa ? Math.min(frenteDe(vc), (sy + h) / k - MAPA.arriba) : H - 4;
     // Lo de afuera que se ve (más un poquito de cada lado): sólo el cuarto que se ve, si es de afuera.
     const rangos = cv?.afuera ? [{ a: Math.max(xv, vx0), b: Math.min(xv + cv.w, vx1) }].filter((r) => r.b > r.a) : [];

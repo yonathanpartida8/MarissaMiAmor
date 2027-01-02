@@ -3,7 +3,7 @@
  * menos), pintado con doce materiales que se mezclan según las veredas, el bosque, la milpa, la costa y lo empinado.
  */
 import { THREE, U, tela, malla, bin, textura, tira, lim, mix, suave, respira } from "./base.js";
-import { N, PASO, MEDIO, LADO, RIO, LAGOS, CUEVA, PUENTES, CARRETERAS, curva, cercaDe, azar } from "./trazo.js";
+import { N, PASO, MEDIO, LADO, RIO, LAGOS, CUEVA, PUENTES, CARRETERAS, SUELTOS, curva, cercaDe, azar } from "./trazo.js";
 
 /* Las rejillas que no son el relieve: la copa (4 m), el nivel del agua (3 m), lo pintado y los pedazos (48 m). */
 const NC = LADO / 4, NV = LADO / 3, NM = 820, NT = LADO / 48;
@@ -17,6 +17,7 @@ export class Terreno {
     const nn = new Uint8Array(N * N * 2); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = H[j * N + Math.max(0, i - 1)], b = H[j * N + Math.min(N - 1, i + 1)], d = H[Math.max(0, j - 1) * N + i], e = H[Math.min(N - 1, j + 1) * N + i], x = (a - b) / 4, z = (d - e) / 4, l = 1 / Math.hypot(x, 1, z); nn[(j * N + i) * 2] = (x * l * 0.5 + 0.5) * 255; nn[(j * N + i) * 2 + 1] = (z * l * 0.5 + 0.5) * 255; }
     const tn = new THREE.DataTexture(nn, N, N, THREE.RGFormat, THREE.UnsignedByteType); tn.minFilter = tn.magFilter = THREE.LinearFilter; tn.unpackAlignment = 1; tn.needsUpdate = true; this.tn = tn; await respira();
     const cp = new THREE.DataTexture(new Uint8Array(c), NC, NC, THREE.RedFormat, THREE.UnsignedByteType); cp.minFilter = cp.magFilter = THREE.LinearFilter; cp.unpackAlignment = 1; cp.needsUpdate = true; U.uCopa.value = cp; this.copa = new Uint8Array(c);
+    { /* (Fase 135) Debajo de las casas de afuera no crece nada: ni pasto ni matas se meten al cuarto. */ const cv = document.createElement("canvas"), w = (cv.width = cv.height = p1.image.width), g = cv.getContext("2d"), e = w / LADO; g.drawImage(p1.image, 0, 0); g.globalCompositeOperation = "lighter"; g.fillStyle = "#f00"; for (const b of SUELTOS) { g.save(); g.translate((b.x + MEDIO) * e, (b.z + MEDIO) * e); g.rotate((-(b.giro || 0) * Math.PI) / 180); g.fillRect((-b.w / 2 - 0.7) * e, (-b.d / 2 - 0.7) * e, (b.w + 1.4) * e, (b.d + 1.4) * e); g.restore(); } try { const i = await createImageBitmap(cv, { premultiplyAlpha: "none", colorSpaceConversion: "none" }); p1.image.close?.(); p1.image = i; p1.onUpdate = () => { p1.onUpdate = null; i.close?.(); }; } catch (q) { p1.image = cv; p1.onUpdate = null; } p1.needsUpdate = true; }
     U.uPiso1.value = p1; U.uPiso2.value = p2; this.masc = [p1, p2].map((x) => { const cv = document.createElement("canvas"); cv.width = cv.height = NM; const g = cv.getContext("2d", { willReadFrequently: true }); g.drawImage(x.image, 0, 0, NM, NM); return g.getImageData(0, 0, NM, NM).data; });
     this.suelo = s; this.sueloN = sn; this._aguas(); return this;
   }

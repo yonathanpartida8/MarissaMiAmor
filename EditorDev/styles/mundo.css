@@ -140,7 +140,7 @@
 .mu.con-casa .mu-abajo { left: 0; right: 0; justify-content: center; pointer-events: none; bottom: calc(26px + env(safe-area-inset-bottom, 0px)); }
 .mu.con-casa .mu-hace { max-width: min(78vw, 420px); }
 .mu.con-casa .mu-pista { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
-.mu.con-casa .mu-aviso { top: calc(150px + env(safe-area-inset-top, 0px)); }
+.mu.con-casa .mu-aviso { top: calc(142px + env(safe-area-inset-top, 0px)); }
 .mu.con-casa .mu-aviso ~ .mu-aviso { top: calc(250px + env(safe-area-inset-top, 0px)); }
 .mu-punto { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; pointer-events: none; }
 .mu-punto[hidden] { display: none; }
@@ -171,13 +171,13 @@
 .mu .mu-auto .mu-p.grande { width: 68px; height: 68px; }
 .mu .mu-auto .mu-hace { pointer-events: auto; }
 .mu-tab { width: 118px; height: 46px; image-rendering: pixelated; filter: drop-shadow(2px 3px 0 rgba(74, 51, 70, .3)); }
-.mu.maneja .mu-abajo, .mu.maneja .mu-casa > .ca-nec, .mu.maneja .mu-golpe { display: none; }
+.mu.maneja :is(.mu-abajo, .mu-golpe, .mu-casa > .ca-enfocar) { display: none; }
 .mu.maneja .mu-pista { bottom: calc(224px + env(safe-area-inset-bottom, 0px)); }
 .mu:has(.mu-panel) .mu-auto { display: none; }
-.mu-golpe { position: absolute; right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(96px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 10px; }
-.mu .mu-golpe .mu-b { width: 52px; height: 52px; touch-action: none; }
+.mu-golpe { position: absolute; right: calc(14px + env(safe-area-inset-right, 0px)); bottom: calc(92px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.mu .mu-golpe .mu-b { width: 48px; height: 48px; touch-action: none; opacity: .92; } .mu .mu-golpe .mu-b:last-child { width: 62px; height: 62px; border-radius: 14px; } .mu .mu-golpe .mu-b:last-child svg { width: 32px; height: 32px; }
 .mu-golpe[hidden], .mu:not(.siempre) .mu-golpe, .mu:has(.mu-panel) .mu-golpe, .ca.escribiendo .mu-golpe { display: none; }
-.mu-estre { position: absolute; top: calc(112px + env(safe-area-inset-top, 0px)); right: 14px; image-rendering: pixelated; width: 130px; height: 26px; pointer-events: none; }
+.mu-estre { position: absolute; top: calc(82px + env(safe-area-inset-top, 0px)); right: calc(10px + env(safe-area-inset-right, 0px)); image-rendering: pixelated; width: 130px; height: 26px; pointer-events: none; }
 .mu-estre[hidden] { display: none; }
 .mu-barra { position: absolute; left: 0; top: 0; width: 72px; height: 10px; border: 2px solid #4a3346; border-radius: 3px; background: #2a2030; pointer-events: none; }
 .mu-barra i { display: block; height: 100%; width: 0; background: #ffc85c; }
@@ -200,11 +200,19 @@
 .mu-guia.atras svg { fill: #ffb35c; }
 .mu-guia[hidden] { display: none; }
 /* ── (Fase 134) Tu vida, el arma que traes y el rojo de las heridas. ── */
-.mu-vida { position: absolute; left: calc(14px + env(safe-area-inset-left, 0px)); top: calc(148px + env(safe-area-inset-top, 0px)); width: 148px; height: 22px; image-rendering: pixelated; pointer-events: none; filter: drop-shadow(2px 3px 0 rgba(74, 51, 70, .28)); }
-.mu-arma { position: absolute; right: calc(14px + env(safe-area-inset-right, 0px)); top: calc(182px + env(safe-area-inset-top, 0px)); width: 140px; height: 84px; image-rendering: pixelated; pointer-events: none; }
+.mu-vida { position: absolute; left: calc(11px + env(safe-area-inset-left, 0px)); top: calc(115px + env(safe-area-inset-top, 0px)); width: 111px; height: 16.5px; image-rendering: pixelated; pointer-events: none; filter: drop-shadow(2px 3px 0 rgba(74, 51, 70, .28)); }
+.mu-arma { position: absolute; right: calc(11px + env(safe-area-inset-right, 0px)); top: calc(114px + env(safe-area-inset-top, 0px)); width: 105px; height: 63px; image-rendering: pixelated; pointer-events: none; }
 .mu-arma[hidden], .mu:not(.siempre) .mu-arma, .mu:has(.mu-panel) .mu-arma { display: none; }
 .mu-vida[hidden], .mu:not(.siempre) .mu-vida, .mu:has(.mu-panel) .mu-vida { display: none; }
 .mu-herida { position: absolute; inset: 0; opacity: 0; pointer-events: none; image-rendering: pixelated; background: radial-gradient(ellipse at center, transparent 52%, rgba(150, 16, 34, .5) 82%, rgba(96, 6, 22, .8)); }
 .mu:not(.siempre) .mu-herida { display: none; }
-@media (max-width: 640px) { .mu-estre { top: calc(150px + env(safe-area-inset-top, 0px)); } }
-@media (max-height: 420px) { .mu-vida { width: 111px; height: 17px; } }
+/* ── (Fase 135) Dónde va cada cosa: los indicadores a la izquierda, lo del arma y las estrellas a la derecha, y el centro libre para jugar. ── */
+.mu-casa > .ca-nec { pointer-events: none; }
+.mu-casa > .ca-enfocar { right: auto; left: calc(12px + env(safe-area-inset-left, 0px)); bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
+@media (max-width: 350px) { .mu-estre { width: 97.5px; height: 19.5px; } }
+@media (min-width: 640px) { .mu-vida { top: calc(86px + env(safe-area-inset-top, 0px)); } .mu-estre { top: calc(88px + env(safe-area-inset-top, 0px)); } .mu-arma { top: calc(122px + env(safe-area-inset-top, 0px)); } }
+@media (min-width: 900px) and (min-height: 600px) { .mu-vida { width: 148px; height: 22px; } .mu-arma { width: 140px; height: 84px; } }
+@media (max-height: 560px) and (min-width: 560px) { /* teléfono acostado: los pulgares en las esquinas de abajo y el arma junto al suyo */
+  .mu-vida { top: calc(62px + env(safe-area-inset-top, 0px)); } .mu-estre { top: calc(62px + env(safe-area-inset-top, 0px)); }
+  .mu-golpe:not([hidden]) { display: grid; grid-template: "r r" auto "c g" auto / auto auto; gap: 8px; align-items: end; justify-items: end; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); } .mu-golpe .mu-b { grid-area: c; } .mu-golpe .mu-b:last-child { grid-area: g; } .mu-golpe .mu-b:nth-last-child(3) { grid-area: r; }
+  .mu-arma { top: auto; right: calc(140px + env(safe-area-inset-right, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); } .mu.maneja .mu-arma { display: none; } .mu-casa > .ca-enfocar { bottom: calc(14px + env(safe-area-inset-bottom, 0px)); } }

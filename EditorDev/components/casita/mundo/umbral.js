@@ -34,7 +34,7 @@ export class Umbral {
     let x = v.scrollLeft - sl, y = v.scrollTop - st; const Z = s.z; if (Z !== 1) { const [zx, zy] = s.zc, cx = s.w / 2 + zx, cy = s.hh / 2 + zy; x = cx + (x - cx) * Z; y = cy + (y - cy) * Z; } const tr = `translate(${x.toFixed(2)}px,${y.toFixed(2)}px)${Z !== 1 ? ` scale(${Z.toFixed(4)})` : ""}`; if (tr !== this._tr) { this._tr = tr; const e = this.p.todo.style; e.transformOrigin = "0 0"; e.transform = tr; }
   }
   _limpia() { this._tr = ""; const e = this.p.todo.style; e.transform = e.transformOrigin = ""; }
-  _mascara() { const s = this.m.sie, c = s.cam, M = this.m.px.un, q = c.q; if (!(this.k > 0)) { M.uMas.value.w = 0; return; } const SI = Math.sin(Math.atan(K)), CO = Math.cos(Math.atan(K)); M.uMas.value.set((-MEDIO - c.position.x) / q + c.w / 2, (MEDIO - c.position.x) / q + c.w / 2, -K * q * CO, this.k); M.uMasA.value = -c.near - (ORILLA - c.position.z) / CO + K * (c.h / 2) * q * CO; }
+  _mascara() { const s = this.m.sie, c = s.cam, M = this.m.px.un, q = c.q; if (!(this.k > 0)) { M.uMas.value.w = 0; return; } const SI = Math.sin(Math.atan(K)), CO = Math.cos(Math.atan(K)); M.uMas.value.set((-MEDIO - c.position.x) / q + c.w / 2, (MEDIO - c.position.x) / q + c.w / 2, -K * q * CO, this.k); /* (Fase 135) Un cuadrito antes de la orilla: así no queda una rayita clara entre el jardín y el mundo. */ M.uMasA.value = -c.near - (ORILLA - 0.085 - c.position.z) / CO + K * (c.h / 2) * q * CO; }
   /** Te pasas al mundo: la cámara empieza exactamente donde estaba la del jardín. */
   empieza(sl, st) { const s = this.m.sie, [x, v] = this.mira(sl, st); s.desde(x, v); this.k = 1; this.m._camara(0.0001, { cx: 0, cy: 0, zoom: 0 }); this.paso(0); }
   /** Regresas: la cámara va a donde la tendría el jardín; al llegar, avisa. */
