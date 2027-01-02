@@ -150,17 +150,30 @@
 .ca.afuera > .ca-chat { z-index: 42; }
 
 /* ── (Fase 133) Al volante: los botones de manejar y el tablero (sólo con la cámara de siempre). ── */
-.mu-auto { position: absolute; left: 0; right: 0; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; padding: 0 calc(14px + env(safe-area-inset-right, 0px)) 0 calc(14px + env(safe-area-inset-left, 0px)); pointer-events: none; }
+/* (Fase 135) Al volante: flechas semitransparentes a los dos lados y el tablero chiquito en medio. --f es lo que mide un cuadrito de flecha. */
+.mu-auto { --f: 2.5px; position: absolute; left: 0; right: 0; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); display: flex; justify-content: space-between; align-items: flex-end; gap: 6px; padding: 0 calc(6px + env(safe-area-inset-right, 0px)) 0 calc(6px + env(safe-area-inset-left, 0px)); pointer-events: none; animation: mu-entra-abajo .34s cubic-bezier(.2, .9, .3, 1.1) both; }
+@keyframes mu-entra-abajo { from { opacity: 0; transform: translateY(26px); } }
+.mu-cruz { display: flex; padding: 8px; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; cursor: pointer; }
+.mu-cruz.de-alto { flex-direction: column; }
+.mu-fl { padding: 3px; line-height: 0; pointer-events: none; }
+.mu-fl canvas { width: calc(26 * var(--f)); height: calc(28 * var(--f)); image-rendering: pixelated; display: block; }
+.mu-auto-m.lado { padding-left: 11px; }
+@media (min-width: 410px) and (min-height: 700px) { .mu-auto { --f: 3px; } }
+@media (min-width: 700px) and (min-height: 700px) { .mu-auto { --f: 3.5px; } }
+.mu-auto.fino { --f: 2px; }
+.mu-auto.fino .mu-fl { opacity: .78; }
+.mu-auto.fino .mu-cruz:hover .mu-fl { opacity: 1; }
 .mu-auto[hidden], .mu-auto .mu-hace[hidden] { display: none; }
-.mu-auto-i, .mu-auto-d { display: flex; flex-direction: column-reverse; gap: 12px; align-items: flex-start; }
+.mu-auto-i, .mu-auto-d { display: flex; flex-direction: column-reverse; gap: 2px; align-items: flex-start; flex: none; }
 .mu-auto-d { align-items: flex-end; }
-.mu-auto-c { display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 0; }
+.mu-auto-c { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; padding-bottom: 10px; }
 .mu .mu-auto .mu-p { width: 54px; height: 54px; touch-action: none; user-select: none; -webkit-user-select: none; pointer-events: auto; }
 .mu .mu-auto .mu-p.grande { width: 68px; height: 68px; }
 .mu .mu-auto .mu-hace { pointer-events: auto; }
-.mu-tab { width: 177px; height: 69px; image-rendering: pixelated; filter: drop-shadow(2px 3px 0 rgba(74, 51, 70, .3)); }
+.mu-tab { width: 118px; height: 46px; image-rendering: pixelated; filter: drop-shadow(2px 3px 0 rgba(74, 51, 70, .3)); }
 .mu.maneja .mu-abajo, .mu.maneja .mu-casa > .ca-nec, .mu.maneja .mu-golpe { display: none; }
-.mu.maneja .mu-pista { bottom: calc(190px + env(safe-area-inset-bottom, 0px)); }
+.mu.maneja .mu-pista { bottom: calc(224px + env(safe-area-inset-bottom, 0px)); }
+.mu:has(.mu-panel) .mu-auto { display: none; }
 .mu-golpe { position: absolute; right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(96px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 10px; }
 .mu .mu-golpe .mu-b { width: 52px; height: 52px; touch-action: none; }
 .mu-golpe[hidden], .mu:not(.siempre) .mu-golpe, .mu:has(.mu-panel) .mu-golpe, .ca.escribiendo .mu-golpe { display: none; }
@@ -169,11 +182,16 @@
 .mu-barra { position: absolute; left: 0; top: 0; width: 72px; height: 10px; border: 2px solid #4a3346; border-radius: 3px; background: #2a2030; pointer-events: none; }
 .mu-barra i { display: block; height: 100%; width: 0; background: #ffc85c; }
 .mu-barra[hidden] { display: none; }
-@media (max-width: 400px) { .mu-tab { width: 148px; height: 58px; } .mu .mu-auto .mu-p.grande { width: 62px; height: 62px; } .mu .mu-auto .mu-p { width: 50px; height: 50px; } }
-@media (max-height: 420px) { .mu-auto { bottom: 8px; } .mu-auto-i, .mu-auto-d { flex-direction: row; } .mu-golpe { bottom: 60px; } }
+@media (max-width: 350px) { .mu-auto { --f: 2px; } }
+@media (max-height: 560px) { /* acostado: todo pegado abajo y el tablero en una tirita */
+  .mu-auto { bottom: calc(4px + env(safe-area-inset-bottom, 0px)); --f: 2.5px; } .mu-auto-i { flex-direction: row; align-items: flex-end; gap: 4px; } .mu-auto-m.lado { flex-direction: column; padding: 0 0 11px; }
+  .mu-auto-c { flex-direction: row; align-items: flex-end; flex-wrap: wrap; justify-content: center; padding-bottom: 8px; } .mu-auto-c .mu-hace { order: -1; flex-basis: auto; } .mu.maneja .mu-pista { bottom: calc(72px + env(safe-area-inset-bottom, 0px)); } .mu-golpe { bottom: 60px; } }
+@media (max-height: 340px) { .mu-auto { --f: 2px; } }
+@media (min-height: 700px) and (min-width: 900px) { .mu-tab { width: 177px; height: 69px; } }
 /* ── (Fase 134) Las luces y el radio, chiquitos, arriba del tablero. ── */
 .mu-auto-m { display: flex; gap: 8px; justify-content: center; }
-.mu .mu-auto .mu-p.chica { width: 44px; height: 38px; }
+.mu .mu-auto .mu-p.chica { width: 40px; height: 36px; background: rgba(255, 250, 245, .62); }
+.mu .mu-auto .mu-p.chica.on { background: #ffb35c; }
 .mu .mu-auto .mu-p.chica svg { width: 22px; height: 22px; }
 .mu .mu-auto .mu-p.chica span { display: none; }
 .mu .mu-auto .mu-p.chica[hidden] { display: none; }

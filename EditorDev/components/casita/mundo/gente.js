@@ -3,7 +3,7 @@
  * riegan, hacen el mandado, comen en la fonda, juegan, van a misa, bailan en el kiosco y se van a dormir. Caminan por las calles
  * buscando su propio camino (rodean paredes, muebles y gente), se saludan, platican entre ellos y reaccionan a ustedes.
  */
-import { THREE, lim, mix, hacia, giroCorto } from "./base.js";
+import { THREE, U, lim, mix, hacia, giroCorto } from "./base.js";
 import { Monito, TAMANO } from "./monito.js";
 import { modelo } from "../monito3d.js";
 import { Obra, M, matObra } from "./obra.js";
@@ -86,7 +86,7 @@ export async function armar(m) {
   function saluda(a) { const h = m.h, L2 = m.antorcha && m.noche < 0.6 ? SALUDOS.antorcha : m.C.lluvia > 0.35 && !a.dentro && !m.dentroDe ? SALUDOS.lluvia : juntos() && Math.random() < 0.5 ? SALUDOS.dos : h < 12 && h > 4 ? SALUDOS.manana : h < 19 && h > 4 ? SALUDOS.tarde : SALUDOS.noche; decir(a, otra(L2)); if (!a.hace?.al) a.m.gesto("saluda", { veces: 2 }); a.sal = ent(70, 160); }
   function hablar(a) {
     if (a.hace?.que === "duerme") { decir(a, az(["Mmm… cinco minutos…", "Zzz… el pan… sáquenlo…", "Zzz…"]), 3); return; }
-    const D = a.d.dice, ok = (q) => typeof q === "string" || !q.si || q.si(m); let i = D.findIndex((q, j) => typeof q !== "string" && !a.vio.has(j) && ok(q)); if (i < 0) i = D.findIndex((q, j) => !a.vio.has(j) && ok(q)); if (i < 0) { a.vio.clear(); i = D.findIndex(ok); } a.vio.add(i); const q = D[i], t = typeof q === "string" ? q : typeof q.t === "function" ? q.t(m) : q.t; a.alto = 1.6 + t.length * 0.062; a.con = null; a.r0 = Math.atan2(m.yo.x - a.x, m.yo.z - a.z); decir(a, t); if (!a.hace?.al) a.m.gesto("platica", { veces: 2 }); a.sal = 90; m.m.gesto("saluda", { veces: 1 }); a.dichos = (a.dichos || 0) + 1; const s = L.filter((b) => b.dichos).length; if (s >= 8) m.descubre("vecinos", "Ya conocen a medio pueblo", true); convida(a); }
+    const D = a.d.dice, ok = (q) => typeof q === "string" || !q.si || q.si(m); let i = D.findIndex((q, j) => typeof q !== "string" && !a.vio.has(j) && ok(q)); if (i < 0) i = D.findIndex((q, j) => !a.vio.has(j) && ok(q)); if (i < 0) { a.vio.clear(); i = D.findIndex(ok); } a.vio.add(i); const q = D[i], t = typeof q === "string" ? q : typeof q.t === "function" ? q.t(m) : q.t; a.alto = 1.6 + t.length * 0.062; a.con = null; a.r0 = Math.atan2(m.yo.x - a.x, m.yo.z - a.z); m.charla = { x: a.x, z: a.z, t: U.uT.value + 2.6 + t.length * 0.05 }; decir(a, t); if (!a.hace?.al) a.m.gesto("platica", { veces: 2 }); a.sal = 90; m.m.gesto("saluda", { veces: 1 }); a.dichos = (a.dichos || 0) + 1; const s = L.filter((b) => b.dichos).length; if (s >= 8) m.descubre("vecinos", "Ya conocen a medio pueblo", true); convida(a); }
   /** (Fase 132) Quien atiende un local de comer o de tomar algo, convida: se quita el hambre y la sed (a cada quien, un ratito después otra vez). */
   function convida(a) { const c = a.d.trabajo && edif(a.d.trabajo), q = c && a.dentro === c && { fonda: [45, 24], cafe: [12, 34], panaderia: [26, 0], abarrotes: [14, 18] }[c.tipo], t = performance.now(); if (!q || t - (c._conv || -1e6) < 9000) return; c._conv = t; m.p.llena?.("hambre", q[0]); if (q[1]) m.p.llena?.("sed", q[1]); setTimeout(() => m.vivo && m.m.cara("come", 2.2), 900); }
   for (const id of ["cafe", "fonda"]) { const c = edif(id); if (!c) continue; const [x, z] = c.mundo(c.w / 2 - 1.1, c.d / 2 - 1.5); m.cosa({ x, y: c.piso, z, r: 1.3, txt: "Pasar al baño", si: (w) => w.dentroDe === c, hace: (w) => w.ausente(() => w.p.llena?.("bano", 100)) }); }

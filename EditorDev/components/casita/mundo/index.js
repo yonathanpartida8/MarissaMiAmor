@@ -28,6 +28,7 @@ const REGIONES = [
   ["gente", () => import("./gente.js"), 340, 10, "pueblo"], ["trafico", () => import("./trafico.js"), 60, 80, "camino"], ["fauna", () => import("./fauna.js"), -120, -160, "bosque"], ["misterio", () => import("./misterio.js"), -260, -300, "cueva"],
   /* (Fase 133) */ ["manejo", () => import("./manejo.js"), 30, 60, "trafico"], ["golpes", () => import("./golpes.js"), 20, 50], ["robo", () => import("./robo.js"), 32, 62, "manejo"], ["viejo", () => import("./viejo.js"), -660, -140, "bosque"], ["lejos", () => import("./lejos.js"), 660, 120, "camino"], ["vida", () => import("./vida.js"), 0, 40],
   /* (Fase 134) */ ["mexico", () => import("./mexico.js"), 340, 6, "pueblo"], ["armas", () => import("./armas.js"), 34, 64, ["robo", "golpes"]],
+  /* (Fase 135) */ ["potreros", () => import("./potreros.js"), 140, -20, "campo"],
 ];
 const KP = 0.5625, V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), _a = V3(), _b = V3(), _f = new THREE.Frustum(), _m = new THREE.Matrix4();
 
